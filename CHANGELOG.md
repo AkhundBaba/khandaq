@@ -17,6 +17,8 @@ channels have been published for this version yet.
 - Fix the Windows installer validation test to use the installed CLI in `bin/`.
 - Windows service removal waits for a pending stop instead of sending a second
   rejected stop command, and reports a timeout before deleting a running service.
+- The Windows service acknowledges a stop as StopPending before its cleanup,
+  so SCM and subsequent uninstall commands can observe shutdown in progress.
 - Remove the uninstalling user's Windows toast/protocol registrations and the
   product's Event Log registry key. Remove an empty systemd propagation directory
   left behind on Ubuntu 22.04; preserve non-empty directories.

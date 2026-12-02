@@ -104,6 +104,9 @@ try {
         Copy-Lf (Join-Path $Root 'packaging\keys\release-files.pub') (Join-Path $kit 'keys\release-files.pub')
         Copy-Lf $PinFile (Join-Path $kit 'keys\authenticode.sha256')
         Copy-Lf (Join-Path $PSScriptRoot 'sign-windows.sh') (Join-Path $kit 'sign-windows.sh')
+        foreach ($notice in @('LICENSE.txt', 'SOURCE.txt', 'THIRD-PARTY-NOTICES.txt')) {
+            Copy-Lf (Join-Path $Root "packaging\common\$notice") (Join-Path $kit $notice)
+        }
         Write-KitJson $kit 1 @{ programs = $Exes }
         Write-Host "`nStage 1 kit: $kit" -ForegroundColor Green
         return

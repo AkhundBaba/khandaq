@@ -90,6 +90,9 @@ jobs:
             Start-Sleep 15
             & $agent service stop
             if ($LASTEXITCODE -ne 0) { throw 'service stop failed' }
+            if ((Get-Service Khandaq).Status -notin 'Stopped', 'StopPending') {
+              throw 'service did not acknowledge its pending stop'
+            }
           } finally {
             sc.exe query Khandaq
             sc.exe sdshow Khandaq

@@ -411,7 +411,9 @@ class UnsignedBinaryInputsTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             info = json.loads((output / "BUILDINFO.json").read_text())
             self.assertFalse(info["signed"])
-            self.assertEqual(len(info["files"]), 8)
+            self.assertEqual(len(info["files"]), 11)
+            self.assertIn("LICENSE.txt", info["files"])
+            self.assertIn("SOURCE.txt", info["files"])
             self.assertFalse(list(output.rglob("*.pkg")))
             self.assertFalse(list(output.rglob("*.app")))
 

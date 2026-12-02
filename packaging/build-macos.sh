@@ -213,6 +213,9 @@ if [ "$BINARIES_ONLY" = 1 ]; then
             install -m 755 "$TARGET_DIR/$target/$PROFILE/$b" "$OUT/$target/$PROFILE/$b"
         done
     done
+    for notice in LICENSE.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do
+        install -m 644 "$ROOT/packaging/common/$notice" "$OUT/$notice"
+    done
     python3 - "$OUT" "$VERSION" "$(git rev-parse HEAD)" "$PROFILE" <<'PY'
 import hashlib, json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
