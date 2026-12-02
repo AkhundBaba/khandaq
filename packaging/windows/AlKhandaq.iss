@@ -85,6 +85,7 @@ Source: "{#BinDir}\khandaq-app.exe"; DestDir: "{app}"; Flags: ignoreversion; Com
 Source: "{#BinDir}\khandaq-tray.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: tray
 Source: "{#BinDir}\khandaq.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\common\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\common\SOURCE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\common\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Kit}\al-khandaq-app.ico"; DestDir: "{app}"; DestName: "al-khandaq.ico"; Flags: ignoreversion
 ; Next to the agent, which reads it there. The data folder is the agent's own

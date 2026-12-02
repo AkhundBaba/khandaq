@@ -5,6 +5,15 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+Preparing 1.0.3, the first open-source binary release. No installers or update
+channels have been published for this version yet.
+
+- Ship GPLv3 and a source-availability notice with every endpoint installer,
+  including agent-only macOS packages and Linux RPMs.
+- Windows: preserve Win32 directory-creation error kinds so the data-folder
+  race protection retries when another process creates the name first.
+- Fix the Windows installer validation test to use the installed CLI in `bin/`.
+
 - The endpoint and shared first-party code are now GPL-3.0-only; the fleet server
   is AGPL-3.0-only. Contributions use DCO sign-offs, with equal project authority
   for the two founding maintainers. Earlier packages retain their original terms.

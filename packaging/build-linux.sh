@@ -203,6 +203,7 @@ EOF
     tr -d '\r' <"$ROOT/LICENSE" | sed -e 's/^$/./' -e 's/^/ /' >>"$doc/copyright"
     # The open-source components and their licence texts (cargo-about, see about.toml).
     install -m 644 "$ROOT/packaging/common/THIRD-PARTY-NOTICES.txt" "$doc/THIRD-PARTY-NOTICES"
+    install -m 644 "$ROOT/packaging/common/SOURCE.txt" "$doc/SOURCE.txt"
     printf '%s (%s) unstable; urgency=medium\n\n  * Release %s.\n\n -- %s  %s\n' \
         "$2" "$DEB_VERSION" "$VERSION" "$MAINTAINER" "$(date -R -d "@$SOURCE_DATE_EPOCH")" |
         gzip -9n >"$doc/changelog.Debian.gz"
@@ -375,6 +376,7 @@ elif command -v cargo-generate-rpm >/dev/null; then
         rpm_asset "$R/etc/khandaq/agent.toml" /etc/khandaq/agent.toml 600 ', config = "noreplace"'
         rpm_asset "$R/etc/xdg/autostart/khandaq-tray.desktop" /etc/xdg/autostart/khandaq-tray.desktop 644 ', config = "noreplace"'
         (cd "$R" && find usr/share/icons -type f | LC_ALL=C sort) | while read -r f; do rpm_asset "$R/$f" "/$f" 644; done
+        for f in "$R"/usr/share/doc/khandaq/*; do rpm_asset "$f" "/usr/share/doc/khandaq/$(basename "$f")" 644; done
         echo ']'
     } >"$STAGE/rpm-khandaq.toml"
     gen_rpm khandaq "$STAGE/rpm-khandaq.toml" "$OUT/khandaq-${VERSION}-1.x86_64.rpm"

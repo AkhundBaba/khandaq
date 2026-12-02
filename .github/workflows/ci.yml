@@ -56,6 +56,7 @@ jobs:
       - run: python3 -m unittest discover -s crates/khandaq-publish/scripts -v
       - run: python3 -m unittest discover -s packaging/winget -v
       - run: python3 -m unittest discover -s packaging -p 'test_check_release.py' -v
+      - run: python3 -m unittest discover -s packaging -p 'test_source_release.py' -v
       - run: python3 -m unittest discover -s tools -p 'test_check_dco.py' -v
       - run: bash -n packaging/build-linux.sh packaging/linux/repo/build-repos.sh packaging/linux/repo/sign-repos.sh
 

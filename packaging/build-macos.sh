@@ -206,6 +206,8 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 install -m 755 "$BIN" "$APP/Contents/MacOS/khandaq-app"
 install -m 644 "$STAGE/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 install -m 644 "$ROOT/packaging/common/THIRD-PARTY-NOTICES.txt" "$APP/Contents/Resources/THIRD-PARTY-NOTICES.txt"
+install -m 644 "$ROOT/packaging/common/LICENSE.txt" "$APP/Contents/Resources/LICENSE.txt"
+install -m 644 "$ROOT/packaging/common/SOURCE.txt" "$APP/Contents/Resources/SOURCE.txt"
 cat >"$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -276,6 +278,9 @@ install -m 755 "$BINDIR/khandaq-scan-worker" "$LIBEXEC/khandaq-scan-worker"
 [ "$AGENT_ONLY" = 0 ] && install -m 755 "$BINDIR/khandaq-app" "$LIBEXEC/khandaq-approve"
 install -m 755 "$MAC/uninstall.sh" "$LIBEXEC/uninstall.sh"
 install -m 644 "$ROOT/packaging/common/agent.toml" "$LIBEXEC/agent.toml.default"
+for notice in LICENSE.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do
+    install -m 644 "$ROOT/packaging/common/$notice" "$LIBEXEC/$notice"
+done
 install -m 755 "$BINDIR/khandaq" "$PKGROOT/usr/local/bin/khandaq"
 ln -s ../libexec/al-khandaq/khandaq-agent "$PKGROOT/usr/local/bin/khandaq-agent"
 [ "$AGENT_ONLY" = 0 ] && install -m 644 "$MAC/org.alkhandaq.app.plist" "$PKGROOT/Library/LaunchAgents/org.alkhandaq.app.plist"

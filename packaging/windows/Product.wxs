@@ -127,6 +127,7 @@
       <ComponentRef Id="Cli" />
       <ComponentRef Id="Docs" />
       <ComponentRef Id="DocsNotices" />
+      <ComponentRef Id="DocsSource" />
       <ComponentRef Id="AgentConfig" />
       <ComponentRef Id="FleetUrl" />
       <ComponentRef Id="FleetToken" />
@@ -252,6 +253,9 @@
       <File Id="LicenseTxt" Source="$(var.RepoRoot)\packaging\common\LICENSE.txt" KeyPath="yes" />
     </Component>
     <!-- One unversioned file per component: WiX can only auto-generate the GUID then. -->
+    <Component Id="DocsSource" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="SourceNotice" Source="$(var.RepoRoot)\packaging\common\SOURCE.txt" KeyPath="yes" />
+    </Component>
     <Component Id="DocsNotices" Directory="INSTALLFOLDER" Bitness="always64">
       <File Id="ThirdPartyNotices" Source="$(var.RepoRoot)\packaging\common\THIRD-PARTY-NOTICES.txt" />
     </Component>
