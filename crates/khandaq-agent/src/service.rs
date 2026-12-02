@@ -82,12 +82,15 @@ pub fn uninstall() -> Result<(), BoxError> {
                 return Err(format!("request {SERVICE_NAME} stop during uninstall: {error:?}").into());
             }
         }
-        let deadline = Instant::now() + Duration::from_secs(30);
+        // The initial scan has bounded per-check probes and shutdown also
+        // drains monitors/actions. Allow that work to finish without deleting
+        // a running service or forcing its process to exit.
+        let deadline = Instant::now() + Duration::from_secs(180);
         while service.query_status()?.current_state != ServiceState::Stopped {
             if Instant::now() >= deadline {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::TimedOut,
-                    format!("service {SERVICE_NAME} did not stop within 30 seconds; not deleting it"),
+                    format!("service {SERVICE_NAME} did not stop within 180 seconds; not deleting it"),
                 )
                 .into());
             }
@@ -185,7 +188,7 @@ fn run_service(paths: &Paths, loaded: &config::Loaded, policy: &khandaq_core::ma
                     controls_accepted: ServiceControlAccept::empty(),
                     exit_code: ServiceExitCode::Win32(0),
                     checkpoint: 1,
-                    wait_hint: Duration::from_secs(60),
+                    wait_hint: Duration::from_secs(180),
                     process_id: None,
                 });
             }
