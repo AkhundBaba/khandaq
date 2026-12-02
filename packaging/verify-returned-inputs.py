@@ -22,7 +22,10 @@ def extract(archive, destination):
                     or '\\' in member.name or ':' in member.name
                     or not (member.isfile() or member.isdir())):
                 raise ValueError('unsupported archive path: ' + member.name)
-        source.extractall(destination)
+        if hasattr(tarfile, 'data_filter'):
+            source.extractall(destination, filter='data')
+        else:
+            source.extractall(destination)
 
 
 def digest(path):

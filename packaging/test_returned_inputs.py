@@ -59,12 +59,12 @@ class ReturnedInputsTests(unittest.TestCase):
                 (binary / name).write_bytes(name.encode())
                 lines.append(hashlib.sha256(name.encode()).hexdigest() + '  ' + name + '\n')
             manifest = ''.join(lines)
-            (binary / 'khandaq-binaries.sha256').write_text(manifest)
+            (binary / 'khandaq-binaries.sha256').write_bytes(manifest.encode())
             kit = original / 'linux-1.0.3-stage1'; kit.mkdir()
-            (kit / 'khandaq-binaries.sha256').write_text(manifest)
+            (kit / 'khandaq-binaries.sha256').write_bytes(manifest.encode())
             (kit / 'kit.json').write_text(json.dumps({'version':'1.0.3','commit':'a'*40,'stage':1,'files':{
                 'khandaq-binaries.sha256':hashlib.sha256(manifest.encode()).hexdigest()}}))
-            (signed / 'khandaq-binaries.sha256').write_text(manifest)
+            (signed / 'khandaq-binaries.sha256').write_bytes(manifest.encode())
             (signed / 'khandaq-binaries.sha256.sig').write_text('test-only-placeholder')
             descriptor = returned / 'RETURNED.json'
             descriptor.write_text(json.dumps({'version':'1.0.3','commit':'a'*40}))
