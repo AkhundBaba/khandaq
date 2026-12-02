@@ -62,9 +62,12 @@ pub fn install() -> Result<(), BoxError> {
 }
 
 pub fn uninstall() -> Result<(), BoxError> {
-    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let service = manager.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE)?;
-    let state = service.query_status()?.current_state;
+    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
+        .map_err(|error| format!("connect to service manager for uninstall: {error:?}"))?;
+    let service = manager
+        .open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE)
+        .map_err(|error| format!("open {SERVICE_NAME} for uninstall: {error:?}"))?;
+    let state = service.query_status().map_err(|error| format!("query {SERVICE_NAME} before uninstall: {error:?}"))?.current_state;
     if state != ServiceState::Stopped {
         // `service stop` is asynchronous. A caller may already have sent it,
         // and SCM rejects a second stop while the first one is pending.
@@ -86,7 +89,7 @@ pub fn uninstall() -> Result<(), BoxError> {
             std::thread::sleep(Duration::from_millis(250));
         }
     }
-    service.delete()?;
+    service.delete().map_err(|error| format!("delete stopped service {SERVICE_NAME}: {error:?}"))?;
     println!("uninstalled service {SERVICE_NAME}");
     Ok(())
 }

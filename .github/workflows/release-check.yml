@@ -15,6 +15,12 @@ on:
       - "Cargo.lock"
       - "**/Cargo.toml"
   workflow_dispatch:
+    inputs:
+      operation:
+        description: Check binaries, prepare unsigned offline-signing inputs, or diagnose Windows service removal
+        type: choice
+        default: check
+        options: [check, prepare-kits, windows-diagnostic]
 
 permissions:
   contents: read
@@ -24,6 +30,7 @@ env:
 
 jobs:
   release-binaries:
+    if: github.event_name != 'workflow_dispatch' || inputs.operation == 'check'
     name: release binaries (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -60,3 +67,108 @@ jobs:
       - name: Release binaries report a release build
         shell: bash
         run: target/release/khandaq-agent${{ matrix.exe }} --version
+
+  windows-diagnostic:
+    if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'windows-diagnostic' || inputs.operation == 'prepare-kits')
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - run: cargo build --locked -p khandaq-agent -p khandaq-cli
+      - name: Exercise install, stop and removal as administrator
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $agent = Join-Path $env:GITHUB_WORKSPACE 'target\debug\khandaq-agent.exe'
+          & $agent --version
+          & $agent service install
+          if ($LASTEXITCODE -ne 0) { throw 'service install failed' }
+          try {
+            & $agent service start
+            if ($LASTEXITCODE -ne 0) { throw 'service start failed' }
+            Start-Sleep 15
+            & $agent service stop
+            if ($LASTEXITCODE -ne 0) { throw 'service stop failed' }
+          } finally {
+            sc.exe query Khandaq
+            sc.exe sdshow Khandaq
+            & $agent service uninstall
+            if ($LASTEXITCODE -ne 0) { throw 'service uninstall failed' }
+          }
+
+  prepare-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'prepare-kits'
+    runs-on: windows-2025
+    env:
+      KHANDAQ_RELEASE_BUILD: '1'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build unsigned Windows programs and signing kit
+        shell: pwsh
+        run: |
+          packaging\windows\release-kit.ps1 -Stage stage1 -Work "$env:RUNNER_TEMP\stage1-windows"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows kit preparation failed' }
+          $kit = Get-ChildItem "$env:RUNNER_TEMP\stage1-windows\windows-*-stage1" -Directory | Select-Object -First 1
+          tar -czf "$env:RUNNER_TEMP\stage1-windows.tar.gz" -C $kit.FullName .
+          if ($LASTEXITCODE -ne 0) { throw 'Windows kit archive failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage1-windows-${{ github.sha }}
+          path: ${{ runner.temp }}/stage1-windows.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  prepare-linux:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'prepare-kits'
+    runs-on: ubuntu-22.04
+    env:
+      KHANDAQ_RELEASE_BUILD: '1'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Install build libraries and make runner space
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev pkg-config dpkg-dev
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build portable Linux programs and signing kit
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          bash packaging/linux/release-kit.sh stage1 --work "$RUNNER_TEMP/stage1-linux"
+          tar -czf "$RUNNER_TEMP/stage1-linux.tar.gz" -C "$RUNNER_TEMP/stage1-linux" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage1-linux-${{ github.sha }}
+          path: ${{ runner.temp }}/stage1-linux.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  prepare-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'prepare-kits'
+    runs-on: macos-latest
+    env:
+      KHANDAQ_RELEASE_BUILD: '1'
+      YRX_REGENERATE_MODULES_RS: 'false'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Build universal binary inputs without signing credentials
+        run: |
+          OUT="$RUNNER_TEMP/stage1-macos" bash packaging/build-macos.sh --binaries-only
+          tar -czf "$RUNNER_TEMP/stage1-macos.tar.gz" -C "$RUNNER_TEMP/stage1-macos" .
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage1-macos-${{ github.sha }}
+          path: ${{ runner.temp }}/stage1-macos.tar.gz
+          if-no-files-found: error
+          retention-days: 14

@@ -22,6 +22,8 @@
 #                 aarch64-apple-darwin x86_64-apple-darwin`). Always on for
 #                 release builds; debug builds are this Mac's architecture only.
 #   --skip-build  reuse the binaries from the last build.
+#   --binaries-only  build universal unsigned binary inputs for the signing
+#                 Mac, then stop before assembling or signing any app/package.
 #   --agent-only  Al-Khandaq-Agent-<ver>.pkg (package id org.alkhandaq.agent.pkg):
 #                 the agent, scan worker and CLI without the desktop app or its
 #                 login item, for managed fleets (like the MSI's ADDLOCAL=Agent
@@ -59,12 +61,14 @@ UNIVERSAL=0
 SKIP_BUILD=0
 AGENT_ONLY=0
 PREPARE_SIGNING=0
+BINARIES_ONLY=0
 SIGNING_KIT=
 while [ "$#" -gt 0 ]; do
     case $1 in
         --debug) PROFILE=debug ;;
         --universal) UNIVERSAL=1 ;;
         --skip-build) SKIP_BUILD=1 ;;
+        --binaries-only) BINARIES_ONLY=1 ;;
         --agent-only) AGENT_ONLY=1 ;;
         --prepare-signing) PREPARE_SIGNING=1 ;;
         --signing-kit) SIGNING_KIT=${2:?--signing-kit requires a path}; shift ;;
@@ -72,6 +76,14 @@ while [ "$#" -gt 0 ]; do
     esac
     shift
 done
+if [ "$BINARIES_ONLY" = 1 ] && { [ "$PREPARE_SIGNING" = 1 ] || [ -n "$SIGNING_KIT" ]; }; then
+    echo "--binaries-only cannot be combined with a signing-kit operation" >&2
+    exit 2
+fi
+if [ "$BINARIES_ONLY" = 1 ] && [ "$PROFILE" != release ]; then
+    echo "--binaries-only prepares release-profile universal inputs" >&2
+    exit 2
+fi
 if [ "$PREPARE_SIGNING" = 1 ] && [ -n "$SIGNING_KIT" ]; then
     echo "choose --prepare-signing or --signing-kit" >&2
     exit 2
@@ -94,14 +106,14 @@ if [ "$AGENT_ONLY" = 1 ]; then
     PKG_ID=org.alkhandaq.agent.pkg
 fi
 
-if [ "${KHANDAQ_RELEASE_BUILD:-0}" = 1 ] && [ "${KHANDAQ_MACOS_D5:-}" != approved ]; then
+if [ "$BINARIES_ONLY" = 0 ] && [ "${KHANDAQ_RELEASE_BUILD:-0}" = 1 ] && [ "${KHANDAQ_MACOS_D5:-}" != approved ]; then
     echo "Public macOS builds require owner release approval D5" >&2
     echo "(docs/macos-parity.md); set KHANDAQ_MACOS_D5=approved once it is taken" >&2
     exit 1
 fi
 source "$MAC/signing.sh"
-macos_signing_setup
-if [ "${KHANDAQ_RELEASE_BUILD:-0}" = 1 ]; then
+[ "$BINARIES_ONLY" = 1 ] || macos_signing_setup
+if [ "$BINARIES_ONLY" = 0 ] && [ "${KHANDAQ_RELEASE_BUILD:-0}" = 1 ]; then
     [ "$PROFILE" = release ] || { echo "public release builds require the release profile" >&2; exit 1; }
     if [ "$PREPARE_SIGNING" = 0 ] && [ -z "$SIGNING_KIT" ] && [ -z "${KHANDAQ_SUMS_KEY:-}" ]; then
         echo "public Mac builds require a signed kit or KHANDAQ_SUMS_KEY; start with --prepare-signing for offline signing" >&2
@@ -188,6 +200,30 @@ else
 fi
 for b in "${BINARIES[@]}"; do [ -x "$BINDIR/$b" ] || { echo "missing $BINDIR/$b" >&2; exit 1; }; done
 BIN=$BINDIR/khandaq-app
+
+if [ "$BINARIES_ONLY" = 1 ]; then
+    step "checking unsigned binary inputs"
+    CHECK_BINARIES=()
+    for b in "${BINARIES[@]}"; do CHECK_BINARIES+=("$BINDIR/$b"); done
+    python3 "$ROOT/packaging/check-release.py" "${CHECK_BINARIES[@]}"
+    mkdir -p "$OUT"
+    for target in "${TARGETS[@]}"; do
+        mkdir -p "$OUT/$target/$PROFILE"
+        for b in "${BINARIES[@]}"; do
+            install -m 755 "$TARGET_DIR/$target/$PROFILE/$b" "$OUT/$target/$PROFILE/$b"
+        done
+    done
+    python3 - "$OUT" "$VERSION" "$(git rev-parse HEAD)" "$PROFILE" <<'PY'
+import hashlib, json, pathlib, sys
+out = pathlib.Path(sys.argv[1])
+files = {p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+         for p in sorted(out.rglob("*")) if p.is_file() and p.name != "BUILDINFO.json"}
+(out / "BUILDINFO.json").write_text(json.dumps({"version": sys.argv[2], "commit": sys.argv[3],
+    "profile": sys.argv[4], "signed": False, "files": files}, indent=2) + "\n")
+PY
+    echo "Unsigned universal binary inputs: $OUT (no installer was produced)"
+    exit 0
+fi
 
 if [ "$AGENT_ONLY" = 0 ]; then
 step "app icon"
