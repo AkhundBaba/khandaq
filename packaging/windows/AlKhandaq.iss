@@ -119,6 +119,9 @@ Root: HKLM; Subkey: "SOFTWARE\Classes\AppUserModelId\org.alkhandaq.app"; ValueTy
 ; Event Log "Al-Khandaq" with source Al-Khandaq (see docs/siem.md); the agent
 ; repeats this at each start.
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq"; Flags: uninsdeletekey
+; The tray registers these per-user identities at startup as well.
+Root: HKCU; Subkey: "Software\Classes\alkhandaq"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\org.alkhandaq.app"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq\Al-Khandaq"; ValueType: expandsz; ValueName: "EventMessageFile"; ValueData: "%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll"
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq\Al-Khandaq"; ValueType: dword; ValueName: "TypesSupported"; ValueData: "7"
 

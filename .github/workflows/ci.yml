@@ -57,6 +57,7 @@ jobs:
       - run: python3 -m unittest discover -s packaging/winget -v
       - run: python3 -m unittest discover -s packaging -p 'test_check_release.py' -v
       - run: python3 -m unittest discover -s packaging -p 'test_source_release.py' -v
+      - run: python3 -m unittest discover -s packaging -p 'test_linux_postrm.py' -v
       - run: python3 -m unittest discover -s tools -p 'test_check_dco.py' -v
       - run: bash -n packaging/build-linux.sh packaging/linux/repo/build-repos.sh packaging/linux/repo/sign-repos.sh
 
@@ -245,7 +246,9 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Ignored agent tests (elevated)
-        run: cargo test -p khandaq-agent --locked -- --ignored
+        # These tests share the installation-id registry key and adjust the
+        # process token's privileges; parallel tests interfere with each other.
+        run: cargo test -p khandaq-agent --locked -- --ignored --test-threads=1
       - name: Agent as a real service
         shell: pwsh
         run: |
