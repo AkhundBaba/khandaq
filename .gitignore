@@ -1,0 +1,12 @@
+/target
+*.pdb
+__pycache__/
+*.py[cod]
+/dist
+# Licensed fonts (Bahij TheSansArabic, licensed to Akhund Baba): copied in at
+# build time from KHANDAQ_LICENSED_FONTS_DIR, never committed.
+/crates/khandaq-app/ui/fonts/licensed/
+/crates/khandaq-fleet/assets/fonts/licensed/
+/fuzz/target
+/fuzz/artifacts
+/fuzz/coverage

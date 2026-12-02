@@ -1,0 +1,6 @@
+# Al-Khandaq RELEASE-FILE public keys: one standard-base64 Ed25519 key per line.
+# They verify SHA256SUMS-*.txt.sig (khandaq-licence verify-file).
+# Keep the private key offline (docs/release-signing.md). Use a distinct licence key.
+
+# Key 92ab4c63, generated offline by the owner on 2026-11-17.
+JkK7Wsm3Phx8Plwwtr0n6GRi6IBFntWrJX0V4FVjEM8=

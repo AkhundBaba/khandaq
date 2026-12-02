@@ -1,0 +1,38 @@
+[package]
+name = "khandaq-software"
+description = "Software checks: installed inventory, known-vulnerable versions, browser extensions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+khandaq-core.workspace = true
+khandaq-time.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# KEV feed download. TLS via rustls + ring, trusting the OS certificate store
+# (rustls-platform-verifier) rather than bundled webpki roots (CDLA licence).
+# socks-proxy: `[network] proxy = "socks5://..."` (no extra dependencies).
+ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier", "gzip", "socks-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Pwned Passwords k-anonymity: the password is hashed here, only a 5-character prefix is sent.
+sha1 = "0.11"
+# Driver file and Authenticode hashes for the LOLDrivers match.
+sha2 = "0.10"
+
+# Reads app bundles' Info.plist, which can be binary. Already in the lockfile through Tauri.
+[dev-dependencies]
+# A local HTTPS server for the redirect tests (already a dev-dependency of the agent).
+rcgen = { version = "0.13", default-features = false, features = ["ring"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+# Win32_DeviceGuard: whether memory integrity is running.
+wmi.workspace = true
+# EnumDeviceDrivers: the loaded kernel drivers.
+windows = { workspace = true, features = ["Win32_System_ProcessStatus"] }

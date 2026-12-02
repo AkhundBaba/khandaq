@@ -1,0 +1,49 @@
+#!/bin/sh
+# postinstall for Al-Khandaq (macOS .pkg), run as root by Installer.
+#
+# - default config at /etc/khandaq/agent.toml, only if there is none yet;
+# - the agent as a launchd daemon (`khandaq-agent service install` also
+#   creates the groups khandaq and khandaq-admin);
+# - the user at the console joins khandaq to read status. Existing macOS
+#   administrators also join khandaq-admin to approve fixes;
+# - the menu-bar app starts now for that user (and at every login, from
+#   /Library/LaunchAgents/org.alkhandaq.app.plist).
+set -e
+
+LIBEXEC=/usr/local/libexec/al-khandaq
+AGENT=$LIBEXEC/khandaq-agent
+CONFIG_DIR=/private/etc/khandaq
+
+if [ ! -e "$CONFIG_DIR/agent.toml" ]; then
+    /bin/mkdir -p "$CONFIG_DIR"
+    /usr/bin/install -m 644 -o root -g wheel "$LIBEXEC/agent.toml.default" "$CONFIG_DIR/agent.toml"
+fi
+
+"$AGENT" service install
+
+CONSOLE_USER=$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != root ] && [ "$CONSOLE_USER" != loginwindow ]; then
+    /usr/sbin/dseditgroup -o edit -a "$CONSOLE_USER" -t user khandaq || echo "Al-Khandaq: could not add $CONSOLE_USER to khandaq"
+    if /usr/sbin/dseditgroup -o checkmember -m "$CONSOLE_USER" admin >/dev/null 2>&1; then
+        /usr/sbin/dseditgroup -o edit -a "$CONSOLE_USER" -t user khandaq-admin || echo "Al-Khandaq: could not add $CONSOLE_USER to khandaq-admin"
+    else
+        echo "Al-Khandaq: $CONSOLE_USER can read status; an administrator can grant approval access with dseditgroup."
+    fi
+    # The agent-only package has no app to start.
+    if [ -f /Library/LaunchAgents/org.alkhandaq.app.plist ]; then
+        CONSOLE_UID=$(/usr/bin/id -u "$CONSOLE_USER")
+        APP_SERVICE="gui/$CONSOLE_UID/org.alkhandaq.app"
+        /bin/launchctl bootout "$APP_SERVICE" >/dev/null 2>&1 || true
+        # bootout returns before the old job has finished unloading.
+        APP_WAIT=0
+        while /bin/launchctl print "$APP_SERVICE" >/dev/null 2>&1 && [ "$APP_WAIT" -lt 30 ]; do
+            /bin/sleep 1
+            APP_WAIT=$((APP_WAIT + 1))
+        done
+        /bin/launchctl bootstrap "gui/$CONSOLE_UID" /Library/LaunchAgents/org.alkhandaq.app.plist || true
+    fi
+else
+    echo "Al-Khandaq: to let a user see status: sudo dseditgroup -o edit -a USER -t user khandaq"
+    echo "            to let them approve fixes too: sudo dseditgroup -o edit -a USER -t user khandaq-admin"
+fi
+exit 0

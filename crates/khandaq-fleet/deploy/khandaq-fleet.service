@@ -1,0 +1,41 @@
+[Unit]
+Description=Al-Khandaq fleet console
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=khandaq-fleet
+Group=khandaq-fleet
+EnvironmentFile=-/etc/khandaq-fleet/env
+ExecStart=/usr/local/bin/khandaq-fleet serve \
+    --listen 0.0.0.0:8443 \
+    --data-dir /var/lib/khandaq-fleet \
+    --cert /etc/khandaq-fleet/cert.pem \
+    --key /etc/khandaq-fleet/key.pem
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the server only needs its data folder and the network.
+StateDirectory=khandaq-fleet
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+# Allow binding to 443 instead of 8443 by uncommenting:
+# AmbientCapabilities=CAP_NET_BIND_SERVICE
+# CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target

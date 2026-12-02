@@ -1,0 +1,523 @@
+NOTE: This is only a simulation!
+      apt-get needs root privileges for real execution.
+      Keep also in mind that locking is deactivated,
+      so don't depend on the relevance to the real current situation!
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Calculating upgrade...
+The following packages were automatically installed and are no longer required:
+  libgl1-amber-dri libglapi-mesa libllvm19 libxcb-dri2-0
+Use 'apt autoremove' to remove them.
+The following packages have been kept back:
+  libgl1-amber-dri
+The following packages will be upgraded:
+  alsa-ucm-conf apparmor apport apport-core-dump-handler base-files binutils
+  binutils-arm-linux-gnueabihf binutils-common binutils-x86-64-linux-gnu byobu
+  cloud-init console-setup console-setup-linux cpp-13-arm-linux-gnueabihf
+  dconf-gsettings-backend dconf-service dhcpcd-base g++-13-arm-linux-gnueabihf
+  gcc-13-arm-linux-gnueabihf gcc-13-arm-linux-gnueabihf-base gcc-13-cross-base
+  gdb gir1.2-glib-2.0 gir1.2-glib-2.0-dev gz-launch7-cli gz-sim8-cli gz-tools2
+  gz-transport13-cli intel-media-va-driver iproute2 keyboard-configuration
+  krb5-locales krb5-multidev landscape-client landscape-common libapparmor1
+  libaudit-common libaudit1 libbinutils libboost-atomic1.83-dev
+  libboost-atomic1.83.0 libboost-chrono1.83-dev libboost-chrono1.83.0t64
+  libboost-date-time1.83-dev libboost-date-time1.83.0
+  libboost-serialization1.83-dev libboost-serialization1.83.0
+  libboost-system1.83-dev libboost-system1.83.0 libboost-thread1.83-dev
+  libboost-thread1.83.0 libboost1.83-dev libctf-nobfd0 libctf0 libdconf1
+  libegl-mesa0 libegl1-mesa-dev libgbm-dev libgbm1 libgcc-13-dev-armhf-cross
+  libgirepository-2.0-0 libgl1-mesa-dri libglib2.0-0t64 libglib2.0-bin
+  libglib2.0-data libglib2.0-dev libglib2.0-dev-bin libglx-mesa0 libgprofng0
+  libgssapi-krb5-2 libgssrpc4t64 libgz-cmake3-dev libgz-common5
+  libgz-common5-av libgz-common5-av-dev libgz-common5-core-dev
+  libgz-common5-dev libgz-common5-events libgz-common5-events-dev
+  libgz-common5-geospatial libgz-common5-geospatial-dev libgz-common5-graphics
+  libgz-common5-graphics-dev libgz-common5-io libgz-common5-io-dev
+  libgz-common5-profiler libgz-common5-profiler-dev libgz-common5-testing
+  libgz-common5-testing-dev libgz-launch7 libgz-launch7-dev libgz-math7
+  libgz-math7-dev libgz-math7-eigen3-dev libgz-msgs10 libgz-msgs10-dev
+  libgz-physics7 libgz-physics7-bullet libgz-physics7-bullet-dev
+  libgz-physics7-core-dev libgz-physics7-dartsim libgz-physics7-dartsim-dev
+  libgz-physics7-dev libgz-physics7-heightmap-dev libgz-physics7-mesh-dev
+  libgz-physics7-sdf-dev libgz-physics7-tpe libgz-physics7-tpe-dev
+  libgz-physics7-tpelib libgz-physics7-tpelib-dev libgz-rendering8
+  libgz-rendering8-core-dev libgz-rendering8-dev libgz-rendering8-ogre1
+  libgz-rendering8-ogre1-dev libgz-rendering8-ogre2 libgz-rendering8-ogre2-dev
+  libgz-sensors8 libgz-sensors8-air-pressure libgz-sensors8-air-pressure-dev
+  libgz-sensors8-air-speed libgz-sensors8-air-speed-dev
+  libgz-sensors8-altimeter libgz-sensors8-altimeter-dev
+  libgz-sensors8-boundingbox-camera libgz-sensors8-boundingbox-camera-dev
+  libgz-sensors8-camera libgz-sensors8-camera-dev libgz-sensors8-core-dev
+  libgz-sensors8-depth-camera libgz-sensors8-depth-camera-dev
+  libgz-sensors8-dev libgz-sensors8-dvl libgz-sensors8-dvl-dev
+  libgz-sensors8-force-torque libgz-sensors8-force-torque-dev
+  libgz-sensors8-gpu-lidar libgz-sensors8-gpu-lidar-dev libgz-sensors8-imu
+  libgz-sensors8-imu-dev libgz-sensors8-lidar libgz-sensors8-lidar-dev
+  libgz-sensors8-logical-camera libgz-sensors8-logical-camera-dev
+  libgz-sensors8-magnetometer libgz-sensors8-magnetometer-dev
+  libgz-sensors8-navsat libgz-sensors8-navsat-dev libgz-sensors8-rendering
+  libgz-sensors8-rendering-dev libgz-sensors8-rgbd-camera
+  libgz-sensors8-rgbd-camera-dev libgz-sensors8-segmentation-camera
+  libgz-sensors8-segmentation-camera-dev libgz-sensors8-thermal-camera
+  libgz-sensors8-thermal-camera-dev libgz-sensors8-wide-angle-camera
+  libgz-sensors8-wide-angle-camera-dev libgz-sim8 libgz-sim8-dev
+  libgz-sim8-plugins libgz-tools2-dev libgz-transport13
+  libgz-transport13-core-dev libgz-transport13-dev libgz-transport13-log
+  libgz-transport13-log-dev libgz-transport13-parameters
+  libgz-transport13-parameters-dev libigdgmm12 libk5crypto3 libkadm5clnt-mit12
+  libkadm5srv-mit12 libkdb5-10t64 libkrb5-3 libkrb5-dev libkrb5support0
+  libldap-common libldap2 libnetplan1 libnuma1 libpciaccess-dev libpciaccess0
+  libpfm4 libproc2-0 libsdformat14 libsdformat14-dev libsframe1
+  libstdc++-13-dev-armhf-cross libxmlb2 libxnvctrl0 lshw mesa-libgallium
+  mesa-va-drivers mesa-vdpau-drivers mesa-vulkan-drivers motd-news-config
+  netplan-generator netplan.io procps python-apt-common python3-apport
+  python3-apt python3-distupgrade python3-gz-math7 python3-gz-msgs10
+  python3-gz-sim8 python3-gz-transport13 python3-netplan
+  python3-problem-report python3-sdformat14 python3-software-properties
+  sdformat14-sdf snapd software-properties-common systemd-hwe-hwdb tmux
+  ubuntu-pro-client ubuntu-pro-client-l10n ubuntu-release-upgrader-core
+  wsl-setup
+221 upgraded, 0 newly installed, 0 to remove and 1 not upgraded.
+Inst motd-news-config [13ubuntu10.3] (13ubuntu10.5 Ubuntu:24.04/noble-updates [all])
+Inst base-files [13ubuntu10.3] (13ubuntu10.5 Ubuntu:24.04/noble-updates [amd64])
+Conf base-files (13ubuntu10.5 Ubuntu:24.04/noble-updates [amd64])
+Inst console-setup-linux [1.226ubuntu1] (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all]) []
+Inst console-setup [1.226ubuntu1] (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all]) []
+Inst keyboard-configuration [1.226ubuntu1] (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Inst python-apt-common [2.7.7ubuntu5.1] (2.7.7ubuntu5.3 Ubuntu:24.04/noble-updates [all])
+Inst python3-apt [2.7.7ubuntu5.1] (2.7.7ubuntu5.3 Ubuntu:24.04/noble-updates [amd64])
+Inst python3-problem-report [2.28.1-0ubuntu3.8] (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Inst python3-apport [2.28.1-0ubuntu3.8] (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Inst gir1.2-glib-2.0-dev [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libglib2.0-data [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [all]) []
+Inst libglib2.0-dev [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libglib2.0-bin [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libgirepository-2.0-0 [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libglib2.0-dev-bin [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst gir1.2-glib-2.0 [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libglib2.0-0t64 [2.80.0-6ubuntu3.9] (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Inst apport-core-dump-handler [2.28.1-0ubuntu3.8] (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Inst apport [2.28.1-0ubuntu3.8] (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Inst libaudit-common [1:3.1.2-2.1build1.1] (1:3.1.2-2.1ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Conf libaudit-common (1:3.1.2-2.1ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Inst libaudit1 [1:3.1.2-2.1build1.1] (1:3.1.2-2.1ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Conf libaudit1 (1:3.1.2-2.1ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Inst libproc2-0 [2:4.0.4-4ubuntu3.2] (2:4.0.4-4ubuntu3.3 Ubuntu:24.04/noble-updates [amd64])
+Inst procps [2:4.0.4-4ubuntu3.2] (2:4.0.4-4ubuntu3.3 Ubuntu:24.04/noble-updates [amd64])
+Inst dhcpcd-base [1:10.0.6-1ubuntu3.1] (1:10.0.6-1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Inst iproute2 [6.1.0-1ubuntu6.2] (6.1.0-1ubuntu6.4 Ubuntu:24.04/noble-updates [amd64])
+Inst krb5-locales [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [all])
+Inst libapparmor1 [4.0.1really4.0.1-0ubuntu0.24.04.4] (4.0.1really4.0.1-0ubuntu0.24.04.9 Ubuntu:24.04/noble-updates [amd64])
+Inst libkrb5-dev [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst krb5-multidev [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libgssrpc4t64 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libk5crypto3 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libgssapi-krb5-2 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libkdb5-10t64 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libkadm5srv-mit12 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libkadm5clnt-mit12 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libkrb5support0 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) [libkrb5-3:amd64 ]
+Inst libkrb5-3 [1.20.1-6ubuntu2.7] (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Inst netplan-generator [1.1.2-2~ubuntu24.04.2] (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64]) []
+Inst python3-netplan [1.1.2-2~ubuntu24.04.2] (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64]) []
+Inst netplan.io [1.1.2-2~ubuntu24.04.2] (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libnetplan1 [1.1.2-2~ubuntu24.04.2] (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Inst systemd-hwe-hwdb [255.1.4] (255.1.7 Ubuntu:24.04/noble-updates [all])
+Inst ubuntu-pro-client-l10n [37.2ubuntu~24.04.1] (38ubuntu0~24.04 Ubuntu:24.04/noble-updates [amd64]) []
+Inst ubuntu-pro-client [37.2ubuntu~24.04.1] (38ubuntu0~24.04 Ubuntu:24.04/noble-updates [amd64])
+Inst apparmor [4.0.1really4.0.1-0ubuntu0.24.04.4] (4.0.1really4.0.1-0ubuntu0.24.04.9 Ubuntu:24.04/noble-updates [amd64])
+Inst libnuma1 [2.0.18-1build1] (2.0.18-1ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst lshw [02.19.git.2021.06.19.996aaad9c7-2build3] (02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst ubuntu-release-upgrader-core [1:24.04.27] (1:24.04.29 Ubuntu:24.04/noble-updates [all]) []
+Inst python3-distupgrade [1:24.04.27] (1:24.04.29 Ubuntu:24.04/noble-updates [all])
+Inst alsa-ucm-conf [1.2.10-1ubuntu5.7] (1.2.10-1ubuntu5.15 Ubuntu:24.04/noble-updates [all])
+Inst libgprofng0 [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libctf0 [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libctf-nobfd0 [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libsframe1 [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst binutils-arm-linux-gnueabihf [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst binutils-x86-64-linux-gnu [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) [binutils:amd64 ]
+Inst libbinutils [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) [binutils:amd64 ]
+Inst binutils [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64]) []
+Inst binutils-common [2.42-4ubuntu2.8] (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Inst tmux [3.4-1ubuntu0.1] (3.4-1ubuntu0.2 Ubuntu:24.04/noble-updates [amd64])
+Inst byobu [6.11-0ubuntu1] (6.11-0ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Inst g++-13-arm-linux-gnueabihf [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst gcc-13-arm-linux-gnueabihf [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst cpp-13-arm-linux-gnueabihf [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst gcc-13-arm-linux-gnueabihf-base [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst gcc-13-cross-base [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all]) []
+Inst libstdc++-13-dev-armhf-cross [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all]) []
+Inst libgcc-13-dev-armhf-cross [13.3.0-6ubuntu2~24.04cross1] (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all])
+Inst dconf-gsettings-backend [0.40.0-4build2] (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst dconf-service [0.40.0-4build2] (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libdconf1 [0.40.0-4build2] (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Inst gdb [15.0.50.20240403-0ubuntu1] (15.1-1ubuntu1~24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst libgz-cmake3-dev [3.5.5-1~noble] (3.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libgz-common5-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-av-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-profiler-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-io-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-geospatial-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-graphics-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-events-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-core-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5 [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-av [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-profiler [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-math7-eigen3-dev [7.5.1-1~noble] (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst python3-gz-math7 [7.5.1-1~noble] (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-math7-dev [7.5.1-1~noble] (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-math7 [7.5.1-1~noble] (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-io [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-graphics [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-geospatial [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-events [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-testing-dev [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-common5-testing [5.7.1-1~noble] (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst gz-tools2 [2.0.3-1~noble] (2.0.4-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libgz-tools2-dev [2.0.3-1~noble] (2.0.4-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst python3-gz-msgs10 [10.3.2-1~noble] (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-msgs10-dev [10.3.2-1~noble] (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-msgs10 [10.3.2-1~noble] (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libgz-physics7-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-bullet-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-tpe-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-dartsim-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-sdf-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-mesh-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-heightmap-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-core-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7 [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst sdformat14-sdf [14.8.0-1~noble] (14.9.0-1~noble OSRF:packages.osrfoundation.org [all]) []
+Inst libsdformat14-dev [14.8.0-1~noble] (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libsdformat14 [14.8.0-1~noble] (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-dartsim [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-tpelib-dev [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-tpelib [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-tpe [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-physics7-bullet [7.5.0-1~noble] (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst python3-gz-transport13 [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-dev [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-log-dev [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-log [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-parameters-dev [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-parameters [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13-core-dev [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst gz-transport13-cli [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-transport13 [13.4.1-1~noble] (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libgz-sensors8-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-air-pressure-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-wide-angle-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-thermal-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-segmentation-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-rgbd-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-rendering-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-navsat-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-magnetometer-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-logical-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-gpu-lidar-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-lidar-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-imu-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-force-torque-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-dvl-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-depth-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-boundingbox-camera-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-altimeter-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-air-speed-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-core-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8 [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-air-pressure [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-ogre1-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-ogre1 [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-ogre2-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-ogre2 [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8-core-dev [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-rendering8 [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-rendering [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-depth-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-wide-angle-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-thermal-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-segmentation-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-rgbd-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-navsat [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-magnetometer [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-logical-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-lidar [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-gpu-lidar [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-imu [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-force-torque [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-dvl [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-boundingbox-camera [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-altimeter [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sensors8-air-speed [8.2.2-1~noble] (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst python3-sdformat14 [14.8.0-1~noble] (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst python3-gz-sim8 [8.9.0-1~noble] (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst gz-sim8-cli [8.9.0-1~noble] (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sim8-dev [8.9.0-1~noble] (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sim8 [8.9.0-1~noble] (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-sim8-plugins [8.9.0-1~noble] (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libgz-launch7-dev [7.1.1-1~noble] (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst gz-launch7-cli [7.1.1-1~noble] (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64]) []
+Inst libgz-launch7 [7.1.1-1~noble] (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64])
+Inst libigdgmm12 [22.3.17+ds1-1] (22.3.17+ds1-1ubuntu1 Ubuntu:24.04/noble-updates [amd64])
+Inst intel-media-va-driver [24.1.0+dfsg1-1ubuntu0.1] (24.1.0+dfsg1-1ubuntu0.2 Ubuntu:24.04/noble-updates [amd64])
+Inst landscape-client [24.02-0ubuntu5.3] (24.02-0ubuntu5.7 Ubuntu:24.04/noble-updates [amd64]) []
+Inst landscape-common [24.02-0ubuntu5.3] (24.02-0ubuntu5.7 Ubuntu:24.04/noble-updates [amd64])
+Inst libboost-thread1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-system1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-system1.83.0 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-date-time1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-date-time1.83.0 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-serialization1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-serialization1.83.0 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-chrono1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-chrono1.83.0t64 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-atomic1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost1.83-dev [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-thread1.83.0 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libboost-atomic1.83.0 [1.83.0-2.1ubuntu3.1] (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Inst libgl1-mesa-dri [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libgbm-dev [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst mesa-va-drivers [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libglx-mesa0 [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libegl-mesa0 [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libgbm1 [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64]) []
+Inst mesa-libgallium [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Inst libegl1-mesa-dev [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Inst libldap-common [2.6.7+dfsg-1~exp1ubuntu8.2] (2.6.10+dfsg-0ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [all])
+Inst libldap2 [2.6.7+dfsg-1~exp1ubuntu8.2] (2.6.10+dfsg-0ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst libpciaccess-dev [0.17-3ubuntu0.24.04.2] (0.17-3ubuntu0.24.04.3 Ubuntu:24.04/noble-updates [amd64]) []
+Inst libpciaccess0 [0.17-3ubuntu0.24.04.2] (0.17-3ubuntu0.24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Inst libxmlb2 [0.3.18-1] (0.3.24-1~ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst libxnvctrl0 [510.47.03-0ubuntu4] (510.47.03-0ubuntu4.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Inst mesa-vdpau-drivers [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Inst mesa-vulkan-drivers [25.2.8-0ubuntu0.24.04.2] (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Inst software-properties-common [0.99.49.3] (0.99.49.4 Ubuntu:24.04/noble-updates [all]) []
+Inst python3-software-properties [0.99.49.3] (0.99.49.4 Ubuntu:24.04/noble-updates [all])
+Inst snapd [2.76+ubuntu24.04.1] (2.77.1+ubuntu24.04 Ubuntu:24.04/noble-updates [amd64])
+Inst cloud-init [25.1.4-0ubuntu0~24.04.1] (26.2-0ubuntu1~24.04.2 Ubuntu:24.04/noble-updates [all])
+Inst wsl-setup [0.5.10~24.04] (0.5.10~24.04.2 Ubuntu:24.04/noble-updates [amd64])
+Inst libpfm4 [4.13.0+git32-g0d4ed0e-1] (4.13.0+git32-g0d4ed0e-1ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Conf motd-news-config (13ubuntu10.5 Ubuntu:24.04/noble-updates [all])
+Conf console-setup-linux (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Conf console-setup (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Conf keyboard-configuration (1.226ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Conf python-apt-common (2.7.7ubuntu5.3 Ubuntu:24.04/noble-updates [all])
+Conf python3-apt (2.7.7ubuntu5.3 Ubuntu:24.04/noble-updates [amd64])
+Conf python3-problem-report (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Conf python3-apport (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Conf gir1.2-glib-2.0-dev (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libglib2.0-data (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [all])
+Conf libglib2.0-dev (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libglib2.0-bin (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libgirepository-2.0-0 (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libglib2.0-dev-bin (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf gir1.2-glib-2.0 (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libglib2.0-0t64 (2.80.0-6ubuntu3.10 Ubuntu:24.04/noble-updates [amd64])
+Conf apport-core-dump-handler (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Conf apport (2.28.3-0ubuntu0.1 Ubuntu:24.04/noble-updates [all])
+Conf libproc2-0 (2:4.0.4-4ubuntu3.3 Ubuntu:24.04/noble-updates [amd64])
+Conf procps (2:4.0.4-4ubuntu3.3 Ubuntu:24.04/noble-updates [amd64])
+Conf dhcpcd-base (1:10.0.6-1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf iproute2 (6.1.0-1ubuntu6.4 Ubuntu:24.04/noble-updates [amd64])
+Conf krb5-locales (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [all])
+Conf libapparmor1 (4.0.1really4.0.1-0ubuntu0.24.04.9 Ubuntu:24.04/noble-updates [amd64])
+Conf libkrb5-dev (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf krb5-multidev (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libgssrpc4t64 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libk5crypto3 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libgssapi-krb5-2 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libkdb5-10t64 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libkadm5srv-mit12 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libkadm5clnt-mit12 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libkrb5support0 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libkrb5-3 (1.20.1-6ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf netplan-generator (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf python3-netplan (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf netplan.io (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf libnetplan1 (1.1.2-8ubuntu1~24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf systemd-hwe-hwdb (255.1.7 Ubuntu:24.04/noble-updates [all])
+Conf ubuntu-pro-client-l10n (38ubuntu0~24.04 Ubuntu:24.04/noble-updates [amd64])
+Conf ubuntu-pro-client (38ubuntu0~24.04 Ubuntu:24.04/noble-updates [amd64])
+Conf apparmor (4.0.1really4.0.1-0ubuntu0.24.04.9 Ubuntu:24.04/noble-updates [amd64])
+Conf libnuma1 (2.0.18-1ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf lshw (02.19.git.2021.06.19.996aaad9c7-2ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf ubuntu-release-upgrader-core (1:24.04.29 Ubuntu:24.04/noble-updates [all])
+Conf python3-distupgrade (1:24.04.29 Ubuntu:24.04/noble-updates [all])
+Conf alsa-ucm-conf (1.2.10-1ubuntu5.15 Ubuntu:24.04/noble-updates [all])
+Conf libgprofng0 (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libctf0 (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libctf-nobfd0 (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libsframe1 (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf binutils-arm-linux-gnueabihf (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf binutils-x86-64-linux-gnu (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf libbinutils (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf binutils (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf binutils-common (2.42-4ubuntu2.10 Ubuntu:24.04/noble-updates [amd64])
+Conf tmux (3.4-1ubuntu0.2 Ubuntu:24.04/noble-updates [amd64])
+Conf byobu (6.11-0ubuntu1.1 Ubuntu:24.04/noble-updates [all])
+Conf g++-13-arm-linux-gnueabihf (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64])
+Conf gcc-13-arm-linux-gnueabihf (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64])
+Conf cpp-13-arm-linux-gnueabihf (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64])
+Conf gcc-13-arm-linux-gnueabihf-base (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [amd64])
+Conf gcc-13-cross-base (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all])
+Conf libstdc++-13-dev-armhf-cross (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all])
+Conf libgcc-13-dev-armhf-cross (13.3.0-6ubuntu2~24.04.1cross1 Ubuntu:24.04/noble-updates [all])
+Conf dconf-gsettings-backend (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Conf dconf-service (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Conf libdconf1 (0.40.0-4ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])
+Conf gdb (15.1-1ubuntu1~24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf libgz-cmake3-dev (3.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-av-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-profiler-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-io-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-geospatial-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-graphics-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-events-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-core-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5 (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-av (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-profiler (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-math7-eigen3-dev (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf python3-gz-math7 (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-math7-dev (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-math7 (7.7.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-io (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-graphics (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-geospatial (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-events (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-testing-dev (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-common5-testing (5.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf gz-tools2 (2.0.4-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-tools2-dev (2.0.4-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf python3-gz-msgs10 (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-msgs10-dev (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-msgs10 (10.4.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-bullet-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-tpe-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-dartsim-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-sdf-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-mesh-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-heightmap-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-core-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7 (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf sdformat14-sdf (14.9.0-1~noble OSRF:packages.osrfoundation.org [all])
+Conf libsdformat14-dev (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libsdformat14 (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-dartsim (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-tpelib-dev (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-tpelib (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-tpe (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-physics7-bullet (7.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf python3-gz-transport13 (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-dev (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-log-dev (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-log (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-parameters-dev (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-parameters (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13-core-dev (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf gz-transport13-cli (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-transport13 (13.6.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-air-pressure-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-wide-angle-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-thermal-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-segmentation-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-rgbd-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-rendering-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-navsat-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-magnetometer-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-logical-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-gpu-lidar-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-lidar-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-imu-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-force-torque-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-dvl-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-depth-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-boundingbox-camera-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-altimeter-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-air-speed-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-core-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8 (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-air-pressure (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-ogre1-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-ogre1 (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-ogre2-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-ogre2 (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8-core-dev (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-rendering8 (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-rendering (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-depth-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-wide-angle-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-thermal-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-segmentation-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-rgbd-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-navsat (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-magnetometer (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-logical-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-lidar (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-gpu-lidar (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-imu (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-force-torque (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-dvl (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-boundingbox-camera (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-altimeter (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sensors8-air-speed (8.3.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf python3-sdformat14 (14.9.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf python3-gz-sim8 (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf gz-sim8-cli (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sim8-dev (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sim8 (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-sim8-plugins (8.15.0-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-launch7-dev (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf gz-launch7-cli (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libgz-launch7 (7.1.2-1~noble OSRF:packages.osrfoundation.org [amd64])
+Conf libigdgmm12 (22.3.17+ds1-1ubuntu1 Ubuntu:24.04/noble-updates [amd64])
+Conf intel-media-va-driver (24.1.0+dfsg1-1ubuntu0.2 Ubuntu:24.04/noble-updates [amd64])
+Conf landscape-client (24.02-0ubuntu5.7 Ubuntu:24.04/noble-updates [amd64])
+Conf landscape-common (24.02-0ubuntu5.7 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-thread1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-system1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-system1.83.0 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-date-time1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-date-time1.83.0 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-serialization1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-serialization1.83.0 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-chrono1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-chrono1.83.0t64 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-atomic1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost1.83-dev (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-thread1.83.0 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libboost-atomic1.83.0 (1.83.0-2.1ubuntu3.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libgl1-mesa-dri (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libgbm-dev (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf mesa-va-drivers (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libglx-mesa0 (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libegl-mesa0 (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libgbm1 (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf mesa-libgallium (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libegl1-mesa-dev (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf libldap-common (2.6.10+dfsg-0ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [all])
+Conf libldap2 (2.6.10+dfsg-0ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf libpciaccess-dev (0.17-3ubuntu0.24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf libpciaccess0 (0.17-3ubuntu0.24.04.3 Ubuntu:24.04/noble-updates [amd64])
+Conf libxmlb2 (0.3.24-1~ubuntu0.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf libxnvctrl0 (510.47.03-0ubuntu4.24.04.1 Ubuntu:24.04/noble-updates [amd64])
+Conf mesa-vdpau-drivers (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf mesa-vulkan-drivers (25.2.8-0ubuntu0.24.04.4 Ubuntu:24.04/noble-updates [amd64])
+Conf software-properties-common (0.99.49.4 Ubuntu:24.04/noble-updates [all])
+Conf python3-software-properties (0.99.49.4 Ubuntu:24.04/noble-updates [all])
+Conf snapd (2.77.1+ubuntu24.04 Ubuntu:24.04/noble-updates [amd64])
+Conf cloud-init (26.2-0ubuntu1~24.04.2 Ubuntu:24.04/noble-updates [all])
+Conf wsl-setup (0.5.10~24.04.2 Ubuntu:24.04/noble-updates [amd64])
+Conf libpfm4 (4.13.0+git32-g0d4ed0e-1ubuntu0.1 Ubuntu:24.04/noble-updates [amd64])

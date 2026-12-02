@@ -1,0 +1,429 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Al-Khandaq MSI (WiX v4/v5 source; x64, per-machine).
+
+  Build with packaging\build-windows.ps1, or by hand:
+    wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.UI.wixext ^
+      -d Version=1.0.0 -d BinDir=..\..\target\release -d RepoRoot=..\.. ^
+      -culture en-US -o AlKhandaq.msi Product.wxs UI.wxs
+
+  Public properties (all optional, all Secure so they reach the elevated server):
+    FLEET_URL          https URL of a khandaq-fleet server; writes [fleet] to agent.toml
+    ENROLL_TOKEN       one-time enrollment token (Hidden: never written to the MSI log)
+    FLEET_FINGERPRINT  SHA-256 of a self-signed fleet certificate to pin
+    LICENCE_KEY        licence key (KQL1....); writes [licence] to agent.toml (Hidden: not logged)
+    PURGE_DATA=1       on uninstall, also delete the data folder, agent.toml, the agent's
+                       registry key and every user's app data (default: keep)
+    QUARANTINE_ACTION  on uninstall: keep (default), restore or delete quarantined files.
+                       keep leaves them in %ProgramData%\Al-Khandaq\quarantine, also in /qn.
+                       PURGE_DATA=1 removes that folder, so with it only restore saves a file.
+    WIXUI_EXITDIALOGOPTIONALCHECKBOX=1  pre-tick "Open Al-Khandaq" on the Finish page (opt-in, off by default)
+
+  Features (ADDLOCAL / REMOVE; see docs/admin-guide.md, "Silent installs"):
+    Agent  service, CLI, agent.toml, Event Log source (always installed)
+    Tray   tray icon and toasts for every user at logon
+    App    desktop app, Start menu shortcut, alkhandaq: links (needs WebView2)
+  Default: all three. Servers and RDS hosts: ADDLOCAL=Agent (no WebView2, no
+  per-session tray). Adding the app later: msiexec /i AlKhandaq.msi ADDLOCAL=App
+  keeps what is installed; REMOVE=Tray,App takes them away again.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <?ifndef Version?>
+    <?define Version = "1.0.0"?>
+  <?endif?>
+  <?ifndef BinDir?>
+    <?define BinDir = "..\..\target\release"?>
+  <?endif?>
+  <?ifndef RepoRoot?>
+    <?define RepoRoot = "..\.."?>
+  <?endif?>
+  <?define Kit = "$(var.RepoRoot)\design\logo\kit"?>
+
+  <!-- The UpgradeCode never changes: every Al-Khandaq MSI ever shipped shares it,
+       which is what lets MajorUpgrade find and replace older versions. -->
+  <Package Name="Al-Khandaq"
+           Manufacturer="Akhund Baba"
+           Version="$(var.Version)"
+           UpgradeCode="B6535E8F-15E8-437E-9663-9361F2004ECE"
+           Language="1033"
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes">
+
+    <SummaryInformation Description="Secure and trusted software from Akhund Baba"
+                        Manufacturer="Akhund Baba" />
+
+    <!-- Upgrades in place. The old version is removed first (its ServiceControl
+         stops and deletes the service), then this one installs and starts it,
+         so the service always restarts on the new binaries. Data and agent.toml
+         are kept. The same version replaces itself too (a rebuilt 1.0.0 over
+         1.0.0): without AllowSameVersionUpgrades it would install beside the
+         first copy as a second product, and neither uninstall would then
+         remove everything. ICE61 warns about this on purpose.
+         Schedule afterInstallInitialize: the old version is removed inside this
+         installation's transaction, so if anything later fails (for example
+         PrepareDataFolder), Windows Installer puts the old version back. The
+         default (afterInstallValidate) removed it in a transaction of its own,
+         and a failed upgrade left no Al-Khandaq at all. Every uninstall-only
+         action is conditioned on NOT UPGRADINGPRODUCTCODE, so none runs here. -->
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Al-Khandaq is already installed. Uninstall it first to install this older version." />
+    <!-- Rollback test hook (WiX Util): msiexec ... WIXFAILWHENDEFERRED=1 fails the
+         installation at the end of its deferred phase, so the upgrade's rollback
+         can be tested (packaging\windows\README.md, manual test). Inert otherwise. -->
+    <util:FailWhenDeferred />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The Add/Remove Programs icon, and the advertised shortcut's icon, whose
+         Id must end in the extension of its component's key file, .exe (ICE50). -->
+    <Icon Id="ProductIcon.ico" SourceFile="$(var.Kit)\al-khandaq-app.ico" />
+    <Icon Id="AppIcon.exe" SourceFile="$(var.Kit)\al-khandaq-app.ico" />
+
+    <!-- Windows Installer's own Add/Remove Programs entry is hidden; the entry
+         below (ArpEntry) replaces it so "Uninstall" runs with full UI and can
+         ask whether to keep data. See packaging\windows\README.md. -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="ProductIcon.ico" />
+    <Property Id="ARPHELPLINK" Value="https://www.al-khandaq.com/docs/" />
+    <Property Id="ARPURLINFOABOUT" Value="https://www.al-khandaq.com" />
+    <!-- Greys out the wizard's Change button: there is no feature page. Repair
+         stays enabled. ArpEntry below opens that wizard (ModifyPath). -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Property Id="FLEET_URL" Secure="yes" />
+    <Property Id="ENROLL_TOKEN" Secure="yes" Hidden="yes" />
+    <Property Id="FLEET_FINGERPRINT" Secure="yes" />
+    <Property Id="LICENCE_KEY" Secure="yes" Hidden="yes" />
+    <Property Id="PURGE_DATA" Secure="yes" />
+    <Property Id="QUARANTINE_ACTION" Value="keep" Secure="yes" />
+    <!-- How many files are quarantined, as the agent last noted it; only for
+         the warning in RemoveDataDlg, which cannot read the data folder. -->
+    <Property Id="QUARANTINE_ITEMS">
+      <RegistrySearch Id="QuarantineItemsSearch" Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Al-Khandaq" Name="QuarantineItems" Type="raw" Bitness="always64" />
+    </Property>
+
+    <!-- A LocalSystem service must run from a folder only administrators can
+         write to, so the install folder is fixed (no "choose folder" page). -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Al-Khandaq">
+        <Directory Id="BINFOLDER" Name="bin" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <!-- Feature ids are part of the deployment contract (ADDLOCAL=Agent):
+         never rename them. -->
+    <Feature Id="Agent" Title="Al-Khandaq agent" Description="The background service, the khandaq command and the Event Log source." Level="1" AllowAbsent="no" Display="expand">
+      <ComponentRef Id="Agent" />
+      <ComponentRef Id="ScanWorker" />
+      <ComponentRef Id="BinManifest" />
+      <?ifdef BinSig ?>
+      <ComponentRef Id="BinManifestSig" />
+      <?endif ?>
+      <ComponentRef Id="EventLogSource" />
+      <ComponentRef Id="Cli" />
+      <ComponentRef Id="Docs" />
+      <ComponentRef Id="DocsNotices" />
+      <ComponentRef Id="AgentConfig" />
+      <ComponentRef Id="FleetUrl" />
+      <ComponentRef Id="FleetToken" />
+      <ComponentRef Id="FleetFingerprint" />
+      <ComponentRef Id="LicenceKey" />
+      <ComponentRef Id="ArpEntry" />
+      <ComponentRef Id="ArpIconFile" />
+      <Feature Id="Tray" Title="Tray icon" Description="Status icon and notifications for every person who signs in." Level="1">
+        <ComponentRef Id="Tray" />
+      </Feature>
+      <Feature Id="App" Title="Desktop app" Description="The Al-Khandaq app (needs Microsoft Edge WebView2)." Level="1">
+        <ComponentRef Id="App" />
+        <ComponentRef Id="AppShortcutC" />
+      </Feature>
+    </Feature>
+
+    <!-- The agent and its service. -->
+    <Component Id="Agent" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="AgentExe" Source="$(var.BinDir)\khandaq-agent.exe" KeyPath="yes" />
+      <ServiceInstall Id="KhandaqService"
+                      Name="Khandaq"
+                      DisplayName="Al-Khandaq Security Posture Agent"
+                      Description="Continuously checks this computer's security posture and reports it to the Al-Khandaq tray icon."
+                      Type="ownProcess"
+                      Start="auto"
+                      ErrorControl="normal"
+                      Account="LocalSystem"
+                      Arguments="service run"
+                      Vital="yes">
+        <!-- Restart 60 s after each failure; the failure count resets after a day.
+             Same policy as `khandaq-agent service install`. -->
+        <util:ServiceConfig FirstFailureActionType="restart"
+                            SecondFailureActionType="restart"
+                            ThirdFailureActionType="restart"
+                            RestartServiceDelayInSeconds="60"
+                            ResetPeriodInDays="1" />
+        <!-- "unrestricted" adds the per-service SID NT SERVICE\Khandaq to the
+             token. "restricted" (a write-restricted token) is not compatible:
+             the agent writes to %ProgramData%\Al-Khandaq, whose DACL names
+             SYSTEM rather than the service SID, and its fix actions change
+             system settings (registry, firewall, Windows Update) that only
+             grant SYSTEM and Administrators. See README.md. Set by the
+             SetServiceSidType action below: the MsiServiceConfig table
+             (ServiceConfig) is documented not to work as expected (WIX1149),
+             and util:ServiceConfig has no SID type. -->
+      </ServiceInstall>
+      <ServiceControl Id="KhandaqServiceControl" Name="Khandaq" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+    </Component>
+
+    <!-- Event Log "Al-Khandaq" (Applications and Services Logs) with source
+         Al-Khandaq. The message file is part of every supported Windows and
+         maps every event id to its own text (see docs/siem.md). The agent
+         repeats this registration at each start as SYSTEM. -->
+    <!-- The sandboxed process that parses scanned files (khandaq_av::worker),
+         and the hashes the agent checks its programs against at start. One
+         file per component: unversioned files cannot share an auto GUID. -->
+    <Component Id="ScanWorker" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="ScanWorkerExe" Source="$(var.BinDir)\khandaq-scan-worker.exe" KeyPath="yes" />
+    </Component>
+    <Component Id="BinManifest" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="BinManifest" Source="$(var.BinDir)\khandaq-binaries.sha256" KeyPath="yes" />
+    </Component>
+    <?ifdef BinSig ?>
+    <Component Id="BinManifestSig" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="BinManifestSig" Source="$(var.BinDir)\khandaq-binaries.sha256.sig" KeyPath="yes" />
+    </Component>
+    <?endif ?>
+
+    <Component Id="EventLogSource" Directory="INSTALLFOLDER" Bitness="always64">
+      <util:EventSource Log="Al-Khandaq" Name="Al-Khandaq"
+                        EventMessageFile="[WindowsFolder]Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll"
+                        SupportsInformationals="yes" SupportsWarnings="yes" SupportsErrors="yes" KeyPath="yes" />
+    </Component>
+
+    <!-- Desktop app and its Start menu shortcut. The shortcut is not advertised:
+         Windows will not run an advertised shortcut as administrator. -->
+    <Component Id="App" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="AppExe" Source="$(var.BinDir)\khandaq-app.exe" KeyPath="yes" />
+      <!-- Toast identity and alkhandaq: links (a click on a toast or its
+           buttons opens the app on the right screen; the app only navigates).
+           khandaq-tray writes the same values under HKCU at every start. -->
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\AppUserModelId\org.alkhandaq.app">
+        <RegistryValue Name="DisplayName" Type="string" Value="Al-Khandaq" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\alkhandaq">
+        <RegistryValue Type="string" Value="URL:Al-Khandaq" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryValue Key="DefaultIcon" Type="string" Value="&quot;[#AppExe]&quot;,0" />
+        <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[#AppExe]&quot; &quot;%1&quot;" />
+      </RegistryKey>
+    </Component>
+
+    <!-- Tray: started for every user at logon (HKLM Run). A user who also ran
+         khandaq-tray with the install-autostart flag has an HKCU value of the
+         same name and would get two trays; the uninstall-autostart flag
+         removes it. (XML comments cannot contain a double hyphen.) -->
+    <!-- Upgrades replace both executables: close running trays and apps in
+         every session first; StartTray (below) starts the new tray. -->
+    <util:CloseApplication Id="CloseTray" Target="khandaq-tray.exe" CloseMessage="yes" TerminateProcess="0" RebootPrompt="no" />
+    <Component Id="AppShortcutC" Directory="ProgramMenuFolder" Bitness="always64">
+      <Shortcut Id="AppShortcut" Name="Al-Khandaq" Target="[#AppExe]" Description="Al-Khandaq security posture"
+                WorkingDirectory="INSTALLFOLDER" Icon="AppIcon.exe">
+        <!-- Toasts carry this AppUserModelID; without it on the shortcut
+             Windows names them after whatever process showed them. -->
+        <ShortcutProperty Key="System.AppUserModel.ID" Value="org.alkhandaq.app" />
+      </Shortcut>
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Akhund Baba\Al-Khandaq" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <util:CloseApplication Id="CloseApp" Target="khandaq-app.exe" CloseMessage="yes" TerminateProcess="0" RebootPrompt="no" />
+    <Component Id="Tray" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="TrayExe" Source="$(var.BinDir)\khandaq-tray.exe" KeyPath="yes" />
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
+                     Name="KhandaqTray" Type="string" Value="&quot;[#TrayExe]&quot;" />
+    </Component>
+
+    <!-- CLI: alone in bin\ so only khandaq.exe lands on PATH. -->
+    <Component Id="Cli" Directory="BINFOLDER" Bitness="always64">
+      <File Id="CliExe" Source="$(var.BinDir)\khandaq.exe" KeyPath="yes" />
+      <Environment Id="PathBin" Name="PATH" Value="[BINFOLDER]" Part="last" Action="set" System="yes" Permanent="no" />
+    </Component>
+
+    <Component Id="Docs" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="LicenseTxt" Source="$(var.RepoRoot)\packaging\common\LICENSE.txt" KeyPath="yes" />
+    </Component>
+    <!-- One unversioned file per component: WiX can only auto-generate the GUID then. -->
+    <Component Id="DocsNotices" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="ThirdPartyNotices" Source="$(var.RepoRoot)\packaging\common\THIRD-PARTY-NOTICES.txt" />
+    </Component>
+
+    <!-- Add/Remove Programs icon (also for agent-only installs). -->
+    <Component Id="ArpIconFile" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="ArpIcon" Name="al-khandaq.ico" Source="$(var.Kit)\al-khandaq-app.ico" KeyPath="yes" />
+    </Component>
+
+    <!-- Default agent.toml (comments only), next to khandaq-agent.exe, where
+         the agent reads it. Never overwritten, never removed by uninstall or
+         upgrade, readable by SYSTEM and Administrators only because it may
+         hold a webhook secret or an enrollment token.
+
+         Setup never creates, re-owns or writes the data folder
+         (%ProgramData%\Al-Khandaq). Users can create folders in ProgramData,
+         so one may already exist there, made and held open by a user;
+         re-owning it would keep their handle and its rights. The agent
+         creates the folder itself, atomically with its security descriptor
+         and a marker that proves it is its own, and moves aside anything else
+         at that name (PrepareDataFolder below). -->
+    <Component Id="AgentConfig" Directory="INSTALLFOLDER" NeverOverwrite="yes" Permanent="yes" Bitness="always64">
+      <File Id="AgentToml" Name="agent.toml" Source="$(var.RepoRoot)\packaging\common\agent.toml" KeyPath="yes">
+        <PermissionEx Sddl="O:BAG:SYD:PAI(A;;FA;;;SY)(A;;FA;;;BA)" />
+      </File>
+    </Component>
+
+    <!-- Fleet settings from the command line, appended to agent.toml as TOML
+         (`key="value"` lines under [fleet]). Each is a permanent component so
+         an upgrade run without the properties keeps what an earlier install wrote. -->
+    <Component Id="FleetUrl" Directory="INSTALLFOLDER" Condition="FLEET_URL" Permanent="yes" Bitness="always64">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Akhund Baba\Al-Khandaq" Name="FleetUrl" Type="string" Value="[FLEET_URL]" KeyPath="yes" />
+      <IniFile Id="IniFleetUrl" Action="addLine" Directory="INSTALLFOLDER" Name="agent.toml" Section="fleet" Key="server_url" Value="&quot;[FLEET_URL]&quot;" />
+    </Component>
+    <Component Id="FleetToken" Directory="INSTALLFOLDER" Condition="FLEET_URL AND ENROLL_TOKEN" Permanent="yes" Bitness="always64">
+      <!-- Records that a token was given, never the token. -->
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Akhund Baba\Al-Khandaq" Name="FleetTokenProvided" Type="integer" Value="1" KeyPath="yes" />
+      <IniFile Id="IniFleetToken" Action="addLine" Directory="INSTALLFOLDER" Name="agent.toml" Section="fleet" Key="enroll_token" Value="&quot;[ENROLL_TOKEN]&quot;" />
+    </Component>
+    <Component Id="FleetFingerprint" Directory="INSTALLFOLDER" Condition="FLEET_URL AND FLEET_FINGERPRINT" Permanent="yes" Bitness="always64">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Akhund Baba\Al-Khandaq" Name="FleetFingerprint" Type="string" Value="[FLEET_FINGERPRINT]" KeyPath="yes" />
+      <IniFile Id="IniFleetFingerprint" Action="addLine" Directory="INSTALLFOLDER" Name="agent.toml" Section="fleet" Key="fingerprint" Value="&quot;[FLEET_FINGERPRINT]&quot;" />
+    </Component>
+
+    <!-- Licence key from the command line, as `key="..."` under [licence].
+         addLine replaces an existing key, so an upgrade run with a new
+         LICENCE_KEY renews it; one run without it keeps the old one. The
+         registry value records that a key was given, never the key: a key
+         readable by every user could be copied to other machines. -->
+    <Component Id="LicenceKey" Directory="INSTALLFOLDER" Condition="LICENCE_KEY" Permanent="yes" Bitness="always64">
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Akhund Baba\Al-Khandaq" Name="LicenceKeyProvided" Type="integer" Value="1" KeyPath="yes" />
+      <IniFile Id="IniLicenceKey" Action="addLine" Directory="INSTALLFOLDER" Name="agent.toml" Section="licence" Key="key" Value="&quot;[LICENCE_KEY]&quot;" />
+    </Component>
+
+    <!-- Add/Remove Programs entry. UninstallString has no /q, so the uninstall
+         runs with full UI and shows RemoveDataDlg (keep data is the default).
+         ModifyPath gives the entry a Modify button, which opens the maintenance
+         wizard with Repair and Remove. Windows offers its own Repair only for
+         entries it sees as MSI, which this replacement entry is not. -->
+    <Component Id="ArpEntry" Directory="INSTALLFOLDER" Bitness="always64">
+      <RegistryKey Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Al-Khandaq">
+        <RegistryValue Name="DisplayName" Type="string" Value="Al-Khandaq" KeyPath="yes" />
+        <RegistryValue Name="DisplayVersion" Type="string" Value="$(var.Version)" />
+        <RegistryValue Name="Publisher" Type="string" Value="Akhund Baba" />
+        <RegistryValue Name="Comments" Type="string" Value="Secure and trusted software from Akhund Baba" />
+        <!-- The icon file is part of the Agent feature, so agent-only installs show it too. -->
+        <RegistryValue Name="DisplayIcon" Type="string" Value="[INSTALLFOLDER]al-khandaq.ico" />
+        <RegistryValue Name="HelpLink" Type="string" Value="https://www.al-khandaq.com/docs/" />
+        <RegistryValue Name="URLInfoAbout" Type="string" Value="https://www.al-khandaq.com" />
+        <RegistryValue Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
+        <RegistryValue Name="UninstallString" Type="string" Value="MsiExec.exe /X[ProductCode]" />
+        <RegistryValue Name="QuietUninstallString" Type="string" Value="MsiExec.exe /X[ProductCode] /qn" />
+        <RegistryValue Name="ModifyPath" Type="string" Value="MsiExec.exe /I[ProductCode]" />
+        <RegistryValue Name="NoModify" Type="integer" Value="0" />
+        <RegistryValue Name="NoRepair" Type="integer" Value="1" />
+        <!-- Declared so uninstall removes it; the agent keeps it current. -->
+        <RegistryValue Name="QuarantineItems" Type="string" Value="0" />
+      </RegistryKey>
+      <!-- Purge, part 1: the data folder on uninstall only when PURGE_DATA=1
+           (see PURGE_DIR below; parts 2 and 3 after it). -->
+      <util:RemoveFolderEx On="uninstall" Property="PURGE_DIR" />
+    </Component>
+
+    <!-- PURGE_DIR is only set for a real uninstall with PURGE_DATA=1, never for
+         the removal of the old version during an upgrade. It must be set
+         before WixRemoveFoldersEx (scheduled before CostInitialize) reads it,
+         so it uses the system folder property. -->
+    <SetProperty Id="PURGE_DIR" Value="[CommonAppDataFolder]Al-Khandaq\" Before="AppSearch" Sequence="execute"
+                 Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+
+    <!-- Purge, part 2: with PURGE_DATA=1 on a real uninstall,
+         `khandaq-agent service purge` as SYSTEM deletes agent.toml (a
+         permanent component, so MSI never removes it) and
+         HKLM\SOFTWARE\Akhund Baba\Al-Khandaq (the InstallId key, which only
+         SYSTEM may touch, and the values of the permanent Fleet and Licence
+         components). The licence ledger is a sibling key and stays. It runs
+         after StopServices and before RemoveFiles, while the agent is still
+         on disk. It also ends every session's tray and app and deletes each
+         profile's %LOCALAPPDATA%\Al-Khandaq and org.alkhandaq.app, skipping a
+         profile with a link on the way. A failure is logged and does not stop
+         the uninstall.
+
+         Part 3: the uninstalling user's app data (%LOCALAPPDATA%\Al-Khandaq,
+         the app's WebView2 cache in %LOCALAPPDATA%\org.alkhandaq.app),
+         deleted as that user (Impersonate), never as SYSTEM: the folder is the
+         user's, and a link in it must not lead SYSTEM anywhere. `rd /s`
+         removes a link without following it. The person's own tray and app
+         are ended first (CloseApplication only asks them to close, and a
+         tray still writing its log keeps the folder), with two seconds for
+         their handles to close: taskkill returns before the process is gone. It
+         repeats part 2 for this user, for when part 2 could not. Skipped when the uninstall itself runs as SYSTEM. -->
+    <SetProperty Id="PurgeAgent" Value="&quot;[#AgentExe]&quot; service purge" Before="PurgeAgent" Sequence="execute"
+                 Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <CustomAction Id="PurgeAgent" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <SetProperty Id="PurgeUserData" Value="&quot;[System64Folder]cmd.exe&quot; /d /c taskkill /f /im khandaq-tray.exe /im khandaq-app.exe &amp; ping -n 3 127.0.0.1 &gt;nul &amp; rd /s /q &quot;[LocalAppDataFolder]Al-Khandaq&quot; &amp; rd /s /q &quot;[LocalAppDataFolder]org.alkhandaq.app&quot;"
+                 Before="PurgeUserData" Sequence="execute"
+                 Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
+    <CustomAction Id="PurgeUserData" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="yes" Return="ignore" />
+
+    <!-- The person's choice for quarantined files, on a real uninstall only
+         (see QUARANTINE_ACTION), after the service stopped: it would quarantine
+         restored files again. Before PurgeAgent, while the agent is on disk. -->
+    <SetProperty Id="RestoreQuarantine" Value="&quot;[#AgentExe]&quot; service restore-quarantine" Before="RestoreQuarantine" Sequence="execute"
+                 Condition="QUARANTINE_ACTION = &quot;restore&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <CustomAction Id="RestoreQuarantine" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <SetProperty Id="DeleteQuarantine" Value="&quot;[#AgentExe]&quot; service delete-quarantine" Before="DeleteQuarantine" Sequence="execute"
+                 Condition="QUARANTINE_ACTION = &quot;delete&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <CustomAction Id="DeleteQuarantine" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- Before the service first starts: `khandaq-agent service prepare-data`
+         (as SYSTEM, deferred, no impersonation) does what the service does at
+         start. It keeps the data folder only if it proves it is the agent's
+         own (its marker holds this installation's id from a SYSTEM-only
+         registry key). Anything else at %ProgramData%\Al-Khandaq (a link, a
+         user's folder, an administrators' folder without the marker) is
+         renamed to Al-Khandaq.untrusted-<random> and a fresh, locked folder
+         is created. If it cannot be renamed because a process holds it open,
+         setup fails and rolls back; the reason, with that process's PID, is
+         in the MSI log (WixQuietExec captures the output) and the
+         Application event log (source Khandaq). -->
+    <SetProperty Id="PrepareDataFolder" Value="&quot;[#AgentExe]&quot; service prepare-data" Before="PrepareDataFolder" Sequence="execute" />
+    <CustomAction Id="PrepareDataFolder" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <!-- The service SID type (see the Agent component): `sc.exe sidtype`, as the Inno setup does. -->
+    <SetProperty Id="SetServiceSidType" Value="&quot;[System64Folder]sc.exe&quot; sidtype Khandaq unrestricted" Before="SetServiceSidType" Sequence="execute" />
+    <CustomAction Id="SetServiceSidType" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="SetServiceSidType" After="InstallServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="PrepareDataFolder" Before="StartServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
+      <Custom Action="RestoreQuarantine" After="StopServices" Condition="QUARANTINE_ACTION = &quot;restore&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="DeleteQuarantine" After="RestoreQuarantine" Condition="QUARANTINE_ACTION = &quot;delete&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="PurgeAgent" After="DeleteQuarantine" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="PurgeUserData" After="PurgeAgent" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
+    </InstallExecuteSequence>
+
+    <!-- Opens the app's welcome screen as the installing user (the UI process
+         is not elevated). Only from the Finish button, so never in /qn. -->
+    <!-- Starts the tray for the installing user right away, also in /qn
+         and after an upgrade, instead of at the next logon. Not when the
+         installer runs as LocalSystem (software deployment): that tray would
+         have no desktop; those users get theirs at logon. -->
+    <CustomAction Id="StartTray" FileRef="TrayExe" ExeCommand="" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <!-- Only when the Tray feature is (being) installed: not on ADDLOCAL=Agent servers. -->
+      <Custom Action="StartTray" After="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot; AND NOT UserSID=&quot;S-1-5-18&quot; AND (&amp;Tray=3 OR (!Tray=3 AND NOT &amp;Tray=2))" />
+    </InstallExecuteSequence>
+
+    <CustomAction Id="LaunchApp" FileRef="AppExe" ExeCommand="--section firstrun" Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.RepoRoot)\packaging\windows\license.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.RepoRoot)\packaging\windows\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.RepoRoot)\packaging\windows\dialog.bmp" />
+
+    <UIRef Id="KhandaqUI" />
+  </Package>
+</Wix>

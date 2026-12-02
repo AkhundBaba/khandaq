@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Al-Khandaq Group Policy template. Copy AlKhandaq.admx to
+  %SystemRoot%\PolicyDefinitions (or the domain's Central Store,
+  \\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions) and each language
+  folder (en-US, fa-AF, ps-AF) next to it. For Intune see docs/admin-guide.md.
+
+  Every value lives under HKLM\Software\Policies\Akhund Baba\Al-Khandaq, in
+  the same layout as /etc/khandaq/policy.d/*.toml on Linux: subkey = TOML
+  table, value = key (see khandaq_core::managed). Never rename a key or value:
+  deployed GPOs depend on them.
+
+  Secrets (webhook authorization and HMAC secret) are not offered here:
+  everything under HKLM\Software\Policies is readable by every local user.
+  Put them in agent.toml, which only SYSTEM and Administrators can read.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   revision="1.0" schemaVersion="1.0"
+                   xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="alkhandaq" namespace="AkhundBaba.Policies.AlKhandaq" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_AlKhandaq_1_0" displayName="$(string.SUPPORTED_AlKhandaq_1_0)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="AlKhandaq" displayName="$(string.Cat_AlKhandaq)" />
+    <category name="Checks" displayName="$(string.Cat_Checks)"><parentCategory ref="AlKhandaq" /></category>
+    <category name="Updates" displayName="$(string.Cat_Updates)"><parentCategory ref="AlKhandaq" /></category>
+    <category name="Antivirus" displayName="$(string.Cat_Antivirus)"><parentCategory ref="AlKhandaq" /></category>
+    <category name="Reporting" displayName="$(string.Cat_Reporting)"><parentCategory ref="AlKhandaq" /></category>
+    <category name="Agent" displayName="$(string.Cat_Agent)"><parentCategory ref="AlKhandaq" /></category>
+  </categories>
+  <policies>
+
+    <!-- [checks] -->
+    <policy name="DisabledChecks" class="Machine" displayName="$(string.DisabledChecks)" explainText="$(string.DisabledChecks_Help)"
+            presentation="$(presentation.DisabledChecks)" key="Software\Policies\Akhund Baba\Al-Khandaq\checks">
+      <parentCategory ref="Checks" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <list id="DisabledList" key="Software\Policies\Akhund Baba\Al-Khandaq\checks\disabled" valuePrefix="" />
+      </elements>
+    </policy>
+    <policy name="CheckIntervals" class="Machine" displayName="$(string.CheckIntervals)" explainText="$(string.CheckIntervals_Help)"
+            presentation="$(presentation.CheckIntervals)" key="Software\Policies\Akhund Baba\Al-Khandaq\checks">
+      <parentCategory ref="Checks" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <list id="IntervalList" key="Software\Policies\Akhund Baba\Al-Khandaq\checks\intervals" explicitValue="true" />
+      </elements>
+    </policy>
+
+    <!-- [updates] -->
+    <policy name="AutomaticUpdates" class="Machine" displayName="$(string.AutomaticUpdates)" explainText="$(string.AutomaticUpdates_Help)"
+            presentation="$(presentation.AutomaticUpdates)" key="Software\Policies\Akhund Baba\Al-Khandaq\updates">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <enum id="SecurityMode" valueName="security" required="true">
+          <item displayName="$(string.Mode_Automatic)"><value><string>automatic</string></value></item>
+          <item displayName="$(string.Mode_Ask)"><value><string>ask</string></value></item>
+        </enum>
+        <enum id="OtherMode" valueName="other" required="true">
+          <item displayName="$(string.Mode_Ask)"><value><string>ask</string></value></item>
+          <item displayName="$(string.Mode_Automatic)"><value><string>automatic</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="MaintenanceWindow" class="Machine" displayName="$(string.MaintenanceWindow)" explainText="$(string.MaintenanceWindow_Help)"
+            presentation="$(presentation.MaintenanceWindow)" key="Software\Policies\Akhund Baba\Al-Khandaq\updates\window">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <text id="WindowStart" valueName="start" required="true" maxLength="5" />
+        <text id="WindowEnd" valueName="end" required="true" maxLength="5" />
+      </elements>
+    </policy>
+    <policy name="UpdateDeferral" class="Machine" displayName="$(string.UpdateDeferral)" explainText="$(string.UpdateDeferral_Help)"
+            presentation="$(presentation.UpdateDeferral)" key="Software\Policies\Akhund Baba\Al-Khandaq\updates">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <decimal id="DeferDays" valueName="defer_days" minValue="0" maxValue="60" required="true" />
+      </elements>
+    </policy>
+    <policy name="RestartPolicy" class="Machine" displayName="$(string.RestartPolicy)" explainText="$(string.RestartPolicy_Help)"
+            presentation="$(presentation.RestartPolicy)" key="Software\Policies\Akhund Baba\Al-Khandaq\updates">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <enum id="RestartMode" valueName="restart_mode" required="true">
+          <item displayName="$(string.Mode_Ask)"><value><string>ask</string></value></item>
+          <item displayName="$(string.Mode_Automatic)"><value><string>automatic</string></value></item>
+        </enum>
+        <decimal id="RestartDeadline" valueName="restart_deadline_days" minValue="0" maxValue="30" />
+        <text id="QuietStart" key="Software\Policies\Akhund Baba\Al-Khandaq\updates\restart_never_between" valueName="start" maxLength="5" />
+        <text id="QuietEnd" key="Software\Policies\Akhund Baba\Al-Khandaq\updates\restart_never_between" valueName="end" maxLength="5" />
+      </elements>
+    </policy>
+
+    <!-- [av] -->
+    <policy name="AvAutoResponse" class="Machine" displayName="$(string.AvAutoResponse)" explainText="$(string.AvAutoResponse_Help)"
+            presentation="$(presentation.AvAutoResponse)" key="Software\Policies\Akhund Baba\Al-Khandaq\av">
+      <parentCategory ref="Antivirus" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <boolean id="QuarantineMalicious" valueName="quarantine_malicious">
+          <trueValue><decimal value="1" /></trueValue><falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <boolean id="QuarantineSuspicious" valueName="quarantine_suspicious">
+          <trueValue><decimal value="1" /></trueValue><falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <boolean id="KillProcesses" valueName="kill_processes">
+          <trueValue><decimal value="1" /></trueValue><falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+    <policy name="AvSchedule" class="Machine" displayName="$(string.AvSchedule)" explainText="$(string.AvSchedule_Help)"
+            presentation="$(presentation.AvSchedule)" key="Software\Policies\Akhund Baba\Al-Khandaq\av">
+      <parentCategory ref="Antivirus" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <boolean id="ScheduleEnabled" valueName="schedule_enabled">
+          <trueValue><decimal value="1" /></trueValue><falseValue><decimal value="0" /></falseValue>
+        </boolean>
+        <decimal id="EveryDays" valueName="schedule_every_days" minValue="1" maxValue="60" />
+        <enum id="Weekday" valueName="schedule_weekday">
+          <item displayName="$(string.Day_Any)"><value><decimal value="7" /></value></item>
+          <item displayName="$(string.Day_0)"><value><decimal value="0" /></value></item>
+          <item displayName="$(string.Day_1)"><value><decimal value="1" /></value></item>
+          <item displayName="$(string.Day_2)"><value><decimal value="2" /></value></item>
+          <item displayName="$(string.Day_3)"><value><decimal value="3" /></value></item>
+          <item displayName="$(string.Day_4)"><value><decimal value="4" /></value></item>
+          <item displayName="$(string.Day_5)"><value><decimal value="5" /></value></item>
+          <item displayName="$(string.Day_6)"><value><decimal value="6" /></value></item>
+        </enum>
+        <decimal id="Hour" valueName="schedule_hour" minValue="0" maxValue="23" />
+      </elements>
+    </policy>
+
+    <!-- [notifications] -->
+    <policy name="NotificationLevel" class="Machine" displayName="$(string.NotificationLevel)" explainText="$(string.NotificationLevel_Help)"
+            presentation="$(presentation.NotificationLevel)" key="Software\Policies\Akhund Baba\Al-Khandaq\notifications">
+      <parentCategory ref="Reporting" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <enum id="Level" valueName="level" required="true">
+          <item displayName="$(string.Level_Critical)"><value><string>critical</string></value></item>
+          <item displayName="$(string.Level_Important)"><value><string>important</string></value></item>
+          <item displayName="$(string.Level_All)"><value><string>all</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- [webhook] (url and transport only; secrets belong in agent.toml) -->
+    <policy name="Webhook" class="Machine" displayName="$(string.Webhook)" explainText="$(string.Webhook_Help)"
+            presentation="$(presentation.Webhook)" key="Software\Policies\Akhund Baba\Al-Khandaq\webhook">
+      <parentCategory ref="Reporting" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <text id="WebhookUrl" valueName="url" required="true" maxLength="2000" />
+        <decimal id="WebhookTimeout" valueName="timeout_secs" minValue="1" maxValue="120" />
+        <boolean id="AllowHttp" valueName="allow_http">
+          <trueValue><decimal value="1" /></trueValue><falseValue><decimal value="0" /></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+
+    <!-- [syslog] -->
+    <policy name="Syslog" class="Machine" displayName="$(string.Syslog)" explainText="$(string.Syslog_Help)"
+            presentation="$(presentation.Syslog)" key="Software\Policies\Akhund Baba\Al-Khandaq\syslog">
+      <parentCategory ref="Reporting" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <text id="SyslogServer" valueName="server" required="true" maxLength="300" />
+        <enum id="SyslogTransport" valueName="transport" required="true">
+          <item displayName="$(string.Transport_Tls)"><value><string>tls</string></value></item>
+          <item displayName="$(string.Transport_Tcp)"><value><string>tcp</string></value></item>
+          <item displayName="$(string.Transport_Udp)"><value><string>udp</string></value></item>
+        </enum>
+        <decimal id="SyslogFacility" valueName="facility" minValue="0" maxValue="23" />
+        <text id="SyslogFingerprint" valueName="fingerprint" maxLength="100" />
+      </elements>
+    </policy>
+
+    <!-- [event_log] -->
+    <policy name="EventLog" class="Machine" displayName="$(string.EventLog)" explainText="$(string.EventLog_Help)"
+            key="Software\Policies\Akhund Baba\Al-Khandaq\event_log" valueName="enabled">
+      <parentCategory ref="Reporting" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- [network] -->
+    <policy name="Proxy" class="Machine" displayName="$(string.Proxy)" explainText="$(string.Proxy_Help)"
+            presentation="$(presentation.Proxy)" key="Software\Policies\Akhund Baba\Al-Khandaq\network">
+      <parentCategory ref="Agent" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <text id="ProxyUrl" valueName="proxy" required="true" maxLength="500" />
+        <text id="NoProxy" valueName="no_proxy" maxLength="2000" />
+      </elements>
+    </policy>
+
+    <!-- [retention] -->
+    <policy name="Retention" class="Machine" displayName="$(string.Retention)" explainText="$(string.Retention_Help)"
+            presentation="$(presentation.Retention)" key="Software\Policies\Akhund Baba\Al-Khandaq\retention">
+      <parentCategory ref="Agent" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <elements>
+        <decimal id="HistoryDays" valueName="history_days" minValue="1" maxValue="3650" />
+        <decimal id="EventDays" valueName="event_days" minValue="1" maxValue="3650" />
+        <decimal id="AuditDays" valueName="audit_days" minValue="0" maxValue="3650" />
+        <decimal id="LogDays" valueName="log_days" minValue="1" maxValue="3650" />
+        <decimal id="DbMaxMb" valueName="db_max_mb" minValue="16" maxValue="65536" />
+      </elements>
+    </policy>
+
+    <!-- [self_update] enabled -->
+    <policy name="SelfUpdate" class="Machine" displayName="$(string.SelfUpdate)" explainText="$(string.SelfUpdate_Help)"
+            key="Software\Policies\Akhund Baba\Al-Khandaq\self_update" valueName="enabled">
+      <parentCategory ref="Agent" />
+      <supportedOn ref="SUPPORTED_AlKhandaq_1_0" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

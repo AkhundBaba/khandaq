@@ -1,0 +1,6 @@
+# Shell scripts and Linux packaging files run in WSL/Linux from a Windows
+# checkout; keep them LF whatever core.autocrlf says.
+*.sh text eol=lf
+linux/** text eol=lf
+linux/**/*.png binary
+windows/*.bmp binary

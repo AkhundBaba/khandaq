@@ -1,0 +1,36 @@
+[package]
+name = "khandaq-cli"
+description = "Command-line front end: run a one-off scan, or plan and apply actions through the running agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "khandaq"
+path = "src/main.rs"
+
+[dependencies]
+khandaq-core.workspace = true
+khandaq-hardware.workspace = true
+khandaq-os.workspace = true
+khandaq-network.workspace = true
+khandaq-software.workspace = true
+khandaq-patch.workspace = true
+khandaq-devices.workspace = true
+khandaq-remote.workspace = true
+khandaq-av.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+khandaq-time.workspace = true
+base64 = "0.22"
+khandaq-report.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true
+
+# Windows version resource (packaging/windows/versioninfo.rs, included by build.rs).
+[build-dependencies]
+embed-resource = "3.0.12"

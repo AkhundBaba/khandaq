@@ -1,0 +1,42 @@
+[package]
+name = "khandaq-patch"
+description = "Installs OS updates and app upgrades (Windows Update, winget, apt, snap) as approved Actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+khandaq-core.workspace = true
+khandaq-time.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+# `#[implement]` (COM callback objects for Windows Update) expands to windows_core paths.
+windows-core = "0.62"
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_UpdateAgent",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_Security",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_Networking_NetworkListManager",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+toml = "0.8"
+
+[lints]
+workspace = true

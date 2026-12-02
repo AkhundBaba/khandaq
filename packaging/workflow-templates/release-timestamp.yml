@@ -1,0 +1,63 @@
+name: "Updates: daily timestamp"
+
+# Every day, a fresh timestamp.json (7 days) for every published release and
+# content channel, signed with the online timestamp key. Agents refuse a
+# manifest without a fresh timestamp after 7-8 days, so a failing run needs
+# attention within a few days (GitHub e-mails the failure). Until the update
+# keys exist (O2) it does nothing and says so.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bucket-writes
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  timestamp:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: timestamp
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      DEST: s3://${{ vars.KQ_BUCKET }}/${{ vars.KQ_PREFIX || 'al-khandaq' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Keys and bucket configured?
+        id: ready
+        run: |
+          if ! grep -qv '^[[:space:]]*\(#\|$\)' crates/khandaq-update/keys/timestamp.pub; then
+            echo "::notice::crates/khandaq-update/keys/timestamp.pub is empty (O2): nothing to timestamp yet"; exit 0
+          fi
+          if [ -z "${{ vars.KQ_BUCKET }}" ] || [ -z "$S3_ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "${{ secrets.KQ_TIMESTAMP_KEY }}" ]; then
+            echo "::error::keys are pinned but the bucket or KQ_TIMESTAMP_KEY is not configured (docs/release-runbook.md)"; exit 1
+          fi
+          echo "go=1" >> "$GITHUB_OUTPUT"
+      - if: steps.ready.outputs.go
+        run: rustup show active-toolchain || rustup toolchain install
+      # No cache: this job holds the timestamp key.
+      - if: steps.ready.outputs.go
+        run: cargo build --release --locked -p khandaq-publish
+      - name: Sign and upload timestamps
+        if: steps.ready.outputs.go
+        env:
+          KQ_TIMESTAMP_KEY: ${{ secrets.KQ_TIMESTAMP_KEY }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/timestamp.key"
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$KQ_TIMESTAMP_KEY" > "$key"
+          python3 crates/khandaq-publish/scripts/refresh_timestamps.py --dest "$DEST" \
+            --publish target/release/khandaq-publish --key "$key" \
+            --channels "${{ vars.KQ_CHANNELS || 'stable,beta' }}" --work "$RUNNER_TEMP/ts"

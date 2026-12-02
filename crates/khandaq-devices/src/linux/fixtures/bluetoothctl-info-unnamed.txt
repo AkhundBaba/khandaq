@@ -1,0 +1,9 @@
+Device C2:A1:B3:D4:E5:F6 (random)
+	Alias: C2-A1-B3-D4-E5-F6
+	Paired: yes
+	Bonded: yes
+	Trusted: no
+	Blocked: no
+	Connected: no
+	LegacyPairing: no
+	AddressType: random

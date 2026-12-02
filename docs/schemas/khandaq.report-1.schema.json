@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://akhundbaba.af/schemas/khandaq.report-1.schema.json",
+  "title": "Al-Khandaq report document (khandaq.report/1)",
+  "description": "Written by `khandaq scan --json`, `khandaq report --json` and the agent's state/latest.json. Fields may be added within /1; consumers must ignore unknown fields. Rust type: khandaq_core::document::ReportDocument.",
+  "type": "object",
+  "required": ["schema", "product_version", "hostname", "started_at", "duration_ms", "elevated", "platform", "runs", "score"],
+  "properties": {
+    "schema": { "const": "khandaq.report/1" },
+    "product_version": { "type": "string", "description": "Version of the program that wrote the document." },
+    "install_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{32}$", "description": "Public random id of the agent installation; null for a one-off `khandaq scan`." },
+    "hostname": { "type": "string" },
+    "started_at": { "$ref": "#/$defs/time" },
+    "duration_ms": { "type": "integer", "minimum": 0 },
+    "elevated": { "type": "boolean", "description": "Checks ran with administrator or root rights." },
+    "platform": {
+      "type": "object",
+      "required": ["family", "edition", "name", "version", "wsl"],
+      "properties": {
+        "family": { "enum": ["windows", "linux", "other"] },
+        "edition": { "enum": ["workstation", "server", "domain_controller"] },
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "build": { "type": ["integer", "null"] },
+        "distro": { "type": ["string", "null"] },
+        "wsl": { "type": "boolean" }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["check_id", "title", "duration_ms", "findings"],
+        "properties": {
+          "check_id": { "$ref": "#/$defs/check_id" },
+          "title": { "type": "string" },
+          "duration_ms": { "type": "integer", "minimum": 0 },
+          "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+        }
+      }
+    },
+    "score": {
+      "type": "object",
+      "required": ["value", "verdict", "failed", "warnings", "passed", "unknown"],
+      "properties": {
+        "value": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "verdict": { "enum": ["safe", "at_risk", "critical", "incomplete"] },
+        "failed": { "type": "integer", "minimum": 0 },
+        "warnings": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "unknown": { "type": "integer", "minimum": 0, "description": "Checks that could not run." },
+        "accepted": { "type": "integer", "minimum": 0, "description": "Problems a person accepted; they do not lower the score." }
+      }
+    }
+  },
+  "$defs": {
+    "time": { "type": "string", "format": "date-time" },
+    "check_id": { "type": "string", "pattern": "^[a-z0-9_.-]+$" },
+    "finding": {
+      "type": "object",
+      "required": ["check_id", "domain", "severity", "status", "summary", "observed_at"],
+      "properties": {
+        "check_id": { "$ref": "#/$defs/check_id" },
+        "domain": { "enum": ["hardware", "os", "software", "network"] },
+        "severity": { "enum": ["info", "low", "medium", "high", "critical"] },
+        "status": { "enum": ["pass", "warn", "fail", "error", "not_applicable"] },
+        "summary": { "type": "string" },
+        "evidence": { "type": "object", "additionalProperties": { "type": "string" }, "description": "`subject` names the item an acceptance can target; `reason` explains errors (e.g. not_elevated, timeout)." },
+        "remediation": { "type": "string", "description": "English fix text (fallback for clients that do not read `remedy`)." },
+        "remedy": { "type": "object", "description": "Structured fix steps (khandaq_core::Remediation)." },
+        "fix": { "type": "object", "description": "The agent action that fixes this finding (khandaq_core::FixRef).", "required": ["action_id"], "properties": { "action_id": { "type": "string" }, "args": { "type": "object", "additionalProperties": { "type": "string" } } } },
+        "references": { "type": "array", "items": { "type": "string" } },
+        "observed_at": { "$ref": "#/$defs/time" }
+      }
+    }
+  }
+}

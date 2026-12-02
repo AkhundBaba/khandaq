@@ -1,0 +1,9 @@
+#!/bin/sh
+# prerm for khandaq-desktop: end every session's app on removal.
+set -e
+
+if [ "$1" = remove ] && command -v pkill >/dev/null 2>&1; then
+    pkill -x khandaq-app >/dev/null 2>&1 || true
+fi
+
+exit 0

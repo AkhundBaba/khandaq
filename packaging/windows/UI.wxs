@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Installer UI: WixUI_Minimal (welcome + licence, progress, finish) plus
+  - an opt-in "Open Al-Khandaq" checkbox on the Finish page, which starts
+    khandaq-app.exe on its first-run screen as the installing user;
+  - RemoveDataDlg, which asks on uninstall whether to delete
+    everything Al-Khandaq keeps on this computer (unticked: keep). It appears both for
+    `msiexec /x` with full UI (the Add/Remove Programs "Uninstall" button) and
+    for Remove in the maintenance wizard. Silent uninstalls keep data unless
+    PURGE_DATA=1 is passed. The same page asks what happens to quarantined
+    files (keep is the default, and is what a silent uninstall does) and warns
+    when there are any.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <UI Id="KhandaqUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeEulaDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+      <DialogRef Id="ExitDialog" />
+      <DialogRef Id="CancelDlg" />
+
+      <!-- WixUI_Minimal's licence Print button (ICE17: every button needs an event). -->
+      <Publish Dialog="WelcomeEulaDlg" Control="Print" Event="DoAction" Value="WixUIPrintEula_$(sys.BUILDARCHSHORT)" />
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApp" Order="1"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed AND &amp;App=3" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="RemoveDataDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="RemoveDataDlg" Condition="WixUI_InstallMode = &quot;Remove&quot;" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="WixUI_InstallMode &lt;&gt; &quot;Remove&quot;" />
+
+      <Dialog Id="RemoveDataDlg" Width="370" Height="270" Title="Al-Khandaq Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="{\WixUI_Font_Title}Remove Al-Khandaq" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes"
+                 Text="Choose whether to keep this computer's Al-Khandaq data." />
+        <Control Id="Body" Type="Text" X="20" Y="50" Width="330" Height="26" NoPrefix="yes"
+                 Text="The agent, app, tray icon and command-line tool will be removed. Settings, scan history and logs are kept unless you tick the box below. Security settings Al-Khandaq changed stay as they are." />
+        <Control Id="QuarantineWarning" Type="Text" X="20" Y="78" Width="330" Height="26" NoPrefix="yes" Hidden="yes"
+                 ShowCondition="QUARANTINE_ITEMS AND QUARANTINE_ITEMS &lt;&gt; &quot;0&quot;"
+                 HideCondition="NOT QUARANTINE_ITEMS OR QUARANTINE_ITEMS = &quot;0&quot;"
+                 Text="{\WixUI_Font_Title}[QUARANTINE_ITEMS] quarantined file(s) are on this computer, in %ProgramData%\Al-Khandaq\quarantine. Without Al-Khandaq nothing can restore them later." />
+        <Control Id="QuarantineChoice" Type="RadioButtonGroup" X="20" Y="106" Width="330" Height="50" Property="QUARANTINE_ACTION" />
+        <Control Id="PurgeCheckBox" Type="CheckBox" X="20" Y="160" Width="330" Height="16" Property="PURGE_DATA" CheckBoxValue="1"
+                 Text="Also delete all settings and data, including the quarantine folder" />
+        <Control Id="PurgeNote" Type="Text" X="36" Y="178" Width="314" Height="50" NoPrefix="yes"
+                 Text="This removes every file still in quarantine, even if you chose to keep them, and any file that could not be put back. The licence record is kept either way, so reinstalling does not restart a licence." />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)"
+                 DisableCondition="NOT WixUI_InstallMode">
+          <Publish Event="NewDialog" Value="MaintenanceTypeDlg" Condition="WixUI_InstallMode" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Condition="WixUI_InstallMode = &quot;Remove&quot;" />
+          <Publish Event="EndDialog" Value="Return" Condition="NOT WixUI_InstallMode" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <RadioButtonGroup Property="QUARANTINE_ACTION">
+        <RadioButton Value="keep" X="0" Y="0" Width="330" Height="16" Text="Keep quarantined files where they are (recommended)" />
+        <RadioButton Value="restore" X="0" Y="17" Width="330" Height="16" Text="Put all quarantined files back where they came from" />
+        <RadioButton Value="delete" X="0" Y="34" Width="330" Height="16" Text="Delete all quarantined files for good" />
+      </RadioButtonGroup>
+
+      <!-- `msiexec /x` with full UI skips the maintenance wizard (REMOVE is
+           preselected), so show the question as its own step. -->
+      <InstallUISequence>
+        <Show Dialog="RemoveDataDlg" After="MaintenanceWelcomeDlg"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT WixUI_InstallMode" />
+      </InstallUISequence>
+
+      <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open Al-Khandaq" />
+    </UI>
+
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

@@ -1,0 +1,53 @@
+[package]
+name = "khandaq-tray"
+description = "Per-user tray icon and desktop notifier (Windows, Linux) for the Al-Khandaq agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "khandaq_tray"
+path = "src/lib.rs"
+
+[[bin]]
+name = "khandaq-tray"
+path = "src/main.rs"
+
+[dependencies]
+khandaq-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+khandaq-time.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tracing-appender = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.26"
+winreg.workspace = true
+windows = { workspace = true, features = [
+    "Data_Xml_Dom",
+    "Foundation",
+    "UI_Notifications",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Linux: desktop notifications over D-Bus (pure-Rust zbus, no libdbus needed),
+# and the tray icon as a StatusNotifierItem on the same zbus (notify-rust's
+# version and runtime; tray-icon would pull in GTK 3 and libappindicator).
+[target.'cfg(target_os = "linux")'.dependencies]
+notify-rust = "4.18"
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+libc = "0.2"
+
+[lints]
+workspace = true
+
+# Windows version resource (packaging/windows/versioninfo.rs, included by build.rs).
+[build-dependencies]
+embed-resource = "3.0.12"

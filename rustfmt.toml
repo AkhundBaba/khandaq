@@ -1,0 +1,5 @@
+# The house style: long lines, compact small items. `cargo fmt --all --check`
+# is a CI gate (.github/workflows/ci.yml, `fmt`), for the fuzz crate too.
+edition = "2024"
+max_width = 140
+use_small_heuristics = "Max"

@@ -1,0 +1,114 @@
+/* Copied from design/ux-canvas/kq.css; only the @font-face block differs. */
+/* Al-Khandaq on Al-Rasid v3. Variables carry the exact Al-Rasid token values
+   (dark = Abyss, default; .pearl = light theme). Components come from the
+   system's bundle.css (rs-*); kq-* adds what Al-Khandaq needs on top. */
+
+/* Fonts: the design system ships Inter 600, JetBrains Mono 500 and Noto Naskh
+   Arabic 700. Other weights use the same family if installed locally, else
+   the platform's UI face, so body text is never forced to semibold. */
+@font-face { font-family: "Inter"; font-weight: 400; src: local("Inter"), local("Inter Regular"), local("Segoe UI"), local("Helvetica Neue"), local("DejaVu Sans"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: local("Inter Medium"), local("Segoe UI Semibold"), local("Helvetica Neue Medium"), local("DejaVu Sans"); }
+@font-face { font-family: "Inter"; font-weight: 600 700; src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; src: local("JetBrains Mono"), local("Cascadia Mono"), local("Consolas"), local("DejaVu Sans Mono"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500 700; src: url(fonts/JetBrainsMono-Medium.woff2) format("woff2"); }
+@font-face { font-family: "Noto Naskh Arabic"; font-weight: 400 700; src: url(fonts/NotoNaskhArabic-Bold.ttf) format("truetype"); }
+
+:root, .abyss {
+  --bg-void: #0b0f13; --bg: #101418; --panel-2: #141a21; --panel: #1a2027; --line: #606c79; --line-soft: #1d252e;
+  --ink: #e8edf2; --ink-2: #919fae; --ink-3: #7a8998;
+  --accent: #a99bff; --accent-hover: #b8adff; --accent-soft: rgba(169,155,255,0.14); --accent-line: rgba(169,155,255,0.38);
+  --on-accent: #101418; --focus-halo: rgba(169,155,255,0.15);
+  --ok: #58b368; --info: #5a9bd8; --warn: #d9a442; --bad: #c9564a; --critical: #e5484d; --gold: #d8b65c; --ai: #5ec9d6;
+  --glass-fill: rgba(26,32,39,0.92); --glass-sheen: rgba(255,255,255,0.035); --glass-edge: rgba(255,255,255,0.07);
+  --glass-bevel: rgba(255,255,255,0.04); --solid-glass: rgba(26,32,39,0.97); --scrim: rgba(5,8,12,0.56);
+  --pearl-bg: #f4f1ea; --pearl-panel: #fffdf8; --pearl-panel2: #ebe6dc; --pearl-border: #dad2c4; --pearl-ink: #2b2a25; --pearl-ink2: #6a665c;
+  --space: #05070b;
+  --e1: 0 1px 2px rgba(0,0,0,0.35); --e2: 0 4px 14px rgba(0,0,0,0.45); --e3: 0 12px 40px rgba(0,0,0,0.55);
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --r-1: 4px; --r-2: 8px; --r-3: 12px; --r-pill: 999px;
+  --topbar-h: 52px; --rail-w: 72px; --dock-w: 384px; --timebar-h: 56px; --hud-h: 28px; --row-h: 44px;
+  --font-ui: Inter, "Noto Naskh Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-arabic: "Noto Naskh Arabic", Inter, system-ui, sans-serif;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.pearl {
+  --bg-void: #fbf9f4; --bg: #f4f1ea; --panel-2: #ebe6dc; --panel: #fffdf8; --line: #8b8271; --line-soft: #e3dccf;
+  --ink: #2b2a25; --ink-2: #5f5b52; --ink-3: #6d6659;
+  --accent: #5a4cc0; --accent-hover: #4a3db0; --accent-soft: rgba(90,76,192,0.12); --accent-line: rgba(90,76,192,0.38);
+  --on-accent: #fffdf8; --focus-halo: rgba(90,76,192,0.15);
+  --ok: #2a6f37; --info: #2a63a0; --warn: #875a00; --bad: #b0392e; --critical: #bf2930; --gold: #7a5e10; --ai: #0a717d;
+  --glass-fill: rgba(255,253,248,0.92); --solid-glass: rgba(255,253,248,0.97); --scrim: rgba(43,42,37,0.32);
+  --e1: 0 1px 2px rgba(43,42,37,0.12); --e2: 0 4px 14px rgba(43,42,37,0.14); --e3: 0 12px 40px rgba(43,42,37,0.18);
+}
+
+/* Al-Khandaq additions */
+.kq-root { background: var(--bg); color: var(--ink); font-family: var(--font-ui); font-size: 14px; line-height: 1.5; }
+.kq-mark { flex: none; display: block; color: var(--ink); }
+.kq-ar { font-family: var(--font-arabic); font-weight: 700; color: var(--ink-2); }
+
+/* Risk glyphs, Al-Rasid scale: ● ok · ○ info · ▲ warn · ■ bad (high) · ⬤ critical. Always beside a word. */
+.kq-g { display: inline-block; flex: none; }
+.kq-g.ok { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.kq-g.info { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--info); }
+.kq-g.warn { width: 0; height: 0; border-inline: 5px solid transparent; border-block-end: 9px solid var(--warn); }
+.kq-g.bad { width: 8px; height: 8px; background: var(--bad); }
+.kq-g.crit { width: 11px; height: 11px; border-radius: 50%; background: var(--critical); }
+.kq-g.unknown { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--ink-2); }
+
+/* The strata: the logo's four layers reused as the per-domain status instrument. */
+.kq-strata { display: flex; flex-direction: column; gap: 6px; }
+.kq-layer { display: grid; grid-template-columns: 112px 1fr auto; align-items: center; gap: var(--sp-3); min-height: 40px;
+  padding: 0 var(--sp-3); border-radius: var(--r-2); background: var(--panel-2); border: 1px solid var(--line-soft); }
+.kq-layer .name { font-weight: 500; }
+.kq-layer .state { display: flex; align-items: center; gap: var(--sp-2); color: var(--ink); font-size: 13px; }
+.kq-layer .count { font: 400 12px/1 var(--font-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.kq-layer.is-crit { border-color: var(--critical); }
+.kq-layer.is-bad { border-color: var(--bad); }
+
+.kq-score { font: 500 44px/1 var(--font-mono); letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.kq-score small { font: 400 14px/1 var(--font-mono); color: var(--ink-2); letter-spacing: 0; margin-inline-start: 4px; }
+.kq-sev { display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1 var(--font-mono); letter-spacing: 1.2px;
+  text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.kq-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-3); }
+.kq-fix { display: grid; grid-template-columns: 96px 1fr auto; gap: var(--sp-4); align-items: center; padding: var(--sp-4);
+  border-block-end: 1px solid var(--line-soft); }
+.kq-fix:last-child { border-block-end: 0; }
+.kq-fix .t { font-weight: 500; color: var(--ink); }
+.kq-fix .s { font-size: 13px; color: var(--ink-2); }
+.kq-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--sp-4); margin: 0; font-size: 13px; }
+.kq-kv dt { color: var(--ink-2); } .kq-kv dd { margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink); }
+.kq-link { color: var(--accent); text-decoration: none; font-weight: 500; }
+.kq-link:hover { color: var(--accent-hover); text-decoration: underline; }
+.kq-titlebar { display: flex; align-items: center; height: 32px; padding-inline-start: var(--sp-3); background: var(--bg-void);
+  color: var(--ink-2); font-size: 12px; }
+.kq-titlebar .win { display: flex; margin-inline-start: auto; }
+.kq-titlebar .win span { width: 46px; height: 32px; display: grid; place-items: center; color: var(--ink-2); }
+.kq-btn-lg { min-height: 40px; padding: 0 var(--sp-4); font-size: 14px; }
+
+/* ---- Motion (the app's tokens; see crates/khandaq-app/ui/kq.css) ----
+   The console is server-drawn with no script, so the system's
+   prefers-reduced-motion is its one switch: every duration drops to 0. */
+:root { --dur-1: 90ms; --dur-2: 160ms; --dur-3: 240ms; --dur-4: 420ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); --dir: 1;
+  --origin-end: right; --origin-start: left; }
+[dir="rtl"] { --dir: -1; --origin-end: left; --origin-start: right; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; --dur-4: 0ms; }
+  *, *::before, *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; scroll-behavior: auto !important; }
+}
+@keyframes kq-rise { from { opacity: 0; transform: translateY(6px); } }
+
+/* Hover and press feedback, as in the app. */
+.rs-btn, .kq-layer, .rs-rail a, .rs-seg a, .fl-lang, .fl-table tbody tr {
+  transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease), filter var(--dur-1) var(--ease); }
+.rs-btn:active:not(:disabled) { transform: scale(0.97); background-color: var(--panel-2); }
+.rs-btn-ghost:active:not(:disabled) { background-color: var(--line-soft); }
+.rs-btn-primary:active:not(:disabled) { background-color: var(--accent); filter: brightness(0.9); }
+:is(.rs-rail a, .rs-seg a, .kq-layer):active { background-color: var(--line-soft); }
+@media (prefers-reduced-motion: reduce) { .rs-btn:active:not(:disabled) { transform: none; } }
+
+/* A page's blocks rise in order when it opens. */
+.fl-wrap > * { animation: kq-rise var(--dur-3) var(--ease-out) both; }
+.fl-wrap > :nth-child(2) { animation-delay: calc(var(--dur-1) * 0.4); }
+.fl-wrap > :nth-child(n+3) { animation-delay: calc(var(--dur-1) * 0.8); }

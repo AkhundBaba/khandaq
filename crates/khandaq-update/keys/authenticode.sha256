@@ -1,0 +1,18 @@
+# SHA-256 thumbprints of the Authenticode certificates that may sign Al-Khandaq's
+# Windows update packages (MSI, Inno EXE): one 64-hex line per certificate,
+# '#' comments. List the old and the new certificate across a renewal.
+#
+# Thumbprint of the LEAF (code-signing) certificate, lower case, no spaces:
+#   (packaging/windows/sign-windows.sh make-cert writes it to codesign.sha256)
+#   certutil -hashfile codesign.cer SHA256
+#   (Get-PfxCertificate codesign.cer).GetCertHashString('SHA256').ToLower()
+#
+# A self-signed certificate is accepted only because it is listed here
+# (docs/release-runbook.md, "Windows release with the self-signed certificate").
+#
+# Empty until the code-signing certificate exists. While empty, release builds
+# refuse every Windows update package, and KHANDAQ_RELEASE_BUILD=1 for a Windows
+# target refuses to build. Debug builds skip this pin.
+
+# Self-signed "Akhund Baba" certificate, made offline by the owner on 2026-11-20, valid to 2036-11-19.
+8a1d099e39e7586c29fec17738d088e4bd13f47fd6a4911703112cd0e3aa6dce

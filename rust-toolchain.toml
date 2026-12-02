@@ -1,0 +1,7 @@
+# The toolchain every build uses (CI, packaging/build-windows.ps1, packaging/build-linux.sh).
+# Bump it in one commit with any code changes the new compiler needs, and update
+# the "repo pins" note in packaging/build-windows.ps1.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

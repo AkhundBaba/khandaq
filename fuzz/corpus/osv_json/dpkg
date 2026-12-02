@@ -1,0 +1,5 @@
+Package: openssl
+Status: install ok installed
+Version: 3.0.2-0ubuntu1.10
+Architecture: amd64
+

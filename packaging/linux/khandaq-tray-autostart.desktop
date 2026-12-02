@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Al-Khandaq tray and notifications
+Comment=Tray icon and security posture notifications from the Al-Khandaq agent
+TryExec=/usr/bin/khandaq-tray
+Exec=/usr/bin/khandaq-tray
+Icon=al-khandaq
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,3909 @@
+{
+  "controls": [
+    {
+      "aligned": 10,
+      "assessed": 17,
+      "controls": [
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.bios.info"
+          ],
+          "failed": 0,
+          "id": "1.1",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Know every device you own",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "sw.inventory"
+          ],
+          "failed": 0,
+          "id": "2.1",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Know the software installed",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.lifecycle.support",
+            "sw.eol"
+          ],
+          "failed": 3,
+          "id": "2.2",
+          "passed": 1,
+          "state": "failing",
+          "topic": "Run only software the vendor still supports",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "2.3",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Deal with software nobody approved",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.bitlocker.os_volume"
+          ],
+          "failed": 0,
+          "id": "3.6",
+          "passed": 0,
+          "state": "unknown",
+          "topic": "Encrypt the disks of laptops and desktops",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.boot.ca2023",
+            "hw.boot.secure_boot",
+            "hw.boot.uefi",
+            "hw.cpu.speculation",
+            "hw.dma.kernel_protection",
+            "hw.driver.blocklist",
+            "hw.vbs.credential_guard",
+            "hw.vbs.enabled",
+            "hw.vbs.hvci",
+            "net.ports.listening",
+            "net.remote.assistance",
+            "net.remote.rdp",
+            "net.remote.services",
+            "net.remote.smb_shares",
+            "os.hardening.llmnr",
+            "os.hardening.lsa_protection",
+            "os.hardening.netbios",
+            "os.hardening.powershell_v2",
+            "os.hardening.smb1",
+            "os.hardening.wdigest"
+          ],
+          "failed": 0,
+          "id": "4.1",
+          "passed": 21,
+          "state": "attention",
+          "topic": "Have and follow a hardening baseline",
+          "warnings": 5
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "4.3",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Lock idle sessions automatically",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.firewall.profiles",
+            "net.firewall.remote_rules"
+          ],
+          "failed": 0,
+          "id": "4.4",
+          "passed": 3,
+          "state": "attention",
+          "topic": "Firewall on servers",
+          "warnings": 2
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.firewall.profiles",
+            "net.firewall.remote_rules"
+          ],
+          "failed": 0,
+          "id": "4.5",
+          "passed": 3,
+          "state": "attention",
+          "topic": "Firewall on user devices",
+          "warnings": 2
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "4.6",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Manage devices over secure protocols",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.builtin_admin",
+            "os.accounts.guest"
+          ],
+          "failed": 0,
+          "id": "4.7",
+          "passed": 2,
+          "state": "aligned",
+          "topic": "Disable or change built-in default accounts",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "5.1",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Know every account",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.no_password"
+          ],
+          "failed": 0,
+          "id": "5.2",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Unique, strong passwords",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.admins",
+            "os.accounts.builtin_admin",
+            "os.hardening.uac"
+          ],
+          "failed": 0,
+          "id": "5.4",
+          "passed": 4,
+          "state": "aligned",
+          "topic": "Admin rights only on separate admin accounts",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.update.build",
+            "os.update.latest_age",
+            "os.update.reboot_pending"
+          ],
+          "failed": 0,
+          "id": "7.3",
+          "passed": 3,
+          "state": "aligned",
+          "topic": "Patch the operating system automatically",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "sw.vuln.kev",
+            "sw.winget.upgrades"
+          ],
+          "failed": 0,
+          "id": "7.4",
+          "passed": 10,
+          "state": "attention",
+          "topic": "Patch applications automatically",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.ps_scriptblock_logging"
+          ],
+          "failed": 0,
+          "id": "8.2",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Collect audit logs",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "9.1",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Only supported browsers and mail clients",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.dns.servers"
+          ],
+          "failed": 0,
+          "id": "9.2",
+          "passed": 2,
+          "state": "aligned",
+          "topic": "Filter DNS lookups",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.defender.antivirus",
+            "os.defender.exclusions",
+            "os.defender.pua",
+            "os.defender.realtime",
+            "os.defender.scan",
+            "os.defender.tamper",
+            "os.defender.threats",
+            "os.hardening.smartscreen"
+          ],
+          "failed": 0,
+          "id": "10.1",
+          "passed": 7,
+          "state": "aligned",
+          "topic": "Run anti-malware",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.defender.signatures"
+          ],
+          "failed": 0,
+          "id": "10.2",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Keep anti-malware signatures current on their own",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.autorun"
+          ],
+          "failed": 0,
+          "id": "10.3",
+          "passed": 0,
+          "state": "attention",
+          "topic": "No autorun from removable media",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "11.2",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Automatic backups",
+          "warnings": 0
+        }
+      ],
+      "framework": "cis_v8_ig1",
+      "title": "CIS Controls v8, IG1"
+    },
+    {
+      "aligned": 7,
+      "assessed": 14,
+      "controls": [
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.bios.info"
+          ],
+          "failed": 0,
+          "id": "ID.AM-01",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Hardware inventory",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "sw.inventory"
+          ],
+          "failed": 0,
+          "id": "ID.AM-02",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Software and services inventory",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.update.build",
+            "os.update.latest_age",
+            "os.update.reboot_pending",
+            "sw.vuln.kev"
+          ],
+          "failed": 0,
+          "id": "ID.RA-01",
+          "passed": 13,
+          "state": "aligned",
+          "topic": "Vulnerabilities in assets are found and recorded",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.no_password"
+          ],
+          "failed": 0,
+          "id": "PR.AA-01",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Identities and credentials are managed",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "PR.AA-03",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Users and services authenticate",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.admins",
+            "os.accounts.builtin_admin",
+            "os.accounts.guest",
+            "os.hardening.uac"
+          ],
+          "failed": 0,
+          "id": "PR.AA-05",
+          "passed": 5,
+          "state": "aligned",
+          "topic": "Least privilege for access",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.bitlocker.os_volume"
+          ],
+          "failed": 0,
+          "id": "PR.DS-01",
+          "passed": 0,
+          "state": "unknown",
+          "topic": "Data at rest is protected",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.certs.roots",
+            "net.wifi.encryption",
+            "net.wifi.open_profiles"
+          ],
+          "failed": 0,
+          "id": "PR.DS-02",
+          "passed": 2,
+          "state": "attention",
+          "topic": "Data in transit is protected",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "PR.DS-11",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Backups are made, protected and tested",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.boot.ca2023",
+            "hw.boot.secure_boot",
+            "hw.boot.uefi",
+            "hw.cpu.speculation",
+            "hw.dma.kernel_protection",
+            "hw.driver.blocklist",
+            "hw.tpm.present",
+            "hw.tpm.ready",
+            "hw.tpm.version",
+            "hw.vbs.credential_guard",
+            "hw.vbs.enabled",
+            "hw.vbs.hvci",
+            "os.hardening.autorun",
+            "os.hardening.llmnr",
+            "os.hardening.lsa_protection",
+            "os.hardening.netbios",
+            "os.hardening.powershell_v2",
+            "os.hardening.smb1",
+            "os.hardening.wdigest"
+          ],
+          "failed": 0,
+          "id": "PR.PS-01",
+          "passed": 18,
+          "state": "attention",
+          "topic": "Configuration is managed",
+          "warnings": 4
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.lifecycle.support",
+            "os.update.build",
+            "os.update.latest_age",
+            "os.update.reboot_pending",
+            "sw.eol",
+            "sw.winget.upgrades"
+          ],
+          "failed": 3,
+          "id": "PR.PS-02",
+          "passed": 4,
+          "state": "failing",
+          "topic": "Software is kept up to date or removed",
+          "warnings": 2
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.ps_scriptblock_logging"
+          ],
+          "failed": 0,
+          "id": "PR.PS-04",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Logs are produced for monitoring",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.smartscreen",
+            "sw.browser.extensions"
+          ],
+          "failed": 0,
+          "id": "PR.PS-05",
+          "passed": 3,
+          "state": "attention",
+          "topic": "Unapproved software cannot be installed or run",
+          "warnings": 3
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.dns.servers",
+            "net.firewall.profiles",
+            "net.firewall.remote_rules",
+            "net.ports.listening",
+            "net.remote.assistance",
+            "net.remote.rdp",
+            "net.remote.services",
+            "net.remote.smb_shares",
+            "net.wifi.encryption",
+            "net.wifi.open_profiles"
+          ],
+          "failed": 0,
+          "id": "PR.IR-01",
+          "passed": 11,
+          "state": "attention",
+          "topic": "Networks are protected from unauthorised access",
+          "warnings": 5
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.hosts.redirects",
+            "net.proxy.settings",
+            "os.defender.antivirus",
+            "os.defender.exclusions",
+            "os.defender.pua",
+            "os.defender.realtime",
+            "os.defender.scan",
+            "os.defender.signatures",
+            "os.defender.tamper",
+            "os.defender.threats",
+            "os.persistence.run_keys",
+            "os.persistence.scheduled_tasks",
+            "os.persistence.services",
+            "os.persistence.startup_folders",
+            "os.persistence.wmi_consumers",
+            "sw.browser.safebrowsing"
+          ],
+          "failed": 0,
+          "id": "DE.CM-09",
+          "passed": 39,
+          "state": "attention",
+          "topic": "Hardware, software and runtime are watched for threats",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.defender.threats"
+          ],
+          "failed": 0,
+          "id": "RS.MI-01",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Incidents are contained",
+          "warnings": 0
+        }
+      ],
+      "framework": "nist_csf2",
+      "title": "NIST CSF 2.0"
+    },
+    {
+      "aligned": 10,
+      "assessed": 15,
+      "controls": [
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.bios.info",
+            "sw.inventory"
+          ],
+          "failed": 0,
+          "id": "A.5.9",
+          "passed": 2,
+          "state": "aligned",
+          "topic": "Asset inventory",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "A.5.15",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Access control rules",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.no_password"
+          ],
+          "failed": 0,
+          "id": "A.5.17",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Handling of authentication secrets",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.guest"
+          ],
+          "failed": 0,
+          "id": "A.5.18",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Granting and removing access",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.autorun"
+          ],
+          "failed": 0,
+          "id": "A.7.10",
+          "passed": 0,
+          "state": "attention",
+          "topic": "Removable storage media",
+          "warnings": 1
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.tpm.present",
+            "hw.tpm.ready",
+            "hw.tpm.version",
+            "os.bitlocker.os_volume"
+          ],
+          "failed": 0,
+          "id": "A.8.1",
+          "passed": 2,
+          "state": "aligned",
+          "topic": "User endpoint devices",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.admins",
+            "os.accounts.builtin_admin",
+            "os.hardening.uac"
+          ],
+          "failed": 0,
+          "id": "A.8.2",
+          "passed": 4,
+          "state": "aligned",
+          "topic": "Privileged access",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "A.8.5",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Secure sign-in",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.defender.antivirus",
+            "os.defender.exclusions",
+            "os.defender.pua",
+            "os.defender.realtime",
+            "os.defender.scan",
+            "os.defender.signatures",
+            "os.defender.tamper",
+            "os.defender.threats",
+            "os.hardening.smartscreen",
+            "os.persistence.run_keys",
+            "os.persistence.scheduled_tasks",
+            "os.persistence.services",
+            "os.persistence.startup_folders",
+            "os.persistence.wmi_consumers"
+          ],
+          "failed": 0,
+          "id": "A.8.7",
+          "passed": 38,
+          "state": "aligned",
+          "topic": "Protection against malware",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.lifecycle.support",
+            "os.update.build",
+            "os.update.latest_age",
+            "os.update.reboot_pending",
+            "sw.eol",
+            "sw.vuln.kev",
+            "sw.winget.upgrades"
+          ],
+          "failed": 3,
+          "id": "A.8.8",
+          "passed": 14,
+          "state": "failing",
+          "topic": "Technical vulnerabilities",
+          "warnings": 2
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.boot.ca2023",
+            "hw.boot.secure_boot",
+            "hw.boot.uefi",
+            "hw.cpu.speculation",
+            "hw.dma.kernel_protection",
+            "hw.driver.blocklist",
+            "hw.vbs.credential_guard",
+            "hw.vbs.enabled",
+            "hw.vbs.hvci",
+            "os.hardening.llmnr",
+            "os.hardening.lsa_protection",
+            "os.hardening.netbios",
+            "os.hardening.powershell_v2",
+            "os.hardening.smb1",
+            "os.hardening.wdigest"
+          ],
+          "failed": 0,
+          "id": "A.8.9",
+          "passed": 16,
+          "state": "attention",
+          "topic": "Configuration management",
+          "warnings": 3
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "A.8.12",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Preventing data leaks",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [],
+          "failed": 0,
+          "id": "A.8.13",
+          "passed": 0,
+          "state": "not_assessed",
+          "topic": "Backups",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.hardening.ps_scriptblock_logging"
+          ],
+          "failed": 0,
+          "id": "A.8.15",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Logging",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.persistence.run_keys",
+            "os.persistence.scheduled_tasks",
+            "os.persistence.services",
+            "os.persistence.startup_folders",
+            "os.persistence.wmi_consumers"
+          ],
+          "failed": 0,
+          "id": "A.8.16",
+          "passed": 30,
+          "state": "aligned",
+          "topic": "Monitoring",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "sw.browser.extensions"
+          ],
+          "failed": 0,
+          "id": "A.8.19",
+          "passed": 2,
+          "state": "attention",
+          "topic": "Installing software",
+          "warnings": 3
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.dns.servers",
+            "net.firewall.profiles",
+            "net.firewall.remote_rules",
+            "net.hosts.redirects",
+            "net.ports.listening",
+            "net.proxy.settings",
+            "net.remote.assistance",
+            "net.remote.rdp",
+            "net.remote.services",
+            "net.remote.smb_shares",
+            "net.wifi.encryption",
+            "net.wifi.open_profiles"
+          ],
+          "failed": 0,
+          "id": "A.8.20",
+          "passed": 12,
+          "state": "attention",
+          "topic": "Network security",
+          "warnings": 6
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.dns.servers",
+            "os.hardening.smartscreen",
+            "sw.browser.safebrowsing"
+          ],
+          "failed": 0,
+          "id": "A.8.23",
+          "passed": 4,
+          "state": "aligned",
+          "topic": "Web filtering",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.certs.roots",
+            "os.bitlocker.os_volume"
+          ],
+          "failed": 0,
+          "id": "A.8.24",
+          "passed": 1,
+          "state": "aligned",
+          "topic": "Cryptography",
+          "warnings": 0
+        }
+      ],
+      "framework": "iso27001",
+      "title": "ISO/IEC 27001:2022 Annex A"
+    },
+    {
+      "aligned": 1,
+      "assessed": 5,
+      "controls": [
+        {
+          "accepted": 0,
+          "checks": [
+            "net.firewall.profiles",
+            "net.firewall.remote_rules",
+            "net.ports.listening",
+            "net.remote.assistance",
+            "net.remote.rdp",
+            "net.remote.services",
+            "net.remote.smb_shares"
+          ],
+          "failed": 0,
+          "id": "CE.FW",
+          "passed": 8,
+          "state": "attention",
+          "topic": "Firewalls",
+          "warnings": 4
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "hw.boot.ca2023",
+            "hw.boot.secure_boot",
+            "hw.boot.uefi",
+            "hw.cpu.speculation",
+            "hw.dma.kernel_protection",
+            "hw.driver.blocklist",
+            "hw.tpm.present",
+            "hw.tpm.ready",
+            "hw.tpm.version",
+            "hw.vbs.credential_guard",
+            "hw.vbs.enabled",
+            "hw.vbs.hvci",
+            "net.certs.roots",
+            "net.ports.listening",
+            "net.proxy.settings",
+            "net.remote.assistance",
+            "net.remote.rdp",
+            "net.remote.services",
+            "net.remote.smb_shares",
+            "net.wifi.encryption",
+            "net.wifi.open_profiles",
+            "os.hardening.llmnr",
+            "os.hardening.lsa_protection",
+            "os.hardening.netbios",
+            "os.hardening.powershell_v2",
+            "os.hardening.smb1",
+            "os.hardening.wdigest",
+            "sw.browser.extensions"
+          ],
+          "failed": 0,
+          "id": "CE.SC",
+          "passed": 28,
+          "state": "attention",
+          "topic": "Secure configuration",
+          "warnings": 9
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.lifecycle.support",
+            "os.update.build",
+            "os.update.latest_age",
+            "os.update.reboot_pending",
+            "sw.eol",
+            "sw.vuln.kev",
+            "sw.winget.upgrades"
+          ],
+          "failed": 3,
+          "id": "CE.SUM",
+          "passed": 14,
+          "state": "failing",
+          "topic": "Security update management",
+          "warnings": 2
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "os.accounts.admins",
+            "os.accounts.builtin_admin",
+            "os.accounts.guest",
+            "os.accounts.no_password",
+            "os.hardening.uac"
+          ],
+          "failed": 0,
+          "id": "CE.UAC",
+          "passed": 6,
+          "state": "aligned",
+          "topic": "User access control",
+          "warnings": 0
+        },
+        {
+          "accepted": 0,
+          "checks": [
+            "net.hosts.redirects",
+            "os.defender.antivirus",
+            "os.defender.exclusions",
+            "os.defender.pua",
+            "os.defender.realtime",
+            "os.defender.scan",
+            "os.defender.signatures",
+            "os.defender.tamper",
+            "os.defender.threats",
+            "os.hardening.autorun",
+            "os.hardening.smartscreen",
+            "os.persistence.run_keys",
+            "os.persistence.scheduled_tasks",
+            "os.persistence.services",
+            "os.persistence.startup_folders",
+            "os.persistence.wmi_consumers",
+            "sw.browser.safebrowsing"
+          ],
+          "failed": 0,
+          "id": "CE.MP",
+          "passed": 39,
+          "state": "attention",
+          "topic": "Malware protection",
+          "warnings": 2
+        }
+      ],
+      "framework": "cyber_essentials",
+      "title": "UK Cyber Essentials"
+    }
+  ],
+  "drift": [],
+  "essential_eight": [
+    {
+      "levels": [
+        {
+          "checks": [],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [
+            {
+              "check_id": "hw.driver.blocklist",
+              "state": "pass",
+              "title": "Vulnerable driver blocklist enabled"
+            }
+          ],
+          "level": 3
+        }
+      ],
+      "strategy": "application_control",
+      "title": "Application control"
+    },
+    {
+      "levels": [
+        {
+          "checks": [
+            {
+              "check_id": "sw.inventory",
+              "state": "pass",
+              "title": "Installed software inventory"
+            },
+            {
+              "check_id": "sw.vuln.kev",
+              "state": "pass",
+              "title": "Known-exploited software"
+            },
+            {
+              "check_id": "sw.eol",
+              "state": "problem",
+              "title": "End-of-life software"
+            },
+            {
+              "check_id": "sw.winget.upgrades",
+              "state": "problem",
+              "title": "Available app updates (winget)"
+            }
+          ],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [],
+          "level": 3
+        }
+      ],
+      "strategy": "patch_applications",
+      "title": "Patch applications"
+    },
+    {
+      "levels": [
+        {
+          "checks": [],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [],
+          "level": 3
+        }
+      ],
+      "strategy": "office_macros",
+      "title": "Configure Microsoft Office macro settings"
+    },
+    {
+      "levels": [
+        {
+          "checks": [],
+          "level": 1
+        },
+        {
+          "checks": [
+            {
+              "check_id": "os.hardening.ps_scriptblock_logging",
+              "state": "pass",
+              "title": "PowerShell script block logging"
+            }
+          ],
+          "level": 2
+        },
+        {
+          "checks": [
+            {
+              "check_id": "os.hardening.powershell_v2",
+              "state": "pass",
+              "title": "PowerShell 2.0 engine removed"
+            }
+          ],
+          "level": 3
+        }
+      ],
+      "strategy": "user_application_hardening",
+      "title": "User application hardening"
+    },
+    {
+      "levels": [
+        {
+          "checks": [
+            {
+              "check_id": "os.accounts.admins",
+              "state": "pass",
+              "title": "Local administrators"
+            }
+          ],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [
+            {
+              "check_id": "hw.vbs.hvci",
+              "state": "pass",
+              "title": "Memory integrity (HVCI) running"
+            },
+            {
+              "check_id": "hw.vbs.credential_guard",
+              "state": "pass",
+              "title": "Credential Guard running"
+            },
+            {
+              "check_id": "os.hardening.lsa_protection",
+              "state": "pass",
+              "title": "LSA protection"
+            }
+          ],
+          "level": 3
+        }
+      ],
+      "strategy": "restrict_admin_privileges",
+      "title": "Restrict administrative privileges"
+    },
+    {
+      "levels": [
+        {
+          "checks": [
+            {
+              "check_id": "hw.boot.ca2023",
+              "state": "pass",
+              "title": "Secure Boot 2023 certificates"
+            },
+            {
+              "check_id": "hw.cpu.speculation",
+              "state": "problem",
+              "title": "CPU speculative execution mitigations"
+            },
+            {
+              "check_id": "os.update.reboot_pending",
+              "state": "pass",
+              "title": "Pending reboot"
+            },
+            {
+              "check_id": "os.update.build",
+              "state": "pass",
+              "title": "Windows version"
+            },
+            {
+              "check_id": "os.update.latest_age",
+              "state": "pass",
+              "title": "Recent Windows updates"
+            },
+            {
+              "check_id": "os.lifecycle.support",
+              "state": "pass",
+              "title": "Windows support lifecycle"
+            }
+          ],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [],
+          "level": 3
+        }
+      ],
+      "strategy": "patch_operating_systems",
+      "title": "Patch operating systems"
+    },
+    {
+      "levels": [
+        {
+          "checks": [],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [],
+          "level": 3
+        }
+      ],
+      "strategy": "multi_factor_authentication",
+      "title": "Multi-factor authentication"
+    },
+    {
+      "levels": [
+        {
+          "checks": [],
+          "level": 1
+        },
+        {
+          "checks": [],
+          "level": 2
+        },
+        {
+          "checks": [],
+          "level": 3
+        }
+      ],
+      "strategy": "regular_backups",
+      "title": "Regular backups"
+    }
+  ],
+  "frameworks": {
+    "hw.bios.info": {
+      "attack": [
+        "T1542.001"
+      ],
+      "baselines": [],
+      "check_id": "hw.bios.info",
+      "essential_eight": []
+    },
+    "hw.boot.ca2023": {
+      "attack": [
+        "T1542.003"
+      ],
+      "baselines": [],
+      "check_id": "hw.boot.ca2023",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "hw.boot.secure_boot": {
+      "attack": [
+        "T1542.003"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Require Platform Security Features, Secure Boot"
+      ],
+      "check_id": "hw.boot.secure_boot",
+      "essential_eight": []
+    },
+    "hw.boot.uefi": {
+      "attack": [
+        "T1542.003"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Require Platform Security Features, Secure Boot"
+      ],
+      "check_id": "hw.boot.uefi",
+      "essential_eight": []
+    },
+    "hw.cpu.speculation": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "hw.cpu.speculation",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "hw.dma.kernel_protection": {
+      "attack": [
+        "T1200"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Enumeration policy for external devices incompatible with Kernel DMA Protection, Block All"
+      ],
+      "check_id": "hw.dma.kernel_protection",
+      "essential_eight": []
+    },
+    "hw.driver.blocklist": {
+      "attack": [
+        "T1068",
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "hw.driver.blocklist",
+      "essential_eight": [
+        {
+          "level": 3,
+          "strategy": "application_control"
+        }
+      ]
+    },
+    "hw.tpm.present": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "hw.tpm.present",
+      "essential_eight": []
+    },
+    "hw.tpm.ready": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "hw.tpm.ready",
+      "essential_eight": []
+    },
+    "hw.tpm.version": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "hw.tpm.version",
+      "essential_eight": []
+    },
+    "hw.vbs.credential_guard": {
+      "attack": [
+        "T1003.001",
+        "T1550.002"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Credential Guard Configuration, Enabled with UEFI lock"
+      ],
+      "check_id": "hw.vbs.credential_guard",
+      "essential_eight": [
+        {
+          "level": 3,
+          "strategy": "restrict_admin_privileges"
+        }
+      ]
+    },
+    "hw.vbs.enabled": {
+      "attack": [
+        "T1068"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Turn On Virtualization Based Security"
+      ],
+      "check_id": "hw.vbs.enabled",
+      "essential_eight": []
+    },
+    "hw.vbs.hvci": {
+      "attack": [
+        "T1068",
+        "T1014"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Virtualization Based Protection of Code Integrity, Enabled with UEFI lock"
+      ],
+      "check_id": "hw.vbs.hvci",
+      "essential_eight": [
+        {
+          "level": 3,
+          "strategy": "restrict_admin_privileges"
+        }
+      ]
+    },
+    "net.certs.roots": {
+      "attack": [
+        "T1553.004"
+      ],
+      "baselines": [],
+      "check_id": "net.certs.roots",
+      "essential_eight": []
+    },
+    "net.dns.servers": {
+      "attack": [
+        "T1557"
+      ],
+      "baselines": [],
+      "check_id": "net.dns.servers",
+      "essential_eight": []
+    },
+    "net.firewall.profiles": {
+      "attack": [
+        "T1686"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Windows Defender Firewall, Firewall state, On (Domain, Private and Public)"
+      ],
+      "check_id": "net.firewall.profiles",
+      "essential_eight": []
+    },
+    "net.firewall.remote_rules": {
+      "attack": [
+        "T1021.001",
+        "T1686"
+      ],
+      "baselines": [],
+      "check_id": "net.firewall.remote_rules",
+      "essential_eight": []
+    },
+    "net.hosts.redirects": {
+      "attack": [
+        "T1557",
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "net.hosts.redirects",
+      "essential_eight": []
+    },
+    "net.ports.listening": {
+      "attack": [
+        "T1210"
+      ],
+      "baselines": [],
+      "check_id": "net.ports.listening",
+      "essential_eight": []
+    },
+    "net.proxy.settings": {
+      "attack": [
+        "T1557",
+        "T1090"
+      ],
+      "baselines": [],
+      "check_id": "net.proxy.settings",
+      "essential_eight": []
+    },
+    "net.remote.assistance": {
+      "attack": [
+        "T1021"
+      ],
+      "baselines": [
+        "CIS Windows: Configure Offer Remote Assistance, Disabled",
+        "Microsoft security baseline: Configure Solicited Remote Assistance, Disabled"
+      ],
+      "check_id": "net.remote.assistance",
+      "essential_eight": []
+    },
+    "net.remote.rdp": {
+      "attack": [
+        "T1021.001"
+      ],
+      "baselines": [
+        "CIS Windows: Require user authentication for remote connections by using Network Level Authentication, Enabled"
+      ],
+      "check_id": "net.remote.rdp",
+      "essential_eight": []
+    },
+    "net.remote.services": {
+      "attack": [
+        "T1021.006"
+      ],
+      "baselines": [],
+      "check_id": "net.remote.services",
+      "essential_eight": []
+    },
+    "net.remote.smb_shares": {
+      "attack": [
+        "T1021.002",
+        "T1039"
+      ],
+      "baselines": [],
+      "check_id": "net.remote.smb_shares",
+      "essential_eight": []
+    },
+    "net.wifi.encryption": {
+      "attack": [
+        "T1557"
+      ],
+      "baselines": [],
+      "check_id": "net.wifi.encryption",
+      "essential_eight": []
+    },
+    "net.wifi.open_profiles": {
+      "attack": [
+        "T1557",
+        "T1557.004"
+      ],
+      "baselines": [],
+      "check_id": "net.wifi.open_profiles",
+      "essential_eight": []
+    },
+    "os.accounts.admins": {
+      "attack": [
+        "T1078.003",
+        "T1098"
+      ],
+      "baselines": [],
+      "check_id": "os.accounts.admins",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "restrict_admin_privileges"
+        }
+      ]
+    },
+    "os.accounts.builtin_admin": {
+      "attack": [
+        "T1078.001"
+      ],
+      "baselines": [
+        "CIS Windows: Accounts, Administrator account status, Disabled"
+      ],
+      "check_id": "os.accounts.builtin_admin",
+      "essential_eight": []
+    },
+    "os.accounts.guest": {
+      "attack": [
+        "T1078.001"
+      ],
+      "baselines": [
+        "CIS Windows: Accounts, Guest account status, Disabled"
+      ],
+      "check_id": "os.accounts.guest",
+      "essential_eight": []
+    },
+    "os.accounts.no_password": {
+      "attack": [
+        "T1078.003"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Accounts, Limit local account use of blank passwords to console logon only, Enabled"
+      ],
+      "check_id": "os.accounts.no_password",
+      "essential_eight": []
+    },
+    "os.bitlocker.os_volume": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "os.bitlocker.os_volume",
+      "essential_eight": []
+    },
+    "os.defender.antivirus": {
+      "attack": [
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "os.defender.antivirus",
+      "essential_eight": []
+    },
+    "os.defender.exclusions": {
+      "attack": [
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "os.defender.exclusions",
+      "essential_eight": []
+    },
+    "os.defender.pua": {
+      "attack": [],
+      "baselines": [
+        "Microsoft security baseline: Configure detection for potentially unwanted applications, Block"
+      ],
+      "check_id": "os.defender.pua",
+      "essential_eight": []
+    },
+    "os.defender.realtime": {
+      "attack": [
+        "T1685"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Allow Realtime Monitoring, Allowed"
+      ],
+      "check_id": "os.defender.realtime",
+      "essential_eight": []
+    },
+    "os.defender.scan": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "os.defender.scan",
+      "essential_eight": []
+    },
+    "os.defender.signatures": {
+      "attack": [
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "os.defender.signatures",
+      "essential_eight": []
+    },
+    "os.defender.tamper": {
+      "attack": [
+        "T1685"
+      ],
+      "baselines": [],
+      "check_id": "os.defender.tamper",
+      "essential_eight": []
+    },
+    "os.defender.threats": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "os.defender.threats",
+      "essential_eight": []
+    },
+    "os.hardening.autorun": {
+      "attack": [
+        "T1091"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Set the default behavior for AutoRun, Do not execute any autorun commands"
+      ],
+      "check_id": "os.hardening.autorun",
+      "essential_eight": []
+    },
+    "os.hardening.llmnr": {
+      "attack": [
+        "T1557.001"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Turn off multicast name resolution, Enabled"
+      ],
+      "check_id": "os.hardening.llmnr",
+      "essential_eight": []
+    },
+    "os.hardening.lsa_protection": {
+      "attack": [
+        "T1003.001"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Configure LSASS to run as a protected process, Enabled with UEFI Lock"
+      ],
+      "check_id": "os.hardening.lsa_protection",
+      "essential_eight": [
+        {
+          "level": 3,
+          "strategy": "restrict_admin_privileges"
+        }
+      ]
+    },
+    "os.hardening.netbios": {
+      "attack": [
+        "T1557.001"
+      ],
+      "baselines": [
+        "CIS Windows: NetBT NodeType configuration, P-node"
+      ],
+      "check_id": "os.hardening.netbios",
+      "essential_eight": []
+    },
+    "os.hardening.powershell_v2": {
+      "attack": [
+        "T1059.001",
+        "T1689"
+      ],
+      "baselines": [],
+      "check_id": "os.hardening.powershell_v2",
+      "essential_eight": [
+        {
+          "level": 3,
+          "strategy": "user_application_hardening"
+        }
+      ]
+    },
+    "os.hardening.ps_scriptblock_logging": {
+      "attack": [
+        "T1059.001"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Turn on PowerShell Script Block Logging, Enabled"
+      ],
+      "check_id": "os.hardening.ps_scriptblock_logging",
+      "essential_eight": [
+        {
+          "level": 2,
+          "strategy": "user_application_hardening"
+        }
+      ]
+    },
+    "os.hardening.smartscreen": {
+      "attack": [
+        "T1204.002",
+        "T1566.001"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Configure Windows Defender SmartScreen, Warn and prevent bypass"
+      ],
+      "check_id": "os.hardening.smartscreen",
+      "essential_eight": []
+    },
+    "os.hardening.smb1": {
+      "attack": [
+        "T1210"
+      ],
+      "baselines": [
+        "Microsoft security baseline: Configure SMB v1 server, Disabled",
+        "Microsoft security baseline: Configure SMB v1 client driver, Disable driver"
+      ],
+      "check_id": "os.hardening.smb1",
+      "essential_eight": []
+    },
+    "os.hardening.uac": {
+      "attack": [
+        "T1548.002"
+      ],
+      "baselines": [
+        "Microsoft security baseline: User Account Control, Run all administrators in Admin Approval Mode, Enabled"
+      ],
+      "check_id": "os.hardening.uac",
+      "essential_eight": []
+    },
+    "os.hardening.wdigest": {
+      "attack": [
+        "T1003.001"
+      ],
+      "baselines": [
+        "Microsoft security baseline (Windows 11 24H2 and earlier): WDigest Authentication, Disabled"
+      ],
+      "check_id": "os.hardening.wdigest",
+      "essential_eight": []
+    },
+    "os.lifecycle.support": {
+      "attack": [
+        "T1068",
+        "T1210"
+      ],
+      "baselines": [],
+      "check_id": "os.lifecycle.support",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "os.persistence.run_keys": {
+      "attack": [
+        "T1547.001"
+      ],
+      "baselines": [],
+      "check_id": "os.persistence.run_keys",
+      "essential_eight": []
+    },
+    "os.persistence.scheduled_tasks": {
+      "attack": [
+        "T1053.005"
+      ],
+      "baselines": [],
+      "check_id": "os.persistence.scheduled_tasks",
+      "essential_eight": []
+    },
+    "os.persistence.services": {
+      "attack": [
+        "T1543.003"
+      ],
+      "baselines": [],
+      "check_id": "os.persistence.services",
+      "essential_eight": []
+    },
+    "os.persistence.startup_folders": {
+      "attack": [
+        "T1547.001"
+      ],
+      "baselines": [],
+      "check_id": "os.persistence.startup_folders",
+      "essential_eight": []
+    },
+    "os.persistence.wmi_consumers": {
+      "attack": [
+        "T1546.003"
+      ],
+      "baselines": [],
+      "check_id": "os.persistence.wmi_consumers",
+      "essential_eight": []
+    },
+    "os.update.build": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "os.update.build",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "os.update.latest_age": {
+      "attack": [
+        "T1068",
+        "T1210"
+      ],
+      "baselines": [],
+      "check_id": "os.update.latest_age",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "os.update.reboot_pending": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "os.update.reboot_pending",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_operating_systems"
+        }
+      ]
+    },
+    "sw.browser.extensions": {
+      "attack": [
+        "T1176.001"
+      ],
+      "baselines": [],
+      "check_id": "sw.browser.extensions",
+      "essential_eight": []
+    },
+    "sw.browser.safebrowsing": {
+      "attack": [
+        "T1189",
+        "T1566.002"
+      ],
+      "baselines": [
+        "Microsoft Edge security baseline: Configure Microsoft Defender SmartScreen, Enabled"
+      ],
+      "check_id": "sw.browser.safebrowsing",
+      "essential_eight": []
+    },
+    "sw.eol": {
+      "attack": [
+        "T1190",
+        "T1203"
+      ],
+      "baselines": [],
+      "check_id": "sw.eol",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_applications"
+        }
+      ]
+    },
+    "sw.inventory": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "sw.inventory",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_applications"
+        }
+      ]
+    },
+    "sw.vuln.kev": {
+      "attack": [
+        "T1190",
+        "T1203"
+      ],
+      "baselines": [],
+      "check_id": "sw.vuln.kev",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_applications"
+        }
+      ]
+    },
+    "sw.winget.upgrades": {
+      "attack": [],
+      "baselines": [],
+      "check_id": "sw.winget.upgrades",
+      "essential_eight": [
+        {
+          "level": 1,
+          "strategy": "patch_applications"
+        }
+      ]
+    }
+  },
+  "priorities": [
+    {
+      "check_id": "sw.eol",
+      "effort": "manual",
+      "problems": 4,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 60
+        },
+        {
+          "code": "attack",
+          "points": 10
+        },
+        {
+          "code": "essential_eight_ml1",
+          "points": 10
+        }
+      ],
+      "score": 80,
+      "severity": "high",
+      "status": "fail",
+      "summary": "Microsoft Office 2021 is end-of-life and no longer gets security fixes"
+    },
+    {
+      "check_id": "net.firewall.remote_rules",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "fix.setting",
+        "args": {
+          "setting": "win.fw_group_28502"
+        }
+      },
+      "problems": 2,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 30
+        },
+        {
+          "code": "only_warning",
+          "points": -12
+        },
+        {
+          "code": "network_reachable",
+          "points": 20
+        },
+        {
+          "code": "attack",
+          "points": 10
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        },
+        {
+          "code": "role",
+          "points": 10
+        }
+      ],
+      "role_note": "file_sharing_personal",
+      "score": 68,
+      "severity": "medium",
+      "status": "warn",
+      "summary": "10 inbound rule(s) allow 'File and Printer Sharing'"
+    },
+    {
+      "check_id": "os.hardening.llmnr",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "fix.setting",
+        "args": {
+          "batch": "1",
+          "setting": "win.llmnr"
+        }
+      },
+      "problems": 1,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 30
+        },
+        {
+          "code": "only_warning",
+          "points": -12
+        },
+        {
+          "code": "attack",
+          "points": 5
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        }
+      ],
+      "score": 33,
+      "severity": "medium",
+      "status": "warn",
+      "summary": "LLMNR is enabled"
+    },
+    {
+      "check_id": "sw.browser.extensions",
+      "effort": "manual",
+      "problems": 3,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 30
+        },
+        {
+          "code": "only_warning",
+          "points": -12
+        },
+        {
+          "code": "attack",
+          "points": 5
+        }
+      ],
+      "score": 23,
+      "severity": "medium",
+      "status": "warn",
+      "summary": "Chrome extension \"Claude\" has very broad permissions"
+    },
+    {
+      "check_id": "net.wifi.open_profiles",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "net.wifi.forget",
+        "args": {
+          "profile": "STARLINK"
+        }
+      },
+      "problems": 1,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 12
+        },
+        {
+          "code": "only_warning",
+          "points": -4
+        },
+        {
+          "code": "attack",
+          "points": 10
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        },
+        {
+          "code": "role",
+          "points": 10
+        }
+      ],
+      "role_note": "wifi_laptop",
+      "score": 38,
+      "severity": "low",
+      "status": "warn",
+      "summary": "Saved Wi-Fi network 'STARLINK' is open"
+    },
+    {
+      "check_id": "net.ports.listening",
+      "effort": "manual",
+      "problems": 2,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 12
+        },
+        {
+          "code": "only_warning",
+          "points": -4
+        },
+        {
+          "code": "network_reachable",
+          "points": 20
+        },
+        {
+          "code": "attack",
+          "points": 5
+        }
+      ],
+      "score": 33,
+      "severity": "low",
+      "status": "warn",
+      "summary": "NetBIOS session (SMB) is listening on tcp/139 (a network interface)"
+    },
+    {
+      "check_id": "sw.winget.upgrades",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "sw.package.upgrade"
+      },
+      "problems": 1,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 12
+        },
+        {
+          "code": "only_warning",
+          "points": -4
+        },
+        {
+          "code": "essential_eight_ml1",
+          "points": 10
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        }
+      ],
+      "score": 28,
+      "severity": "low",
+      "status": "warn",
+      "summary": "40 installed program(s) have updates available"
+    },
+    {
+      "check_id": "os.hardening.autorun",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "fix.setting",
+        "args": {
+          "batch": "1",
+          "setting": "win.autorun_drives"
+        }
+      },
+      "problems": 1,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 12
+        },
+        {
+          "code": "only_warning",
+          "points": -4
+        },
+        {
+          "code": "attack",
+          "points": 5
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        }
+      ],
+      "score": 23,
+      "severity": "low",
+      "status": "warn",
+      "summary": "AutoPlay is on for removable media"
+    },
+    {
+      "check_id": "os.hardening.netbios",
+      "effort": "one_click",
+      "fix": {
+        "action_id": "fix.setting",
+        "args": {
+          "setting": "win.netbios_off"
+        }
+      },
+      "problems": 1,
+      "reasons": [
+        {
+          "code": "severity",
+          "points": 12
+        },
+        {
+          "code": "only_warning",
+          "points": -4
+        },
+        {
+          "code": "attack",
+          "points": 5
+        },
+        {
+          "code": "one_click_fix",
+          "points": 10
+        }
+      ],
+      "score": 23,
+      "severity": "low",
+      "status": "warn",
+      "summary": "NetBIOS over TCP/IP may be active on 8 of 9 interface(s)"
+    }
+  ],
+  "profile_runs": [],
+  "profiles": [
+    {
+      "profile": "basic",
+      "settings": [
+        {
+          "batch": true,
+          "check_id": "os.hardening.wdigest",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.wdigest",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest",
+            "kind": "registry",
+            "name": "UseLogonCredential"
+          },
+          "title": "Do not keep WDigest passwords in memory",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.autorun",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_drives",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoDriveTypeAutoRun"
+          },
+          "title": "Turn off AutoRun on every drive type",
+          "value": 255
+        },
+        {
+          "batch": true,
+          "check_id": "hw.usb.autoplay",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_commands",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoAutorun"
+          },
+          "title": "Do not run autorun commands",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.uac",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.uac",
+          "profile": "basic",
+          "reboot": true,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+            "kind": "registry",
+            "name": "EnableLUA"
+          },
+          "title": "Keep User Account Control on",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": null,
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.blank_passwords",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Lsa",
+            "kind": "registry",
+            "name": "LimitBlankPasswordUse"
+          },
+          "title": "Allow blank passwords only at the console",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.smartscreen",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.smartscreen",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+            "kind": "registry",
+            "name": "EnableSmartScreen"
+          },
+          "title": "Turn on SmartScreen for downloaded programs",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "profile": "recommended",
+      "settings": [
+        {
+          "batch": true,
+          "check_id": "os.hardening.wdigest",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.wdigest",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest",
+            "kind": "registry",
+            "name": "UseLogonCredential"
+          },
+          "title": "Do not keep WDigest passwords in memory",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.autorun",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_drives",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoDriveTypeAutoRun"
+          },
+          "title": "Turn off AutoRun on every drive type",
+          "value": 255
+        },
+        {
+          "batch": true,
+          "check_id": "hw.usb.autoplay",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_commands",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoAutorun"
+          },
+          "title": "Do not run autorun commands",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.uac",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.uac",
+          "profile": "basic",
+          "reboot": true,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+            "kind": "registry",
+            "name": "EnableLUA"
+          },
+          "title": "Keep User Account Control on",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": null,
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.blank_passwords",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Lsa",
+            "kind": "registry",
+            "name": "LimitBlankPasswordUse"
+          },
+          "title": "Allow blank passwords only at the console",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.smartscreen",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.smartscreen",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+            "kind": "registry",
+            "name": "EnableSmartScreen"
+          },
+          "title": "Turn on SmartScreen for downloaded programs",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.llmnr",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.llmnr",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+            "kind": "registry",
+            "name": "EnableMulticast"
+          },
+          "title": "Turn off LLMNR name resolution",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.ps_scriptblock_logging",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.scriptblock_logging",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging",
+            "kind": "registry",
+            "name": "EnableScriptBlockLogging"
+          },
+          "title": "Log PowerShell script blocks",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.smb1",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.smb1_server",
+          "profile": "recommended",
+          "reboot": true,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters",
+            "kind": "registry",
+            "name": "SMB1"
+          },
+          "title": "Turn off the SMB 1.0 server",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "net.remote.assistance",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.remote_assistance",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+            "kind": "registry",
+            "name": "fAllowToGetHelp"
+          },
+          "title": "Turn off Remote Assistance requests",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.defender.pua",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.pua",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows Defender",
+            "kind": "registry",
+            "name": "PUAProtection"
+          },
+          "title": "Block potentially unwanted apps in Microsoft Defender",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "profile": "strict",
+      "settings": [
+        {
+          "batch": true,
+          "check_id": "os.hardening.wdigest",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.wdigest",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest",
+            "kind": "registry",
+            "name": "UseLogonCredential"
+          },
+          "title": "Do not keep WDigest passwords in memory",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.autorun",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_drives",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoDriveTypeAutoRun"
+          },
+          "title": "Turn off AutoRun on every drive type",
+          "value": 255
+        },
+        {
+          "batch": true,
+          "check_id": "hw.usb.autoplay",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.autorun_commands",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+            "kind": "registry",
+            "name": "NoAutorun"
+          },
+          "title": "Do not run autorun commands",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.uac",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.uac",
+          "profile": "basic",
+          "reboot": true,
+          "target": {
+            "key": "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+            "kind": "registry",
+            "name": "EnableLUA"
+          },
+          "title": "Keep User Account Control on",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": null,
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.blank_passwords",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Lsa",
+            "kind": "registry",
+            "name": "LimitBlankPasswordUse"
+          },
+          "title": "Allow blank passwords only at the console",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.smartscreen",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.smartscreen",
+          "profile": "basic",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+            "kind": "registry",
+            "name": "EnableSmartScreen"
+          },
+          "title": "Turn on SmartScreen for downloaded programs",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.llmnr",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.llmnr",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows NT\\DNSClient",
+            "kind": "registry",
+            "name": "EnableMulticast"
+          },
+          "title": "Turn off LLMNR name resolution",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.ps_scriptblock_logging",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.scriptblock_logging",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\PowerShell\\ScriptBlockLogging",
+            "kind": "registry",
+            "name": "EnableScriptBlockLogging"
+          },
+          "title": "Log PowerShell script blocks",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.smb1",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.smb1_server",
+          "profile": "recommended",
+          "reboot": true,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters",
+            "kind": "registry",
+            "name": "SMB1"
+          },
+          "title": "Turn off the SMB 1.0 server",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "net.remote.assistance",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.remote_assistance",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Remote Assistance",
+            "kind": "registry",
+            "name": "fAllowToGetHelp"
+          },
+          "title": "Turn off Remote Assistance requests",
+          "value": 0
+        },
+        {
+          "batch": true,
+          "check_id": "os.defender.pua",
+          "compat": null,
+          "family": "windows",
+          "guard": null,
+          "id": "win.pua",
+          "profile": "recommended",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows Defender",
+            "kind": "registry",
+            "name": "PUAProtection"
+          },
+          "title": "Block potentially unwanted apps in Microsoft Defender",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": "os.hardening.netbios",
+          "compat": "Computers and printers found only by NetBIOS name on the local network stop resolving unless a WINS server exists.",
+          "family": "windows",
+          "guard": null,
+          "id": "win.netbios_off",
+          "profile": "strict",
+          "reboot": true,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Services\\NetBT\\Parameters\\Interfaces",
+            "kind": "registry_each_subkey",
+            "name": "NetbiosOptions"
+          },
+          "title": "Turn off NetBIOS over TCP/IP on every network adapter",
+          "value": 2
+        },
+        {
+          "batch": true,
+          "check_id": "os.dc.ntlmv1",
+          "compat": "Old NAS boxes, printers and apps that only speak LM or NTLMv1 can no longer sign in.",
+          "family": "windows",
+          "guard": null,
+          "id": "win.ntlmv2_only",
+          "profile": "strict",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Control\\Lsa",
+            "kind": "registry",
+            "name": "LmCompatibilityLevel"
+          },
+          "title": "Send NTLMv2 only; refuse LM and NTLM",
+          "value": 5
+        },
+        {
+          "batch": true,
+          "check_id": "os.dc.smb_signing",
+          "compat": "Old devices that cannot sign SMB traffic can no longer open this computer's shared folders; large copies may be slower.",
+          "family": "windows",
+          "guard": null,
+          "id": "win.smb_signing_server",
+          "profile": "strict",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters",
+            "kind": "registry",
+            "name": "RequireSecuritySignature"
+          },
+          "title": "Require signing for file sharing (server)",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": null,
+          "compat": "Shares on old NAS boxes that cannot sign SMB traffic stop opening.",
+          "family": "windows",
+          "guard": null,
+          "id": "win.smb_signing_client",
+          "profile": "strict",
+          "reboot": false,
+          "target": {
+            "key": "SYSTEM\\CurrentControlSet\\Services\\LanmanWorkstation\\Parameters",
+            "kind": "registry",
+            "name": "RequireSecuritySignature"
+          },
+          "title": "Require signing for file sharing (client)",
+          "value": 1
+        },
+        {
+          "batch": true,
+          "check_id": null,
+          "compat": "USB drives, SD cards and phones in file-transfer mode stop opening for everyone on this computer.",
+          "family": "windows",
+          "guard": null,
+          "id": "win.usb_storage",
+          "profile": "strict",
+          "reboot": false,
+          "target": {
+            "key": "SOFTWARE\\Policies\\Microsoft\\Windows\\RemovableStorageDevices",
+            "kind": "registry",
+            "name": "Deny_All"
+          },
+          "title": "Block USB storage",
+          "value": 1
+        }
+      ]
+    }
+  ],
+  "role": {
+    "certain": true,
+    "edition": "workstation",
+    "role": "laptop",
+    "signals": {
+      "battery": true,
+      "chassis_type": 10
+    }
+  },
+  "triage": {
+    "events": [],
+    "sections": [
+      {
+        "checks": 5,
+        "findings": [
+          {
+            "check_id": "os.persistence.services",
+            "domain": "os",
+            "evidence": {
+              "services_checked": "121"
+            },
+            "observed_at": "2026-10-31T06:48:03.379008700Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No automatic services run from user-writable folders",
+            "summary_key": {
+              "key": "sum.os.persistence.services.ok"
+            }
+          },
+          {
+            "check_id": "os.persistence.wmi_consumers",
+            "domain": "os",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:48:03.379383800Z",
+            "severity": "medium",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "%windir%\\system32\\SecurityHealthSystray.exe",
+              "location": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749681100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'SecurityHealth'",
+            "summary_key": {
+              "args": {
+                "name": "SecurityHealth"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files (x86)\\ASUS\\ASUS Smart Display Control\\ASUSSmartDisplayControl.exe\"",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749682600Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'ASUS Smart Display Control'",
+            "summary_key": {
+              "args": {
+                "name": "ASUS Smart Display Control"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\IncrediBuild\\BuildTrayIcon.exe",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749684200Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'IncrediBuild Agent Monitor'",
+            "summary_key": {
+              "args": {
+                "name": "IncrediBuild Agent Monitor"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\Adobe\\Adobe Creative Cloud Experience\\CCXProcess.exe",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749684900Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Adobe CCXProcess'",
+            "summary_key": {
+              "args": {
+                "name": "Adobe CCXProcess"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749685600Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'OneDrive'",
+            "summary_key": {
+              "args": {
+                "name": "OneDrive"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe /onboot",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749686100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'IDMan'",
+            "summary_key": {
+              "args": {
+                "name": "IDMan"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Users\\user\\AppData\\Roaming\\uTorrent Web\\utweb.exe\" /MINIMIZED",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749686700Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'utweb'",
+            "summary_key": {
+              "args": {
+                "name": "utweb"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\WINDOWS\\system32\\spool\\DRIVERS\\x64\\3\\E_YATIYWE.EXE /EPT \"EPLTarget\\P0000000000000001\" /M \"L3250 Series\"",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749687400Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'EPLTarget\\P0000000000000001'",
+            "summary_key": {
+              "args": {
+                "name": "EPLTarget\\P0000000000000001"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\Proton\\VPN\\ProtonVPN.Launcher.exe \"----ms-protocol:ms-encodedlaunch:App?ContractId=Windows.StartupTask&TaskId=Proton%20VPN\"",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749688200Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Proton VPN'",
+            "summary_key": {
+              "args": {
+                "name": "Proton VPN"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749688800Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Docker Desktop'",
+            "summary_key": {
+              "args": {
+                "name": "Docker Desktop"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --no-startup-window --win-session-start",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749689600Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'MicrosoftEdgeAutoLaunch_B420FFE8D3DCF15D91A6304886C6A3D5'",
+            "summary_key": {
+              "args": {
+                "name": "MicrosoftEdgeAutoLaunch_B420FFE8D3DCF15D91A6304886C6A3D5"
+              },
+              "key": "sum.os.persistence.run_keys.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.startup_folders",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Users\\user\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Ollama.lnk",
+              "location": "C:\\Users\\user\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
+            },
+            "observed_at": "2026-10-31T06:48:02.749792700Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Startup item 'Ollama.lnk'",
+            "summary_key": {
+              "args": {
+                "name": "Ollama.lnk"
+              },
+              "key": "sum.os.persistence.startup_folders.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\HP\\HP LaserJet Pro M148f-M149f\\Bin\\HPCustPartic.exe\" /UA 19.6",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776197100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\HPCustParticipation HP LaserJet Pro M148f-M149f'",
+            "summary_key": {
+              "args": {
+                "name": "\\HPCustParticipation HP LaserJet Pro M148f-M149f"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\Adobe\\Adobe Creative Cloud Experience\\CCXProcess.exe\"",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776199Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\Launch Adobe CCXProcess'",
+            "summary_key": {
+              "args": {
+                "name": "\\Launch Adobe CCXProcess"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\CEF\\NVIDIA App.exe\"",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776200200Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\NVIDIA App SelfUpdate_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}'",
+            "summary_key": {
+              "args": {
+                "name": "\\NVIDIA App SelfUpdate_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\OneDriveStandaloneUpdater.exe",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776201Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Per-Machine Standalone Update Task'",
+            "summary_key": {
+              "args": {
+                "name": "\\OneDrive Per-Machine Standalone Update Task"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\OneDriveStandaloneUpdater.exe /reporting",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776201900Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary_key": {
+              "args": {
+                "name": "\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\26.145.0728.0011\\OneDriveLauncher.exe /startInstances",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776202700Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary_key": {
+              "args": {
+                "name": "\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"\"C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_55047240f73a1fa6\\RtkAudUService64.exe\"\" -background",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776203600Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\RtkAudUService64_BG'",
+            "summary_key": {
+              "args": {
+                "name": "\\RtkAudUService64_BG"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\AcPowerNotification\\AcPowerNotification.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776204400Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\AcPowerNotification'",
+            "summary_key": {
+              "args": {
+                "name": "\\ASUS\\AcPowerNotification"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\ArmourySocketServer\\TaskSchedulerTool_ArmourySocketServer.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776205100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\ArmourySocketServer'",
+            "summary_key": {
+              "args": {
+                "name": "\\ASUS\\ArmourySocketServer"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files\\ASUS\\Aura Wallpaper Service\\Aura Wallpaper Service.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776206Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\Aura Wallpaper Service'",
+            "summary_key": {
+              "args": {
+                "name": "\\ASUS\\Aura Wallpaper Service"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\ShareFromArmouryIII\\Mouse\\ROG STRIX CARRY\\P508PowerAgent.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776206700Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\P508PowerAgent_sdk'",
+            "summary_key": {
+              "args": {
+                "name": "\\ASUS\\P508PowerAgent_sdk"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\"",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776207500Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelperOnUnlock'",
+            "summary_key": {
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelperOnUnlock"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\"",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776208100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelper_Daily'",
+            "summary_key": {
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelper_Daily"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\" --chrome-upload-metrics",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776208900Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelper_Metrics'",
+            "summary_key": {
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelper_Metrics"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776209700Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask'",
+            "summary_key": {
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776210500Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}'",
+            "summary_key": {
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776211Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask'",
+            "summary_key": {
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask"
+              },
+              "key": "sum.os.persistence.scheduled_tasks.entry"
+            }
+          }
+        ],
+        "id": "persistence",
+        "problems": 0
+      },
+      {
+        "checks": 4,
+        "findings": [
+          {
+            "check_id": "os.accounts.guest",
+            "domain": "os",
+            "evidence": {
+              "account": "Guest"
+            },
+            "observed_at": "2026-10-31T06:48:02.747386100Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The Guest account is disabled",
+            "summary_key": {
+              "key": "sum.os.accounts.guest.off"
+            }
+          },
+          {
+            "check_id": "os.accounts.no_password",
+            "domain": "os",
+            "evidence": {
+              "accounts_checked": "9"
+            },
+            "observed_at": "2026-10-31T06:48:02.748173Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Every enabled local account requires a password",
+            "summary_key": {
+              "key": "sum.os.accounts.no_password.ok"
+            }
+          },
+          {
+            "check_id": "os.accounts.builtin_admin",
+            "domain": "os",
+            "evidence": {
+              "account": "Administrator"
+            },
+            "observed_at": "2026-10-31T06:48:02.749290300Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The built-in Administrator account is disabled",
+            "summary_key": {
+              "key": "sum.os.accounts.builtin_admin.off"
+            }
+          },
+          {
+            "check_id": "os.accounts.admins",
+            "domain": "os",
+            "evidence": {
+              "group_size": "2",
+              "kind": "user",
+              "member": "[MACHINE-NAME]\\Administrator",
+              "sid": "S-1-5-21-94911714-2638876236-3170095664-500"
+            },
+            "observed_at": "2026-10-31T06:48:02.730326600Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'[MACHINE-NAME]\\Administrator' is a local administrator",
+            "summary_key": {
+              "args": {
+                "name": "[MACHINE-NAME]\\Administrator"
+              },
+              "key": "sum.os.accounts.admins.member"
+            }
+          },
+          {
+            "check_id": "os.accounts.admins",
+            "domain": "os",
+            "evidence": {
+              "group_size": "2",
+              "kind": "user",
+              "member": "[MACHINE-NAME]\\user",
+              "sid": "S-1-5-21-94911714-2638876236-3170095664-1001"
+            },
+            "observed_at": "2026-10-31T06:48:02.730328300Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'[MACHINE-NAME]\\user' is a local administrator",
+            "summary_key": {
+              "args": {
+                "name": "[MACHINE-NAME]\\user"
+              },
+              "key": "sum.os.accounts.admins.member"
+            }
+          }
+        ],
+        "id": "accounts",
+        "problems": 0
+      },
+      {
+        "checks": 5,
+        "findings": [
+          {
+            "check_id": "net.firewall.remote_rules",
+            "domain": "network",
+            "evidence": {
+              "group": "File and Printer Sharing",
+              "profiles": "Public",
+              "rules": "File and Printer Sharing (LLMNR-UDP-In); File and Printer Sharing (NB-Datagram-In); File and Printer Sharing (Echo Request - ICMPv6-In); File and Printer Sharing (SMB-In); File and Printer Sharing (Echo Request - ICMPv4-In); File and Printer Sharing (NB-Session-In); File and Printer Sharing (Spooler Service - RPC-EPMAP); File and Printer Sharing (NB-Name-In); File and Printer Sharing (Spooler Service Worker - RPC); File and Printer Sharing (Spooler Service - RPC)"
+            },
+            "fix": {
+              "action_id": "fix.setting",
+              "args": {
+                "setting": "win.fw_group_28502"
+              }
+            },
+            "observed_at": "2026-10-31T06:48:04.939628900Z",
+            "remediation": "If you do not use this feature, disable it or its firewall rules (wf.msc > Inbound Rules).",
+            "remedy": {
+              "steps": [
+                {
+                  "key": "rem.net.firewall.remote_rules",
+                  "kind": "text"
+                },
+                {
+                  "action_id": "fix.setting",
+                  "args": {
+                    "setting": "win.fw_group_28502"
+                  },
+                  "kind": "fix"
+                },
+                {
+                  "kind": "open",
+                  "target_id": "firewall_advanced"
+                },
+                {
+                  "kind": "command",
+                  "needs_admin": true,
+                  "shell": "powershell",
+                  "text": "Get-NetFirewallRule -Group '@FirewallAPI.dll,-28502' -Direction Inbound | Disable-NetFirewallRule"
+                }
+              ],
+              "tier": "auto"
+            },
+            "severity": "medium",
+            "status": "warn",
+            "summary": "10 inbound rule(s) allow 'File and Printer Sharing'",
+            "summary_key": {
+              "args": {
+                "group": "File and Printer Sharing",
+                "n": "10"
+              },
+              "key": "sum.net.firewall.remote_rules.open"
+            }
+          },
+          {
+            "check_id": "net.firewall.remote_rules",
+            "domain": "network",
+            "evidence": {
+              "group": "Remote Assistance",
+              "profiles": "Domain,Private",
+              "rules": "Remote Assistance (TCP-In); Remote Assistance (SSDP TCP-In); Remote Assistance (SSDP UDP-In); Remote Assistance (PNRP-In); Remote Assistance (RA Server TCP-In); Remote Assistance (DCOM-In)"
+            },
+            "fix": {
+              "action_id": "fix.setting",
+              "args": {
+                "setting": "win.fw_group_33002"
+              }
+            },
+            "observed_at": "2026-10-31T06:48:04.939631100Z",
+            "remediation": "If you do not use this feature, disable it or its firewall rules (wf.msc > Inbound Rules).",
+            "remedy": {
+              "steps": [
+                {
+                  "key": "rem.net.firewall.remote_rules",
+                  "kind": "text"
+                },
+                {
+                  "action_id": "fix.setting",
+                  "args": {
+                    "setting": "win.fw_group_33002"
+                  },
+                  "kind": "fix"
+                },
+                {
+                  "kind": "open",
+                  "target_id": "firewall_advanced"
+                },
+                {
+                  "kind": "command",
+                  "needs_admin": true,
+                  "shell": "powershell",
+                  "text": "Get-NetFirewallRule -Group '@FirewallAPI.dll,-33002' -Direction Inbound | Disable-NetFirewallRule"
+                }
+              ],
+              "tier": "auto"
+            },
+            "severity": "low",
+            "status": "warn",
+            "summary": "6 inbound rule(s) allow 'Remote Assistance'",
+            "summary_key": {
+              "args": {
+                "group": "Remote Assistance",
+                "n": "6"
+              },
+              "key": "sum.net.firewall.remote_rules.open"
+            }
+          },
+          {
+            "check_id": "net.remote.rdp",
+            "domain": "network",
+            "evidence": {
+              "enabled": "false",
+              "nla_required": "true",
+              "port": "3389",
+              "set_by_policy": "false"
+            },
+            "observed_at": "2026-10-31T06:48:04.893296Z",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Remote Desktop is disabled",
+            "summary_key": {
+              "key": "sum.net.remote.rdp.off"
+            }
+          },
+          {
+            "check_id": "net.remote.services",
+            "domain": "network",
+            "observed_at": "2026-10-31T06:48:04.893848800Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No remote management services (WinRM, Remote Registry, SSH, Telnet, SNMP) are running",
+            "summary_key": {
+              "key": "sum.net.remote.services.none"
+            }
+          },
+          {
+            "check_id": "net.remote.assistance",
+            "domain": "network",
+            "observed_at": "2026-10-31T06:48:04.940333500Z",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Remote Assistance is not allowed",
+            "summary_key": {
+              "key": "sum.net.remote.assistance.off"
+            }
+          },
+          {
+            "check_id": "net.remote.smb_shares",
+            "domain": "network",
+            "observed_at": "2026-10-31T06:48:04.940412500Z",
+            "severity": "low",
+            "status": "pass",
+            "summary": "No folders are shared on the network",
+            "summary_key": {
+              "key": "sum.net.remote.smb_shares.none"
+            }
+          }
+        ],
+        "id": "remote",
+        "problems": 2
+      },
+      {
+        "checks": 8,
+        "findings": [
+          {
+            "check_id": "os.defender.antivirus",
+            "domain": "os",
+            "evidence": {
+              "defender_mode": "Normal"
+            },
+            "observed_at": "2026-10-31T06:48:00.202087400Z",
+            "severity": "critical",
+            "status": "pass",
+            "summary": "Microsoft Defender is the active antivirus",
+            "summary_key": {
+              "key": "sum.os.defender.antivirus.defender"
+            }
+          },
+          {
+            "check_id": "os.defender.threats",
+            "domain": "os",
+            "evidence": {
+              "threats_in_history": "0"
+            },
+            "observed_at": "2026-10-31T06:48:00.347210300Z",
+            "severity": "critical",
+            "status": "pass",
+            "summary": "Defender lists no active threats",
+            "summary_key": {
+              "key": "sum.os.defender.threats.none"
+            }
+          },
+          {
+            "check_id": "os.defender.realtime",
+            "domain": "os",
+            "observed_at": "2026-10-31T06:48:00.199017700Z",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Real-time protection is on",
+            "summary_key": {
+              "key": "sum.os.defender.realtime.on"
+            }
+          },
+          {
+            "check_id": "os.defender.signatures",
+            "domain": "os",
+            "evidence": {
+              "signature_age_days": "0"
+            },
+            "observed_at": "2026-10-31T06:48:00.276543200Z",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Antivirus definitions are 0 day(s) old",
+            "summary_key": {
+              "args": {
+                "days": "0"
+              },
+              "key": "sum.os.defender.signatures.age"
+            }
+          },
+          {
+            "check_id": "os.defender.tamper",
+            "domain": "os",
+            "observed_at": "2026-10-31T06:48:00.198638500Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Tamper protection is on",
+            "summary_key": {
+              "key": "sum.os.defender.tamper.on"
+            }
+          },
+          {
+            "check_id": "os.defender.exclusions",
+            "domain": "os",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:48:00.202430Z",
+            "severity": "medium",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service"
+          },
+          {
+            "check_id": "os.defender.scan",
+            "domain": "os",
+            "evidence": {
+              "full_scan_age_days": "2",
+              "quick_scan_age_days": "1"
+            },
+            "observed_at": "2026-10-31T06:48:00.276669600Z",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Last full scan 2 day(s) ago",
+            "summary_key": {
+              "args": {
+                "days": "2"
+              },
+              "key": "sum.os.defender.scan.full"
+            }
+          },
+          {
+            "check_id": "os.defender.pua",
+            "domain": "os",
+            "evidence": {
+              "pua_protection": "1"
+            },
+            "observed_at": "2026-10-31T06:48:00.301754600Z",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Potentially unwanted app blocking is on",
+            "summary_key": {
+              "key": "sum.os.defender.pua.on"
+            }
+          }
+        ],
+        "id": "malware",
+        "problems": 0
+      },
+      {
+        "checks": 5,
+        "findings": [
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "evidence": {
+              "addresses": "172.19.48.1, 172.30.80.1, 192.168.2.234",
+              "pids": "4, 4, 4",
+              "port": "tcp/139",
+              "process": "System",
+              "service": "NetBIOS session (SMB)"
+            },
+            "observed_at": "2026-10-31T06:48:04.894420800Z",
+            "remediation": "If you do not need NetBIOS session (SMB) reachable from other devices, stop the service or bind it to 127.0.0.1,              and keep the firewall blocking it on Public networks.",
+            "remedy": {
+              "steps": [
+                {
+                  "key": "rem.net.ports.listening",
+                  "kind": "text"
+                },
+                {
+                  "kind": "open",
+                  "target_id": "firewall_advanced"
+                },
+                {
+                  "kind": "command",
+                  "needs_admin": false,
+                  "shell": "powershell",
+                  "text": "Get-NetTCPConnection -State Listen -LocalPort 139 | Select-Object LocalAddress, OwningProcess"
+                }
+              ],
+              "tier": "manual"
+            },
+            "severity": "low",
+            "status": "warn",
+            "summary": "NetBIOS session (SMB) is listening on tcp/139 (a network interface)",
+            "summary_key": {
+              "args": {
+                "port": "139",
+                "proto": "tcp",
+                "service": "NetBIOS session (SMB)"
+              },
+              "key": "sum.net.ports.listening.iface"
+            }
+          },
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "evidence": {
+              "addresses": "0.0.0.0, ::",
+              "pids": "4, 4",
+              "port": "tcp/445",
+              "process": "System",
+              "service": "SMB file sharing"
+            },
+            "observed_at": "2026-10-31T06:48:04.894424500Z",
+            "remediation": "If you do not need SMB file sharing reachable from other devices, stop the service or bind it to 127.0.0.1,              and keep the firewall blocking it on Public networks.",
+            "remedy": {
+              "steps": [
+                {
+                  "key": "rem.net.ports.listening",
+                  "kind": "text"
+                },
+                {
+                  "kind": "open",
+                  "target_id": "firewall_advanced"
+                },
+                {
+                  "kind": "command",
+                  "needs_admin": false,
+                  "shell": "powershell",
+                  "text": "Get-NetTCPConnection -State Listen -LocalPort 445 | Select-Object LocalAddress, OwningProcess"
+                }
+              ],
+              "tier": "manual"
+            },
+            "severity": "low",
+            "status": "warn",
+            "summary": "SMB file sharing is listening on tcp/445 (all interfaces)",
+            "summary_key": {
+              "args": {
+                "port": "445",
+                "proto": "tcp",
+                "service": "SMB file sharing"
+              },
+              "key": "sum.net.ports.listening.all"
+            }
+          },
+          {
+            "check_id": "net.hosts.redirects",
+            "domain": "network",
+            "evidence": {
+              "entries": "host.docker.internal -> 192.168.1.21; gateway.docker.internal -> 192.168.1.21; kubernetes.docker.internal -> 127.0.0.1"
+            },
+            "fix": {
+              "action_id": "fix.setting",
+              "args": {
+                "setting": "win.hosts"
+              }
+            },
+            "observed_at": "2026-10-31T06:48:04.945342100Z",
+            "remediation": "Review the entries; they override DNS for these names.",
+            "remedy": {
+              "steps": [
+                {
+                  "key": "rem.net.hosts.redirects",
+                  "kind": "text"
+                },
+                {
+                  "action_id": "fix.setting",
+                  "args": {
+                    "setting": "win.hosts"
+                  },
+                  "kind": "fix"
+                },
+                {
+                  "kind": "command",
+                  "needs_admin": true,
+                  "shell": "cmd",
+                  "text": "notepad %SystemRoot%\\System32\\drivers\\etc\\hosts"
+                }
+              ],
+              "tier": "guided"
+            },
+            "severity": "info",
+            "status": "warn",
+            "summary": "Hosts file has 3 other custom entries",
+            "summary_key": {
+              "args": {
+                "n": "3"
+              },
+              "key": "sum.net.hosts.redirects.other"
+            }
+          },
+          {
+            "check_id": "net.proxy.settings",
+            "domain": "network",
+            "observed_at": "2026-10-31T06:48:04.945808100Z",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No proxy or PAC script is configured",
+            "summary_key": {
+              "key": "sum.net.proxy.settings.none"
+            }
+          },
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "evidence": {
+              "loopback_only_count": "39",
+              "tcp_exposed": "135 pid 1940 (0.0.0.0, ::); 139 System (172.19.48.1, 172.30.80.1, 192.168.2.234); 445 System (0.0.0.0, ::); 2179 pid 3708 (0.0.0.0, ::); 2383 pid 26012 (0.0.0.0, ::); 5040 pid 14548 (0.0.0.0); 7680 pid 12836 (0.0.0.0, ::); 8391 System (0.0.0.0, ::); 16450 pid 23280 (0.0.0.0, ::); 16451 pid 66668 (0.0.0.0, ::); 16452 pid 66668 (0.0.0.0, ::); 16453 pid 23280 (0.0.0.0, ::); 17001 pid 23280 (0.0.0.0, ::); 31104 pid 8504 (0.0.0.0); 31105 pid 8512 (0.0.0.0); 49664 pid 1632 (0.0.0.0, ::); 49665 pid 1464 (0.0.0.0, ::); 49666 pid 3384 (0.0.0.0, ::); 49667 pid 3832 (0.0.0.0, ::); 49668 pid 5080 (0.0.0.0, ::); 49690 pid 1580 (0.0.0.0, ::)",
+              "udp_exposed_count": "92"
+            },
+            "observed_at": "2026-10-31T06:48:04.894438100Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "132 sockets reachable from the network",
+            "summary_key": {
+              "args": {
+                "n": "132"
+              },
+              "key": "sum.net.ports.listening.summary"
+            }
+          },
+          {
+            "check_id": "net.dns.servers",
+            "domain": "network",
+            "evidence": {
+              "adapter": "ProTUN",
+              "doh": "off",
+              "doh_policy": "not set",
+              "servers": "10.2.0.1"
+            },
+            "observed_at": "2026-10-31T06:48:04.949770Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'ProTUN' uses expected DNS resolvers",
+            "summary_key": {
+              "args": {
+                "adapter": "ProTUN"
+              },
+              "key": "sum.net.dns.servers.ok"
+            }
+          },
+          {
+            "check_id": "net.dns.servers",
+            "domain": "network",
+            "evidence": {
+              "adapter": "Ethernet",
+              "doh": "off",
+              "doh_policy": "not set",
+              "servers": "8.8.8.8 (Google Public DNS), 8.8.4.4 (Google Public DNS)"
+            },
+            "observed_at": "2026-10-31T06:48:04.949773500Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'Ethernet' uses expected DNS resolvers",
+            "summary_key": {
+              "args": {
+                "adapter": "Ethernet"
+              },
+              "key": "sum.net.dns.servers.ok"
+            }
+          },
+          {
+            "check_id": "net.certs.roots",
+            "domain": "network",
+            "evidence": {
+              "machine_roots": "73",
+              "machine_self_signed": "73",
+              "user_only_roots": "0"
+            },
+            "observed_at": "2026-10-31T06:48:04.950057Z",
+            "severity": "info",
+            "status": "pass",
+            "summary": "73 trusted root certificates in LocalMachine\\Root, 0 user-only",
+            "summary_key": {
+              "args": {
+                "machine": "73",
+                "user_only": "0"
+              },
+              "key": "sum.net.certs.roots.summary"
+            }
+          }
+        ],
+        "id": "network",
+        "problems": 3
+      },
+      {
+        "checks": 0,
+        "findings": [],
+        "id": "usb",
+        "problems": 0
+      }
+    ]
+  }
+}

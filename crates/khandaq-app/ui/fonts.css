@@ -1,0 +1,44 @@
+/* Bundled Al-Rasid faces (SIL Open Font License 1.1, see fonts/OFL.txt).
+   Only three cuts ship with the design kit: Inter SemiBold, JetBrains Mono
+   Medium and Noto Naskh Arabic Bold. Lighter weights use the same family
+   installed on the machine, then the platform UI face, so body text is not
+   set in SemiBold. Nothing is fetched from the network. */
+
+@font-face { font-family: "Inter"; font-weight: 600 800; font-display: block;
+  src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 599; font-display: block;
+  src: local("Inter"), local("Inter Regular"), local("Inter-Regular"),
+       local("Segoe UI Variable Text"), local("Segoe UI"), local("Ubuntu"), local("Cantarell"), local("DejaVu Sans"); }
+
+@font-face { font-family: "JetBrains Mono"; font-weight: 100 800; font-display: block;
+  src: url(fonts/JetBrainsMono-Medium.woff2) format("woff2"); }
+
+@font-face { font-family: "Noto Naskh Arabic"; font-weight: 600 800; font-display: block;
+  src: url(fonts/NotoNaskhArabic-Bold.ttf) format("truetype"); }
+@font-face { font-family: "Noto Naskh Arabic"; font-weight: 100 599; font-display: block;
+  src: local("Noto Naskh Arabic"), local("Noto Naskh Arabic Regular"), local("NotoNaskhArabic-Regular"),
+       local("Segoe UI"), local("Noto Sans Arabic"), local("DejaVu Sans"); }
+
+/* Bahij TheSansArabic: Akhund Baba's licensed face for Pashto and Dari. The
+   files are not in the repository; build.rs copies them into fonts/licensed/
+   from KHANDAQ_LICENSED_FONTS_DIR. When they are missing these rules fail to
+   load and the stack falls through to Noto Naskh Arabic.
+   The family's three defects (see Akhund Baba's fonts README):
+   1. usWeightClass is wrong in most files, so each weight is declared here;
+   2. vertical metrics differ per weight, so all are pinned to one line box;
+   3. there is no italic, so emphasis maps to SemiBold upright (app.css). */
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 300; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Light.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Plain.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-SemiBold.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 700; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Bold.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 900; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Black.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }

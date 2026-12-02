@@ -1,0 +1,218 @@
+name: "Release 1: build"
+
+# A version tag builds the release binaries (Windows x64 and Linux x86_64)
+# and leaves them, unsigned, in a draft GitHub release with BUILDINFO.json.
+# Next: the owner signs them offline (packaging/build-signed-release.ps1
+# -Stage binaries), uploads signed-binaries.zip to the draft and runs
+# "Release 2: package". Runbook: docs/release-runbook.md.
+#
+# Release builds (KHANDAQ_RELEASE_BUILD=1) fail while any update key or the
+# Authenticode pin is empty: that is intended, nothing here works around it.
+# No build cache: release binaries never start from a cache other workflows wrote.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v1.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  APT_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+    libayatana-appindicator3-dev librsvg2-dev pkg-config dpkg-dev
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - name: Tag matches Cargo.toml
+        id: v
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n1)
+          [ "v$version" = "$TAG" ] || { echo "::error::tag $TAG but Cargo.toml says $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::$TAG is already published"; exit 1; }
+          else
+            gh release create "$TAG" --draft --verify-tag --title "Al-Khandaq ${TAG#v}" \
+              --notes "Draft: built by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Not signed yet (docs/release-runbook.md)."
+          fi
+
+  windows:
+    needs: draft
+    runs-on: windows-2025
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Licensed fonts (optional, private bucket prefix)
+        if: vars.KQ_FONTS_PREFIX != ''
+        shell: bash
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_FONTS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_FONTS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+          FONTS: ${{ vars.KQ_FONTS_PREFIX }}
+        run: |
+          d="$RUNNER_TEMP/fonts"
+          for k in $(python crates/khandaq-publish/scripts/r2.py list --dest "$FONTS"); do
+            python crates/khandaq-publish/scripts/r2.py fetch --dest "$FONTS" --out "$d" "$k"
+          done
+          echo "KHANDAQ_LICENSED_FONTS_DIR=$d" >> "$GITHUB_ENV"
+      - name: Release binaries
+        shell: pwsh
+        run: packaging\build-windows.ps1 -BinariesOnly -OutDir "$env:RUNNER_TEMP\kit"
+      - name: Upload to the draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $k = "$env:RUNNER_TEMP\kit"
+          Compress-Archive -Path "$k\bin\*" -DestinationPath "$k\kit-windows-bin.zip"
+          Copy-Item "$k\unsigned-binaries.sha256" "$k\kit-windows-bin.sha256"
+          gh release upload $env:TAG "$k\kit-windows-bin.zip" "$k\kit-windows-bin.sha256" --clobber
+          if ($LASTEXITCODE) { exit 1 }
+      # Debug symbols for crash dumps: never shipped. Download and archive them
+      # with the release's offline records before the artifact expires.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: symbols-windows-${{ env.TAG }}
+          path: ${{ runner.temp }}/kit/symbols
+          retention-days: 90
+
+  linux:
+    needs: draft
+    # The oldest supported Ubuntu sets the packages' minimum glibc.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - name: Release binaries
+        env:
+          KHANDAQ_RELEASE_BUILD: "1"
+          OUT: ${{ runner.temp }}/kit
+          CARGO_TARGET_DIR: ${{ runner.temp }}/target
+        run: packaging/build-linux.sh --binaries-only --app
+      - name: Upload to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/kit/bin"
+          zip -X -q ../kit-linux-bin.zip *
+          sha256sum * > ../kit-linux-bin.sha256
+          gh release upload "$TAG" ../kit-linux-bin.zip ../kit-linux-bin.sha256 --clobber
+
+  # The same source built again in another folder must give the same Linux
+  # binaries (paths are remapped, timestamps come from the commit).
+  reproduce-linux:
+    needs: linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    # Not yet proven on a runner: report, do not block the release, until it has passed once.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+          path: elsewhere/src
+      - run: rustup show active-toolchain || rustup toolchain install
+        working-directory: elsewhere/src
+      - run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - name: Build again
+        working-directory: elsewhere/src
+        env:
+          KHANDAQ_RELEASE_BUILD: "1"
+          OUT: ${{ runner.temp }}/again
+          CARGO_TARGET_DIR: ${{ runner.temp }}/target-again
+        run: packaging/build-linux.sh --binaries-only --app
+      - name: Compare with the draft's binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern kit-linux-bin.sha256 --dir "$RUNNER_TEMP/first"
+          (cd "$RUNNER_TEMP/again/bin" && sha256sum *) > "$RUNNER_TEMP/again.sha256"
+          diff -u "$RUNNER_TEMP/first/kit-linux-bin.sha256" "$RUNNER_TEMP/again.sha256" && echo "reproducible: identical binaries" >> "$GITHUB_STEP_SUMMARY"
+
+  buildinfo:
+    needs: [draft, windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - name: BUILDINFO.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.draft.outputs.version }}
+        run: |
+          d="$RUNNER_TEMP/kit"; mkdir -p "$d"
+          gh release download "$TAG" --pattern 'kit-*' --dir "$d"
+          mkdir -p "$d/w" "$d/l"
+          unzip -q "$d/kit-windows-bin.zip" -d "$d/w"
+          unzip -q "$d/kit-linux-bin.zip" -d "$d/l"
+          python3 - "$d" > "$d/BUILDINFO.json" <<'PY'
+          import hashlib, json, os, pathlib, subprocess, sys
+          d = pathlib.Path(sys.argv[1])
+          h = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+          print(json.dumps({
+              "version": os.environ["VERSION"],
+              "tag": os.environ["TAG"],
+              "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "source_date_epoch": int(subprocess.check_output(["git", "log", "-1", "--format=%ct"], text=True)),
+              "toolchain": subprocess.check_output(["rustup", "show", "active-toolchain"], text=True).split()[0],
+              "built_at": subprocess.check_output(["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], text=True).strip(),
+              "run_url": f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+              "release_build": True,
+              "windows": {p.name: h(p) for p in sorted((d / "w").iterdir())},
+              "linux": {p.name: h(p) for p in sorted((d / "l").iterdir()) if p.name != "khandaq-binaries.sha256"},
+          }, indent=2))
+          PY
+          cat "$d/BUILDINFO.json"
+          gh release upload "$TAG" "$d/BUILDINFO.json" --clobber
+          {
+            echo "### ${TAG}: unsigned binaries are in the draft release"
+            echo
+            echo "Next, on the offline signing machine (docs/release-runbook.md, step 2):"
+            echo '```'
+            echo "gh release download $TAG --pattern 'kit-*' --pattern BUILDINFO.json --dir C:\\rel\\$VERSION\\kit"
+            echo ".\\packaging\\build-signed-release.ps1 -Stage binaries -Kit C:\\rel\\$VERSION\\kit -Out C:\\rel\\$VERSION\\signed1 -FilesKey E:\\keys\\release-files.key"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

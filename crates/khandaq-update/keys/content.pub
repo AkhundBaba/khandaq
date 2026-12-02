@@ -1,0 +1,10 @@
+# Al-Khandaq CONTENT public keys: one standard-base64 Ed25519 key per line.
+# They verify the daily content bundle (rules, IOC lists, KEV/EPSS/OSV).
+# The online content publisher uses the corresponding private key.
+#
+# Generate with:
+#   khandaq-publish keygen --kind content --out <path>\update-content.key
+# Never put the release-update key here: a leaked content key must not ship code.
+
+# Key b41f3da8, generated offline by the owner on 2026-11-17.
+g2Yr4U9voHLP5VA76W6ErD4UJoUEZE1TUjhO8yl+SEY=

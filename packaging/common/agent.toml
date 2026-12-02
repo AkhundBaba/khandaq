@@ -1,0 +1,50 @@
+# Al-Khandaq agent configuration.
+#
+# Windows: %ProgramFiles%\Al-Khandaq\agent.toml, next to khandaq-agent.exe
+#          (SYSTEM and Administrators only)
+# Linux:   /etc/khandaq/agent.toml (root only, a dpkg conffile)
+#
+# Everything is optional; a missing or empty file means defaults. The agent
+# reads this file when it starts: restart it after editing
+# (Windows: `Restart-Service Khandaq`, Linux: `sudo systemctl restart khandaq-agent`).
+# This file may hold secrets, so keep it readable by administrators only.
+
+# Outbound webhook for Fail findings and events. Off unless url is set.
+#
+# [webhook]
+# url = "https://hooks.example.com/khandaq"
+# authorization = "Bearer change-me"   # sent verbatim as the Authorization header
+# timeout_secs = 10
+# secret = "at-least-16-characters"     # signs each POST (X-Khandaq-Signature, docs/siem.md)
+# allow_http = false                   # plain http:// only for test networks
+
+# SIEM: RFC 5424 syslog (udp, tcp or tls) and the Windows Event Log (on by default).
+#
+# [syslog]
+# server = "siem.example:6514"
+# transport = "tls"
+#
+# [event_log]
+# enabled = true
+
+# Organisation policy (Group Policy, Intune, /etc/khandaq/policy.d) wins over
+# this file key by key: see docs/policy.md.
+
+# Fleet console (khandaq-fleet). The Windows installer writes this section
+# from FLEET_URL / ENROLL_TOKEN / FLEET_FINGERPRINT. The token is used once:
+# after enrollment the agent keeps its own credentials and you may delete it.
+#
+# [fleet]
+# server_url = "https://fleet.example:8443"
+# enroll_token = "kqe_..."
+# fingerprint = "..."                  # SHA-256 to pin a self-signed certificate
+
+# Organisation key (optional). Al-Khandaq is free for personal use and needs
+# no key: scans and fixes work without this section. A key only adds
+# organisation features (fleet, signed compliance reports, central policy,
+# offline mirror). The Windows installer writes this section from LICENCE_KEY.
+# A key installed later with the app or `khandaq licence install` is used
+# instead when it runs longer. See docs/licensing.md.
+#
+# [licence]
+# key = "KQL1...."

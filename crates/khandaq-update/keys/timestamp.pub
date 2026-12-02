@@ -1,0 +1,11 @@
+# Al-Khandaq TIMESTAMP public keys: one standard-base64 Ed25519 key per line.
+# They verify timestamp.json, the daily "this manifest is current" file of both
+# channels (packaging/UPDATES.md). The online publishing job uses the private
+# key to sign a fresh timestamp daily; it cannot sign manifests.
+#
+# Generate with:
+#   khandaq-publish keygen --kind timestamp --out <path>\update-timestamp.key
+# Production builds require a configured timestamp public key.
+
+# Key 75b14dd2, generated offline by the owner on 2026-11-17.
+kCqunaOoBd2dCb2I1ZiipI3mKuRm/NOD5y07BYbw2u4=

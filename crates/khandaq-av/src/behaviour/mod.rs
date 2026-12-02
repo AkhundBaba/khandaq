@@ -1,0 +1,831 @@
+//! `av.behaviour`: the user-mode behaviour layer ("EDR-lite").
+//!
+//! Static scanning misses what only shows when a program runs: ransomware
+//! encrypting documents, Office starting a shell, a living-off-the-land
+//! binary downloading a payload, a process talking to a known botnet server.
+//! This module watches for those, in user mode, without a kernel driver:
+//!
+//! ```text
+//!  sources (per OS)            engine (this file)                     response
+//!  ───────────────────         ─────────────────────────────          ─────────────────────────
+//!  Windows: ETW Kernel-     ┐  ProcessTable (parent, image, cmd)  ┐   suspend tree now (monitor)
+//!   Process/File, DNS,      │  Sigma rules (sigma.rs, ruleset.rs) │   kill + quarantine image
+//!   Kernel-Network; Sysmon  ├─►Ransomware tracker (ransom.rs)     ├──► (av-response policy,
+//!  Linux: proc connector,   │  Canaries (canary.rs)               │    `av.behaviour.contain`)
+//!   fanotify / inotify      │  C2 addresses (Feodo, content)      │   memory scan (memscan.rs)
+//!  macOS: polling, FSEvents ┘  Memory-scan queue                  ┘   notification, Event Log, audit
+//! ```
+//!
+//! **Detect vs prevent.** Everything here reacts after the fact: a process
+//! has already started, a file has already been written. Suspension stops
+//! ransomware within a second or two of the verdict (a few files lost, not a
+//! disk). Blocking before execution remains Microsoft Defender's job on
+//! Windows (it stays the active antivirus) and `av.realtime.exec` on Linux.
+//!
+//! **False-positive guards.** Signed backup and sync tools are allowed
+//! ([`allowed`]), canaries are hidden and kept out of cloud sync, Explorer
+//! deleting a canary only recreates it, and a learning period (default three
+//! days) makes heuristic verdicts alert-only while it runs. Canary hits and
+//! recovery tampering (shadow copy deletion) act from day one.
+
+pub mod canary;
+pub mod contain;
+pub mod event;
+pub mod memscan;
+pub mod ransom;
+pub mod respond;
+pub mod ruleset;
+pub mod sigma;
+pub mod simulate;
+pub mod sources;
+pub mod store;
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::net::IpAddr;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use khandaq_core::{CheckContext, CheckError, Domain, EventSink, Finding, Monitor, MonitorMeta, Severity, Status, StopToken, Targets};
+use khandaq_time::UtcTimestamp;
+
+use crate::config::{self, AvConfig};
+use event::{Category, Event, ProcessInfo, ProcessTable};
+use ransom::{FileOp, Tracker, Verdict};
+use ruleset::RuleSet;
+use sigma::{Level, Rule};
+use store::{Detection, Kind, ProcNode, State};
+
+pub const MONITOR_ID: &str = "av.behaviour";
+
+/// Events waiting for the engine; beyond this they are dropped (and counted).
+pub const QUEUE: usize = 32_768;
+
+/// Backup and sync programs the ransomware heuristics leave alone: (file
+/// name, publisher the signature must name). Without a matching signature
+/// (Windows) they get no pass. On Linux and macOS there is no signature to
+/// check, so the name alone counts for the tools listed with `None`.
+const ALLOWED_TOOLS: &[(&str, Option<&str>)] = &[
+    ("onedrive.exe", Some("Microsoft")),
+    ("filecoauth.exe", Some("Microsoft")),
+    ("dropbox.exe", Some("Dropbox")),
+    ("googledrivefs.exe", Some("Google")),
+    ("googledrivesync.exe", Some("Google")),
+    ("icloudservices.exe", Some("Apple")),
+    ("iclouddrive.exe", Some("Apple")),
+    ("bztransmit.exe", Some("Backblaze")),
+    ("bzbui.exe", Some("Backblaze")),
+    ("veeam.endpoint.service.exe", Some("Veeam")),
+    ("veeamagent.exe", Some("Veeam")),
+    ("trueimagehomeservice.exe", Some("Acronis")),
+    ("reflectbin.exe", Some("Macrium")),
+    ("carbonitebackup.exe", Some("Carbonite")),
+    ("wbengine.exe", Some("Microsoft")),
+    ("sdclt.exe", Some("Microsoft")),
+    ("msmpeng.exe", Some("Microsoft")),
+    ("searchprotocolhost.exe", Some("Microsoft")),
+    ("restic", None),
+    ("borg", None),
+    ("kopia", None),
+    ("rclone", None),
+    ("duplicity", None),
+    ("timeshift", None),
+    ("deja-dup", None),
+    ("backupd", None),
+    ("bird", None),
+];
+
+/// Whether the program at `image` matches a rule at Suspicious or above.
+/// Learning mode gives such a program no benefit of the doubt.
+pub(crate) fn image_matches_rule(image: &str) -> bool {
+    let Ok(engine) = crate::engine::shared() else { return false };
+    match engine.scanner(crate::engine::ScanOptions::default()).scan_path(Path::new(image)) {
+        crate::engine::FileOutcome::Scanned(r) => r.detections.iter().any(|d| d.info.confidence >= crate::rules::Confidence::Suspicious),
+        crate::engine::FileOutcome::Skipped { .. } => false,
+    }
+}
+
+/// Side effects the engine needs, so it can be tested with a script.
+pub trait Effects {
+    /// Freezes `root` and its descendants; returns the pids frozen.
+    fn suspend(&mut self, root: u32) -> Vec<u32>;
+    /// (encrypted, simulated) for the first bytes of `path`.
+    fn sample(&mut self, path: &Path) -> Option<(bool, bool)>;
+    /// The signer's subject of a program, if signed.
+    fn signer(&mut self, image: &str) -> Option<String>;
+    /// Writes a canary back after Explorer removed it.
+    fn replant(&mut self, path: &Path);
+    /// Whether the program's file matches a detection rule (Suspicious or worse).
+    fn matches_rule(&mut self, _image: &str) -> bool {
+        false
+    }
+}
+
+/// The real side effects.
+pub struct System;
+
+impl Effects for System {
+    fn suspend(&mut self, root: u32) -> Vec<u32> {
+        contain::suspend_tree(root).into_iter().filter(|t| t.ok).map(|t| t.pid).collect()
+    }
+
+    fn sample(&mut self, path: &Path) -> Option<(bool, bool)> {
+        ransom::sample_file(path).ok()
+    }
+
+    fn signer(&mut self, image: &str) -> Option<String> {
+        crate::trust::signer(Path::new(image)).map(|s| s.subject)
+    }
+
+    fn replant(&mut self, path: &Path) {
+        if let Some(folder) = path.parent() {
+            canary::plant(&[folder.to_path_buf()]);
+        }
+    }
+
+    fn matches_rule(&mut self, image: &str) -> bool {
+        image_matches_rule(image)
+    }
+}
+
+/// Whether the ransomware heuristics should leave `image` alone.
+pub fn allowed(image: &str, allow_list: &[String], fx: &mut dyn Effects) -> bool {
+    let name = event::file_name(image).unwrap_or_default().to_ascii_lowercase();
+    let norm = |s: &str| s.replace('/', "\\").to_ascii_lowercase();
+    if allow_list.iter().any(|a| norm(a) == norm(image) || (!a.contains(['\\', '/']) && a.eq_ignore_ascii_case(&name))) {
+        return true;
+    }
+    match ALLOWED_TOOLS.iter().find(|(n, _)| *n == name) {
+        Some((_, None)) => !cfg!(windows),
+        Some((_, Some(publisher))) => fx.signer(image).is_some_and(|s| s.to_ascii_lowercase().contains(&publisher.to_ascii_lowercase())),
+        None => false,
+    }
+}
+
+/// Rules about deleting backups and recovery: tagged T1490 (Inhibit System Recovery).
+fn is_recovery_rule(r: &Rule) -> bool {
+    r.tags.iter().any(|t| t.eq_ignore_ascii_case("attack.t1490"))
+}
+
+/// Processes whose tree must not be the containment root: the shell and
+/// service hosts. Containing a detection under one of them stops the
+/// detected process itself, not its parent.
+fn is_host(image: &str) -> bool {
+    let name = event::file_name(image).unwrap_or_default().to_ascii_lowercase();
+    canary::is_shell(image)
+        || [
+            "services.exe",
+            "svchost.exe",
+            "wininit.exe",
+            "winlogon.exe",
+            "userinit.exe",
+            "runtimebroker.exe",
+            "taskhostw.exe",
+            "taskeng.exe",
+            "systemd",
+            "init",
+            "launchd",
+            "sshd",
+            "gnome-shell",
+            "plasmashell",
+            "loginwindow",
+        ]
+        .contains(&name.as_str())
+}
+
+/// What the engine produced from one event or tick.
+#[derive(Debug, Default)]
+pub struct Output {
+    pub detections: Vec<Detection>,
+    /// Programs to scan in memory (pid, why).
+    pub memory_scans: Vec<(u32, String)>,
+}
+
+/// The engine: state carried between events.
+pub struct Engine {
+    pub cfg: config::Behaviour,
+    pub rules: RuleSet,
+    pub procs: ProcessTable,
+    pub tracker: Tracker,
+    c2: HashMap<IpAddr, crate::ioc::C2Ip>,
+    /// (due, pid, path) files to sample once their writer has paused.
+    samples: VecDeque<(Instant, u32, PathBuf)>,
+    /// (pid, rule id) already reported, with when.
+    seen: HashMap<(u32, String), Instant>,
+    /// Destination addresses already reported.
+    seen_net: HashSet<(u32, IpAddr)>,
+    own_pid: u32,
+    pub events: u64,
+    /// Extra containment roots learned: none yet; reserved for richer allowlists.
+    pub learned: Vec<String>,
+    /// Programs (lowercase) that a High or Critical behaviour rule has flagged.
+    rule_flagged: HashSet<String>,
+}
+
+const SAMPLE_DELAY: Duration = Duration::from_millis(300);
+const SAMPLES_PER_TICK: usize = 32;
+const MAX_PENDING_SAMPLES: usize = 2048;
+
+impl Engine {
+    pub fn new(cfg: config::Behaviour, rules: RuleSet) -> Self {
+        Self {
+            cfg,
+            rules,
+            procs: ProcessTable::default(),
+            tracker: Tracker::new(ransom::Thresholds::default()),
+            c2: HashMap::new(),
+            samples: VecDeque::new(),
+            seen: HashMap::new(),
+            seen_net: HashSet::new(),
+            own_pid: std::process::id(),
+            events: 0,
+            learned: Vec::new(),
+            rule_flagged: HashSet::new(),
+        }
+    }
+
+    pub fn set_c2(&mut self, list: &[crate::ioc::C2Ip]) {
+        self.c2 = list.iter().filter_map(|c| c.ip.parse().ok().map(|ip| (ip, c.clone()))).collect();
+    }
+
+    pub fn set_own_pid(&mut self, pid: u32) {
+        self.own_pid = pid;
+    }
+
+    fn learning(&self) -> bool {
+        self.cfg.learning(UtcTimestamp::now())
+    }
+
+    /// One event in; detections out. Side effects go through `fx`.
+    pub fn handle(&mut self, mut e: Event, fx: &mut dyn Effects, out: &mut Output) {
+        self.events += 1;
+        if e.pid == self.own_pid {
+            return;
+        }
+        match e.category {
+            Category::ProcessCreation => {
+                let info = ProcessInfo {
+                    pid: e.pid,
+                    parent: e.get("ParentProcessId").and_then(|p| p.parse().ok()),
+                    image: e.get("Image").unwrap_or_default().to_string(),
+                    cmdline: e.get("CommandLine").unwrap_or_default().to_string(),
+                    user: e.get("User").unwrap_or_default().to_string(),
+                    started: Some(e.at),
+                };
+                if info.parent == Some(self.own_pid) && info.image.to_ascii_lowercase().contains("khandaq-scan-worker") {
+                    // Our own scan workers.
+                    return;
+                }
+                self.procs.started(info);
+                self.procs.enrich(&mut e);
+            }
+            Category::ProcessTermination => {
+                self.procs.exited(e.pid);
+                return;
+            }
+            _ => self.procs.enrich(&mut e),
+        }
+        match e.category {
+            Category::FileEvent | Category::FileRename | Category::FileDelete => self.on_file(&e, fx, out),
+            Category::NetworkConnection | Category::DnsQuery => self.on_network(&e, out),
+            _ => {}
+        }
+        self.on_rules(&e, fx, out);
+    }
+
+    fn on_rules(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) {
+        let hits: Vec<Rule> = self.rules.matches(e).cloned().collect();
+        for rule in hits {
+            let key = (e.pid, if rule.id.is_empty() { rule.title.clone() } else { rule.id.clone() });
+            if self.seen.get(&key).is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
+                continue;
+            }
+            if self.seen.len() > 10_000 {
+                self.seen.retain(|_, t| t.elapsed() < Duration::from_secs(600));
+            }
+            self.seen.insert(key, Instant::now());
+            let recovery = is_recovery_rule(&rule);
+            let kind = if recovery { Kind::Recovery } else { Kind::Rule };
+            let mut d = self.detection(e.pid, kind, &rule.title, rule.level.as_str(), &format!("matched the rule \"{}\"", rule.title));
+            d.summary_key =
+                Some(khandaq_core::Message { key: "bh.sum.rule".into(), args: [("rule".to_string(), rule.title.clone())].into() });
+            d.rule_id = rule.id.clone();
+            d.rule_author = rule.author.clone();
+            d.rule_license = rule.license.clone();
+            d.rule_source = rule.source.clone();
+            d.attack = rule.attack_ids();
+            for f in rule.fields() {
+                if let Some(v) = e.get(f) {
+                    d.evidence.insert(f.to_string(), v.chars().take(512).collect());
+                }
+            }
+            d.evidence.insert("source".into(), e.source.as_str().into());
+            let serious = rule.level >= Level::High;
+            if serious && !d.image.is_empty() {
+                if self.rule_flagged.len() >= 4096 {
+                    self.rule_flagged.clear();
+                }
+                self.rule_flagged.insert(d.image.to_ascii_lowercase());
+            }
+            // Recovery tampering acts from day one; other rules only when settings ask.
+            let stop = if recovery { self.cfg.stop_ransomware } else { serious && self.cfg.stop_on_rules && !self.learning() };
+            if stop {
+                let root = self.containment_root(e.pid);
+                d.suspended = fx.suspend(root);
+                d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+                d.evidence.insert("containment_root".into(), root.to_string());
+            } else if recovery || serious {
+                d.state = if self.learning() && !recovery { State::Learning } else { State::Alerted };
+            }
+            if serious && self.cfg.memory_scan {
+                out.memory_scans.push((e.pid, rule.title.clone()));
+            }
+            out.detections.push(d);
+        }
+    }
+
+    /// For recovery tampering, the program that ran `vssadmin`: its parent,
+    /// unless that is the shell or a service host.
+    fn containment_root(&self, pid: u32) -> u32 {
+        match self.procs.get(pid).and_then(|p| p.parent).and_then(|pp| self.procs.get(pp)) {
+            Some(parent) if !is_host(&parent.image) && parent.pid != self.own_pid && parent.pid > 4 => parent.pid,
+            _ => pid,
+        }
+    }
+
+    fn on_file(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) {
+        let Some(target) = e.target() else { return };
+        let now = Instant::now();
+        let op = match e.category {
+            Category::FileRename => match e.get("SourceFilename") {
+                Some(from) => FileOp::Rename { from: PathBuf::from(from) },
+                None => FileOp::Write,
+            },
+            Category::FileDelete => FileOp::Delete,
+            _ if e.get("EventType").is_some_and(|t| t == "create") => FileOp::Create,
+            _ => FileOp::Write,
+        };
+        let image = e.image().unwrap_or_default().to_string();
+        let touches_canary = self.tracker.is_canary(&target) || matches!(&op, FileOp::Rename { from } if self.tracker.is_canary(from));
+        if touches_canary && canary::is_shell(&image) {
+            // A person deleting or moving it: put it back, no alarm.
+            if matches!(op, FileOp::Delete | FileOp::Rename { .. }) {
+                let path = match &op {
+                    FileOp::Rename { from } => from.clone(),
+                    _ => target.clone(),
+                };
+                fx.replant(&path);
+            }
+            return;
+        }
+        let (verdict, want_sample) = self.tracker.on_file(e.pid, op, &target, now);
+        if want_sample && self.samples.len() < MAX_PENDING_SAMPLES {
+            self.samples.push_back((now + SAMPLE_DELAY, e.pid, target));
+        }
+        if let Some(v) = verdict {
+            self.on_verdict(e.pid, v, fx, out);
+        }
+    }
+
+    /// Samples files whose delay has passed. Call often (every ~100 ms).
+    pub fn tick(&mut self, fx: &mut dyn Effects, out: &mut Output) {
+        let now = Instant::now();
+        let mut done = 0;
+        while done < SAMPLES_PER_TICK && self.samples.front().is_some_and(|(due, _, _)| *due <= now) {
+            let Some((_, pid, path)) = self.samples.pop_front() else { break };
+            done += 1;
+            if let Some((encrypted, simulated)) = fx.sample(&path)
+                && let Some(v) = self.tracker.on_sample(pid, &path, encrypted, simulated, now)
+            {
+                self.on_verdict(pid, v, fx, out);
+            }
+        }
+    }
+
+    fn on_verdict(&mut self, pid: u32, v: Verdict, fx: &mut dyn Effects, out: &mut Output) {
+        let image = self.procs.get(pid).map(|p| p.image.clone()).unwrap_or_default();
+        let (kind, title) = match &v {
+            Verdict::Canary { .. } => (Kind::Canary, "Ransomware canary file changed"),
+            Verdict::Encryption { .. } => (Kind::Ransomware, "Ransomware behaviour: files encrypted"),
+        };
+        let mut d = self.detection(pid, kind, title, "critical", &v.summary());
+        d.summary_key = Some(v.summary_key());
+        d.rule_author = "Al-Khandaq".into();
+        d.rule_license = "GPL-3.0-only".into();
+        d.rule_source = "heuristic".into();
+        d.attack = vec!["T1486".into()];
+        match &v {
+            Verdict::Canary { path, op } => {
+                d.evidence.insert("canary".into(), path.display().to_string());
+                d.evidence.insert("operation".into(), op.clone());
+            }
+            Verdict::Encryption { files, encrypted, renames, new_extension, examples, simulated } => {
+                d.simulated = *simulated;
+                d.evidence.insert("files_changed".into(), files.to_string());
+                d.evidence.insert("files_encrypted".into(), encrypted.to_string());
+                d.evidence.insert("renames".into(), renames.to_string());
+                if let Some(x) = new_extension {
+                    d.evidence.insert("new_extension".into(), x.clone());
+                }
+                d.evidence.insert("examples".into(), examples.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("; "));
+            }
+        }
+        let heuristic = matches!(v, Verdict::Encryption { .. });
+        if !image.is_empty() && allowed(&image, &self.cfg.allow_programs, fx) {
+            d.state = State::Allowed;
+            d.level = "medium".into();
+        } else if heuristic && self.learning() && !self.rule_flagged.contains(&image.to_ascii_lowercase()) && !fx.matches_rule(&image) {
+            d.state = State::Learning;
+        } else if self.cfg.stop_ransomware {
+            d.suspended = fx.suspend(pid);
+            d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+        } else {
+            d.state = State::Alerted;
+        }
+        if self.cfg.memory_scan && d.state != State::Allowed {
+            out.memory_scans.push((pid, title.into()));
+        }
+        out.detections.push(d);
+    }
+
+    fn on_network(&mut self, e: &Event, out: &mut Output) {
+        if !self.cfg.network_iocs || self.c2.is_empty() {
+            return;
+        }
+        let mut ips: Vec<IpAddr> = Vec::new();
+        if let Some(ip) = e.get("DestinationIp").and_then(|s| s.trim().parse().ok()) {
+            ips.push(ip);
+        }
+        if let Some(results) = e.get("QueryResults") {
+            // DNS-Client: "::ffff:192.0.2.7;type: 5 x.example;" and similar.
+            for part in results.split([';', ' ', ',']) {
+                let p = part.trim().trim_start_matches("::ffff:");
+                if let Ok(ip) = p.parse() {
+                    ips.push(ip);
+                }
+            }
+        }
+        for ip in ips {
+            let Some(c2) = self.c2.get(&ip).cloned() else { continue };
+            if !self.seen_net.insert((e.pid, ip)) {
+                continue;
+            }
+            let what = match e.category {
+                Category::DnsQuery => format!(
+                    "resolved {} to {ip}, a {} command-and-control server (Feodo Tracker)",
+                    e.get("QueryName").unwrap_or("a name"),
+                    c2.malware
+                ),
+                _ => format!(
+                    "connected to {ip}:{}, a {} command-and-control server (Feodo Tracker)",
+                    e.get("DestinationPort").unwrap_or("?"),
+                    c2.malware
+                ),
+            };
+            let mut d = self.detection(e.pid, Kind::Network, "Connection to a known botnet server", "high", &what);
+            d.rule_author = "abuse.ch Feodo Tracker".into();
+            d.rule_license = "CC0-1.0".into();
+            d.rule_source = "feodo".into();
+            d.attack = vec!["T1071".into()];
+            d.evidence.insert("ip".into(), ip.to_string());
+            d.evidence.insert("malware".into(), c2.malware.clone());
+            d.state = State::Alerted;
+            if self.cfg.memory_scan {
+                out.memory_scans.push((e.pid, "C2 connection".into()));
+            }
+            out.detections.push(d);
+        }
+    }
+
+    fn detection(&self, pid: u32, kind: Kind, title: &str, level: &str, summary: &str) -> Detection {
+        let chain = self.procs.ancestry(pid);
+        let me = chain.first();
+        Detection {
+            id: format!("{}-{pid}", UtcTimestamp::now().timestamp_millis()),
+            at: UtcTimestamp::now(),
+            kind,
+            title: title.into(),
+            level: level.into(),
+            rule_id: String::new(),
+            rule_author: String::new(),
+            rule_license: String::new(),
+            rule_source: String::new(),
+            pid,
+            image: me.map(|p| p.image.clone()).unwrap_or_default(),
+            cmdline: me.map(|p| p.cmdline.chars().take(2048).collect()).unwrap_or_default(),
+            tree: chain
+                .iter()
+                .rev()
+                .map(|p| ProcNode { pid: p.pid, image: p.image.clone(), cmdline: p.cmdline.chars().take(512).collect() })
+                .collect(),
+            summary: summary.into(),
+            summary_key: None,
+            evidence: Default::default(),
+            state: State::Alerted,
+            suspended: Vec::new(),
+            quarantined: None,
+            simulated: me.is_some_and(|p| p.cmdline.contains("khandaq-simulation")),
+            attack: Vec::new(),
+        }
+    }
+}
+
+/// The event a detection becomes, for history, notifications and SIEM.
+pub fn finding(d: &Detection) -> Finding {
+    let severity = match d.level.as_str() {
+        "critical" => Severity::Critical,
+        "high" => Severity::High,
+        "medium" => Severity::Medium,
+        "low" => Severity::Low,
+        _ => Severity::Info,
+    };
+    let status = match (d.state, severity) {
+        (State::Allowed, _) => Status::Pass,
+        (_, Severity::Critical | Severity::High) => Status::Fail,
+        (_, Severity::Medium) => Status::Warn,
+        _ => Status::Pass,
+    };
+    let name = event::file_name(&d.image).unwrap_or("a program");
+    let response = match d.state {
+        State::Suspended => " It was frozen and will be stopped.",
+        State::Contained => " It was stopped.",
+        State::Learning => " Learning mode: it was not stopped.",
+        State::Failed => " It could not be stopped.",
+        _ => "",
+    };
+    let mut f =
+        Finding::new(MONITOR_ID, Domain::Software, severity, status, format!("{name} (process {}) {}.{response}", d.pid, d.summary))
+            .key(
+                "sum.av.behaviour.detected",
+                &[
+                    ("process", name),
+                    ("pid", &d.pid.to_string()),
+                    ("title", &d.title),
+                    ("author", &d.rule_author),
+                    ("state", state_name(d.state)),
+                ],
+            )
+            .evidence("detection_id", &d.id)
+            .evidence("kind", kind_name(d.kind))
+            .evidence("title", &d.title)
+            .evidence("rule", if d.rule_id.is_empty() { &d.title } else { &d.rule_id })
+            .evidence("rule_author", &d.rule_author)
+            .evidence("rule_license", &d.rule_license)
+            .evidence("process", name)
+            .evidence("pid", d.pid)
+            .evidence("path", &d.image)
+            .evidence("tree", d.tree_label())
+            .evidence("response", state_name(d.state));
+    if !d.attack.is_empty() {
+        f = f.evidence("attack", d.attack.join(","));
+    }
+    if d.simulated {
+        f = f.evidence("simulated", "true");
+    }
+    for (k, v) in &d.evidence {
+        f = f.evidence(format!("ev.{k}"), v);
+    }
+    f
+}
+
+pub fn state_name(s: State) -> &'static str {
+    match s {
+        State::Alerted => "alerted",
+        State::Learning => "learning",
+        State::Suspended => "suspended",
+        State::Contained => "contained",
+        State::Released => "released",
+        State::Failed => "failed",
+        State::Allowed => "allowed",
+    }
+}
+
+pub fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Rule => "rule",
+        Kind::Ransomware => "ransomware",
+        Kind::Canary => "canary",
+        Kind::Recovery => "recovery",
+        Kind::Network => "network",
+        Kind::Memory => "memory",
+    }
+}
+
+// ---------------------------------------------------------------- monitor
+
+pub struct BehaviourMonitor {
+    meta: MonitorMeta,
+}
+
+impl BehaviourMonitor {
+    pub fn new() -> Self {
+        Self {
+            meta: MonitorMeta {
+                id: MONITOR_ID,
+                title: "Behaviour protection",
+                domain: Domain::Software,
+                targets: Targets::EVERYWHERE,
+                description: "Watches processes, file changes and network lookups for ransomware, living-off-the-land tools and known botnet servers, and stops ransomware.",
+                requires_admin: true,
+            },
+        }
+    }
+}
+
+impl Default for BehaviourMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// CPU time used by this process so far.
+fn process_cpu() -> Option<Duration> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut sys = System::new().ok()?;
+    let me = Pid::from_u32(std::process::id());
+    sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[me]), false, ProcessRefreshKind::nothing().with_cpu());
+    sys.process(me).map(|p| Duration::from_millis(p.accumulated_cpu_time()))
+}
+
+/// Starts behaviour protection's clock the first time it runs.
+fn start_learning_clock() -> config::Behaviour {
+    let mut local = AvConfig::load_local();
+    if local.behaviour.learning_started.is_none() {
+        local.behaviour.learning_started = Some(UtcTimestamp::now());
+        if let Err(e) = local.save() {
+            tracing::warn!(error = %e, "could not record when behaviour learning started");
+        }
+    }
+    let mut cfg = AvConfig::load().behaviour;
+    cfg.learning_started = local.behaviour.learning_started;
+    cfg
+}
+
+impl Monitor for BehaviourMonitor {
+    fn meta(&self) -> &MonitorMeta {
+        &self.meta
+    }
+
+    fn run(&self, _ctx: &CheckContext, sink: &dyn EventSink, stop: &StopToken) -> Result<(), CheckError> {
+        // Turned off: idle, re-reading the settings every minute.
+        while !AvConfig::load().behaviour.enabled {
+            store::save_status(&store::Status { running: false, checked_at: Some(UtcTimestamp::now()), ..Default::default() });
+            if AvConfig::load().behaviour.canaries {
+                canary::remove(&canary::folders());
+            }
+            if stop.wait(Duration::from_secs(60)) {
+                return Ok(());
+            }
+        }
+        let cfg = start_learning_clock();
+        run_engine(cfg, RunOptions::default(), sink, stop, |d| {
+            if let Err(e) = store::record(d.clone()) {
+                tracing::warn!(error = %e, "could not record a behaviour detection");
+            }
+        })
+    }
+}
+
+/// Overrides for [`run_engine`], used by `khandaq-agent simulate`.
+#[derive(Debug, Default, Clone)]
+pub struct RunOptions {
+    /// Plant canaries here instead of the people's folders.
+    pub canary_folders: Option<Vec<PathBuf>>,
+}
+
+/// The monitor body, shared with `khandaq-agent simulate` (which runs it
+/// in-process, unelevated where the OS allows, with its own data folder).
+pub fn run_engine(
+    cfg: config::Behaviour,
+    opts: RunOptions,
+    sink: &dyn EventSink,
+    stop: &StopToken,
+    mut on_detection: impl FnMut(&Detection),
+) -> Result<(), CheckError> {
+    let platform = ruleset::this_platform();
+    let rules = RuleSet::load(platform);
+    for p in &rules.problems {
+        tracing::warn!("behaviour rule not loaded: {p}");
+    }
+    let mut status = store::Status {
+        running: true,
+        rules: rules.len(),
+        rule_problems: rules.problems.clone(),
+        learning_until: if cfg.learning(UtcTimestamp::now()) { cfg.learning_until() } else { None },
+        started_at: Some(UtcTimestamp::now()),
+        ..Default::default()
+    };
+    let folders = match opts.canary_folders {
+        Some(f) => f,
+        None if cfg.canaries => canary::folders(),
+        None => Vec::new(),
+    };
+    status.canaries = canary::plant(&folders);
+    let mut engine = Engine::new(cfg, rules);
+    engine.tracker.set_canaries(status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone()));
+    // The lists only, not the whole YARA engine (compiling rules is costly).
+    let iocs = crate::ioc::IocSet::load_with(crate::content::active_iocs(&crate::content::content_dir()).as_deref(), &config::iocs_dir());
+    engine.set_c2(&iocs.c2_ips);
+    engine.procs.seed(crate::procs::snapshot().into_iter().map(|p| ProcessInfo {
+        pid: p.pid,
+        parent: p.parent,
+        image: p.exe.map(|e| e.display().to_string()).unwrap_or(p.name),
+        cmdline: p.cmd,
+        ..Default::default()
+    }));
+
+    let (tx, rx) = mpsc::sync_channel::<Event>(QUEUE);
+    let started = sources::start(tx, stop, &engine.cfg);
+    if started.names.is_empty() {
+        return Err(CheckError::Other(format!("no behaviour event source could start: {}", started.problems.join("; "))));
+    }
+    status.sources = started.names.clone();
+    status.sysmon = started.sysmon_note.clone();
+    for p in &started.problems {
+        tracing::warn!("behaviour source: {p}");
+    }
+    tracing::info!(sources = ?status.sources, rules = status.rules, canaries = status.canaries.len(), "behaviour protection running");
+    store::save_status(&status);
+
+    let mut fx = System;
+    let mut mem = memscan::Queue::default();
+    let cpu0 = process_cpu();
+    let t0 = Instant::now();
+    let mut last_housekeeping = Instant::now();
+    loop {
+        if stop.is_stopped() {
+            break;
+        }
+        let mut out = Output::default();
+        match rx.recv_timeout(Duration::from_millis(100)) {
+            Ok(e) => {
+                engine.handle(e, &mut fx, &mut out);
+                // Drain what is already queued before sampling.
+                for e in rx.try_iter().take(4096) {
+                    engine.handle(e, &mut fx, &mut out);
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                if !stop.is_stopped() {
+                    return Err(CheckError::Other("behaviour event sources stopped".into()));
+                }
+                break;
+            }
+        }
+        engine.tick(&mut fx, &mut out);
+        for (pid, why) in out.memory_scans.drain(..) {
+            mem.push(pid, why);
+        }
+        for d in &out.detections {
+            on_detection(d);
+            sink.emit(finding(d));
+            if matches!(d.state, State::Suspended) {
+                // The automatic response stops and quarantines it within seconds.
+                crate::respond::wake_response();
+            }
+            if d.kind == Kind::Network && engine.cfg.block_c2 {
+                crate::respond::wake_response();
+            }
+        }
+        if let Some(d) = mem.run_one(&engine) {
+            on_detection(&d);
+            sink.emit(finding(&d));
+        }
+        if last_housekeeping.elapsed() >= Duration::from_secs(60) {
+            last_housekeeping = Instant::now();
+            canary::verify(&mut status.canaries);
+            if status.canaries.iter().any(|c| c.state != canary::State::Ok && c.state != canary::State::Failed) {
+                status.canaries = canary::plant(&folders);
+            }
+            let fresh = AvConfig::load().behaviour;
+            if !fresh.enabled {
+                tracing::info!("behaviour protection turned off");
+                status.running = false;
+                store::save_status(&status);
+                return Err(CheckError::Other("behaviour protection turned off; waiting".into()));
+            }
+            engine.cfg = config::Behaviour { learning_started: engine.cfg.learning_started, ..fresh };
+            status.learning_until = if engine.cfg.learning(UtcTimestamp::now()) { engine.cfg.learning_until() } else { None };
+            status.events_seen = engine.events;
+            status.checked_at = Some(UtcTimestamp::now());
+            if let (Some(a), Some(b)) = (cpu0, process_cpu()) {
+                status.cpu_percent = (b.saturating_sub(a).as_secs_f64() / t0.elapsed().as_secs_f64() * 100.0 * 100.0).round() / 100.0;
+            }
+            status.sources = started.names.clone();
+            status.sources.extend(started.dropped().map(|n| format!("dropped {n} events")));
+            store::save_status(&status);
+        }
+    }
+    status.running = false;
+    status.events_seen = engine.events;
+    if let (Some(a), Some(b)) = (cpu0, process_cpu()) {
+        status.cpu_percent = (b.saturating_sub(a).as_secs_f64() / t0.elapsed().as_secs_f64().max(0.001) * 100.0 * 100.0).round() / 100.0;
+    }
+    status.sources.extend(started.dropped().map(|n| format!("dropped {n} events")));
+    store::save_status(&status);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

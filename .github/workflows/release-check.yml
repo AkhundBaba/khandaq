@@ -1,0 +1,62 @@
+name: Release check
+
+# Builds the shipped binaries the way the packaging scripts do and refuses
+# them if they carry the development licence key. Runs on release tags, on
+# demand, and on pull requests that touch licensing or packaging.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "crates/khandaq-licence/**"
+      - "crates/khandaq-update/keys/**"
+      - "packaging/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "**/Cargo.toml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release-binaries:
+    name: release binaries (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            exe: .exe
+          - os: ubuntu-24.04
+            exe: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Ubuntu build packages
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y
+          libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+          libayatana-appindicator3-dev librsvg2-dev pkg-config
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: cargo build --release
+        # On release tags the build refuses empty update-key files (khandaq-update/build.rs).
+        env:
+          KHANDAQ_RELEASE_BUILD: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
+        run: cargo build --release --locked -p khandaq-agent -p khandaq-cli -p khandaq-tray -p khandaq-app
+      - name: No development licence key in release binaries
+        shell: bash
+        run: >-
+          python3 packaging/check-release.py
+          target/release/khandaq-agent${{ matrix.exe }}
+          target/release/khandaq${{ matrix.exe }}
+          target/release/khandaq-tray${{ matrix.exe }}
+          target/release/khandaq-app${{ matrix.exe }}
+      - name: Release binaries report a release build
+        shell: bash
+        run: target/release/khandaq-agent${{ matrix.exe }} --version

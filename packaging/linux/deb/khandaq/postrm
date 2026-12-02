@@ -1,0 +1,60 @@
+#!/bin/sh
+# postrm for khandaq. "remove" keeps data and config; "purge" deletes them,
+# except quarantined files, unless KHANDAQ_QUARANTINE_ACTION=delete: they may
+# be someone's only copy, and the agent that could restore them is gone now.
+set -e
+
+DATA=/var/lib/khandaq
+QUARANTINE=$DATA/quarantine
+
+quarantine_items() {
+    set -- "$QUARANTINE"/*.json
+    if [ -e "$1" ]; then echo "$#"; else echo 0; fi
+}
+
+# Each person's own files, deleted as that person so a link in their home
+# cannot lead root anywhere. Default locations only: root cannot see a
+# person's XDG_* settings.
+purge_user_files() {
+    getent passwd | while IFS=: read -r name _ uid _ _ home _; do
+        if [ "$uid" -ne 0 ] && { [ "$uid" -lt 1000 ] || [ "$uid" -eq 65534 ]; }; then continue; fi
+        [ -d "$home" ] || continue
+        runuser -u "$name" -- rm -rf -- \
+            "$home/.local/state/khandaq" \
+            "$home/.config/autostart/khandaq-tray.desktop" \
+            "$home/.local/share/org.alkhandaq.app" \
+            "$home/.cache/org.alkhandaq.app" >/dev/null 2>&1 || true
+    done
+}
+
+case "$1" in
+    remove)
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload >/dev/null 2>&1 || true
+        fi
+        items=$(quarantine_items)
+        if [ "$items" -gt 0 ]; then
+            echo "Al-Khandaq: $items quarantined file(s) stay in $QUARANTINE, where they cannot run."
+        fi
+        ;;
+    purge)
+        items=$(quarantine_items)
+        if [ "$items" -gt 0 ] && [ "${KHANDAQ_QUARANTINE_ACTION:-}" != delete ]; then
+            find "$DATA" -mindepth 1 -maxdepth 1 ! -name quarantine -exec rm -rf {} + || true
+            echo "Al-Khandaq: kept $items quarantined file(s) in $QUARANTINE, where they cannot run."
+            echo "            To get them back, reinstall and restore them in the app. To delete them: sudo rm -rf $DATA"
+        else
+            rm -rf "$DATA"
+        fi
+        rm -rf /var/log/khandaq /var/cache/khandaq /run/khandaq
+        purge_user_files
+        # dpkg removes the conffile itself. Organisation policy in policy.d is
+        # the organisation's and stays; drop the directories if nothing is left.
+        rmdir /etc/khandaq/policy.d 2>/dev/null || true
+        rmdir /etc/khandaq 2>/dev/null || true
+        echo "Al-Khandaq: removed its data, logs, cache and each person's app files."
+        echo "            Groups khandaq and khandaq-admin were kept; remove them with 'sudo groupdel'."
+        ;;
+esac
+
+exit 0

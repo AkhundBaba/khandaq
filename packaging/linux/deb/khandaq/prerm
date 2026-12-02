@@ -1,0 +1,26 @@
+#!/bin/sh
+# prerm for khandaq: on removal, stop the agent and every session's tray and
+# app (upgrades restart the agent in postinst), then carry out the choice for
+# quarantined files while the agent's binary is still here:
+#
+#   sudo env KHANDAQ_QUARANTINE_ACTION=restore apt purge khandaq   (or delete, keep)
+set -e
+
+if [ "$1" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now khandaq-agent.service >/dev/null 2>&1 || true
+    fi
+    if command -v pkill >/dev/null 2>&1; then
+        pkill -x khandaq-tray >/dev/null 2>&1 || true
+        pkill -x khandaq-app >/dev/null 2>&1 || true
+    fi
+    # After the service stopped: it would quarantine restored files again.
+    case "${KHANDAQ_QUARANTINE_ACTION:-keep}" in
+        restore) /usr/bin/khandaq-agent service restore-quarantine || echo "Al-Khandaq: some quarantined files could not be restored." >&2 ;;
+        delete) /usr/bin/khandaq-agent service delete-quarantine || echo "Al-Khandaq: some quarantined files could not be deleted." >&2 ;;
+        keep) ;;
+        *) echo "Al-Khandaq: ignoring KHANDAQ_QUARANTINE_ACTION=$KHANDAQ_QUARANTINE_ACTION (use keep, restore or delete); keeping quarantined files." >&2 ;;
+    esac
+fi
+
+exit 0

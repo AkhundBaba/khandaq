@@ -1,0 +1,39 @@
+# DISABLED 2026-11-13: GitHub Actions minutes cost money on this private repo.
+# Dependabot update PRs each start CI. To turn weekly update PRs back on,
+# rename this file to .github/dependabot.yml and re-enable the workflows
+# (Actions tab, or: gh workflow enable CI).
+#
+# Weekly update pull requests. GitHub Actions are pinned to commit SHAs (the
+# tag is in a comment); Dependabot moves both together.
+#
+# A cargo update that changes Cargo.lock also needs the licence notices
+# regenerated (the `notices` CI job and the khandaq-app `licence_list_is_current`
+# test fail until it is): run, and commit the result,
+#   python -I crates/khandaq-app/licenses/gen_licenses.py
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # Patch and minor bumps in one PR; majors one at a time.
+      cargo-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: cargo
+    directory: /fuzz
+    schedule:
+      interval: weekly
+    groups:
+      fuzz:
+        patterns: ["*"]

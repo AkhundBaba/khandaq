@@ -1,0 +1,9 @@
+# abuse.ch Feodo Tracker: botnet C&C IP addresses.
+# Source: https://feodotracker.abuse.ch/downloads/ipblocklist.csv (fetched 2026-11-04)
+# Licence: CC0 1.0, per https://abuse.ch/terms-of-use/ section 3.4. Bundled as served, columns trimmed.
+# ip,port,malware
+162.243.103.246,8080,Emotet
+50.16.16.211,443,QakBot
+34.204.119.63,443,QakBot
+178.62.3.223,443,QakBot
+27.133.154.218,443,QakBot

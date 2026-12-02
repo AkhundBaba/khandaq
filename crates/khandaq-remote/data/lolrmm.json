@@ -1,0 +1,7155 @@
+{
+ "source": "LOLRMM (https://lolrmm.io, https://github.com/magicsword-io/LOLRMM)",
+ "license": "Apache-2.0",
+ "commit": "e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82",
+ "tools": [
+  {
+   "name": "247ithelp.com (ConnectWise)",
+   "category": "rmm",
+   "vendor": "247ithelp.com",
+   "display_names": [
+    "247ithelp.com (ConnectWise)"
+   ],
+   "executables": [
+    "Remote Workforce Client.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.247ithelp.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/247ithelp.com_(connectwise).yaml"
+  },
+  {
+   "name": "Absolute (Computrace)",
+   "category": "rmm",
+   "vendor": "absolute.com",
+   "display_names": [
+    "Absolute (Computrace)"
+   ],
+   "executables": [
+    "rpcnet.exe",
+    "ctes.exe",
+    "ctespersistence.exe",
+    "cteshostsvc.exe",
+    "rpcld.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "search.namequery.com",
+    "*.search.namequery.com",
+    "server.absolute.com",
+    "*.server.absolute.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/absolute_(computrace).yaml"
+  },
+  {
+   "name": "Access Remote PC",
+   "category": "rmm",
+   "vendor": "remotedesktop.com",
+   "display_names": [
+    "Access Remote PC"
+   ],
+   "executables": [],
+   "services": [
+    "RemotePC Performance Service"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\RemotePC"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/access_remote_pc.yaml"
+  },
+  {
+   "name": "Acronis Cyber Protect (Remotix)",
+   "category": "rmm",
+   "vendor": "acronis.com",
+   "display_names": [
+    "Acronis Cyber Protect (Remotix)"
+   ],
+   "executables": [
+    "AcronisCyberProtectConnectQuickAssist*.exe",
+    "AcronisCyberProtectConnectAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "cloud.acronis.com",
+    "agents*-cloud.acronis.com",
+    "gw.remotix.com",
+    "connect.acronis.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/acronis_cyber_protect_(remotix).yaml"
+  },
+  {
+   "name": "Action1",
+   "category": "rmm",
+   "vendor": "action1.com",
+   "display_names": [
+    "Action1"
+   ],
+   "executables": [
+    "action1_connector.exe",
+    "action1_remote.exe",
+    "action1_update.exe",
+    "action1_agent.exe"
+   ],
+   "services": [
+    "A1Agent"
+   ],
+   "install_paths": [
+    "C:\\Windows\\Action1"
+   ],
+   "ports": [],
+   "domains": [
+    "*.action1.com",
+    "a1-backend-packages.s3.amazonaws.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/action1.yaml"
+  },
+  {
+   "name": "Addigy",
+   "category": "rmm",
+   "vendor": "addigy.com",
+   "display_names": [
+    "Addigy"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "prod.addigy.com",
+    "grtmprod.addigy.com",
+    "agents.addigy.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/addigy.yaml"
+  },
+  {
+   "name": "Adobe Connect",
+   "category": "remote_desktop",
+   "vendor": "adobe.com",
+   "display_names": [
+    "Adobe Connect"
+   ],
+   "executables": [
+    "ConnectDetector.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.adobeconnect.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/adobe_connect.yaml"
+  },
+  {
+   "name": "AeroAdmin",
+   "category": "rmm",
+   "vendor": "aeroadmin.com",
+   "display_names": [
+    "AeroAdmin"
+   ],
+   "executables": [
+    "aeroadmin.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "auth*.aeroadmin.com",
+    "aeroadmin.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/aeroadmin.yaml"
+  },
+  {
+   "name": "AliWangWang-remote-control",
+   "category": "rmm",
+   "vendor": "wangwang.taobao.com",
+   "display_names": [
+    "AliWangWang-remote-control"
+   ],
+   "executables": [
+    "alitask.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "wangwang.taobao.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/aliwangwang-remote-control.yaml"
+  },
+  {
+   "name": "Allocentra",
+   "category": "rmm",
+   "vendor": "allocentra.co.za",
+   "display_names": [
+    "Allocentra"
+   ],
+   "executables": [
+    "allocentra-agent.exe"
+   ],
+   "services": [
+    "AllocentraAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Allocentra\\Agent"
+   ],
+   "ports": [],
+   "domains": [
+    "api.allocentra.co.za"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/allocentra.yaml"
+  },
+  {
+   "name": "Alpemix",
+   "category": "rmm",
+   "vendor": "alpemix.com",
+   "display_names": [
+    "Alpemix"
+   ],
+   "executables": [
+    "Alpemix.exe",
+    "AlpemixService.exe"
+   ],
+   "services": [
+    "AlpemixSrvc",
+    "AlpemixSrvcx"
+   ],
+   "install_paths": [
+    "C:\\AlpemixSrvc"
+   ],
+   "ports": [],
+   "domains": [
+    "*.alpemix.com",
+    "*.teknopars.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/alpemix.yaml"
+  },
+  {
+   "name": "Ammyy Admin",
+   "category": "rmm",
+   "vendor": "ammyy.com",
+   "display_names": [
+    "Ammyy Admin"
+   ],
+   "executables": [
+    "AA_v3.exe",
+    "AMMYY_Admin.exe",
+    "aa_v*.exe"
+   ],
+   "services": [
+    "Ammyy Admin"
+   ],
+   "install_paths": [
+    "C:\\\\ProgramData\\\\AMMYY"
+   ],
+   "ports": [
+    5931
+   ],
+   "domains": [
+    "ammyy.com",
+    "*.ammyy.com",
+    "136.243.104.235",
+    "136.243.104.242",
+    "136.243.18.122"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Any Support",
+   "category": "rmm",
+   "vendor": "anysupport.net",
+   "display_names": [
+    "Any Support"
+   ],
+   "executables": [
+    "ManualLauncher.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.anysupport.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/any_support.yaml"
+  },
+  {
+   "name": "AnyDesk",
+   "category": "rmm",
+   "vendor": "anydesk.com",
+   "display_names": [
+    "AnyDesk"
+   ],
+   "executables": [
+    "anydesk.exe",
+    "AnyDesk-*.exe"
+   ],
+   "services": [
+    "AnyDesk Service",
+    "AnyDesk * Service",
+    "AnyDesk",
+    "AnyDesk-*"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\AnyDesk",
+    "C:\\Program Files\\AnyDesk",
+    "C:\\Program Files (x86)\\AnyDesk-",
+    "C:\\Program Files\\AnyDesk-",
+    "/Applications/AnyDesk.app"
+   ],
+   "ports": [
+    6568,
+    7070
+   ],
+   "domains": [
+    "boot.net.anydesk.com",
+    "relay-*.net.anydesk.com",
+    "*.net.anydesk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/anydesk.yaml"
+  },
+  {
+   "name": "Anyplace Control",
+   "category": "rmm",
+   "vendor": "anyplace-control.com",
+   "display_names": [
+    "Anyplace Control"
+   ],
+   "executables": [
+    "apc_host.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "anyplace-control.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/anyplace_control.yaml"
+  },
+  {
+   "name": "AnyViewer",
+   "category": "rmm",
+   "vendor": "anyviewer.com",
+   "display_names": [
+    "AnyViewer"
+   ],
+   "executables": [
+    "AnyViewer.exe",
+    "RCClient.exe",
+    "ScreanCap.exe",
+    "AVCore.exe",
+    "RCService.exe"
+   ],
+   "services": [
+    "RCService"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\AnyViewer"
+   ],
+   "ports": [],
+   "domains": [
+    "*.anyviewer.com",
+    "*.aomeisoftware.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/anyviewer.yaml"
+  },
+  {
+   "name": "Apple Remote Desktop",
+   "category": "remote_desktop",
+   "vendor": "apple.com",
+   "display_names": [
+    "Apple Remote Desktop"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/apple_remote_desktop.yaml"
+  },
+  {
+   "name": "Aspia",
+   "category": "rmm",
+   "vendor": "aspia.org",
+   "display_names": [
+    "Aspia"
+   ],
+   "executables": [
+    "aspia_client.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Aspia",
+    "C:\\Program Files (x86)\\Aspia"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/aspia.yaml"
+  },
+  {
+   "name": "Atera",
+   "category": "rmm",
+   "vendor": "atera.com",
+   "display_names": [
+    "Atera"
+   ],
+   "executables": [
+    "AteraAgent.exe",
+    "AgentPackageNetworkDiscovery.exe",
+    "AgentPackageTaskScheduler.exe",
+    "atera_agent.exe"
+   ],
+   "services": [
+    "AteraAgent"
+   ],
+   "install_paths": [
+    "*\\ATERA Networks\\AteraAgent",
+    "C:\\Program Files\\ATERA Networks\\AteraAgent",
+    "C:\\Program Files\\Atera Networks",
+    "C:\\Program Files (x86)\\Atera Networks"
+   ],
+   "ports": [],
+   "domains": [
+    "pubsub.atera.com",
+    "agentreporting.atera.com",
+    "getalphacontrol.com",
+    "app.atera.com",
+    "agenthb.atera.com",
+    "packagesstore.blob.core.windows.net",
+    "agent-api.atera.com",
+    "agentreportingstore.blob.core.windows.net",
+    "atera-agent-heartbeat.servicebus.windows.net",
+    "ps.atera.com",
+    "atera.pubnubapi.com",
+    "appcdn.atera.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/atera.yaml"
+  },
+  {
+   "name": "Auvik",
+   "category": "rmm",
+   "vendor": "auvik.com",
+   "display_names": [
+    "Auvik"
+   ],
+   "executables": [
+    "auvik.engine.exe",
+    "auvik.agent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.my.auvik.com",
+    "*.auvik.com",
+    "auvik.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/auvik.yaml"
+  },
+  {
+   "name": "AweRay",
+   "category": "rmm",
+   "vendor": "awesun.aweray.com",
+   "display_names": [
+    "AweRay"
+   ],
+   "executables": [
+    "aweray_remote*.exe",
+    "AweSun.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "asapi*.aweray.net",
+    "client-api.aweray.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/aweray.yaml"
+  },
+  {
+   "name": "baramundi Management Suite",
+   "category": "rmm",
+   "vendor": "baramundi.com",
+   "display_names": [
+    "baramundi Management Suite"
+   ],
+   "executables": [
+    "bma.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\bsag\\bma",
+    "C:\\Program Files\\bsag",
+    "C:\\Program Files (x86)\\bsag\\bma",
+    "C:\\Program Files (x86)\\bsag"
+   ],
+   "ports": [
+    2608
+   ],
+   "domains": [
+    "*.baramundi.com",
+    "www.baramundi.com",
+    "docs.baramundi.com",
+    "isodownload.baramundi.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Barracuda",
+   "category": "rmm",
+   "vendor": "barracuda.com",
+   "display_names": [
+    "Barracuda"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.islonline.net",
+    "rmm.barracudamsp.com",
+    "barracudamsp.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/barracuda.yaml"
+  },
+  {
+   "name": "Basic RMM Agent",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Basic RMM Agent"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Beacon (Synertek)",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Beacon (Synertek)"
+   ],
+   "executables": [
+    "beacon-agent.exe"
+   ],
+   "services": [
+    "BeaconAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Beacon",
+    "/usr/local/bin/beacon-agent",
+    "/etc/systemd/system/beacon-agent.service",
+    "/Library/LaunchDaemons/com.beacon.agent.plist"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "BeamYourScreen",
+   "category": "rmm",
+   "vendor": "web.archive.org",
+   "display_names": [
+    "BeamYourScreen"
+   ],
+   "executables": [
+    "beamyourscreen.exe",
+    "beamyourscreen-host.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "beamyourscreen.com",
+    "*.beamyourscreen.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/beamyourscreen.yaml"
+  },
+  {
+   "name": "BeAnyWhere",
+   "category": "rmm",
+   "vendor": "n-able.com",
+   "display_names": [
+    "BeAnyWhere"
+   ],
+   "executables": [
+    "basuptshelper.exe",
+    "basupsrvcupdate.exe",
+    "BASupApp.exe",
+    "BASupSysInf.exe",
+    "BASupAppSrvc.exe",
+    "TakeControl.exe",
+    "BASupAppElev.exe",
+    "basupsrvc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "beanywhere.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/beanywhere.yaml"
+  },
+  {
+   "name": "BeyondTrust",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "BeyondTrust"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/beyondtrust.yaml"
+  },
+  {
+   "name": "BeyondTrust (Bomgar)",
+   "category": "rmm",
+   "vendor": "beyondtrust.com",
+   "display_names": [
+    "BeyondTrust (Bomgar)"
+   ],
+   "executables": [
+    "bomgar-scc-*.exe",
+    "bomgar-scc.exe",
+    "bomgar-pac-*.exe",
+    "bomgar-pac.exe",
+    "bomgar-rdp.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.beyondtrustcloud.com",
+    "*.bomgarcloud.com",
+    "bomgarcloud.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/beyondtrust_(bomgar).yaml"
+  },
+  {
+   "name": "Bitvise SSH Server",
+   "category": "remote_desktop",
+   "vendor": "bitvise.com",
+   "display_names": [
+    "Bitvise SSH Server"
+   ],
+   "executables": [
+    "BvSshServer-Inst.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Bitvise SSH Server",
+    "*\\Bitvise SSH Server"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/bitvise_ssh_server.yaml"
+  },
+  {
+   "name": "BlackCrypt RMM Agent",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "BlackCrypt RMM Agent"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "blackcryptknight.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Bluetrait",
+   "category": "remote_desktop",
+   "vendor": "bluetrait.io",
+   "display_names": [
+    "Bluetrait"
+   ],
+   "executables": [
+    "Bluetrait MSP Agent.exe"
+   ],
+   "services": [
+    "Bluetrait Agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Bluetrait Agent"
+   ],
+   "ports": [],
+   "domains": [
+    "bluetrait.io",
+    "*.bluetrait.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/bluetrait.yml"
+  },
+  {
+   "name": "Borealis",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Borealis"
+   ],
+   "executables": [],
+   "services": [
+    "BorealisAgent"
+   ],
+   "install_paths": [
+    "C:\\Borealis",
+    "/opt/Borealis/Agent/Agent",
+    "/etc/systemd/system/borealis-agent.service",
+    "/etc/systemd/system/borealis-agent-updater.service",
+    "/etc/systemd/system/borealis-agent-watchdog.service"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/borealis.yaml"
+  },
+  {
+   "name": "BreezeRMM",
+   "category": "rmm",
+   "vendor": "breezermm.com",
+   "display_names": [
+    "BreezeRMM",
+    "Breeze",
+    "PixoIT RMM Agent"
+   ],
+   "executables": [
+    "breeze-agent.exe",
+    "breeze-watchdog.exe",
+    "breeze-user-helper.exe",
+    "breeze-backup.exe",
+    "PixoIT-agent.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Breeze",
+    "C:\\ProgramData\\Breeze",
+    "/usr/local/bin/breeze-agent",
+    "/usr/local/bin/breeze-watchdog",
+    "/usr/local/bin/breeze-backup",
+    "/usr/local/bin/breeze-desktop-helper",
+    "/etc/breeze",
+    "/var/lib/breeze",
+    "/var/log/breeze",
+    "/etc/systemd/system/breeze-agent.service",
+    "/Library/Application Support/Breeze",
+    "/Library/Logs/Breeze",
+    "/Library/LaunchDaemons/com.breeze.agent.plist",
+    "/Library/LaunchDaemons/com.breeze.watchdog.plist",
+    "/Library/LaunchAgents/com.breeze.desktop-helper-user.plist",
+    "/Library/LaunchAgents/com.breeze.desktop-helper-loginwindow.plist"
+   ],
+   "ports": [],
+   "domains": [
+    "breezermm.com",
+    "breeze.app",
+    "us.2breeze.app",
+    "eu.2breeze.app"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/breezermm.yaml"
+  },
+  {
+   "name": "CentraStage (Now Datto)",
+   "category": "rmm",
+   "vendor": "rmm.datto.com",
+   "display_names": [
+    "CentraStage (Now Datto)"
+   ],
+   "executables": [
+    "CagService.exe",
+    "AEMAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.rmm.datto.com",
+    "cc.centrastage.net",
+    "*.cc.centrastage.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/centrastage_(now_datto).yaml"
+  },
+  {
+   "name": "Centurion",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Centurion"
+   ],
+   "executables": [
+    "ctiserv.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "centuriontech.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/centurion.yaml"
+  },
+  {
+   "name": "CHAOS RAT",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "CHAOS RAT"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/chaos_rat.yaml"
+  },
+  {
+   "name": "Chrome Remote Desktop",
+   "category": "remote_desktop",
+   "vendor": "remotedesktop.google.com",
+   "display_names": [
+    "Chrome Remote Desktop"
+   ],
+   "executables": [
+    "remoting_host.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Google\\Chrome Remote Desktop",
+    "*\\Google\\Chrome Remote Desktop",
+    "/Library/PrivilegedHelperTools/ChromeRemoteDesktopHost.app/Contents/MacOS/remoting_me2me_host",
+    "/Library/PrivilegedHelperTools/ChromeRemoteDesktopHost.app/Contents/MacOS/remoting_me2me_host_service",
+    "/opt/google/chrome-remote-desktop/chrome-remote-desktop-host",
+    "/opt/google/chrome-remote-desktop/chrome-remote-desktop"
+   ],
+   "ports": [],
+   "domains": [
+    "*.remotedesktop.google.com",
+    "remotedesktop-pa.googleapis.com",
+    "*.remotedesktop-pa.googleapis.com",
+    "remotedesktop.google.com",
+    "chromoting-client.talkgadget.google.com",
+    "chromoting-host.talkgadget.google.com",
+    "chromoting-oauth.talkgadget.google.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/chrome_remote_desktop.yaml"
+  },
+  {
+   "name": "CloudFlare Tunnel",
+   "category": "tunnel",
+   "vendor": "cloudflare.com",
+   "display_names": [
+    "CloudFlare Tunnel"
+   ],
+   "executables": [
+    "cloudflared.exe"
+   ],
+   "services": [
+    "Cloudflared"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\cloudflared",
+    "C:\\Program Files\\cloudflared"
+   ],
+   "ports": [
+    7844
+   ],
+   "domains": [
+    "region1.v2.argotunnel.com",
+    "region2.v2.argotunnel.com",
+    "us-region1.v2.argotunnel.com",
+    "us-region2.v2.argotunnel.com",
+    "_v2-origintunneld._tcp.argotunnel.com",
+    "cftunnel.com",
+    "h2.cftunnel.com",
+    "quic.cftunnel.com",
+    "*.cfargotunnel.com",
+    "*.trycloudflare.com",
+    "update.argotunnel.com",
+    "api.cloudflare.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/cloudflare_tunnel.yaml"
+  },
+  {
+   "name": "Comodo RMM",
+   "category": "rmm",
+   "vendor": "one.comodo.com",
+   "display_names": [
+    "Comodo RMM"
+   ],
+   "executables": [
+    "itsmagent.exe",
+    "rviewer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.itsm-us1.comodo.com",
+    "mdmsupport.comodo.com",
+    "*.mdmsupport.comodo.com",
+    "one.comodo.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/comodo_rmm.yaml"
+  },
+  {
+   "name": "ConnectWise",
+   "category": "rmm",
+   "vendor": "screenconnect.com",
+   "display_names": [
+    "ConnectWise"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\ScreenConnect Client (*)",
+    "*\\ScreenConnect*Client"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/connectwise.yaml"
+  },
+  {
+   "name": "Connectwise Automate (LabTech)",
+   "category": "rmm",
+   "vendor": "connectwise.com",
+   "display_names": [
+    "Connectwise Automate (LabTech)"
+   ],
+   "executables": [
+    "ltsvc.exe",
+    "ltsvcmon.exe",
+    "lttray.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.hostedrmm.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/connectwise_automate_(labtech).yaml"
+  },
+  {
+   "name": "ConnectWise Control",
+   "category": "rmm",
+   "vendor": "screenconnect.com",
+   "display_names": [
+    "ConnectWise Control"
+   ],
+   "executables": [
+    "connectwisechat-customer.exe",
+    "connectwisecontrol.client.exe",
+    "screenconnect.windowsclient.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "live.screenconnect.com",
+    "control.connectwise.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/connectwise_control.yaml"
+  },
+  {
+   "name": "Controlio",
+   "category": "rmm",
+   "vendor": "controlio.net",
+   "display_names": [
+    "Controlio"
+   ],
+   "executables": [
+    "wesvc.exe",
+    "weCliboardListener.exe",
+    "bbl.exe",
+    "weprtct.exe",
+    "wemonc.exe",
+    "wec_launcher_[a-Z0-9]*_.exe",
+    "weInstSvc.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\ProgramData\\{E0E95C6C-F194-4846-928D-E5538022226D}"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/controlio.yaml"
+  },
+  {
+   "name": "ControlR",
+   "category": "rmm",
+   "vendor": "controlr.app",
+   "display_names": [
+    "ControlR",
+    "ControlR.Agent.Installer",
+    "ControlR.Agent",
+    "ControlR.DesktopClient"
+   ],
+   "executables": [
+    "ControlR.Agent.exe",
+    "ControlR.DesktopClient.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\ControlR",
+    "C:\\Program Files\\ControlR\\*\\DesktopClient",
+    "C:\\Program Files\\ControlR\\*\\DesktopClient\\ControlR.DesktopClient.dll",
+    "C:\\ProgramData\\ControlR",
+    "/usr/local/bin/ControlR",
+    "/Library/Application Support/ControlR",
+    "/Applications/ControlR.app",
+    "/Applications/ControlR.*.app"
+   ],
+   "ports": [],
+   "domains": [
+    "demo.controlr.app"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/controlr.yaml"
+  },
+  {
+   "name": "CrossLoop",
+   "category": "rmm",
+   "vendor": "web.archive.org",
+   "display_names": [
+    "CrossLoop"
+   ],
+   "executables": [
+    "crossloopservice.exe",
+    "CrossLoopConnect.exe",
+    "WinVNCStub.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.crossloop.com",
+    "crossloop.en.softonic.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/crossloop.yaml"
+  },
+  {
+   "name": "CrossTec Remote Control",
+   "category": "rmm",
+   "vendor": "web.archive.org",
+   "display_names": [
+    "CrossTec Remote Control"
+   ],
+   "executables": [
+    "PCIVIDEO.EXE",
+    "supporttool.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/crosstec_remote_control.yaml"
+  },
+  {
+   "name": "CruzControl",
+   "category": "rmm",
+   "vendor": "doradosoftware.com",
+   "display_names": [
+    "CruzControl"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/cruzcontrol.yaml"
+  },
+  {
+   "name": "DameWare",
+   "category": "rmm",
+   "vendor": "solarwinds.com",
+   "display_names": [
+    "DameWare"
+   ],
+   "executables": [
+    "SolarWinds-Dameware-DRS*.exe",
+    "DameWare Mini Remote Control*.exe",
+    "dntus*.exe",
+    "dwrcs.exe",
+    "dwrcst.exe",
+    "DameWare Remote Support.exe",
+    "SolarWinds-Dameware-MRC*.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Windows\\dwrcs",
+    "C:\\Program Files\\SolarWinds\\Dameware Mini Remote Control",
+    "*\\dwrcs"
+   ],
+   "ports": [],
+   "domains": [
+    "dameware.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/dameware.yaml"
+  },
+  {
+   "name": "Dataplicity",
+   "category": "tunnel",
+   "vendor": "dataplicity.com",
+   "display_names": [
+    "Dataplicity"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "/opt/dataplicity",
+    "/opt/dataplicity/tuxtunnel",
+    "/usr/local/bin/dataplicity",
+    "/etc/systemd/system/dataplicity.service",
+    "/etc/init.d/dataplicity"
+   ],
+   "ports": [],
+   "domains": [
+    "dataplicity.com",
+    "www.dataplicity.com",
+    "*.dataplicity.com",
+    "*.wormhole.dataplicity.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/dataplicity.yaml"
+  },
+  {
+   "name": "DeskDay",
+   "category": "rmm",
+   "vendor": "deskday.com",
+   "display_names": [
+    "DeskDay"
+   ],
+   "executables": [
+    "ultimate_*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "deskday.ai",
+    "app.deskday.ai"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/deskday.yaml"
+  },
+  {
+   "name": "DeskNets",
+   "category": "rmm",
+   "vendor": "desknets.com",
+   "display_names": [
+    "DeskNets"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/desknets.yaml"
+  },
+  {
+   "name": "DeskShare",
+   "category": "rmm",
+   "vendor": "deskshare.com",
+   "display_names": [
+    "DeskShare"
+   ],
+   "executables": [
+    "TeamTaskManager.exe",
+    "DSGuest.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/deskshare.yaml"
+  },
+  {
+   "name": "DesktopNow",
+   "category": "rmm",
+   "vendor": "nchsoftware.com",
+   "display_names": [
+    "DesktopNow"
+   ],
+   "executables": [
+    "desktopnow.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.nchuser.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/desktopnow.yaml"
+  },
+  {
+   "name": "Dev Tunnels (aka Visual Studio Dev Tunnel)",
+   "category": "tunnel",
+   "vendor": "learn.microsoft.com",
+   "display_names": [
+    "Dev Tunnels (aka Visual Studio Dev Tunnel)"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/dev_tunnels_(aka_visual_studio_dev_tunnel).yaml"
+  },
+  {
+   "name": "Distant Desktop",
+   "category": "rmm",
+   "vendor": "distantdesktop.com",
+   "display_names": [
+    "Distant Desktop"
+   ],
+   "executables": [
+    "ddsystem.exe",
+    "distant-desktop.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.distantdesktop.com",
+    "signalserver.xyz",
+    "*.signalserver.xyz"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/distant_desktop.yaml"
+  },
+  {
+   "name": "Domotz",
+   "category": "rmm",
+   "vendor": "domotz.com",
+   "display_names": [
+    "Domotz"
+   ],
+   "executables": [
+    "domotz.exe",
+    "Domotz Pro Desktop App.exe",
+    "domotz_bash.exe",
+    "domotz*.exe",
+    "domotz-windows*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.domotz.co",
+    "domotz.com",
+    "cell-1.domotz.com",
+    "*.cell-1.domotz.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/domotz.yaml"
+  },
+  {
+   "name": "Duet Display",
+   "category": "remote_desktop",
+   "vendor": "duetdisplay.com",
+   "display_names": [
+    "Duet Display"
+   ],
+   "executables": [
+    "duet.exe",
+    "DuetDisp.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.duetdisplay.com",
+    "rdp.duetdisplay.com",
+    "duetdisplay.com",
+    "*.itagent.com",
+    "itagent.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/duet_display.yaml"
+  },
+  {
+   "name": "DW Service",
+   "category": "rmm",
+   "vendor": "dwservice.net",
+   "display_names": [
+    "DW Service"
+   ],
+   "executables": [
+    "dwagsvc.exe",
+    "dwagent.exe",
+    "dwaglnc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.dwservice.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/dw_service.yaml"
+  },
+  {
+   "name": "Echoware",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Echoware"
+   ],
+   "executables": [
+    "echoserver*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/echoware.yaml"
+  },
+  {
+   "name": "eHorus",
+   "category": "rmm",
+   "vendor": "ehorus.com",
+   "display_names": [
+    "eHorus"
+   ],
+   "executables": [
+    "ehorus standalone.exe",
+    "ehorus_agent.exe",
+    "ehorus_cmd.exe",
+    "ehorus_launcher.exe",
+    "ehorus_uit.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\ehorus_agent"
+   ],
+   "ports": [],
+   "domains": [
+    "ehorus.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ehorus.yaml"
+  },
+  {
+   "name": "Electric AI (Kaseya)",
+   "category": "rmm",
+   "vendor": "electric.ai",
+   "display_names": [
+    "Electric AI (Kaseya)"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "electric.ai"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/electric_ai_(kaseya).yaml"
+  },
+  {
+   "name": "EMCO Remote Console",
+   "category": "rmm",
+   "vendor": "emcosoftware.com",
+   "display_names": [
+    "EMCO Remote Console"
+   ],
+   "executables": [
+    "remoteconsole.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "emcosoftware.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/emco_remote_console.yaml"
+  },
+  {
+   "name": "Encapto",
+   "category": "rmm",
+   "vendor": "encapto.com",
+   "display_names": [
+    "Encapto"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "encapto.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/encapto.yaml"
+  },
+  {
+   "name": "Endar",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Endar"
+   ],
+   "executables": [
+    "endar.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/endar.yaml"
+  },
+  {
+   "name": "Ericom AccessNow",
+   "category": "rmm",
+   "vendor": "ericom.com",
+   "display_names": [
+    "Ericom AccessNow"
+   ],
+   "executables": [
+    "accessserver*.exe",
+    "accessserver.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ericom.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ericom_accessnow.yaml"
+  },
+  {
+   "name": "Ericom Connect",
+   "category": "rmm",
+   "vendor": "ericom.com",
+   "display_names": [
+    "Ericom Connect"
+   ],
+   "executables": [
+    "EricomConnectRemoteHost*.exe",
+    "ericomconnectconfigurationtool.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ericom.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ericom_connect.yaml"
+  },
+  {
+   "name": "ESET Remote Administrator",
+   "category": "rmm",
+   "vendor": "eset.com",
+   "display_names": [
+    "ESET Remote Administrator"
+   ],
+   "executables": [
+    "ezhelp*.exe",
+    "eratool.exe",
+    "ERAAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/eset_remote_administrator.yaml"
+  },
+  {
+   "name": "ezHelp",
+   "category": "rmm",
+   "vendor": "ezhelp.co.kr",
+   "display_names": [
+    "ezHelp"
+   ],
+   "executables": [
+    "ezhelpclientmanager.exe",
+    "ezHelpManager.exe",
+    "ezhelpclient.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.ezhelp.co.kr",
+    "ezhelp.co.kr"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ezhelp.yaml"
+  },
+  {
+   "name": "Faronics Core",
+   "category": "rmm",
+   "vendor": "faronics.com",
+   "display_names": [
+    "Faronics Core"
+   ],
+   "executables": [
+    "FaronicsCoreAgent.exe",
+    "CoreAgentService.exe"
+   ],
+   "services": [
+    "FaronicsCoreAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Faronics\\Faronics Core",
+    "C:\\Program Files\\Faronics\\Faronics Core\\Workstation Agent",
+    "C:\\Program Files\\Faronics\\Core\\Console",
+    "C:\\Program Files (x86)\\Faronics\\Faronics Core",
+    "*\\Faronics\\Faronics Core\\Workstation Agent"
+   ],
+   "ports": [
+    7751,
+    7752
+   ],
+   "domains": [
+    "upd.faronicslabs.com",
+    "faronics.com",
+    "www.faronics.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/faronics_core.yaml"
+  },
+  {
+   "name": "Faronics Deep Freeze",
+   "category": "rmm",
+   "vendor": "faronics.com",
+   "display_names": [
+    "Faronics Deep Freeze"
+   ],
+   "executables": [
+    "DFServ.exe",
+    "DFServEx.exe",
+    "DFWks.exe",
+    "DFStd.exe",
+    "DFC.exe",
+    "DFInst.exe"
+   ],
+   "services": [
+    "DFServ"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Faronics\\Deep Freeze",
+    "C:\\Program Files (x86)\\Faronics\\Deep Freeze",
+    "C:\\Program Files\\Faronics Corporation\\Deep Freeze 7.00",
+    "*\\Faronics\\Deep Freeze"
+   ],
+   "ports": [],
+   "domains": [
+    "deepfreeze.com",
+    "www.deepfreeze.com",
+    "faronicscloud.com",
+    "cloud.faronics.com",
+    "upd.faronicslabs.com",
+    "faronics.com",
+    "www.faronics.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/faronics_deep_freeze.yaml"
+  },
+  {
+   "name": "Faronics Deploy",
+   "category": "rmm",
+   "vendor": "faronics.com",
+   "display_names": [
+    "Faronics Deploy"
+   ],
+   "executables": [
+    "FaronicsDeployAgent.exe",
+    "FWAService.exe",
+    "FWA_UI_Agent.exe",
+    "FRCServer.exe",
+    "FaronicsSA.exe",
+    "NotificationHelper.exe",
+    "ModulesUpgradeMgr.exe",
+    "UserNotificationHelper.exe",
+    "MigrationHelper_32.exe",
+    "MigrationHelper_64.exe"
+   ],
+   "services": [
+    "FWASvc"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Faronics\\Faronics Deploy Agent",
+    "C:\\ProgramData\\Faronics\\StorageSpace\\FWA"
+   ],
+   "ports": [],
+   "domains": [
+    "deploy.faronics.com",
+    "www.faronicsdeploy.com",
+    "faronicscloud.com",
+    "nv0mddxkh7.execute-api.us-west-2.amazonaws.com",
+    "29qoj3q0yf.execute-api.us-west-2.amazonaws.com",
+    "8z5x4rqbxi.execute-api.eu-west-1.amazonaws.com",
+    "1wuccjc4a3.execute-api.eu-west-1.amazonaws.com",
+    "faronics-deploy-na-production-installers.s3.us-west-2.amazonaws.com",
+    "faronics-deploy-int-production-installers.s3.eu-west-1.amazonaws.com",
+    "remotepro-us-west-2.faronics.com",
+    "remotepro-us-east-1.faronics.com",
+    "remotepro-ca-central-1.faronics.com",
+    "remotepro-eu-west-1.faronicsdeploy.com",
+    "remotepro-ap-southeast-1.faronicsdeploy.com",
+    "remotepro-sa-east-1.faronicsdeploy.com",
+    "faronics.com",
+    "support.faronics.com",
+    "docs.faronics.com",
+    "upd.faronicslabs.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/faronics_deploy.yaml"
+  },
+  {
+   "name": "Faronics Insight",
+   "category": "rmm",
+   "vendor": "faronics.com",
+   "display_names": [
+    "Faronics Insight"
+   ],
+   "executables": [
+    "FIStudentSvc.exe",
+    "FIStudentAgent.exe",
+    "FIStudentUI.exe",
+    "STAHelper.exe",
+    "StudentSvc.exe"
+   ],
+   "services": [
+    "FIStudentSvc"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Faronics\\Insight Student",
+    "C:\\Program Files\\Faronics\\Insight Teacher",
+    "C:\\Program Files (x86)\\Faronics\\Insight Student",
+    "C:\\Program Files (x86)\\Faronics\\Insight Teacher",
+    "*\\Faronics\\Insight Student",
+    "*\\Faronics\\Insight Teacher"
+   ],
+   "ports": [
+    1313
+   ],
+   "domains": [
+    "faronics.com",
+    "www.faronics.com",
+    "support.faronics.com",
+    "docs.faronics.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/faronics_insight.yaml"
+  },
+  {
+   "name": "FastViewer",
+   "category": "rmm",
+   "vendor": "matrix42.com",
+   "display_names": [
+    "FastViewer"
+   ],
+   "executables": [
+    "fastclient.exe",
+    "fastmaster.exe",
+    "FastViewer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.fastviewer.com",
+    "fastviewer.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/fastviewer.yaml"
+  },
+  {
+   "name": "FixMe.it",
+   "category": "rmm",
+   "vendor": "fixme.it",
+   "display_names": [
+    "FixMe.it"
+   ],
+   "executables": [
+    "FixMeit Client.exe",
+    "TiExpertStandalone.exe",
+    "FixMeitClient*.exe",
+    "TiExpertCore.exe",
+    "fixmeitclient.exe",
+    "TiClientCore.exe",
+    "TiClientHelper*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.fixme.it",
+    "*.techinline.net",
+    "fixme.it"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "FleetDeck.io",
+   "category": "rmm",
+   "vendor": "fleetdeck.io",
+   "display_names": [
+    "FleetDeck.io"
+   ],
+   "executables": [
+    "fleetdeck-agent.exe",
+    "fleetdeck_agent_svc.exe",
+    "fleetdeck_agent.exe",
+    "fleetdeck_commander_svc.exe",
+    "fleetdeck_commander_launcher.exe"
+   ],
+   "services": [
+    "FleetDeck Agent Service"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\FleetDeck Agent",
+    "C:\\Program Files (x86)\\FleetDeck Agent\\*\\fd_agent.dll"
+   ],
+   "ports": [],
+   "domains": [
+    "*.fleetdeck.io",
+    "fleetdeck.io",
+    "agentmqtt.fleetdeck.io",
+    "checkip.zmazonaws.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Fortra",
+   "category": "rmm",
+   "vendor": "power.fortra.com",
+   "display_names": [
+    "Fortra"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "fortra.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/fortra.yaml"
+  },
+  {
+   "name": "Free Tools Launcher",
+   "category": "rmm",
+   "vendor": "manageengine.com",
+   "display_names": [
+    "Free Tools Launcher"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\ManageEngine\\ManageEngine Free Tools\\Launcher",
+    "*\\ManageEngine"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/free_tools_launcher.yaml"
+  },
+  {
+   "name": "FreeNX",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "FreeNX"
+   ],
+   "executables": [
+    "nxplayer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/freenx.yaml"
+  },
+  {
+   "name": "Freshservice",
+   "category": "rmm",
+   "vendor": "freshworks.com",
+   "display_names": [
+    "Freshservice"
+   ],
+   "executables": [
+    "FSAgentService.exe",
+    "FSAgentAutoUpdate.exe",
+    "FSAgentCrashStatusUpdater.exe",
+    "FSWmiScanner.exe",
+    "Freshservice.DiscoveryProbe.Window.exe",
+    "Freshservice.DiscoveryProbe.ScanService.exe",
+    "Freshservice.DiscoveryProbe.AutoFlush.exe",
+    "Freshservice.DiscoveryProbe.OIDLibraryPuller.exe",
+    "Freshservice.DiscoveryProbe.ProgressBar.exe",
+    "AutoUpdate.exe",
+    "FSProbeReporter.exe",
+    "FSProbeCrashStatusUpdater.exe",
+    "FSScheduler.exe",
+    "IPRangeCalculator.exe",
+    "plink.exe"
+   ],
+   "services": [
+    "FSAgentService",
+    "FreshServiceScan"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Freshdesk\\Freshservice Discovery Agent",
+    "C:\\Program Files (x86)\\Freshdesk\\Freshservice Discovery Agent\\bin",
+    "C:\\Program Files (x86)\\Freshdesk\\Freshservice Discovery Agent\\conf",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe\\bin",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe\\conf",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe\\db",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe\\nmap",
+    "C:\\Program Files (x86)\\Freshworks\\FreshServiceProbe\\tools\\ssh"
+   ],
+   "ports": [],
+   "domains": [
+    "fstools.freshservice.com",
+    "*.freshservice.com",
+    "freshservice.com",
+    "www.freshservice.com",
+    "fstools.freshasset.com",
+    "freshasset.com",
+    "*.myfreshworks.com",
+    "*.freshworksapi.com",
+    "*.freshworks.com",
+    "*.freshconnect.io",
+    "api.fdcollab.com",
+    "*.fdcollab.com",
+    "*.freshchat.com",
+    "*.webpush.freshchat.com",
+    "apicdn-wchat.freshchat.com",
+    "*.rtschannel.com",
+    "*.freshdev.io",
+    "static.freshdev.io",
+    "*.freshcloud.io",
+    "*.in-freshbots.ai"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/freshservice.yaml"
+  },
+  {
+   "name": "GatherPlace-desktop sharing",
+   "category": "rmm",
+   "vendor": "web.archive.org",
+   "display_names": [
+    "GatherPlace-desktop sharing"
+   ],
+   "executables": [
+    "gp3.exe",
+    "gp4.exe",
+    "gp5.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.gatherplace.com",
+    "*.gatherplace.net",
+    "gatherplace.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gatherplace-desktop_sharing.yaml"
+  },
+  {
+   "name": "GetScreen",
+   "category": "rmm",
+   "vendor": "getscreen.me",
+   "display_names": [
+    "GetScreen"
+   ],
+   "executables": [
+    "getscreen.exe"
+   ],
+   "services": [
+    "Getscreen.me",
+    "GetscreenSV"
+   ],
+   "install_paths": [
+    "C:\\ProgramData\\Getscreen.me",
+    "C:\\Users\\*\\AppData\\Local\\Getscreen.me",
+    "C:\\Program Files\\Getscreen.me"
+   ],
+   "ports": [],
+   "domains": [
+    "getscreen.me",
+    "*.getscreen.me",
+    "go.getscreen.me",
+    "image.getscreen.me",
+    "px-*.getscreen.me"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/getscreen.yaml"
+  },
+  {
+   "name": "GLPI Agent",
+   "category": "rmm",
+   "vendor": "glpi-project.org",
+   "display_names": [
+    "GLPI Agent"
+   ],
+   "executables": [],
+   "services": [
+    "glpi-agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\GLPI-Agent",
+    "C:\\Program Files\\GLPI-Agent\\perl\\bin",
+    "C:\\Program Files\\GLPI-Agent\\etc",
+    "C:\\Program Files\\GLPI-Agent\\var",
+    "C:\\Program Files\\GLPI-Agent\\logs",
+    "/usr/bin/glpi-agent",
+    "/usr/local/bin/glpi-agent",
+    "/etc/glpi-agent",
+    "/var/lib/glpi-agent",
+    "/Applications/GLPI-Agent",
+    "/Applications/GLPI-Agent/etc"
+   ],
+   "ports": [
+    62354
+   ],
+   "domains": [
+    "glpi-project.org",
+    "www.glpi-project.org",
+    "nightly.glpi-project.org",
+    "forum.glpi-project.org",
+    "glpi-network.com",
+    "services.glpi-network.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Go Mini RMM",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Go Mini RMM"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/go_mini_rmm.yaml"
+  },
+  {
+   "name": "GO RMM",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "GO RMM"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/go_rmm.yaml"
+  },
+  {
+   "name": "Gorelo RMM",
+   "category": "rmm",
+   "vendor": "gorelo.io",
+   "display_names": [
+    "Gorelo RMM"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "app.gorelo.io",
+    "gorelo-rmm.azurewebsites.net",
+    "gw.usw.gorelo.tech",
+    "lr.rmm.pod1.usw.gorelo.tech",
+    "public.rmm.pod1.usw.gorelo.tech",
+    "r1.rmm.uw.gorelo.tech",
+    "sr.rmm.pod1.usw.gorelo.tech"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "GoTo Opener",
+   "category": "rmm",
+   "vendor": "support.goto.com",
+   "display_names": [
+    "GoTo Opener"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\GoTo Opener",
+    "*\\GoTo Opener"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/goto_opener.yaml"
+  },
+  {
+   "name": "GoToAssist",
+   "category": "rmm",
+   "vendor": "start.gotoassist.com",
+   "display_names": [
+    "GoToAssist"
+   ],
+   "executables": [
+    "gotoassist.exe",
+    "g2a*.exe",
+    "GoTo Assist Opener.exe",
+    "g2mcomm.exe",
+    "goto opener.exe",
+    "g2ax_comm_customer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "goto.com",
+    "*.getgo.com",
+    "*.fastsupport.com",
+    "*.gotoassist.com",
+    "helpme.net",
+    "*.gotoassist.me",
+    "*.gotoassist.at",
+    "*.desktopstreaming.com",
+    "*.cdn.getgo.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gotoassist.yaml"
+  },
+  {
+   "name": "GoToAssist (GoTo Resolve)",
+   "category": "rmm",
+   "vendor": "logmein.com",
+   "display_names": [
+    "GoToAssist (GoTo Resolve)"
+   ],
+   "executables": [
+    "GoToResolveExternalModuleHandler.exe",
+    "GoToResolveFileManager.exe",
+    "GoToResolveLoggerProcess.exe",
+    "GoToResolveNetworkChecker.exe",
+    "GoToResolveProcessChecker.exe",
+    "GoToResolveQuickView.exe",
+    "GoToResolveRegistryEditor.exe",
+    "GoToResolveRemoteControl.exe",
+    "GoToResolveService.exe",
+    "GoToResolveServiceManager.exe",
+    "GoToResolveTerminal.exe",
+    "GoToResolveTools32.exe",
+    "GoToResolveTools64.exe",
+    "GoToResolveUi.exe",
+    "GoToResolveUnattended.exe",
+    "GoToResolveUnattendedRemover.exe",
+    "GoToResolveUnattendedUi.exe"
+   ],
+   "services": [
+    "GoToResolve_*"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\GoTo Resolve Unattended",
+    "C:\\Program Files\\GoTo Resolve Unattended"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gotoassist_(goto_resolve).yaml"
+  },
+  {
+   "name": "GoToAssist Agent Desktop Console",
+   "category": "rmm",
+   "vendor": "console.gotoassist.com",
+   "display_names": [
+    "GoToAssist Agent Desktop Console"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gotoassist_agent_desktop_console.yaml"
+  },
+  {
+   "name": "GotoHTTP",
+   "category": "rmm",
+   "vendor": "gotohttp.com",
+   "display_names": [
+    "GotoHTTP"
+   ],
+   "executables": [
+    "GotoHTTP_x64.exe",
+    "gotohttp.exe",
+    "GotoHTTP*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.gotohttp.com",
+    "gotohttp.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gotohttp.yaml"
+  },
+  {
+   "name": "GoToMyPC",
+   "category": "rmm",
+   "vendor": "get.gotomypc.com",
+   "display_names": [
+    "GoToMyPC"
+   ],
+   "executables": [
+    "AppCore.exe",
+    "g2comm.exe",
+    "g2file*.exe",
+    "g2fileh.exe",
+    "g2host.exe",
+    "g2m_download.exe",
+    "g2mainh.exe",
+    "G2MChat.exe",
+    "G2M.exe",
+    "G2MCodecInstExtractor.exe",
+    "G2MComm.exe",
+    "G2MCoreInstExtractor.exe",
+    "G2MFeedback.exe",
+    "G2MInstHigh.exe",
+    "G2MLauncher.exe",
+    "G2MMatchMaking.exe",
+    "G2MMaterials.exe",
+    "G2MPolling.exe",
+    "G2MQandA.exe",
+    "G2MRecorder.exe",
+    "G2MScrUtil64.exe",
+    "G2MSessionControl.exe",
+    "G2MStart.exe",
+    "G2MTesting.exe",
+    "G2MTranscoder.exe",
+    "G2MUI.exe",
+    "g2mupload.exe",
+    "g2mvideoconference.exe",
+    "G2MView.exe",
+    "g2printh.exe",
+    "g2quick.exe",
+    "g2svc.exe",
+    "g2tray.exe",
+    "gopcsrv.exe",
+    "GoToScrUtils.exe",
+    "GoTo.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\GoToMyPC"
+   ],
+   "ports": [],
+   "domains": [
+    "*.gotomypc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/gotomypc.yaml"
+  },
+  {
+   "name": "Goverlan",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Goverlan"
+   ],
+   "executables": [
+    "goverrmc.exe",
+    "govsrv*.exe",
+    "GovAgentx64.exe",
+    "GovReachClient.exe",
+    "GovSrv.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\PJ Technologies\\GOVsrv",
+    "*\\PJ Technologies\\GOVsrv"
+   ],
+   "ports": [],
+   "domains": [
+    "goverlan.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/goverlan.yaml"
+  },
+  {
+   "name": "Guacamole",
+   "category": "remote_desktop",
+   "vendor": "guacamole.apache.org",
+   "display_names": [
+    "Guacamole"
+   ],
+   "executables": [
+    "guacd.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "guacamole.apache.org"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/guacamole.yaml"
+  },
+  {
+   "name": "GxM RMM Agent",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "GxM RMM Agent"
+   ],
+   "executables": [
+    "GxM.Agent.exe"
+   ],
+   "services": [
+    "GxMAgent"
+   ],
+   "install_paths": [
+    "*\\ProgramData\\GxM\\agent",
+    "C:\\GxM\\agent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "HeartbeatRM",
+   "category": "rmm",
+   "vendor": "heartbeatrm.com",
+   "display_names": [
+    "HeartbeatRM"
+   ],
+   "executables": [
+    "hbrm-x64.exe",
+    "hbrm-updater-x64.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\HeartbeatRM",
+    "C:\\Program Files\\HeartbeatRM",
+    "*\\HeartbeatRM"
+   ],
+   "ports": [],
+   "domains": [
+    "*.heartbeatrm.com",
+    "heartbeatrm.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/heartbeatrm.yaml"
+  },
+  {
+   "name": "HelpBeam",
+   "category": "rmm",
+   "vendor": "web.archive.org",
+   "display_names": [
+    "HelpBeam"
+   ],
+   "executables": [
+    "helpbeam*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "helpbeam.software.informer.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/helpbeam.yaml"
+  },
+  {
+   "name": "HelpU",
+   "category": "rmm",
+   "vendor": "helpu.co.kr",
+   "display_names": [
+    "HelpU"
+   ],
+   "executables": [
+    "HelpuUpdater.exe",
+    "HelpuManager.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "helpu.co.kr",
+    "*.helpu.co.kr"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/helpu.yaml"
+  },
+  {
+   "name": "HelpWire",
+   "category": "rmm",
+   "vendor": "helpwire.app",
+   "display_names": [
+    "HelpWire"
+   ],
+   "executables": [
+    "HelpWire Quick.exe",
+    "helpwire.exe"
+   ],
+   "services": [
+    "helpwire-unattended"
+   ],
+   "install_paths": [
+    "/Applications/HelpWire Operator.app",
+    "/lib/systemd/system/helpwire-unattended.service"
+   ],
+   "ports": [],
+   "domains": [
+    "helpwire.app",
+    "get.helpwire.app",
+    "api.helpwire.app",
+    "staging.helpwire.app",
+    "account.flexihub.com",
+    "stun.helpwire.app",
+    "stunserver.stunprotocol.org"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/helpwire.yaml"
+  },
+  {
+   "name": "HopToDesk",
+   "category": "rmm",
+   "vendor": "hoptodesk.com",
+   "display_names": [
+    "HopToDesk"
+   ],
+   "executables": [
+    "HopToDesk.exe",
+    "HopToDesk-Standalone.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\HopToDesk"
+   ],
+   "ports": [],
+   "domains": [
+    "hoptodesk.com",
+    "api.hoptodesk.com",
+    "signal.hoptodesk.com",
+    "turn.hoptodesk.com",
+    "download.hoptodesk.com",
+    "www.hoptodesk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/hoptodesk.yaml"
+  },
+  {
+   "name": "I'm InTouch",
+   "category": "rmm",
+   "vendor": "locator.01com.com",
+   "display_names": [
+    "I'm InTouch"
+   ],
+   "executables": [
+    "iit.exe",
+    "intouch.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.01com.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/i'm_intouch.yaml"
+  },
+  {
+   "name": "ImmyBot",
+   "category": "rmm",
+   "vendor": "immy.bot",
+   "display_names": [
+    "ImmyBot"
+   ],
+   "executables": [
+    "ImmyAgent.exe",
+    "ImmyUpdater.exe",
+    "ImmyBot.Agent.Ephemeral.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\ImmyBot",
+    "C:\\Program Files (x86)\\ImmyBot",
+    "*\\ImmyBot"
+   ],
+   "ports": [],
+   "domains": [
+    "*.immy.bot",
+    "immy.bot"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/immybot.yaml"
+  },
+  {
+   "name": "Impero Connect",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Impero Connect"
+   ],
+   "executables": [
+    "ImperoClientSVC.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "imperosoftware.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Instant Housecall",
+   "category": "rmm",
+   "vendor": "instanthousecall.com",
+   "display_names": [
+    "Instant Housecall"
+   ],
+   "executables": [
+    "hsloader.exe",
+    "InstantHousecall.exe",
+    "ihcserver.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.instanthousecall.com",
+    "secure.instanthousecall.com",
+    "*.instanthousecall.net",
+    "instanthousecall.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/instant_housecall.yaml"
+  },
+  {
+   "name": "Instant Housecall",
+   "category": "rmm",
+   "vendor": "instanthousecall.com",
+   "display_names": [
+    "Instant Housecall"
+   ],
+   "executables": [
+    "hsloader.exe",
+    "ihcserver.exe",
+    "instanthousecall.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.instanthousecall.com",
+    "*.instanthousecall.net",
+    "instanthousecall.com",
+    "secure.instanthousecall.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/instant_housecall.yaml"
+  },
+  {
+   "name": "IntelliAdmin Remote Control",
+   "category": "rmm",
+   "vendor": "intelliadmin.com",
+   "display_names": [
+    "IntelliAdmin Remote Control"
+   ],
+   "executables": [
+    "iadmin.exe",
+    "intelliadmin.exe",
+    "agent32.exe",
+    "agent64.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.intelliadmin.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/intelliadmin_remote_control.yaml"
+  },
+  {
+   "name": "InvGate",
+   "category": "rmm",
+   "vendor": "invgate.com",
+   "display_names": [
+    "InvGate"
+   ],
+   "executables": [
+    "InvGate-ED.exe",
+    "InvGateAssetsRD.exe",
+    "InvGateRD.exe",
+    "DepHlp.exe"
+   ],
+   "services": [
+    "InvClient"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Inventec\\InvGate.net Client",
+    "C:\\Program Files (x86)\\Inventec\\InvGate.net Client\\files",
+    "C:\\Program Files (x86)\\Inventec\\InvGate.net Client\\files\\sas.dll",
+    "C:\\Program Files (x86)\\Inventec\\InvGate.net Client\\Software Matt.dll"
+   ],
+   "ports": [],
+   "domains": [
+    "invgate.com",
+    "www.invgate.com",
+    "*.invgate.net",
+    "invgate.net",
+    "lb-insight-001.invgate.net",
+    "trust.invgate.com",
+    "trust-access.invgate.com",
+    "instances-info.invgate.com",
+    "instances-list.invgate.com",
+    "releases.invgate.com",
+    "docs.invgate.net",
+    "help.invgate.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/invgate.yaml"
+  },
+  {
+   "name": "Iperius Remote",
+   "category": "rmm",
+   "vendor": "iperiusremote.com",
+   "display_names": [
+    "Iperius Remote"
+   ],
+   "executables": [
+    "iperius.exe",
+    "iperiusremote.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.iperiusremote.com",
+    "*.iperius.com",
+    "*.iperius-rs.com",
+    "iperiusremote.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/iperius_remote.yaml"
+  },
+  {
+   "name": "ISL Light",
+   "category": "rmm",
+   "vendor": "islonline.com",
+   "display_names": [
+    "ISL Light"
+   ],
+   "executables": [
+    "islalwaysonmonitor.exe",
+    "isllight.exe",
+    "isllightservice.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "islonline.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/isl_light.yaml"
+  },
+  {
+   "name": "ISL Online",
+   "category": "rmm",
+   "vendor": "islonline.com",
+   "display_names": [
+    "ISL Online"
+   ],
+   "executables": [
+    "islalwaysonmonitor.exe",
+    "isllight.exe",
+    "isllightservice.exe",
+    "ISLLightClient.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\ISL Online\\ISL Light",
+    "*\\ISL Online\\ISL Light"
+   ],
+   "ports": [],
+   "domains": [
+    "*.islonline.com",
+    "*.islonline.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/isl_online.yaml"
+  },
+  {
+   "name": "ISL Online",
+   "category": "rmm",
+   "vendor": "islonline.com",
+   "display_names": [
+    "ISL Online"
+   ],
+   "executables": [
+    "ISLLight.exe",
+    "ISLLightClient.exe",
+    "isllightservice.exe",
+    "islalwaysonmonitor.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\ISL Online\\ISL Light",
+    "*\\ISL Online\\ISL Light"
+   ],
+   "ports": [],
+   "domains": [
+    "*.islonline.com",
+    "*.islonline.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/isl_online.yaml"
+  },
+  {
+   "name": "IT Agent",
+   "category": "rmm",
+   "vendor": "itagent.com",
+   "display_names": [
+    "IT Agent"
+   ],
+   "executables": [
+    "ITAgentRMMSender.exe",
+    "ITAgentRMMSenderSL.exe",
+    "ITAgentRMMSenderUpdater.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/it_agent.yaml"
+  },
+  {
+   "name": "Itarian",
+   "category": "rmm",
+   "vendor": "itarian.com",
+   "display_names": [
+    "Itarian"
+   ],
+   "executables": [
+    "ITSMAgent.exe",
+    "RViewer.exe",
+    "ItsmRsp.exe",
+    "RAccess.exe",
+    "RmmService.exe",
+    "RDesktop.exe",
+    "ComodoRemoteControl.exe",
+    "ITSMService.exe",
+    "RHost.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "mdmsupport.comodo.com",
+    "*.itsm-us1.comodo.com",
+    "*.cmdm.comodo.com",
+    "remoteaccess.itarian.com",
+    "servicedesk.itarian.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/itarian.yaml"
+  },
+  {
+   "name": "ITSupport247 (ConnectWise)",
+   "category": "rmm",
+   "vendor": "control.itsupport247.net",
+   "display_names": [
+    "ITSupport247 (ConnectWise)"
+   ],
+   "executables": [
+    "saazapsc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.itsupport247.net",
+    "itsupport247.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/itsupport247_(connectwise).yaml"
+  },
+  {
+   "name": "Ivanti Remote Control",
+   "category": "rmm",
+   "vendor": "ivanti.com",
+   "display_names": [
+    "Ivanti Remote Control"
+   ],
+   "executables": [
+    "IvantiRemoteControl.exe",
+    "ArcUI.exe",
+    "AgentlessRC.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.ivanticloud.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ivanti_remote_control.yaml"
+  },
+  {
+   "name": "Jump Cloud",
+   "category": "rmm",
+   "vendor": "jumpcloud.com",
+   "display_names": [
+    "Jump Cloud"
+   ],
+   "executables": [
+    "JumpCloud*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.api.jumpcloud.com",
+    "*.assist.jumpcloud.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/jump_cloud.yaml"
+  },
+  {
+   "name": "Jump Desktop",
+   "category": "rmm",
+   "vendor": "jumpdesktop.com",
+   "display_names": [
+    "Jump Desktop"
+   ],
+   "executables": [
+    "jumpclient.exe",
+    "jumpdesktop.exe",
+    "jumpservice.exe",
+    "jumpconnect.exe",
+    "jumpupdater.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.jumpdesktop.com",
+    "jumpdesktop.com",
+    "jumpto.me",
+    "*.jumpto.me"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/jump_desktop.yaml"
+  },
+  {
+   "name": "Kabuto",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Kabuto"
+   ],
+   "executables": [
+    "Kabuto.App.Runner.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.kabuto.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/kabuto.yaml"
+  },
+  {
+   "name": "Kaseya (VSA)",
+   "category": "rmm",
+   "vendor": "kaseya.com",
+   "display_names": [
+    "Kaseya (VSA)"
+   ],
+   "executables": [
+    "agentmon.exe",
+    "KaUpdHlp.exe",
+    "KaUsrTsk.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Kaseya",
+    "C:\\ProgramData\\Kaseya"
+   ],
+   "ports": [],
+   "domains": [
+    "deploy01.kaseya.com",
+    "managedsupport.kaseya.net",
+    "*.managedsupport.kaseya.net",
+    "*.kaseya.net",
+    "kaseya.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "KHelpDesk",
+   "category": "rmm",
+   "vendor": "khelpdesk.com.br",
+   "display_names": [
+    "KHelpDesk"
+   ],
+   "executables": [
+    "KHelpDesk.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.khelpdesk.com.br"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/khelpdesk.yaml"
+  },
+  {
+   "name": "KickIdler",
+   "category": "rmm",
+   "vendor": "kickidler.com",
+   "display_names": [
+    "KickIdler"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "kickidler.com",
+    "my.kickidler.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/kickidler.yaml"
+  },
+  {
+   "name": "Komari",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Komari",
+    "Komari Agent"
+   ],
+   "executables": [
+    "komari.exe",
+    "komari-agent.exe"
+   ],
+   "services": [
+    "komari-agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Komari",
+    "C:\\komari",
+    "/opt/komari",
+    "/usr/local/komari",
+    "/etc/systemd/system/komari.service",
+    "/etc/systemd/system/komari-agent.service"
+   ],
+   "ports": [
+    25774
+   ],
+   "domains": [
+    "komari-document.pages.dev",
+    "www.komari.wiki",
+    "ghcr.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/komari.yaml"
+  },
+  {
+   "name": "LabTeach (Connectwise Automate)",
+   "category": "rmm",
+   "vendor": "connectwise.com",
+   "display_names": [
+    "LabTeach (Connectwise Automate)"
+   ],
+   "executables": [
+    "ltsvc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "LabTech RMM (Now ConnectWise Automate)",
+   "category": "rmm",
+   "vendor": "connectwise.com",
+   "display_names": [
+    "LabTech RMM (Now ConnectWise Automate)"
+   ],
+   "executables": [
+    "ltsvc.exe",
+    "ltsvcmon.exe",
+    "lttray.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "connectwise.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/labtech_rmm_(now_connectwise_automate).yaml"
+  },
+  {
+   "name": "LANDesk",
+   "category": "rmm",
+   "vendor": "landesk.com",
+   "display_names": [
+    "LANDesk"
+   ],
+   "executables": [
+    "issuser.exe",
+    "landeskagentbootstrap.exe",
+    "LANDeskPortalManager.exe",
+    "ldinv32.exe",
+    "ldsensors.exe",
+    "softmon.exe",
+    "tmcsvc.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\LANDesk",
+    "*\\LANDesk"
+   ],
+   "ports": [],
+   "domains": [
+    "*.ivanticloud.com",
+    "*.ivanti.com",
+    "ivanti.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/landesk.yaml"
+  },
+  {
+   "name": "Laplink Everywhere",
+   "category": "rmm",
+   "vendor": "everywhere.laplink.com",
+   "display_names": [
+    "Laplink Everywhere"
+   ],
+   "executables": [
+    "laplink.exe",
+    "laplinkeverywhere.exe",
+    "llrcservice.exe",
+    "serverproxyservice.exe",
+    "OOSysAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "everywhere.laplink.com",
+    "le.laplink.com",
+    "atled.syspectr.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/laplink_everywhere.yaml"
+  },
+  {
+   "name": "Laplink Gold",
+   "category": "rmm",
+   "vendor": "web.laplink.com",
+   "display_names": [
+    "Laplink Gold"
+   ],
+   "executables": [
+    "tsircusr.exe",
+    "laplink.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/laplink_gold.yaml"
+  },
+  {
+   "name": "Lavawall",
+   "category": "rmm",
+   "vendor": "lavawall.com",
+   "display_names": [
+    "Lavawall",
+    "Lavawall Windows Agent"
+   ],
+   "executables": [
+    "LavawallWin.exe"
+   ],
+   "services": [
+    "Lavawall Support Agent",
+    "LavaWallRemoteAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Lavawall",
+    "C:\\Program Files (x86)\\Lavawall",
+    "C:\\Lavawall"
+   ],
+   "ports": [],
+   "domains": [
+    "api-ca-1.lavawall.com",
+    "lavawinupdate.lavawall.com",
+    "caremote1.lavawall.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/lavawall.yaml"
+  },
+  {
+   "name": "Level",
+   "category": "rmm",
+   "vendor": "level.io",
+   "display_names": [
+    "Level"
+   ],
+   "executables": [
+    "level-windows-amd64.exe",
+    "level-remote-control-ffmpeg.exe"
+   ],
+   "services": [
+    "Level"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Level"
+   ],
+   "ports": [],
+   "domains": [
+    "level.io",
+    "*.level.io",
+    "builds.level.io",
+    "agents.level.io",
+    "online.level.io",
+    "downloads.level.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/level.yaml"
+  },
+  {
+   "name": "LightRmmAgent",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "LightRmmAgent"
+   ],
+   "executables": [
+    "LightRmmAgentService.exe"
+   ],
+   "services": [
+    "LightRmmAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\LightRmmAgent"
+   ],
+   "ports": [],
+   "domains": [
+    "light-rmm-monitor-20260825.azurewebsites.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Lite Manager",
+   "category": "rmm",
+   "vendor": "litemanager.com",
+   "display_names": [
+    "Lite Manager"
+   ],
+   "executables": [
+    "LMNoIpServer.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\LiteManager Pro – Viewer",
+    "*\\LiteManager Pro – Viewer"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/lite_manager.yaml"
+  },
+  {
+   "name": "LiteManager",
+   "category": "rmm",
+   "vendor": "litemanager.com",
+   "display_names": [
+    "LiteManager"
+   ],
+   "executables": [
+    "lmnoipserver.exe",
+    "ROMFUSClient.exe",
+    "romviewer.exe",
+    "romserver.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.litemanager.ru",
+    "*.litemanager.com",
+    "litemanager.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/litemanager.yaml"
+  },
+  {
+   "name": "LocalXpose",
+   "category": "tunnel",
+   "vendor": "localxpose.io",
+   "display_names": [
+    "LocalXpose"
+   ],
+   "executables": [
+    "loclx.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Users\\*\\AppData\\Local\\Programs\\loclx",
+    "/usr/local/bin/loclx"
+   ],
+   "ports": [],
+   "domains": [
+    "localxpose.io",
+    "*.localxpose.io",
+    "api.localxpose.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/localxpose.yaml"
+  },
+  {
+   "name": "LogMeIn",
+   "category": "rmm",
+   "vendor": "logmein.com",
+   "display_names": [
+    "LogMeIn",
+    "LMIGuardianSvc"
+   ],
+   "executables": [
+    "lmiguardiansvc.exe",
+    "lmiignition.exe",
+    "logmeinsystray.exe",
+    "logmein.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "logmein-gateway.com",
+    "*.logmein.com",
+    "*.logmein.eu",
+    "logmeinrescue.com",
+    "*.logmeininc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/logmein.yaml"
+  },
+  {
+   "name": "LogMeIn rescue",
+   "category": "rmm",
+   "vendor": "logmein.com",
+   "display_names": [
+    "LogMeIn rescue"
+   ],
+   "executables": [
+    "support-logmeinrescue*.exe",
+    "support-logmeinrescue.exe",
+    "lmi_rescue.exe",
+    "lmi_rescue_srv.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Users\\*\\AppData\\Local\\LogMeIn Rescue Applet\\LMIR*.tmp"
+   ],
+   "ports": [],
+   "domains": [
+    "*.logmeinrescue.com",
+    "*.logmeinrescue.eu",
+    "logmeinrescue.com",
+    "rescue-list.*.logmein-gateway.com",
+    "rescue-data-cetner.logmein-gateway.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/logmein_rescue.yaml"
+  },
+  {
+   "name": "LS RMM",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "LS RMM"
+   ],
+   "executables": [
+    "LS RMM.exe",
+    "LS RMM Worker.exe"
+   ],
+   "services": [
+    "LSRMMWorker"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\LS RMM"
+   ],
+   "ports": [],
+   "domains": [
+    "www.logistical-software.co.uk",
+    "webserv.logistical-software.co.uk"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ls_rmm.yaml"
+  },
+  {
+   "name": "Lunixar",
+   "category": "rmm",
+   "vendor": "lunixar.com",
+   "display_names": [
+    "Lunixar"
+   ],
+   "executables": [
+    "Lunixar.exe",
+    "LunixarRemote.exe",
+    "LunixarUpdater.exe"
+   ],
+   "services": [
+    "LunixarRMM"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Lunixar",
+    "*\\Lunixar",
+    "*\\Lunixar\\Lunixar.dll",
+    "*\\Lunixar\\Lunixar.Agent.Core.dll",
+    "*\\Lunixar\\LunixarRemote.dll",
+    "*\\Lunixar\\LunixarUpdater.dll"
+   ],
+   "ports": [
+    23501
+   ],
+   "domains": [
+    "*.lunixar.com",
+    "lunixar.com",
+    "app.lunixar.com",
+    "socket.lunixar.com",
+    "downloads.lunixar.com",
+    "devrmm.lunixar.com",
+    "mymeetinggoogle.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/lunixar.yaml"
+  },
+  {
+   "name": "Manage Engine (Desktop Central)",
+   "category": "rmm",
+   "vendor": "desktopcentral.manageengine.com",
+   "display_names": [
+    "Manage Engine (Desktop Central)"
+   ],
+   "executables": [
+    "dcagentservice.exe",
+    "dcagentregister.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "desktopcentral.manageengine.com",
+    "desktopcentral.manageengine.com.eu",
+    "desktopcentral.manageengine.cn",
+    "*.dms.zoho.com",
+    "*.dms.zoho.com.eu",
+    "*.-dms.zoho.com.cn"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/manage_engine_(desktop_central).yaml"
+  },
+  {
+   "name": "ManageEngine",
+   "category": "rmm",
+   "vendor": "manageengine.com",
+   "display_names": [
+    "ManageEngine"
+   ],
+   "executables": [
+    "ManageEngine_Remote_Access_Plus.exe",
+    "dcagentservice.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\DesktopCentral_Agent\\bin",
+    "*\\DesktopCentral_Agent\\bin"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/manageengine.yaml"
+  },
+  {
+   "name": "ManageEngine RMM Central",
+   "category": "rmm",
+   "vendor": "manageengine.com",
+   "display_names": [
+    "ManageEngine RMM Central"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/manageengine_rmm_central.yaml"
+  },
+  {
+   "name": "ManageEngine ServiceDesk Plus",
+   "category": "rmm",
+   "vendor": "manageengine.com",
+   "display_names": [
+    "ManageEngine ServiceDesk Plus"
+   ],
+   "executables": [
+    "ManageEngine_ServiceDesk_Plus.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\ManageEngine\\ServiceDesk",
+    "C:\\Program Files (x86)\\ManageEngine\\ServiceDesk"
+   ],
+   "ports": [],
+   "domains": [
+    "*.manageengine.com",
+    "manageengine.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/manageengine_servicedesk_plus.yaml"
+  },
+  {
+   "name": "MeshCentral",
+   "category": "rmm",
+   "vendor": "meshcentral.com",
+   "display_names": [
+    "MeshCentral"
+   ],
+   "executables": [
+    "MeshAgent.exe",
+    "meshcentral*.exe",
+    "meshagent*.exe"
+   ],
+   "services": [
+    "Mesh Agent background service"
+   ],
+   "install_paths": [
+    "/usr/local/mesh_services/meshagent/meshagent",
+    "/usr/local/mesh_services/meshagent"
+   ],
+   "ports": [],
+   "domains": [
+    "meshcentral.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/meshcentral.yaml"
+  },
+  {
+   "name": "Mikogo",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Mikogo"
+   ],
+   "executables": [
+    "mikogo.exe",
+    "mikogo-starter.exe",
+    "mikogo-service.exe",
+    "mikogolauncher.exe",
+    "Mikogo-Screen-Service.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Users\\*\\AppData\\Roaming\\Mikogo",
+    "*Users\\*\\AppData\\Roaming\\Mikogo"
+   ],
+   "ports": [],
+   "domains": [
+    "*.real-time-collaboration.com",
+    "*.mikogo4.com",
+    "*.mikogo.com",
+    "mikogo.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mikogo.yaml"
+  },
+  {
+   "name": "Minexus",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Minexus"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "/etc/systemd/system/minion.service"
+   ],
+   "ports": [
+    11972
+   ],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/minexus.yaml"
+  },
+  {
+   "name": "Mini RMM Agent",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Mini RMM Agent"
+   ],
+   "executables": [
+    "MiniRmmAgent.exe"
+   ],
+   "services": [
+    "MiniRmmAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\MiniRMM"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "MioNet (Also known as WD Anywhere Access)",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "MioNet (Also known as WD Anywhere Access)"
+   ],
+   "executables": [
+    "mionet.exe",
+    "mionetmanager.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mionet_(also_known_as_wd_anywhere_access).yaml"
+  },
+  {
+   "name": "MioNet (WD Anywhere Access)",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "MioNet (WD Anywhere Access)"
+   ],
+   "executables": [
+    "mionet.exe",
+    "mionetmanager.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mionet_(wd_anywhere_access).yaml"
+  },
+  {
+   "name": "Miradore",
+   "category": "rmm",
+   "vendor": "miradore.com",
+   "display_names": [
+    "Miradore"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Miradore\\OnlineClient\\bin",
+    "*\\Miradore"
+   ],
+   "ports": [],
+   "domains": [
+    "gateway.miradore.com",
+    "*.miradore.com",
+    "miradore.com",
+    "gerwconline.blob.core.windows.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/miradore.yaml"
+  },
+  {
+   "name": "Mocha VNC Lite",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "Mocha VNC Lite"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "*\\RealVNC\\VNC4"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mocha_vnc_lite.yaml"
+  },
+  {
+   "name": "Monitic",
+   "category": "rmm",
+   "vendor": "monitic.com",
+   "display_names": [
+    "Monitic"
+   ],
+   "executables": [
+    "amon.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Monitic"
+   ],
+   "ports": [],
+   "domains": [
+    "api.monitic.com",
+    "app.monitic.com",
+    "devapi.monitic.com",
+    "turn.monitic.com",
+    "monitic.com",
+    "www.monitic.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/monitic.yaml"
+  },
+  {
+   "name": "Mouse Without Borders",
+   "category": "remote_desktop",
+   "vendor": "microsoft.com",
+   "display_names": [
+    "Mouse Without Borders"
+   ],
+   "executables": [
+    "MouseWithoutBorders.exe"
+   ],
+   "services": [
+    "Mouse without Borders Service"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Microsoft Garage\\Mouse without Borders"
+   ],
+   "ports": [
+    15100,
+    15101
+   ],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Mremote",
+   "category": "rmm",
+   "vendor": "egs.ci",
+   "display_names": [
+    "Mremote",
+    "Mremote Agent"
+   ],
+   "executables": [
+    "mremote-agent.exe"
+   ],
+   "services": [
+    "MremoteAgent"
+   ],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "api.mremote.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mremote.yaml"
+  },
+  {
+   "name": "MSP360",
+   "category": "rmm",
+   "vendor": "msp360.com",
+   "display_names": [
+    "MSP360"
+   ],
+   "executables": [
+    "Online Backup.exe",
+    "CBBackupPlan.exe",
+    "Cloud.Backup.Scheduler.exe",
+    "Cloud.Backup.RM.Service.exe",
+    "cbb.exe",
+    "CloudRaService.exe",
+    "CloudRaSd.exe",
+    "CloudRaCmd.exe",
+    "CloudRaUtilities.exe",
+    "Remote Desktop.exe",
+    "RMM.Agent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.cloudberrylab.com",
+    "*.msp360.com",
+    "*.mspbackups.com",
+    "msp360.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/msp360.yaml"
+  },
+  {
+   "name": "MyGreenPC",
+   "category": "rmm",
+   "vendor": "mygreenpc.com",
+   "display_names": [
+    "MyGreenPC"
+   ],
+   "executables": [
+    "mygreenpc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "mygreenpc.com",
+    "*.mygreenpc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/mygreenpc.yaml"
+  },
+  {
+   "name": "MyIVO",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "MyIVO"
+   ],
+   "executables": [
+    "myivomgr.exe",
+    "myivomanager.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "myivo-server.software.informer.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/myivo.yaml"
+  },
+  {
+   "name": "N-Able Advanced Monitoring Agent",
+   "category": "rmm",
+   "vendor": "n-able.com",
+   "display_names": [
+    "N-Able Advanced Monitoring Agent"
+   ],
+   "executables": [
+    "Agent_*_RW.exe",
+    "BASEClient.exe",
+    "BASupApp.exe",
+    "BASupSrvc.exe",
+    "BASupSrvcCnfg.exe",
+    "BASupTSHelper.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "remote.management",
+    "*.remote.management",
+    "*.logicnow.com",
+    "systemmonitor.us",
+    "*.systemmonitor.us",
+    "systemmonitor.eu.com",
+    "*.systemmonitor.eu.com",
+    "system-monitor.com",
+    "*.system-monitor.com",
+    "systemmonitor.us.cdn.cloudflare.net",
+    "cloudbackup.management",
+    "*.cloudbackup.management",
+    "systemmonitor.co.uk",
+    "*.systemmonitor.co.uk",
+    "*.n-able.com",
+    "beanywhere.com",
+    "*.beanywhere.com",
+    "*.swi-tc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/n-able_advanced_monitoring_agent.yaml"
+  },
+  {
+   "name": "N-Able Advanced Monitoring Agent",
+   "category": "rmm",
+   "vendor": "n-able.com",
+   "display_names": [
+    "N-Able Advanced Monitoring Agent"
+   ],
+   "executables": [
+    "BASupSrvc.exe",
+    "winagent.exe",
+    "BASupApp.exe",
+    "BASupTSHelper.exe",
+    "Agent_*_RW.exe",
+    "BASEClient.exe",
+    "BASupSrvcCnfg.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "beanywhere.com",
+    "*.beanywhere.com",
+    "systemmonitor.co.uk",
+    "*.system-monitor.com",
+    "cloudbackup.management",
+    "*.systemmonitor.co.uk",
+    "n-able.com",
+    "systemmonitor.us",
+    "*.systemmonitor.eu.com",
+    "*.logicnow.com",
+    "*.swi-tc.com",
+    "*.remote.management",
+    "systemmonitor.us.cdn.cloudflare.net",
+    "*.cloudbackup.management",
+    "remote.management",
+    "logicnow.com",
+    "system-monitor.com",
+    "*.systemmonitor.us",
+    "systemmonitor.eu.com",
+    "*.n-able.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/n-able_advanced_monitoring_agent.yaml"
+  },
+  {
+   "name": "N-able N-central",
+   "category": "rmm",
+   "vendor": "n-able.com",
+   "display_names": [
+    "N-able N-central"
+   ],
+   "executables": [
+    "AgentMaint.exe",
+    "AgentMonitor.exe",
+    "BASupTSHelper.exe",
+    "msp-agent-core.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\N-able Technologies\\Windows Agent\\bin",
+    "C:\\Program Files (x86)\\Msp Agent",
+    "/opt/msp-agent",
+    "/Library/MspAgent"
+   ],
+   "ports": [],
+   "domains": [
+    "sis.n-able.com",
+    "update.n-able.com",
+    "releases.n-able.com",
+    "feeds.n-able.com",
+    "*.prd.cdo.system-monitor.com",
+    "eb.eu-west-1.prd.davinci.system-monitor.com",
+    "eb.us-west-2.prd.davinci.system-monitor.com",
+    "eb.ap-southeast-2.prd.davinci.system-monitor.com",
+    "eb.eu-central-1.prd.davinci.system-monitor.com",
+    "a33d8yamkwy4nx-ats.iot.eu-west-1.amazonaws.com",
+    "a33d8yamkwy4nx-ats.iot.us-west-2.amazonaws.com",
+    "a33d8yamkwy4nx-ats.iot.eu-central-1.amazonaws.com",
+    "a33d8yamkwy4nx-ats.iot.ap-southeast-2.amazonaws.com",
+    "swi-rc.cdn-sw.net",
+    "comserver.global.mspa.n-able.com",
+    "comserver.us1.mspa.n-able.com",
+    "comserver.us2.mspa.n-able.com",
+    "comserver.eu1.mspa.n-able.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/n-able_n-central.yaml"
+  },
+  {
+   "name": "N-ABLE Remote Access Software",
+   "category": "rmm",
+   "vendor": "n-able.com",
+   "display_names": [
+    "N-ABLE Remote Access Software"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "n-able.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/n-able_remote_access_software.yaml"
+  },
+  {
+   "name": "Naverisk",
+   "category": "rmm",
+   "vendor": "naverisk.com",
+   "display_names": [
+    "Naverisk"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "naverisk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/naverisk.yaml"
+  },
+  {
+   "name": "Net Monitor for Employees",
+   "category": "rmm",
+   "vendor": "networklookout.com",
+   "display_names": [
+    "Net Monitor for Employees"
+   ],
+   "executables": [
+    "nmep_agtconfig.exe",
+    "nmep_ctrlagent.exe",
+    "nmep_ctrlagentsvc.exe",
+    "winpty-agent.exe",
+    "winpty-agent64.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Net Monitor for Employees Pro",
+    "C:\\Program Files\\Net Monitor for Employees Pro"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "NetBird",
+   "category": "tunnel",
+   "vendor": "netbird.io",
+   "display_names": [
+    "NetBird"
+   ],
+   "executables": [
+    "netbird.exe",
+    "netbird-ui.exe"
+   ],
+   "services": [
+    "Netbird"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Netbird",
+    "C:\\ProgramData\\Netbird",
+    "/usr/bin/netbird",
+    "/usr/local/bin/netbird",
+    "/opt/netbird",
+    "/Applications/NetBird UI.app",
+    "C:\\temper\\trm"
+   ],
+   "ports": [
+    3333,
+    33073,
+    51820
+   ],
+   "domains": [
+    "netbird.io",
+    "*.netbird.io",
+    "api.netbird.io",
+    "app.netbird.io",
+    "signal.netbird.io",
+    "relay.netbird.io",
+    "login.netbird.io",
+    "pkgs.netbird.io",
+    "192.3.95.152",
+    "198.46.178.135",
+    "googl-6c11f.firebaseapp.com",
+    "googl-6c11f.web.app",
+    "googl-165a0.web.app",
+    "cloud-ed980.firebaseapp.com",
+    "cloud-233f9.firebaseapp.com",
+    "my-sharepoint-inc.com",
+    "my1cloudlive.com",
+    "my2cloudlive.com",
+    "web-16fe.app"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netbird.yaml"
+  },
+  {
+   "name": "NetLock RMM",
+   "category": "rmm",
+   "vendor": "netlockrmm.com",
+   "display_names": [
+    "NetLock RMM"
+   ],
+   "executables": [
+    "NetLock_RMM_User_Process.exe",
+    "NetLock_RMM_User_UAC.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "/var/0x101_Cyber_Security",
+    "/Library/Application Support/0x101_Cyber_Security",
+    "/usr/local/bin/0x101_Cyber_Security/Netlock_RMM",
+    "/usr/0x101_Cyber_Security/Netlock_RMM",
+    "C:\\ProgramData\\0x101 Cyber Security\\NetLock RMM\\Comm Agent",
+    "C:\\Program Files\\0x101 Cyber Security\\NetLock RMM\\UserAgent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netlock_rmm.yaml"
+  },
+  {
+   "name": "NetMaster",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "NetMaster"
+   ],
+   "executables": [
+    "NetMaster_Client.exe"
+   ],
+   "services": [
+    "netmaster"
+   ],
+   "install_paths": [
+    "C:\\ProgramData\\NetMaster"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netmaster.yaml"
+  },
+  {
+   "name": "Netop",
+   "category": "rmm",
+   "vendor": "netop.com",
+   "display_names": [
+    "Netop"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Danware Data\\NetOp Packn Deploy",
+    "*\\Danware Data\\NetOp Packn Deploy",
+    "*\\Netop Remote Control"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netop.yaml"
+  },
+  {
+   "name": "Netop Remote Control (aka Impero Connect)",
+   "category": "rmm",
+   "vendor": "netop.com",
+   "display_names": [
+    "Netop Remote Control (aka Impero Connect)"
+   ],
+   "executables": [
+    "nhostsvc.exe",
+    "nhstw32.exe",
+    "nldrw32.exe",
+    "rmserverconsolemediator.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netop_remote_control_(aka_impero_connect).yaml"
+  },
+  {
+   "name": "Netop Remote Control (Impero Connect)",
+   "category": "rmm",
+   "vendor": "netop.com",
+   "display_names": [
+    "Netop Remote Control (Impero Connect)"
+   ],
+   "executables": [
+    "nhostsvc.exe",
+    "nhstw32.exe",
+    "ngstw32.exe",
+    "Netop Ondemand.exe",
+    "nldrw32.exe",
+    "rmserverconsolemediator.exe",
+    "ImperoInit.exe",
+    "Connect.Backdrop.cloud*.exe",
+    "ImperoClientSVC.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.connect.backdrop.cloud",
+    "*.netop.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netop_remote_control_(impero_connect).yaml"
+  },
+  {
+   "name": "Netreo",
+   "category": "rmm",
+   "vendor": "docs.netreo.com",
+   "display_names": [
+    "Netreo"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "charon.netreo.net",
+    "activation.netreo.net",
+    "*.api.netreo.com",
+    "netreo.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netreo.yaml"
+  },
+  {
+   "name": "NetSupport Manager",
+   "category": "rmm",
+   "vendor": "netsupportmanager.com",
+   "display_names": [
+    "NetSupport Manager"
+   ],
+   "executables": [
+    "remcmdstub.exe",
+    "hypersnap.exe",
+    "pcictlui.exe",
+    "pcicfgui.exe",
+    "client32.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "geo.netsupportsoftware.com",
+    "*.netsupportmanager.com",
+    "netsupportmanager.com",
+    "paternal-angrily.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netsupport_manager.yaml"
+  },
+  {
+   "name": "Neturo",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Neturo"
+   ],
+   "executables": [
+    "neturo*.exe",
+    "ntrntservice.exe",
+    "neturo.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "neturo.uplus.co.kr"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/neturo.yaml"
+  },
+  {
+   "name": "Netviewer",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Netviewer"
+   ],
+   "executables": [
+    "netviewer*.exe",
+    "netviewer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netviewer.yaml"
+  },
+  {
+   "name": "Netviewer (GoToMeet)",
+   "category": "rmm",
+   "vendor": "goto.com",
+   "display_names": [
+    "Netviewer (GoToMeet)"
+   ],
+   "executables": [
+    "NetViewer.exe",
+    "nvClient.exe",
+    "nvConsole.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.netviewer.com",
+    "netviewer.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/netviewer_(gotomeet).yaml"
+  },
+  {
+   "name": "Nexus RMM (Scogo)",
+   "category": "rmm",
+   "vendor": "scogo.ai",
+   "display_names": [
+    "Nexus RMM (Scogo)"
+   ],
+   "executables": [
+    "nexusrmm.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Nezha",
+   "category": "rmm",
+   "vendor": "nezha.wiki",
+   "display_names": [
+    "Nezha"
+   ],
+   "executables": [
+    "nezha-agent.exe",
+    "dashboard-windows-amd64.exe"
+   ],
+   "services": [
+    "nezha-agent"
+   ],
+   "install_paths": [
+    "C:\\nezha",
+    "C:\\Program Files\\nezha",
+    "/opt/nezha",
+    "/opt/nezha/agent",
+    "/opt/nezha/agent/nezha-agent",
+    "/opt/nezha/dashboard",
+    "/etc/systemd/system/nezha-agent.service",
+    "/etc/systemd/system/nezha-dashboard.service"
+   ],
+   "ports": [
+    5555,
+    53762
+   ],
+   "domains": [
+    "nezha.wiki",
+    "nezhahq.github.io",
+    "c.mid.al",
+    "gd.bj2.xyz",
+    "rism.pages.dev"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/nezha.yaml"
+  },
+  {
+   "name": "ngrok",
+   "category": "tunnel",
+   "vendor": "ngrok.com",
+   "display_names": [
+    "ngrok"
+   ],
+   "executables": [
+    "ngrok.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "*\\ngrok"
+   ],
+   "ports": [],
+   "domains": [
+    "connect.ngrok-agent.com",
+    "connect.us.ngrok-agent.com",
+    "connect.eu.ngrok-agent.com",
+    "connect.ap.ngrok-agent.com",
+    "connect.au.ngrok-agent.com",
+    "connect.sa.ngrok-agent.com",
+    "connect.jp.ngrok-agent.com",
+    "connect.in.ngrok-agent.com",
+    "ngrok.com",
+    "*.ngrok-free.app",
+    "*.ngrok.app",
+    "*.ngrok.io",
+    "*.ngrok.dev",
+    "*.ngrok.pro",
+    "*.ngrok.pizza"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ngrok.yaml"
+  },
+  {
+   "name": "Ninite Pro (Ninite Agent)",
+   "category": "rmm",
+   "vendor": "ninite.com",
+   "display_names": [
+    "Ninite Pro (Ninite Agent)",
+    "Ninite"
+   ],
+   "executables": [
+    "NiniteOne.exe",
+    "NinitePro.exe",
+    "NiniteAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ninite.com",
+    "*.ninite.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "NinjaOne (formerly NinjaRMM)",
+   "category": "rmm",
+   "vendor": "ninjaone.com",
+   "display_names": [
+    "NinjaOne (formerly NinjaRMM)"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "*ProgramData\\NinjaRMMAgent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ninjaone_(formerly_ninjarmm).yaml"
+  },
+  {
+   "name": "NinjaRMM",
+   "category": "rmm",
+   "vendor": "ninjaone.com",
+   "display_names": [
+    "NinjaRMM"
+   ],
+   "executables": [
+    "NinjaRMMAgent.exe",
+    "NinjaRMMAgentPatcher.exe",
+    "ninjarmm-cli.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.ninjarmm.com",
+    "*.ninjaone.com",
+    "resources.ninjarmm.com",
+    "ninjaone.com",
+    "ninjarmm.net",
+    "*.ninjarmm.net",
+    "rmmservice.eu",
+    "*.rmmservice.eu",
+    "rmmservice.com.au",
+    "*.rmmservice.com.au",
+    "rmmservice.ca",
+    "*.rmmservice.ca",
+    "ninja-backup.com",
+    "*.ninja-backup.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ninjarmm.yaml"
+  },
+  {
+   "name": "NoMachine",
+   "category": "remote_desktop",
+   "vendor": "nomachine.com",
+   "display_names": [
+    "NoMachine"
+   ],
+   "executables": [
+    "nomachine*.exe",
+    "nxservice*.exe",
+    "nxd.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "nomachine.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/nomachine.yaml"
+  },
+  {
+   "name": "NoteOn-desktop sharing",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "NoteOn-desktop sharing"
+   ],
+   "executables": [
+    "nateon*.exe",
+    "nateon.exe",
+    "nateonmain.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/noteon-desktop_sharing.yaml"
+  },
+  {
+   "name": "NTR Remote",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "NTR Remote"
+   ],
+   "executables": [
+    "NTRsupportPro_EN.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.ntrsupport.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ntr_remote.yaml"
+  },
+  {
+   "name": "NVDA (Non-Visual Desktop Access)",
+   "category": "rmm",
+   "vendor": "nvaccess.org",
+   "display_names": [
+    "NVDA (Non-Visual Desktop Access)"
+   ],
+   "executables": [
+    "nvda_service.exe",
+    "nvda_*.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\NVDA",
+    "C:\\Program Files\\NVDA",
+    "C:\\Users\\*\\AppData\\Roaming\\nvda"
+   ],
+   "ports": [],
+   "domains": [
+    "nvaccess.org",
+    "*.nvaccess.org"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Obliance",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Obliance"
+   ],
+   "executables": [
+    "obliance-agent.exe",
+    "obliance-tray.exe",
+    "obliance-watchdog.exe"
+   ],
+   "services": [
+    "OblianceAgent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\OblianceAgent",
+    "/opt/obliance-agent/obliance-agent",
+    "/etc/systemd/system/obliance-agent.service",
+    "/etc/systemd/system/obliance-watchdog.service",
+    "/Library/LaunchDaemons/com.obliance.agent.plist",
+    "/usr/local/bin/obliance-agent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/obliance.yaml"
+  },
+  {
+   "name": "OCS inventory",
+   "category": "rmm",
+   "vendor": "ocsinventory-ng.org",
+   "display_names": [
+    "OCS inventory"
+   ],
+   "executables": [
+    "ocsinventory.exe",
+    "ocsservice.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ocsinventory-ng.org"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ocs_inventory.yaml"
+  },
+  {
+   "name": "Onionshare",
+   "category": "tunnel",
+   "vendor": "onionshare.org",
+   "display_names": [
+    "Onionshare"
+   ],
+   "executables": [
+    "onionshare*.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\OnionShare",
+    "*\\OnionShare"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/onionshare.yaml"
+  },
+  {
+   "name": "Opale",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Opale"
+   ],
+   "executables": [
+    "opale-agent.exe"
+   ],
+   "services": [
+    "Opale-Agent"
+   ],
+   "install_paths": [
+    "C:\\ProgramData\\Opale"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/opale.yaml"
+  },
+  {
+   "name": "OpenDesk RMM Agent",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "OpenDesk RMM Agent"
+   ],
+   "executables": [
+    "OpenDesk-RMM-Agent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "OpenUEM",
+   "category": "rmm",
+   "vendor": "openuem.eu",
+   "display_names": [
+    "OpenUEM"
+   ],
+   "executables": [],
+   "services": [
+    "openuem-agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\OpenUEM Agent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "OpsBridge Agent",
+   "category": "rmm",
+   "vendor": "opsbridge.digital",
+   "display_names": [
+    "OpsBridge Agent",
+    "OpsBridge Endpoint Management Suite"
+   ],
+   "executables": [
+    "OpsBridgeAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\OpsBridge",
+    "C:\\ProgramData\\OpsBridge",
+    "C:\\Windows\\System32\\Tasks\\OpsBridge Agent"
+   ],
+   "ports": [],
+   "domains": [
+    "opsbridge.digital"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/opsbridge_agent.yaml"
+  },
+  {
+   "name": "OptiTune",
+   "category": "rmm",
+   "vendor": "bravurasoftware.com",
+   "display_names": [
+    "OptiTune"
+   ],
+   "executables": [
+    "OTService.exe",
+    "OTPowerShell.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.optitune.us",
+    "*.opti-tune.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/optitune.yaml"
+  },
+  {
+   "name": "Overlord",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "Overlord"
+   ],
+   "executables": [
+    "svchost-windows-amd64-*.exe",
+    "ovd_*.exe",
+    "agent-*.exe",
+    "agent-windows-amd64-*.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "*\\AppData\\Roaming\\Microsoft\\DeviceSync",
+    "*\\AppData\\Roaming\\Microsoft\\DeviceSync\\agent-*.tmp",
+    "*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup",
+    "*\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\agent-*.tmp",
+    "*\\AppData\\Roaming\\Overlord"
+   ],
+   "ports": [
+    5173
+   ],
+   "domains": [
+    "*.ngrok-free.app",
+    "*.ngrok.app",
+    "*.ngrok.io",
+    "*.ngrok.com",
+    "pandoramods.top",
+    "savaliyapriyal874-code.github.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/overlord.yaml"
+  },
+  {
+   "name": "Pandora RC (eHorus)",
+   "category": "rmm",
+   "vendor": "pandorafms.com",
+   "display_names": [
+    "Pandora RC (eHorus)"
+   ],
+   "executables": [
+    "ehorus standalone.exe",
+    "ehorus_agent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "portal.ehorus.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pandora_rc_(ehorus).yaml"
+  },
+  {
+   "name": "Panorama9",
+   "category": "rmm",
+   "vendor": "panorama9.com",
+   "display_names": [
+    "Panorama9"
+   ],
+   "executables": [
+    "p9agent*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "trusted.panorama9.com",
+    "changes.panorama9.com",
+    "panorama9.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/panorama9.yaml"
+  },
+  {
+   "name": "Parallels Access",
+   "category": "rmm",
+   "vendor": "parallels.com",
+   "display_names": [
+    "Parallels Access"
+   ],
+   "executables": [
+    "parallelsaccess-*.exe",
+    "TSClient.exe",
+    "prl_deskctl_agent.exe",
+    "prl_deskctl_wizard.exe",
+    "prl_pm_service.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.parallels.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Parsec",
+   "category": "remote_desktop",
+   "vendor": "parsec.app",
+   "display_names": [
+    "Parsec"
+   ],
+   "executables": [
+    "parsecd.exe",
+    "pservice.exe"
+   ],
+   "services": [
+    "parsecvirtualds"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Parsec"
+   ],
+   "ports": [],
+   "domains": [
+    "parsec.app",
+    "parsec.gg",
+    "*.parsec.app"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/parsec.yaml"
+  },
+  {
+   "name": "pcAnywhere",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "pcAnywhere"
+   ],
+   "executables": [
+    "awhost32.exe",
+    "awrem32.exe",
+    "pcaquickconnect.exe",
+    "winaw32.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pcanywhere.yaml"
+  },
+  {
+   "name": "PChelpware",
+   "category": "rmm",
+   "vendor": "uvnc.com",
+   "display_names": [
+    "PChelpware"
+   ],
+   "executables": [
+    "PcHelpWare_viewer.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pchelpware.yaml"
+  },
+  {
+   "name": "Pcnow",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Pcnow"
+   ],
+   "executables": [
+    "mwcliun.exe",
+    "pcnmgr.exe",
+    "webexpcnow.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pcnow.yaml"
+  },
+  {
+   "name": "Pcvisit",
+   "category": "rmm",
+   "vendor": "pcvisit.de",
+   "display_names": [
+    "Pcvisit"
+   ],
+   "executables": [
+    "pcvisit.exe",
+    "pcvisit_client.exe",
+    "pcvisit-easysupport.exe",
+    "pcvisit_service_client.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.pcvisit.de",
+    "pcvisit.de"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pcvisit.yaml"
+  },
+  {
+   "name": "PDQ Connect",
+   "category": "rmm",
+   "vendor": "pdq.com",
+   "display_names": [
+    "PDQ Connect"
+   ],
+   "executables": [
+    "pdq-connect*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "app.pdq.com",
+    "cfcdn.pdq.com",
+    "pdqinstallers.*.r2.cloudflarestorage.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pdq_connect.yaml"
+  },
+  {
+   "name": "Pilixo",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Pilixo"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "pilixo.com",
+    "download.pilixo.com",
+    "*.pilixo.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pilixo.yaml"
+  },
+  {
+   "name": "Ping32",
+   "category": "rmm",
+   "vendor": "nsecsoft.com",
+   "display_names": [
+    "Ping32"
+   ],
+   "executables": [
+    "NSecRTS.exe",
+    "NSecDs.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Common Files\\NSEC",
+    "C:\\Program Files (x86)\\Common Files\\NSEC",
+    "C:\\Program Files (x86)\\Common Files\\NSecAgent\\bin\\x86",
+    "C:\\Program Files (x86)\\Common Files\\NSecAgent\\bin\\x64",
+    "C:\\Program Files\\Common Files\\NSEC\\PCinfo.dll"
+   ],
+   "ports": [
+    8987
+   ],
+   "domains": [
+    "cloud.nsecsoft.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ping32.yaml"
+  },
+  {
+   "name": "PiTunnel",
+   "category": "tunnel",
+   "vendor": "pitunnel.com",
+   "display_names": [
+    "PiTunnel"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "/usr/local/bin/pitunnel",
+    "/opt/pitunnel",
+    "/etc/systemd/system/pitunnel.service"
+   ],
+   "ports": [],
+   "domains": [
+    "pitunnel.com",
+    "www.pitunnel.com",
+    "*.pitunnel.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pitunnel.yaml"
+  },
+  {
+   "name": "Pocket Cloud (Wyse)",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Pocket Cloud (Wyse)"
+   ],
+   "executables": [
+    "pocketcloud*.exe",
+    "pocketcloudservice.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pocket_cloud_(wyse).yaml"
+  },
+  {
+   "name": "Pocket Controller",
+   "category": "rmm",
+   "vendor": "soti.net",
+   "display_names": [
+    "Pocket Controller"
+   ],
+   "executables": [
+    "pocketcontroller.exe",
+    "pocketcloudservice.exe",
+    "wysebrowser.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pocket_controller.yaml"
+  },
+  {
+   "name": "Pocket Controller (Soti Xsight)",
+   "category": "rmm",
+   "vendor": "soti.net",
+   "display_names": [
+    "Pocket Controller (Soti Xsight)"
+   ],
+   "executables": [
+    "pocketcontroller.exe",
+    "wysebrowser.exe",
+    "XSightService.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "soti.net",
+    "*.soti.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pocket_controller_(soti_xsight).yaml"
+  },
+  {
+   "name": "ProxiPort",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "ProxiPort"
+   ],
+   "executables": [
+    "proxiport.exe"
+   ],
+   "services": [
+    "proxiport"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\ProxiPort",
+    "C:\\Program Files\\ProxiPort\\proxiport.conf",
+    "/usr/bin/proxiport",
+    "/etc/proxiport/proxiport.conf",
+    "/lib/systemd/system/proxiport.service"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/proxiport.yaml"
+  },
+  {
+   "name": "PSEXEC",
+   "category": "remote_desktop",
+   "vendor": "learn.microsoft.com",
+   "display_names": [
+    "PSEXEC"
+   ],
+   "executables": [
+    "psexec.exe",
+    "psexec64.exe",
+    "psexecsvc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/psexec.yaml"
+  },
+  {
+   "name": "PSEXEC (Clone)",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "PSEXEC (Clone)"
+   ],
+   "executables": [
+    "paexec.exe",
+    "PAExec-*.exe",
+    "csexec.exe",
+    "remcom.exe",
+    "remcomsvc.exe",
+    "xcmd.exe",
+    "xcmdsvc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/psexec_(clone).yaml"
+  },
+  {
+   "name": "Pulseway",
+   "category": "rmm",
+   "vendor": "pulseway.com",
+   "display_names": [
+    "Pulseway"
+   ],
+   "executables": [
+    "PCMonitorManager.exe",
+    "pcmonitorsrv.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "pulseway.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/pulseway.yaml"
+  },
+  {
+   "name": "QQ IM-remote assistance",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "QQ IM-remote assistance"
+   ],
+   "executables": [
+    "QQProtect.exe",
+    "qqpcmgr.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.mdt.qq.com",
+    "*.desktop.qq.com",
+    "upload_data.qq.com",
+    "qq-messenger.en.softonic.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/qq_im-remote_assistance.yaml"
+  },
+  {
+   "name": "Quest KACE Agent (formerly Dell KACE)",
+   "category": "rmm",
+   "vendor": "quest.com",
+   "display_names": [
+    "Quest KACE Agent (formerly Dell KACE)"
+   ],
+   "executables": [
+    "konea.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.kace.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/quest_kace_agent_(formerly_dell_kace).yaml"
+  },
+  {
+   "name": "Quick Assist",
+   "category": "remote_desktop",
+   "vendor": "support.microsoft.com",
+   "display_names": [
+    "Quick Assist"
+   ],
+   "executables": [
+    "quickassist.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.support.services.microsoft.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "RAdmin",
+   "category": "rmm",
+   "vendor": "radmin.com",
+   "display_names": [
+    "RAdmin",
+    "Radmin Server",
+    "Radmin Viewer"
+   ],
+   "executables": [
+    "RServer3.exe",
+    "Radmin.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Radmin Viewer 3",
+    "C:\\Windows\\SysWOW64\\rserver30",
+    "C:\\Windows\\SysWOW64\\rserver30\\FamItrfc",
+    "C:\\Windows\\SysWOW64\\rserver30\\FamItrf2"
+   ],
+   "ports": [],
+   "domains": [
+    "radmin.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/radmin.yaml"
+  },
+  {
+   "name": "Rapid7",
+   "category": "rmm",
+   "vendor": "docs.rapid7.com",
+   "display_names": [
+    "Rapid7"
+   ],
+   "executables": [
+    "ir_agent.exe",
+    "rapid7_agent_core.exe",
+    "rapid7_endpoint_broker.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.analytics.insight.rapid7.com",
+    "*.endpoint.ingress.rapid7.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rapid7.yaml"
+  },
+  {
+   "name": "rdp2tcp",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "rdp2tcp"
+   ],
+   "executables": [
+    "rdp2tcp.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rdp2tcp.yaml"
+  },
+  {
+   "name": "rdpwrap",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "rdpwrap"
+   ],
+   "executables": [
+    "RDPWInst.exe",
+    "RDPCheck.exe",
+    "RDPConf.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rdpwrap.yaml"
+  },
+  {
+   "name": "RdViewer",
+   "category": "rmm",
+   "vendor": "rdviewer.com",
+   "display_names": [
+    "RdViewer"
+   ],
+   "executables": [
+    "RdServer.exe",
+    "RdClient.exe",
+    "rdService.exe"
+   ],
+   "services": [
+    "Rd_Service"
+   ],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "rdviewer.oss-cn-hangzhou.aliyuncs.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rdviewer.yaml"
+  },
+  {
+   "name": "RealVNC",
+   "category": "remote_desktop",
+   "vendor": "realvnc.com",
+   "display_names": [
+    "RealVNC"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/realvnc.yaml"
+  },
+  {
+   "name": "Remcos",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Remcos"
+   ],
+   "executables": [
+    "remcos*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remcos.yaml"
+  },
+  {
+   "name": "Remmon",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Remmon"
+   ],
+   "executables": [
+    "remmon.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.remmon.hu",
+    "remmon.hu"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remmon.yaml"
+  },
+  {
+   "name": "Remobo",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Remobo"
+   ],
+   "executables": [
+    "remobo.exe",
+    "remobo_client.exe",
+    "remobo_tracker.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "remobo.en.softonic.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remobo.yaml"
+  },
+  {
+   "name": "Remote Manipulator System",
+   "category": "rmm",
+   "vendor": "rmansys.ru",
+   "display_names": [
+    "Remote Manipulator System"
+   ],
+   "executables": [
+    "rfusclient.exe",
+    "rutserv.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.internetid.ru",
+    "rmansys.ru"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remote_manipulator_system.yaml"
+  },
+  {
+   "name": "Remote Ripple",
+   "category": "rmm",
+   "vendor": "remoteripple.com",
+   "display_names": [
+    "Remote Ripple"
+   ],
+   "executables": [
+    "RemoteRipple.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Remote Ripple",
+    "C:\\Program Files (x86)\\Remote Ripple"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Remote Utilities",
+   "category": "rmm",
+   "vendor": "remoteutilities.com",
+   "display_names": [
+    "Remote Utilities"
+   ],
+   "executables": [
+    "rutview.exe",
+    "rutserv.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.internetid.ru"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remote_utilities.yaml"
+  },
+  {
+   "name": "Remote.it",
+   "category": "rmm",
+   "vendor": "remote.it",
+   "display_names": [
+    "Remote.it"
+   ],
+   "executables": [
+    "remote.it.exe",
+    "remoteit.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "auth.api.remote.it",
+    "api.remote.it",
+    "remote.it"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remote.it.yaml"
+  },
+  {
+   "name": "RemoteAgentAgent",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "RemoteAgentAgent"
+   ],
+   "executables": [
+    "RemoteAgentAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\RemoteAgent"
+   ],
+   "ports": [],
+   "domains": [
+    "app-af-agent-prod-009.azurewebsites.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "RemoteCall",
+   "category": "rmm",
+   "vendor": "remotecall.com",
+   "display_names": [
+    "RemoteCall"
+   ],
+   "executables": [
+    "rcengmgru.exe",
+    "rcmgrsvc.exe",
+    "rxstartsupport.exe",
+    "rcstartsupport.exe",
+    "raautoup.exe",
+    "agentu.exe",
+    "remotesupportplayeru.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.remotecall.com",
+    "*.startsupport.com",
+    "remotecall.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remotecall.yaml"
+  },
+  {
+   "name": "Remotely",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Remotely"
+   ],
+   "executables": [
+    "Remotely_Agent.exe",
+    "Remotely_Desktop.exe"
+   ],
+   "services": [
+    "Remotely_Service"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Remotely",
+    "C:\\Program Files\\Remotely\\Desktop",
+    "/usr/local/bin/Remotely/Remotely_Agent",
+    "/usr/local/bin/Remotely/Desktop/Remotely_Desktop",
+    "/etc/systemd/system/remotely-agent.service",
+    "/Library/LaunchDaemons/remotely-agent.plist"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remotely.yaml"
+  },
+  {
+   "name": "RemotePass",
+   "category": "rmm",
+   "vendor": "remotepass.com",
+   "display_names": [
+    "RemotePass"
+   ],
+   "executables": [
+    "remotepass-access.exe",
+    "rpaccess.exe",
+    "rpwhostscr.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "remotepass.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remotepass.yaml"
+  },
+  {
+   "name": "RemotePC",
+   "category": "rmm",
+   "vendor": "remotepc.com",
+   "display_names": [
+    "RemotePC"
+   ],
+   "executables": [
+    "remotepcservice.exe",
+    "RemotePC.exe",
+    "remotepchost.exe",
+    "rpcsuite.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\RemotePC",
+    "*\\RemotePC"
+   ],
+   "ports": [],
+   "domains": [
+    "*.remotedesktop.com",
+    "*.remotepc.com",
+    "www.remotepc.com",
+    "remotepc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remotepc.yaml"
+  },
+  {
+   "name": "RemotePulse",
+   "category": "rmm",
+   "vendor": "remotepulse.io",
+   "display_names": [
+    "RemotePulse"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "remotepulse.io",
+    "www.remotepulse.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remotepulse.yaml"
+  },
+  {
+   "name": "RemoteUtilities",
+   "category": "rmm",
+   "vendor": "remoteutilities.com",
+   "display_names": [
+    "RemoteUtilities"
+   ],
+   "executables": [
+    "rutview.exe",
+    "rutserv.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "*\\Remote Manipulator System - Server",
+    "C:\\Program Files\\Remote Utilities",
+    "*\\Remote Utilities"
+   ],
+   "ports": [],
+   "domains": [
+    "remoteutilities.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remoteutilities.yaml"
+  },
+  {
+   "name": "RemoteView",
+   "category": "rmm",
+   "vendor": "content.rview.com",
+   "display_names": [
+    "RemoteView"
+   ],
+   "executables": [
+    "remoteview.exe",
+    "rv.exe",
+    "rvagent.exe",
+    "rvagtray.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.content.rview.com",
+    "*.rview.com",
+    "content.rview.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remoteview.yaml"
+  },
+  {
+   "name": "RemSupp",
+   "category": "rmm",
+   "vendor": "api.remsupp.com",
+   "display_names": [
+    "RemSupp"
+   ],
+   "executables": [
+    "RemSupp.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Users\\*\\AppData\\Local\\Programs\\RemSupp"
+   ],
+   "ports": [],
+   "domains": [
+    "api.remsupp.com",
+    "download.remsupp.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/remsupp.yaml"
+  },
+  {
+   "name": "RES Automation Manager",
+   "category": "rmm",
+   "vendor": "ivanti.com",
+   "display_names": [
+    "RES Automation Manager"
+   ],
+   "executables": [
+    "wisshell*.exe",
+    "wmc.exe",
+    "wmc_deployer.exe",
+    "wmcsvc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ivanti.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/res_automation_manager.yaml"
+  },
+  {
+   "name": "RG System (RG Supervision)",
+   "category": "rmm",
+   "vendor": "rgsystem.septeo.com",
+   "display_names": [
+    "RG System (RG Supervision)",
+    "RG Supervision"
+   ],
+   "executables": [
+    "RG_Supervision.exe"
+   ],
+   "services": [
+    "RG-Supervision"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\RG-Supervision",
+    "C:\\Program Files\\RG-Supervision"
+   ],
+   "ports": [],
+   "domains": [
+    "lisa.rg-supervision.com",
+    "api.rg-supervision.com",
+    "dashboard.rg-supervision.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "RMMCRAT",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "RMMCRAT"
+   ],
+   "executables": [
+    "rmm.exe"
+   ],
+   "services": [
+    "RMMAgent"
+   ],
+   "install_paths": [
+    "C:\\ProgramData\\RMMAgent"
+   ],
+   "ports": [],
+   "domains": [
+    "softbymade.top"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rmmcrat.yaml"
+  },
+  {
+   "name": "RMMmax",
+   "category": "rmm",
+   "vendor": "rmmmax.com",
+   "display_names": [
+    "RMMmax",
+    "RMMmax Agent Service"
+   ],
+   "executables": [
+    "RMMmaxAgentService.exe"
+   ],
+   "services": [
+    "RMMmaxAgentService"
+   ],
+   "install_paths": [
+    "/var/rmmmax/agentservice/rmmmax_agent.py",
+    "/usr/local/bin/rmmmax-agent",
+    "/Applications/RMMmax Agent.app/Contents/MacOS/RMMmax Agent"
+   ],
+   "ports": [],
+   "domains": [
+    "api.rmmmax.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rmmmax.yaml"
+  },
+  {
+   "name": "Rocket Remote Desktop",
+   "category": "rmm",
+   "vendor": "rocketsoftware.com",
+   "display_names": [
+    "Rocket Remote Desktop"
+   ],
+   "executables": [
+    "RDConsole.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Rodex RMM",
+   "category": "remote_desktop",
+   "vendor": "rodex.cc",
+   "display_names": [
+    "Rodex RMM"
+   ],
+   "executables": [
+    "RodexAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Rodex"
+   ],
+   "ports": [],
+   "domains": [
+    "rodex.cc",
+    "www.rodex.cc"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Roster",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Roster"
+   ],
+   "executables": [
+    "agent-windows-amd64.exe"
+   ],
+   "services": [
+    "roster-agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Roster",
+    "/usr/local/bin/roster-agent",
+    "/etc/systemd/system/roster-agent.service",
+    "/Library/LaunchDaemons/com.roster.agent.plist"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/roster.yaml"
+  },
+  {
+   "name": "Royal Apps",
+   "category": "rmm",
+   "vendor": "royalapps.com",
+   "display_names": [
+    "Royal Apps"
+   ],
+   "executables": [
+    "royalserver.exe",
+    "royalts.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/royal_apps.yaml"
+  },
+  {
+   "name": "Royal Server",
+   "category": "rmm",
+   "vendor": "royalapps.com",
+   "display_names": [
+    "Royal Server"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "royalapps.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/royal_server.yaml"
+  },
+  {
+   "name": "RPort",
+   "category": "rmm",
+   "vendor": "kb.rport.io",
+   "display_names": [
+    "RPort"
+   ],
+   "executables": [
+    "rport.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "rport.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rport.yaml"
+  },
+  {
+   "name": "RuDesktop",
+   "category": "rmm",
+   "vendor": "rudesktop.ru",
+   "display_names": [
+    "RuDesktop"
+   ],
+   "executables": [
+    "rudesktop*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.rudesktop.ru",
+    "rudesktop.ru"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rudesktop.yaml"
+  },
+  {
+   "name": "RunSmart",
+   "category": "rmm",
+   "vendor": "runsmart.io",
+   "display_names": [
+    "RunSmart"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "runsmart.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/runsmart.yaml"
+  },
+  {
+   "name": "RustDesk",
+   "category": "rmm",
+   "vendor": "rustdesk.com",
+   "display_names": [
+    "RustDesk"
+   ],
+   "executables": [
+    "rustdesk.exe",
+    "rustdesk*.exe"
+   ],
+   "services": [
+    "RustDesk"
+   ],
+   "install_paths": [
+    "C:\\Users\\*\\AppData\\Local\\rustdesk",
+    "C:\\Program Files\\RustDesk"
+   ],
+   "ports": [
+    21115,
+    21116,
+    21117,
+    21118,
+    21119
+   ],
+   "domains": [
+    "rustdesk.com",
+    "web.rustdesk.com",
+    "api.rustdesk.com",
+    "rs-ny.rustdesk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/rustdesk.yaml"
+  },
+  {
+   "name": "ScreenConnect",
+   "category": "rmm",
+   "vendor": "connectwise.com",
+   "display_names": [
+    "ScreenConnect"
+   ],
+   "executables": [
+    "ScreenConnect.ClientService.exe",
+    "Remote Workforce Client.exe",
+    "ScreenConnect.WindowsClient.exe",
+    "screenconnect*.exe",
+    "ConnectWiseControl*.exe",
+    "connectwise*.exe"
+   ],
+   "services": [
+    "ScreenConnect Client (*)",
+    "ScreenConnect Client (*"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\ScreenConnect Client (Random)",
+    "C:\\Program Files (x86)\\ScreenConnect Client (*)",
+    "*\\ScreenConnect Client"
+   ],
+   "ports": [
+    8041
+   ],
+   "domains": [
+    "control.connectwise.com",
+    "*.connectwise.com",
+    "*.screenconnect.com",
+    "instance-*-relay.screenconnect.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/screenconnect.yaml"
+  },
+  {
+   "name": "ScreenMeet",
+   "category": "rmm",
+   "vendor": "screenmeet.com",
+   "display_names": [
+    "ScreenMeet"
+   ],
+   "executables": [
+    "ScreenMeetSupport.exe",
+    "ScreenMeet.Support.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.screenmeet.com",
+    "*.scrn.mt"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/screenmeet.yaml"
+  },
+  {
+   "name": "Seetrol",
+   "category": "rmm",
+   "vendor": "seetrol.co.kr",
+   "display_names": [
+    "Seetrol"
+   ],
+   "executables": [
+    "seetrolcenter.exe",
+    "seetrolclient.exe",
+    "seetrolmyservice.exe",
+    "seetrolremote.exe",
+    "seetrolsetting.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "seetrol.co.kr"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/seetrol.yaml"
+  },
+  {
+   "name": "Senso.cloud",
+   "category": "rmm",
+   "vendor": "senso.cloud",
+   "display_names": [
+    "Senso.cloud"
+   ],
+   "executables": [
+    "SensoClient.exe",
+    "SensoService.exe",
+    "aadg.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.senso.cloud",
+    "senso.cloud"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/senso.cloud.yaml"
+  },
+  {
+   "name": "Sentinel RMM",
+   "category": "rmm",
+   "vendor": "github.com",
+   "display_names": [
+    "Sentinel RMM"
+   ],
+   "executables": [
+    "sentinel-agent.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\ProgramData\\SentinelAgent",
+    "/usr/local/sentinel-agent/sentinel-agent",
+    "/opt/sentinel-agent/sentinel-agent"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sentinel_rmm.yaml"
+  },
+  {
+   "name": "ServerEye",
+   "category": "rmm",
+   "vendor": "servereye.de",
+   "display_names": [
+    "ServerEye"
+   ],
+   "executables": [
+    "servereye*.exe",
+    "ServiceProxyLocalSys.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.server-eye.de"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/servereye.yaml"
+  },
+  {
+   "name": "SetMe PRO",
+   "category": "rmm",
+   "vendor": "setme.net",
+   "display_names": [
+    "SetMe PRO",
+    "SetMe"
+   ],
+   "executables": [
+    "SetMe_Client.exe",
+    "tinUnattendedModule.exe"
+   ],
+   "services": [
+    "tinClientSessionManager-*"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Techinline Ltd\\SetMe Unattended\\Client",
+    "C:\\Program Files (x86)\\Techinline Ltd\\SetMe Unattended\\Module"
+   ],
+   "ports": [],
+   "domains": [
+    "set.me",
+    "*.set.me"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/setme_pro.yaml"
+  },
+  {
+   "name": "ShellHub",
+   "category": "remote_desktop",
+   "vendor": "shellhub.io",
+   "display_names": [
+    "ShellHub"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "/usr/local/bin/shellhub-agent",
+    "/etc/shellhub-agent",
+    "/etc/systemd/system/shellhub-agent.service",
+    "/var/lib/shellhub-agent"
+   ],
+   "ports": [],
+   "domains": [
+    "shellhub.io",
+    "cloud.shellhub.io",
+    "www.shellhub.io",
+    "*.shellhub.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/shellhub.yaml"
+  },
+  {
+   "name": "ShowMyPC",
+   "category": "rmm",
+   "vendor": "showmypc.com",
+   "display_names": [
+    "ShowMyPC"
+   ],
+   "executables": [
+    "showmypc*.exe",
+    "showmypc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.showmypc.com",
+    "showmypc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/showmypc.yaml"
+  },
+  {
+   "name": "SimpleHelp",
+   "category": "rmm",
+   "vendor": "simple-help.com",
+   "display_names": [
+    "SimpleHelp"
+   ],
+   "executables": [
+    "simplehelpcustomer.exe",
+    "simpleservice.exe",
+    "simplegatewayservice.exe",
+    "remote access.exe",
+    "windowslauncher.exe",
+    "spsrv.exe",
+    "vhost.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\ProgramData\\JWrapper-Remote Access"
+   ],
+   "ports": [],
+   "domains": [
+    "simple-help.com",
+    "51.255.19.178",
+    "51.255.19.179",
+    "dronemaker.org",
+    "telesupportgroup.com",
+    "microuptime.com",
+    "192.144.34.42",
+    "160.191.182.41"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/simplehelp.yaml"
+  },
+  {
+   "name": "SimpleHelp",
+   "category": "rmm",
+   "vendor": "simple-help.com",
+   "display_names": [
+    "SimpleHelp"
+   ],
+   "executables": [
+    "simplehelpcustomer.exe",
+    "simpleservice.exe",
+    "simplegatewayservice.exe",
+    "remote access.exe",
+    "windowslauncher.exe",
+    "spsrv.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "simple-help.com",
+    "51.255.19.178",
+    "51.255.19.179"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/simplehelp.yaml"
+  },
+  {
+   "name": "Site24x7",
+   "category": "rmm",
+   "vendor": "site24x7.com",
+   "display_names": [
+    "Site24x7"
+   ],
+   "executables": [
+    "MEAgentHelper.exe",
+    "MonitoringAgent.exe",
+    "Site24x7WindowsAgentTrayIcon.exe",
+    "Site24x7PluginAgent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "plus*.site24x7.com",
+    "plus*.site24x7.eu",
+    "plus*.site24x7.in",
+    "plus*.site24x7.cn",
+    "plus*.site24x7.net.au"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/site24x7.yaml"
+  },
+  {
+   "name": "SkyFex",
+   "category": "rmm",
+   "vendor": "deskroll.com",
+   "display_names": [
+    "SkyFex"
+   ],
+   "executables": [
+    "Deskroll.exe",
+    "DeskRollUA.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "skyfex.com",
+    "deskroll.com",
+    "*.deskroll.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/skyfex.yaml"
+  },
+  {
+   "name": "SmartCode Web VNC",
+   "category": "remote_desktop",
+   "vendor": "s-code.com",
+   "display_names": [
+    "SmartCode Web VNC"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\TightVNC",
+    "*\\TightVNC"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/smartcode_web_vnc.yaml"
+  },
+  {
+   "name": "Sophos-Remote Management System",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Sophos-Remote Management System"
+   ],
+   "executables": [
+    "clientmrinit.exe",
+    "mgntsvc.exe",
+    "routernt.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.sophos.com",
+    "*.sophosupd.com",
+    "*.sophosupd.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sophos-remote_management_system.yaml"
+  },
+  {
+   "name": "Sorillus",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Sorillus"
+   ],
+   "executables": [
+    "Sorillus-Launcher*.exe",
+    "Sorillus Launcher.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.sorillus.com",
+    "sorillus.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sorillus.yaml"
+  },
+  {
+   "name": "SparkRAT",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "SparkRAT"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sparkrat.yaml"
+  },
+  {
+   "name": "Splashtop",
+   "category": "rmm",
+   "vendor": "splashtop.com",
+   "display_names": [
+    "Splashtop"
+   ],
+   "executables": [
+    "strwinclt.exe"
+   ],
+   "services": [
+    "Splashtop Software Updater Service",
+    "Splashtop* Remote Service",
+    "SplashtopRemoteService"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Splashtop",
+    "*\\Splashtop\\Splashtop Remote\\Client for RMM"
+   ],
+   "ports": [],
+   "domains": [
+    "*.splashtop.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/splashtop.yaml"
+  },
+  {
+   "name": "Splashtop (Beta)",
+   "category": "rmm",
+   "vendor": "splashtop.com",
+   "display_names": [
+    "Splashtop (Beta)"
+   ],
+   "executables": [
+    "SRServer.exe",
+    "SplashtopSOS.exe",
+    "Splashtop_Streamer_Windows*.exe",
+    "SRManager.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "splashtop.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Splashtop Remote",
+   "category": "rmm",
+   "vendor": "splashtop.com",
+   "display_names": [
+    "Splashtop Remote"
+   ],
+   "executables": [
+    "strwinclt.exe",
+    "Splashtop_Streamer_Windows*.exe",
+    "SplashtopSOS.exe",
+    "sragent.exe",
+    "srmanager.exe",
+    "srserver.exe",
+    "srservice.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "splashtop.com",
+    "*.api.splashtop.com",
+    "*.relay.splashtop.com",
+    "*.api.splashtop.eu"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/splashtop_remote.yaml"
+  },
+  {
+   "name": "SpyAnywhere",
+   "category": "rmm",
+   "vendor": "spytech-web.com",
+   "display_names": [
+    "SpyAnywhere"
+   ],
+   "executables": [
+    "sysdiag.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.spytech-web.com",
+    "spyanywhere.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/spyanywhere.yaml"
+  },
+  {
+   "name": "StifleR (2Pint Software)",
+   "category": "rmm",
+   "vendor": "2pintsoftware.com",
+   "display_names": [
+    "StifleR (2Pint Software)"
+   ],
+   "executables": [
+    "StifleR.ClientApp.exe"
+   ],
+   "services": [
+    "StifleRClient"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\2Pint Software\\StifleR Client"
+   ],
+   "ports": [
+    1414
+   ],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "SunLogin",
+   "category": "rmm",
+   "vendor": "sunlogin.oray.com",
+   "display_names": [
+    "SunLogin"
+   ],
+   "executables": [
+    "OrayRemoteShell.exe",
+    "OrayRemoteService.exe",
+    "sunlogin*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "sunlogin.oray.com",
+    "client.oray.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sunlogin.yaml"
+  },
+  {
+   "name": "SuperOps",
+   "category": "rmm",
+   "vendor": "superops.com",
+   "display_names": [
+    "SuperOps"
+   ],
+   "executables": [
+    "superopsticket.exe",
+    "superops.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.superopsbeta.com",
+    "superops.ai",
+    "serv.superopsalpha.com",
+    "*.superops.ai",
+    "*.superopsalpha.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/superops.yaml"
+  },
+  {
+   "name": "Supremo",
+   "category": "rmm",
+   "vendor": "supremocontrol.com",
+   "display_names": [
+    "Supremo"
+   ],
+   "executables": [
+    "SupremoSystem.exe",
+    "supremo.exe",
+    "supremohelper.exe",
+    "supremoservice.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "*\\\\supremoremotedesktop",
+    "C:\\\\ProgramData\\\\SupremoRemoteDesktop"
+   ],
+   "ports": [],
+   "domains": [
+    "*.supremocontrol.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/supremo.yaml"
+  },
+  {
+   "name": "Syncro",
+   "category": "rmm",
+   "vendor": "syncromsp.com",
+   "display_names": [
+    "Syncro"
+   ],
+   "executables": [
+    "Kabuto.App.Runner.exe",
+    "Syncro.Overmind.Service.exe",
+    "Syncro.Service.exe",
+    "Kabuto.Service.Runner.exe",
+    "Syncro.App.Runner.exe",
+    "SyncroLive.Service.exe",
+    "SyncroLive.Agent.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "kabuto.io",
+    "*.syncromsp.com",
+    "*.syncroapi.com",
+    "syncromsp.com",
+    "servably.com",
+    "ld.aurelius.host",
+    "app.kabuto.io",
+    "*.kabutoservices.com",
+    "repairshopr.com",
+    "kabutoservices.com",
+    "attachments.servably.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/syncro.yaml"
+  },
+  {
+   "name": "Synergy",
+   "category": "remote_desktop",
+   "vendor": "symless.com",
+   "display_names": [
+    "Synergy"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/synergy.yaml"
+  },
+  {
+   "name": "SysAid",
+   "category": "rmm",
+   "vendor": "sysaid.com",
+   "display_names": [
+    "SysAid"
+   ],
+   "executables": [
+    "IliAS.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\SysAidServer",
+    "*\\SysAidServer",
+    "*\\SysAid"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/sysaid.yaml"
+  },
+  {
+   "name": "Syspectr",
+   "category": "rmm",
+   "vendor": "syspectr.com",
+   "display_names": [
+    "Syspectr"
+   ],
+   "executables": [
+    "oolocker.exe",
+    "oosyspectr.exe",
+    "syspectr.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.syspectr.com",
+    "syspectr.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/syspectr.yaml"
+  },
+  {
+   "name": "Tactical RMM",
+   "category": "rmm",
+   "vendor": "docs.tacticalrmm.com",
+   "display_names": [
+    "Tactical RMM"
+   ],
+   "executables": [
+    "tacticalrmm.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "login.tailscale.com",
+    "docs.tacticalrmm.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tactical_rmm.yaml"
+  },
+  {
+   "name": "Tailscale",
+   "category": "tunnel",
+   "vendor": "tailscale.com",
+   "display_names": [
+    "Tailscale"
+   ],
+   "executables": [
+    "tailscale-*.exe",
+    "tailscaled.exe",
+    "tailscale-ipn.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.tailscale.com",
+    "*.tailscale.io",
+    "tailscale.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tailscale.yaml"
+  },
+  {
+   "name": "Tanium",
+   "category": "rmm",
+   "vendor": "tanium.com",
+   "display_names": [
+    "Tanium"
+   ],
+   "executables": [
+    "TaniumClient.exe",
+    "TaniumCX.exe",
+    "TaniumExecWrapper.exe",
+    "TaniumFileInfo.exe",
+    "TPowerShell.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "cloud.tanium.com",
+    "*.cloud.tanium.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tanium.yaml"
+  },
+  {
+   "name": "Tanium Deploy",
+   "category": "rmm",
+   "vendor": "tanium.com",
+   "display_names": [
+    "Tanium Deploy"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "TeamViewer",
+   "category": "rmm",
+   "vendor": "teamviewer.com",
+   "display_names": [
+    "TeamViewer"
+   ],
+   "executables": [
+    "TeamViewer.exe",
+    "teamviewer_desktop.exe",
+    "teamviewer_service.exe"
+   ],
+   "services": [
+    "TeamViewer"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\TeamViewer"
+   ],
+   "ports": [],
+   "domains": [
+    "*.teamviewer.com",
+    "router15.teamviewer.com",
+    "client.teamviewer.com",
+    "taf.teamviewer.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/teamviewer.yaml"
+  },
+  {
+   "name": "TeleDesktop",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "TeleDesktop"
+   ],
+   "executables": [
+    "pstlaunch.exe",
+    "ptdskclient.exe",
+    "ptdskhost.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "tele-desk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/teledesktop.yaml"
+  },
+  {
+   "name": "Teleport Connect",
+   "category": "remote_desktop",
+   "vendor": "goteleport.com",
+   "display_names": [
+    "Teleport Connect",
+    "Teleport"
+   ],
+   "executables": [
+    "Teleport Connect.exe",
+    "tsh.exe"
+   ],
+   "services": [
+    "TeleportConnectUpdater"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Teleport Connect",
+    "C:\\Users\\*\\AppData\\Local\\Programs\\Teleport Connect",
+    "/Applications/Teleport Connect.app",
+    "/opt/Teleport Connect",
+    "/usr/local/bin/tsh"
+   ],
+   "ports": [
+    3080
+   ],
+   "domains": [
+    "cdn.teleport.dev",
+    "reporting-connect.teleportinfra.sh",
+    "usage.teleport.dev",
+    "*.teleport.sh"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/teleport_connect.yaml"
+  },
+  {
+   "name": "Teramind",
+   "category": "rmm",
+   "vendor": "teramind.co",
+   "display_names": [
+    "Teramind"
+   ],
+   "executables": [
+    "tmagentsvc.exe",
+    "teramind-remover.exe",
+    "clm.exe",
+    "update-shim.exe"
+   ],
+   "services": [
+    "tsvchst"
+   ],
+   "install_paths": [
+    "C:\\ProgramData\\{4CEC2908-5CE4-48F0-A717-8FC833D8017A}",
+    "C:\\ProgramData\\{4CEC2908-5CE4-48F0-A717-8FC833D8017A}\\config",
+    "C:\\ProgramData\\{4CEC2908-5CE4-48F0-A717-8FC833D8017A}\\updates",
+    "C:\\ProgramData\\Teramind Agent",
+    "C:\\ProgramData\\Teramind Agent\\config",
+    "C:\\ProgramData\\Teramind Agent\\*\\{6D99445F-F40F-45CB-B433-06302DAE6C70}",
+    "/usr/local/teramind/agent/bin",
+    "/usr/local/teramind/agent/bin/tmsysd",
+    "/usr/local/teramind/agent/etc",
+    "/Applications/Teramind Agent.app",
+    "/Applications/tmagent.app"
+   ],
+   "ports": [
+    10001,
+    10500,
+    11000
+   ],
+   "domains": [
+    "*.teramind.co",
+    "teramind.co",
+    "www.teramind.co",
+    "rt.teramind.co",
+    "sentry.dev.teramind.co"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/teramind.yaml"
+  },
+  {
+   "name": "TiFLUX",
+   "category": "rmm",
+   "vendor": "tiflux.com",
+   "display_names": [
+    "TiFLUX"
+   ],
+   "executables": [
+    "TiAgent.exe",
+    "TiService.exe",
+    "TiUpdateService.exe"
+   ],
+   "services": [
+    "TiService"
+   ],
+   "install_paths": [
+    "C:\\Program Files (x86)\\TiFLUX",
+    "C:\\Program Files (x86)\\TiFLUX\\desktop",
+    "C:\\Program Files (x86)\\TiFLUX\\dependencies",
+    "C:\\Program Files (x86)\\TiFLUX\\dependencies\\7zip",
+    "C:\\Program Files (x86)\\TiFLUX\\dependencies\\tar",
+    "C:\\Program Files (x86)\\TiFLUX\\dependencies\\ultravnc",
+    "/Applications/TiAgent.app"
+   ],
+   "ports": [],
+   "domains": [
+    "agent.tiflux.com",
+    "app.tiflux.com",
+    "tiflux.com",
+    "www.tiflux.com",
+    "tiflux.com.br",
+    "www.tiflux.com.br",
+    "*.tiflux.com",
+    "my.splashtop.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tiflux.yaml"
+  },
+  {
+   "name": "TigerVNC",
+   "category": "remote_desktop",
+   "vendor": "tigervnc.org",
+   "display_names": [
+    "TigerVNC"
+   ],
+   "executables": [
+    "tigervnc*.exe",
+    "winvnc4.exe",
+    "tvnserver.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\TightVNC",
+    "*\\TightVNC"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tigervnc.yaml"
+  },
+  {
+   "name": "TightVNC",
+   "category": "remote_desktop",
+   "vendor": "tightvnc.com",
+   "display_names": [
+    "TightVNC"
+   ],
+   "executables": [
+    "tvnviewer.exe",
+    "TightVNCViewerPortable*.exe",
+    "tvnserver.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "tightvnc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tightvnc.yaml"
+  },
+  {
+   "name": "tmate",
+   "category": "remote_desktop",
+   "vendor": "tmate.io",
+   "display_names": [
+    "tmate"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "/usr/bin/tmate",
+    "/usr/local/bin/tmate"
+   ],
+   "ports": [],
+   "domains": [
+    "tmate.io",
+    "*.tmate.io"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/tmate.yaml"
+  },
+  {
+   "name": "ToDesk",
+   "category": "rmm",
+   "vendor": "todesk.com",
+   "display_names": [
+    "ToDesk"
+   ],
+   "executables": [
+    "todesk.exe",
+    "ToDesk_Service.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "todesk.com",
+    "*.todesk.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/todesk.yaml"
+  },
+  {
+   "name": "Total Software Deployment",
+   "category": "rmm",
+   "vendor": "total-software-deployment.com",
+   "display_names": [
+    "Total Software Deployment"
+   ],
+   "executables": [
+    "tniwinagent.exe",
+    "Tsdservice.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\ProgramData\\Total Software Deployment",
+    "*\\Total Software Deployment"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/total_software_deployment.yaml"
+  },
+  {
+   "name": "TrustConnect",
+   "category": "remote_desktop",
+   "vendor": "trustconnectsoftware.com",
+   "display_names": [
+    "TrustConnect"
+   ],
+   "executables": [
+    "TrustConnectAgent.exe",
+    "DocConnect.Agent.exe"
+   ],
+   "services": [
+    "TrustConnect Agent"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\TrustConnect Agent",
+    "C:\\ProgramData\\TrustConnect"
+   ],
+   "ports": [],
+   "domains": [
+    "trustconnectsoftware.com",
+    "networkservice.cyou"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/trustconnect.yaml"
+  },
+  {
+   "name": "TurboMeeting",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "TurboMeeting"
+   ],
+   "executables": [
+    "pcstarter.exe",
+    "turbomeeting.exe",
+    "turbomeetingstarter.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/turbomeeting.yaml"
+  },
+  {
+   "name": "Ultra VNC",
+   "category": "remote_desktop",
+   "vendor": "uvnc.com",
+   "display_names": [
+    "Ultra VNC"
+   ],
+   "executables": [
+    "UVNC_Launch.exe",
+    "winvnc.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\uvnc bvba\\UltraVNC",
+    "*\\uvnc bvba\\UltraVNC"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ultra_vnc.yaml"
+  },
+  {
+   "name": "UltraViewer",
+   "category": "rmm",
+   "vendor": "ultraviewer.net",
+   "display_names": [
+    "UltraViewer"
+   ],
+   "executables": [
+    "UltraViewer_Service.exe",
+    "UltraViewer_Desktop.exe",
+    "ultraviewer.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\UltraViewer",
+    "*\\UltraViewer"
+   ],
+   "ports": [],
+   "domains": [
+    "*.ultraviewer.net",
+    "ultraviewer.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ultraviewer.yaml"
+  },
+  {
+   "name": "UltraVNC",
+   "category": "remote_desktop",
+   "vendor": "uvnc.com",
+   "display_names": [
+    "UltraVNC"
+   ],
+   "executables": [
+    "UltraVNC*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "ultravnc.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/ultravnc.yaml"
+  },
+  {
+   "name": "UniSystem RMM",
+   "category": "rmm",
+   "vendor": "xelvarunetio.pro",
+   "display_names": [
+    "UniSystem RMM"
+   ],
+   "executables": [
+    "UniRMM.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "Veyon",
+   "category": "remote_desktop",
+   "vendor": "veyon.io",
+   "display_names": [
+    "Veyon"
+   ],
+   "executables": [
+    "veyon-wcli.exe",
+    "veyon-worker.exe",
+    "veyon-server.exe",
+    "veyon-service.exe",
+    "veyon-master.exe"
+   ],
+   "services": [
+    "Veyon Service",
+    "VeyonService"
+   ],
+   "install_paths": [
+    "C:\\Program Files\\Veyon",
+    "C:\\Program Files (x86)\\Veyon"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/veyon.yaml"
+  },
+  {
+   "name": "Vicarius vRx",
+   "category": "rmm",
+   "vendor": "vicarius.io",
+   "display_names": [
+    "Vicarius vRx",
+    "vRx Agent"
+   ],
+   "executables": [
+    "topiad.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Vicarius\\Topia",
+    "/usr/share/vicarius",
+    "/Library/PrivilegedHelperTools/topiad"
+   ],
+   "ports": [],
+   "domains": [
+    "*.vicarius.cloud",
+    "vicarius-installer.s3.amazonaws.com",
+    "vicarius-patches.s3.amazonaws.com",
+    "vicarius-release.s3.amazonaws.com",
+    "vicarius-release.s3.us-east-1.amazonaws.com",
+    "vicarius-static-organizationinstallations.vicarius-cdn.com",
+    "vicarius-eu-central-1-installer.s3.amazonaws.com",
+    "vicarius-eu-central-1-installer.s3.eu-central-1.amazonaws.com",
+    "vicarius-eu-central-1-patches.s3.amazonaws.com",
+    "vicarius-eu-central-1-patches.s3.eu-central-1.amazonaws.com",
+    "vicarius-eu-central-1-release.s3.amazonaws.com",
+    "vicarius-eu-central-1-release.s3.eu-central-1.amazonaws.com",
+    "vicarius-ap-southeast-3-installer.s3.amazonaws.com",
+    "vicarius-ap-southeast-3-installer.s3.ap-southeast-3.amazonaws.com",
+    "vicarius-ap-southeast-3-patches.s3.amazonaws.com",
+    "vicarius-ap-southeast-3-patches.s3.ap-southeast-3.amazonaws.com",
+    "vicarius-ap-southeast-3-release.s3.amazonaws.com",
+    "vicarius-ap-southeast-3-release.s3.ap-southeast-3.amazonaws.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/vicarius_vrx.yaml"
+  },
+  {
+   "name": "Visual Studio Dev Tunnel",
+   "category": "tunnel",
+   "vendor": "learn.microsoft.com",
+   "display_names": [
+    "Visual Studio Dev Tunnel"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "global.rel.tunnels.api.visualstudio.com",
+    "*.rel.tunnels.api.visualstudio.com",
+    "*.devtunnels.ms"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/visual_studio_dev_tunnel.yaml"
+  },
+  {
+   "name": "VIZOR",
+   "category": "rmm",
+   "vendor": "vector-networks.com",
+   "display_names": [
+    "VIZOR"
+   ],
+   "executables": [
+    "CLBOOT32.EXE",
+    "CLDIST32.EXE",
+    "CLDISTSVC.EXE",
+    "clMeter32.exe",
+    "clMeterSvc.exe",
+    "HTTPGet.exe",
+    "HTTPPush.exe",
+    "WINCHK32.EXE",
+    "regapps.exe",
+    "lutinfow32.exe",
+    "LuSMBIOS32.exe",
+    "LuLogon.exe",
+    "LUGuard.exe",
+    "LUEDIT.EXE",
+    "SelfUpdater.exe",
+    "VnlSelfUpdate.exe",
+    "PidUpdater.exe",
+    "cpuchk.exe",
+    "NUKE32.EXE",
+    "Recycler.exe",
+    "closeapp.exe",
+    "VECWAIT.EXE",
+    "Prep64.exe",
+    "VNConfigUtils.exe",
+    "MqMailIntegration.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Vector\\Asset Management Client",
+    "C:\\Program Files\\Vector\\Asset Management Client",
+    "C:\\Program Files\\Vector Networks Limited\\LANutil32 Suite"
+   ],
+   "ports": [],
+   "domains": [
+    "vizor.cloud",
+    "www.vizor.cloud",
+    "vector-networks.com",
+    "www.vector-networks.com",
+    "metaquest.com",
+    "mail.metaquest.com",
+    "www.metaquest.com",
+    "downloads.vector-networks.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/vizor.yaml"
+  },
+  {
+   "name": "VNC",
+   "category": "remote_desktop",
+   "vendor": "",
+   "display_names": [
+    "VNC"
+   ],
+   "executables": [
+    "winvnc*.exe",
+    "vncserver.exe",
+    "winwvc.exe",
+    "winvncsc.exe",
+    "vncserverui.exe",
+    "winvnc.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/vnc.yaml"
+  },
+  {
+   "name": "VNC Connect",
+   "category": "remote_desktop",
+   "vendor": "realvnc.com",
+   "display_names": [
+    "VNC Connect"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\RealVNC\\VNC Server",
+    "*\\RealVNC\\VNC Server"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/vnc_connect.yaml"
+  },
+  {
+   "name": "VS Code Remote Tunnels",
+   "category": "rmm",
+   "vendor": "code.visualstudio.com",
+   "display_names": [
+    "VS Code Remote Tunnels"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "global.rel.tunnels.api.visualstudio.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  },
+  {
+   "name": "WebEx (Remote Access)",
+   "category": "rmm",
+   "vendor": "webex.com",
+   "display_names": [
+    "WebEx (Remote Access)"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/webex_(remote_access).yaml"
+  },
+  {
+   "name": "WebRDP",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "WebRDP"
+   ],
+   "executables": [
+    "webrdp.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/webrdp.yaml"
+  },
+  {
+   "name": "Weezo",
+   "category": "rmm",
+   "vendor": "",
+   "display_names": [
+    "Weezo"
+   ],
+   "executables": [
+    "weezohttpd.exe",
+    "weezo.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.weezo.me",
+    "weezo.net",
+    "*.weezo.net",
+    "weezo.en.softonic.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/weezo.yaml"
+  },
+  {
+   "name": "X2Go",
+   "category": "remote_desktop",
+   "vendor": "wiki.x2go.org",
+   "display_names": [
+    "X2Go"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/x2go.yaml"
+  },
+  {
+   "name": "Xeox",
+   "category": "rmm",
+   "vendor": "xeox.com",
+   "display_names": [
+    "Xeox"
+   ],
+   "executables": [
+    "xeox-agent_x64.exe",
+    "xeox_service_windows.exe",
+    "xeox-agent_*.exe",
+    "xeox-agent_x86.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.xeox.com",
+    "xeox.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/xeox.yaml"
+  },
+  {
+   "name": "Xpra",
+   "category": "remote_desktop",
+   "vendor": "github.com",
+   "display_names": [
+    "Xpra"
+   ],
+   "executables": [
+    "Xpra-Launcher.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files (x86)\\Xpra",
+    "*\\Xpra"
+   ],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/xpra.yaml"
+  },
+  {
+   "name": "XRDP",
+   "category": "remote_desktop",
+   "vendor": "xrdp.org",
+   "display_names": [
+    "XRDP"
+   ],
+   "executables": [],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/xrdp.yaml"
+  },
+  {
+   "name": "Zabbix Agent",
+   "category": "rmm",
+   "vendor": "zabbix.com",
+   "display_names": [
+    "Zabbix Agent"
+   ],
+   "executables": [
+    "zabbix_agent*.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "zabbix.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/zabbix_agent.yaml"
+  },
+  {
+   "name": "Zecurit",
+   "category": "rmm",
+   "vendor": "zecurit.com",
+   "display_names": [
+    "Zecurit"
+   ],
+   "executables": [
+    "ZecuritAgentService.exe",
+    "ZecuritAgentRegister.exe",
+    "ZecuritAgentTray.exe",
+    "ZecuritAgentAssetMgr.exe",
+    "ZecuritLiveNotifier.exe",
+    "ZecuritCommandProcessor.exe",
+    "ZecuritRemoteTools.exe",
+    "ZecuritScreenReaderService.exe",
+    "ZecuritScreenReaderApp.exe",
+    "ZecuritScreenReaderAppUI.exe",
+    "ZecuritApplicationControlService.exe"
+   ],
+   "services": [],
+   "install_paths": [
+    "C:\\Program Files\\Zecurit\\Agent",
+    "/usr/local/zecurit_agent/bin/agentService",
+    "/usr/local/zecurit_agent/bin/commandProcessor",
+    "/Library/zecurit_agent/bin/Service",
+    "/Library/zecurit_agent/bin/CommandProcessor",
+    "/Library/zecurit_agent/bin/ZecuritAccess.app/Contents/MacOS/ZecuritAccess"
+   ],
+   "ports": [],
+   "domains": [
+    "app.zecurit.com",
+    "dms.zecurit.com",
+    "d1m8kha1zyjal6.cloudfront.net"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/zecurit.yaml"
+  },
+  {
+   "name": "ZeroTier",
+   "category": "tunnel",
+   "vendor": "zerotier.com",
+   "display_names": [
+    "ZeroTier"
+   ],
+   "executables": [
+    "zerotier*.exe",
+    "zero-powershell.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "zerotier.com",
+    "*.zerotier.com"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/blob/e6a5b6e86435d11ca8b48e269ea5eb7ef8eb1e82/yaml/zerotier.yaml"
+  },
+  {
+   "name": "Zoho Assist",
+   "category": "rmm",
+   "vendor": "zoho.com",
+   "display_names": [
+    "Zoho Assist"
+   ],
+   "executables": [
+    "toolsiq.exe",
+    "zaservice.exe",
+    "ZMAgent.exe",
+    "ZohoMeeting.exe",
+    "Zohours.exe",
+    "zohotray.exe",
+    "ZohoURSService.exe",
+    "ZA_Access.exe",
+    "za_connect.exe"
+   ],
+   "services": [],
+   "install_paths": [],
+   "ports": [],
+   "domains": [
+    "*.zoho.com.au",
+    "*.zohoassist.jp",
+    "assist.zoho.com",
+    "*.zoho.in",
+    "downloads.zohodl.com.cn",
+    "*.zohoassist.com",
+    "downloads.zohocdn.com",
+    "gateway.zohoassist.com",
+    "*.zohoassist.com.cn",
+    "*.zoho.com.cn",
+    "*.zoho.com",
+    "*.zoho.eu"
+   ],
+   "source": "https://github.com/magicsword-io/LOLRMM/tree/main/yaml"
+  }
+ ]
+}

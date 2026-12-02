@@ -1,0 +1,83 @@
+Package: libssl3t64
+Status: install ok installed
+Priority: optional
+Section: libs
+Installed-Size: 6096
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: amd64
+Multi-Arch: same
+Source: openssl
+Version: 3.0.13-0ubuntu3.4
+Depends: libc6 (>= 2.34)
+Description: Secure Sockets Layer toolkit - shared libraries
+ This package is part of the OpenSSL project's implementation of the SSL
+ and TLS cryptographic protocols for secure communication over the
+ Internet.
+ .
+ It provides the libssl and libcrypto shared libraries.
+Original-Maintainer: Debian OpenSSL Team <pkg-openssl-devel@alioth-lists.debian.net>
+
+Package: openssh-client
+Status: install ok installed
+Priority: standard
+Section: net
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: amd64
+Source: openssh (1:9.6p1-3ubuntu13.4)
+Version: 1:9.6p1-3ubuntu13.4build1
+Description: secure shell (SSH) client, for secure access to remote machines
+
+Package: bash
+Essential: yes
+Status: install ok installed
+Priority: required
+Section: shells
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: amd64
+Version: 5.2.21-2ubuntu4
+Description: GNU Bourne Again SHell
+
+Package: python2.7-minimal
+Status: install ok installed
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Architecture: amd64
+Source: python2.7
+Version: 2.7.18-13ubuntu1.5
+Description: Minimal subset of the Python language (version 2.7)
+
+Package: openjdk-11-jre-headless
+Status: install ok installed
+Architecture: amd64
+Source: openjdk-lts
+Version: 11.0.25+9-1ubuntu1~24.04
+Description: OpenJDK Java runtime, using Hotspot JIT (headless)
+
+Package: old-removed
+Status: deinstall ok config-files
+Architecture: amd64
+Version: 1.0-1
+Description: removed, config files remain
+
+Package: libc6
+Status: install ok installed
+Architecture: amd64
+Source: glibc
+Version: 2.39-0ubuntu8.3
+Description: GNU C Library: Shared libraries
+
+Package: half
+Status: install reinstreq half-installed
+Architecture: amd64
+Version: 0.1-1
+
+Package: held-pkg
+Status: hold ok installed
+Architecture: all
+Version: 2.0-1
+
+Package: libssl1.1
+Status: install ok installed
+Architecture: amd64
+Source: openssl1.1
+Version: 1.1.1f-1ubuntu2.24
+Description: Secure Sockets Layer toolkit - shared libraries (1.1)

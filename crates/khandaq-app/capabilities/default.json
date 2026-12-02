@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The app's own windows may call its own commands and listen to its events. No shell, file system, HTTP or opener plugins.",
+  "windows": ["main", "flyout"],
+  "permissions": ["core:default"]
+}

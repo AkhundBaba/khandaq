@@ -1,0 +1,280 @@
+# Translations: native review needed
+
+`ps.json` (Pashto) and `fa-AF.json` (Dari) were **machine-translated** on
+2026-10-31 and have not been read by a native speaker. Treat both as drafts.
+Before a release, a Pashto speaker and a Dari speaker from Afghanistan should
+read every string in the running app (`khandaq-app --demo`, Settings → Language),
+not just the JSON, because word order around `{placeholders}` only shows in context.
+
+**For the reviewers:** generate one spreadsheet per language locally
+(`ps-pashto-review.csv`, `fa-AF-dari-review.csv`; UTF-8, opens in Excel). Columns:
+priority (1 = read first), key, English, current translation, context, what to keep
+as is (placeholders and `code`), and status (`new` = written by session 4C on
+2026-11-13, `unreviewed` = older machine translation). Edit the translation column
+and send the file back. Regenerate with `node crates/khandaq-app/tools/translation-review.mjs`.
+
+The same applies to the other surfaces translated in the same pass:
+
+| Surface | Files |
+|---|---|
+| Desktop app, its tray menu, the elevated approval confirm box | `crates/khandaq-app/ui/i18n/{ps,fa-AF}.json` |
+| Standalone tray (Windows menu + toasts, Linux notifications, report page) | `crates/khandaq-tray/src/i18n.rs` |
+| Fleet console | `crates/khandaq-fleet/assets/i18n/{ps,fa-AF}.json` |
+| polkit prompt (Linux) | `crates/khandaq-app/packaging/linux/af.akhundbaba.khandaq.policy` |
+
+Automated checks (`cargo test -p khandaq-app`): every key present, same
+`{placeholders}` as English, no Arabic kaf (ك) in either file, no Arabic yeh (ي)
+in Dari, no Persian gaf (گ) in Pashto, no bidi control characters. They catch
+typos, not wrong words.
+
+Finding summaries, remedies and the breach-check screen added on 2026-11-05
+(594 strings) are listed with all three languages in `docs/translation-review.md`.
+
+## Do not re-translate
+
+Akhund Baba's strings are fixed by its brand architecture; copy them as they are:
+"A product of Akhund Baba" = `د آخند بابا محصول` (ps) / `محصولی از آخند بابا` (fa-AF);
+"© 2026 Akhund Baba" = `© ۲۰۲۶ آخند بابا` (both). The product is `الخندق` in
+running text, `Al-Khandaq` as a Latin label.
+
+## Decisions to confirm
+
+1. **Dari vs Iranian Farsi.** Afghan words were preferred: کمپیوتر (not رایانه),
+   پروگرام, فهرست, فولدر (not پوشه), قرنطین (not قرنطینه), انترنت.
+   ⚠ Still possibly Iranian-sounding: نرم‌افزار / سخت‌افزار (alt. سافت‌ویر / هاردویر),
+   امن (we used مصون), لحظه‌ای (we used همزمان), کاربر.
+2. **"Windows" in Latin or ویندوز** inside Dari and Pashto sentences. Currently Latin.
+3. **Key verdict words.** ps: خوندي / په خطر کې / بحراني ⚠; fa-AF: مصون ⚠ / در خطر / بحرانی.
+   "High" severity: ps لوړ, fa-AF جدی ⚠ (alt. بلند، شدید).
+4. **scan / update.** ps سکن, اپډیټ; fa-AF سکن/بررسی, آپدیت. Alternatives: پلټنه, تازه‌کول / تازه‌سازی.
+5. **administrator.** ps اداره‌کوونکی ⚠ (alt. مدیر, اډمین); fa-AF مدیر سیستم.
+6. **Dates.** Decided 2026-11-13 (session 4C): Pashto and Dari dates use the
+   **Solar Hijri** calendar by default ("22 عقرب 1405" / "22 لړم 1405"), with a
+   Settings → Calendar switch to Gregorian; English is always Gregorian. Month
+   names come from the string tables (`cal.sh.1`–`12` Solar Hijri, `cal.g.1`–`12`
+   Gregorian), not from the engine. Dari uses the zodiac names (حمل … حوت), Pashto
+   its own (وری … کب) ⚠ confirm; Gregorian months are transliterated (جنوری …) ⚠.
+   Latin digits as before.
+7. **Digits.** Latin 0–9 by default. Settings offers ۰–۹ for running text in ps/fa-AF;
+   scores, times, ids and versions always stay 0–9.
+
+## Terms marked uncertain (⚠)
+
+Pashto (`ps.json`):
+- background service → د شالید سرویس ⚠ (شالید may read as Dari; alt. د شا سرویس)
+- real-time → د ریښتیني وخت ⚠ (calque; alt. ژوندۍ / سمدستي ساتنه)
+- app → پروګرام ⚠ (alt. اپلیکېشن)
+- Pass → سم ⚠ (alt. بریالی); Critical → بحراني ⚠ (alt. ډېر جدي)
+- layers → پوړونه ⚠ (alt. طبقې); expected → د تمې وړ ⚠ (alt. معمول)
+- `firstrun.layer.software` "Known exploited flaws" — long ⚠
+- `firstrun.layer.hardware_linux` "CPU mitigations" → د CPU د زیانمننیو مخنیوی ⚠
+- kernel hardening → د کرنل ټینګول ⚠; memory integrity → د حافظې بشپړتیا ⚠
+- `decide.review` "Ask again on" → بیا پوښتنه په دې نېټه ⚠
+- `overview.new` / `overview.same` badges: gender agreement with موندنه ⚠
+- privacy → حریم خصوصی ⚠ (alt. شخصي حریم)
+- tray "connecting" → نښلېږي ⚠ (alt. وصلېږي); severity column کچه vs شدت ⚠
+
+Dari (`fa-AF.json`):
+- "needs you" → به توجه شما نیاز دارد ⚠ (long; alt. باید به آن رسیدگی کنید)
+- monitors → ناظرها ⚠ (مانیتور would mean a screen)
+- `updates.major` "NEW MAJOR" → نسخه بزرگ جدید ⚠
+- decision → تصمیم ⚠ (alt. فیصله, more Afghan)
+- `edition.workstation` → کمپیوتر کاری ⚠
+- "start the service" → فعال کردن ⚠ (alt. روشن / اجرا کردن)
+- `overview.same` → بدون تغییر ⚠ (two words on a badge)
+- `detail.found`, `protection.lede`, `updates.lede`: word order around `{time}` ⚠
+
+Strings written by hand after the bulk translation (About, approval, digits;
+keys `about.*`, `elevate.*`, `plan.needs_admin*`, `plan.*admin*`,
+`settings.digits*`, `tray.about`, `error.needs_admin`, `about.tagline`; malware wording: بدافزار (ps/fa-AF) ⚠) need the same review ⚠.
+
+Fleet console: machine → کمپیوټر / کمپیوتر ⚠, verdict → ارزونه / ارزیابی ⚠,
+owner → مسؤل / مسئول ⚠, agent → ایجنت (fa-AF) ⚠, "pin a certificate" ⚠.
+Fleet dates in ps/fa-AF are ISO (`2026-10-31`).
+
+Since 2026-11-13 (session 4C) check titles (`check.*`), finding summaries
+(`sum.*`) and what-to-do sentences (`rem.*`) are all translated: the agent sends a
+key and named values, the app renders the sentence. Values inside a sentence that
+come from the computer (program and device names, paths, versions, some English
+phrases such as an update age "3 hours" or a date "12 Oct") stay as they are, in a
+bidi isolate so they cannot scramble the right-to-left text. Plan summaries and
+platform names are still English.
+
+Expert layer (2026-11-01, keys `nav.expert`, `nav.triage`, `expert.*`, `role.*`,
+`prio.*`, `e8.*`, `profile.*`, `setting.*`, `drift.*`, `fw.*`, `ir.*`,
+`overview.fix_first*`): machine-written, same review needed ⚠. Most urgent are
+the incident steps (`ir.step.*`), read by someone who may be frightened, and
+the compatibility warnings (`setting.*.compat`), read before approving a
+change. "Expert view" = ماهر لید (ps) / نمای متخصص (fa-AF) ⚠; "hardening" =
+ټینګښت / سخت‌سازی ⚠; the Essential Eight strategy names were translated
+rather than left in English ⚠ (the brand stays "Essential Eight").
+
+## Changed 2026-11-03 (machine-translated, needs the same review)
+
+`detail.unknown_admin`, `about.privacy_body` (now names the outbound lookups:
+CISA KEV, OSV.dev, Windows Update, GitHub rules), `plan.needs_admin_linux`,
+`protection.note_linux`, `decide.risk.body` (the acceptance now lapses on its
+review date).
+
+## Added 2026-11-12 (free licence model): translated 2026-11-13 by 4C, unreviewed
+
+Personal use is free; a key only adds organisation features. These keys held
+the English text until session 4C machine-translated them: `licence.free_title`, `licence.free_body`, `licence.donate`,
+`licence.donate_hint`, `licence.org_title`, `licence.org_body`,
+`licence.feature_fleet`, `licence.feature_reports`, `licence.feature_policy`,
+`licence.feature_mirror`, `licence.feature_on`, `licence.feature_off`,
+`licence.feature_planned`, `licence.org_enter`, `licence.org_stop`,
+`strip.org_key_grace`, `error.needs_org_key`, `notices.org_key_detail`,
+`export.sign_org`.
+
+English changed, translation still says "licence" where English now says
+"organisation key" (accurate, but re-check) ⚠: `licence.machine_hint`,
+`licence.contact_hint`, `licence.install_label`, `licence.install_hint`,
+`licence.install`, `licence.installed`, `elevate.confirm_licence`,
+`notices.licence_days`, `notices.licence_tomorrow`.
+
+Removed from all three files (they said fixes need a licence, or are unused):
+`strip.licence_off`, `strip.licence_grace`, `error.needs_licence`,
+`licence.fixes`, `licence.fixes_on`, `licence.fixes_off`, `licence.fixes_stop`,
+`licence.state_missing`, `licence.not_reported`, `licence.buy`,
+`notices.licence_detail`.
+
+## Added 2026-11-12 (offline vulnerability data, session 3C): translated 2026-11-13 by 4C, unreviewed
+
+`sw.vuln.apps` now says why a program comes first and how old its data is.
+These keys held the English text until session 4C machine-translated them: `sum.sw.vuln.apps.update_kev`,
+`sum.sw.vuln.apps.update_likely`, `sum.sw.vuln.apps.update_critical`,
+`sum.sw.vuln.apps.stale`, `sum.sw.vuln.apps.partial`, `ev.data_age_days`,
+`ev.data_warning`, `ev.exploited_now`, `ev.exploit_chance_30d`,
+`ev.worst_severity`, `ev.ranking`, `ev.epss_age_days`.
+
+`sum.sw.vuln.apps.update_exploited` and `_one` (no longer emitted, replaced by
+`update_kev`) were removed by 4C.
+
+## Added 2026-11-13 (session 4C, full localisation of findings): machine-translated, unreviewed
+
+Everything below is marked `new` in the review spreadsheets.
+
+- **Check titles** `check.<id>` (and `check.<id>.on_linux` / `.on_macos` where a
+  platform names the check differently). Descriptive feature names are
+  translated with the name kept in Latin ("User Account Control" → کنترول حساب
+  کاربر (UAC)); pure product and file names stay as they are (AppArmor,
+  Gatekeeper, rc.local, Ubuntu Pro / ESM, Find My Mac …). ⚠ Several Pashto titles
+  are long calques (`check.hw.cpu.speculation`, `check.sw.vuln.kev`,
+  `check.os.identity.restrict_anonymous`).
+- **Finding summaries** for macOS, Bluetooth/USB/camera/microphone/location,
+  pending updates per source, remote-access apps, the antivirus and the agent's
+  own checks. Many are combinations of fixed parts (e.g.
+  `sum.os.update.pending.wua.security.busy.stale.managed`); the parts were
+  translated once and reused, so a correction to one part should be applied to
+  every combination. ⚠ English values inside them: `{age}` ("3 hours"),
+  `{checked}`, `{date}` ("12 Oct"), `{cap}` ("camera"), `{kind}`.
+- **What to do** (`rem.*`) for 19 Linux checks that had English advice only.
+  Commands in `backticks` must stay exactly as they are.
+- **Plural forms**: every `_one` key English has (38 were missing in Dari, 26 in
+  Pashto). Pashto uses the singular noun; Dari usually equals the bare form.
+- **Strings left in English** by earlier sessions (licence/org key, vulnerability
+  data, `su.stale`, `ev.*`, `av.*`): translated.
+- **Calendar** (`settings.calendar*`, `cal.*`): see decision 6.
+
+Terms to confirm ⚠ (ask the maintainers for the current review sheets and alternatives):
+
+Pashto: organisation key → د سازمان کیلي (older strings: جواز); Calendar → جنتري
+(alt. کلیز); Solar Hijri → لمریز هجري; ransomware → رینسم‌ویر; sandboxed worker →
+جلا شوې (sandbox) کاري پروسه; safe scanner → خوندي سکنر; discoverable → د موندلو وړ;
+paired → جوړه شوې; "now blocked" → اوس بند شوی (gender agreement); audit trail →
+د پلټنې لړۍ; Windows Update "busy" → بوخت; update → اپډیټ throughout.
+
+Dari: organisation key → کلید سازمانی (alt. کلید اداره); agent → ایجنت (elsewhere
+سرویس الخندق); Fleet → مدیریت گروهی; sandboxed worker → پروسهٔ جداگانه و محصور;
+sealed system volume → حجم سیستم مهرشده; busy → مصروف (alt. مشغول); discoverable →
+قابل دیدن; pair → جفت شدن; audit trail → سابقهٔ بازرسی; certificate → سرتیفیکیت
+(older strings mix گواهی‌نامه); Donate → کمک مالی; check titles use the noun
+phrase «فعال بودن X».
+
+The Ubuntu installer option "Encrypt the new Ubuntu installation" is quoted in
+English in both languages on purpose: it is the label the user sees.
+
+## Added 2026-11-13 (no dead ends, session 4B): machine-translated by 4C, unreviewed
+
+"Start protection" when the service is down (overview card, top bar). Session 4C
+machine-translated these after 4B merged; they are marked `new` in the review
+spreadsheets: `offline.start`, `offline.restart`, `offline.repair`,
+`offline.start_hint.windows`, `offline.start_hint.linux`, `offline.starting`,
+`offline.started`, `offline.declined`, `offline.not_started`,
+`offline.failed`, `offline.reinstall_title`, `offline.reinstall_body`,
+`offline.reinstall_button`, `offline.reinstall_started`,
+`offline.reinstall_download`, `offline.reinstall_linux`,
+`offline.reinstall_linux_cmd` (a command: keep as is), `offline.website`,
+`offline.details`, `offline.details_error`.
+
+Removed from all three files (unused placeholders): `na.antivirus.title`,
+`na.antivirus.body`, `na.scan.title`, `na.scan.body`, `na.update_policy.title`,
+`na.update_policy.body`, `na.policy.title`, `na.policy.body`,
+`state.not_available`.
+
+## Added 2026-11-13 (simple mode, session 5A): machine-translated by 5A, unreviewed
+
+58 keys, in the review CSVs with status `new`:
+
+- `nav.home`, `nav.problems`: the simple-mode rail names for Overview and Findings.
+- `settings.mode*`: the Simple / Expert switch. Pashto uses ماهر, matching `nav.expert` (ماهر لید);
+  Dari uses متخصص, matching نمای متخصص.
+- `settings.group.*`, `settings.search*`: the four Settings sections in expert mode and the search box.
+- `overview.next_best*`, `score.*`: the next best step and "What does 71 mean?". `score.how` gives the
+  real point values (critical 30, high 15, medium 6, low 2); keep the numbers. `score.gain` is "+N
+  points": check that the plus sign reads right in RTL.
+- `glossary.*`: 20 plain-language definitions shown when someone presses a technical word.
+  **Keep the term names in Latin script** (LLMNR, TPM, BitLocker, Secure Boot, ...): the app finds
+  them in the text by those spellings in every language. Definitions should stay one or two short
+  sentences a non-technical reader understands.
+## Added 2026-11-13 (first run and Privacy screen, session 5B): machine-translated, unreviewed
+
+The new three-step first run (`firstrun.check.*`, `firstrun.privacy.*`,
+`firstrun.result.*`, `firstrun.plain.*`, `firstrun.layer_state.*` and a few
+single keys), the Settings → Privacy screen (`nav.privacy`, `privacy.screen.*`,
+`privacy.state.*`, `privacy.field.*`, `privacy.group.*`), and the texts of
+every connection in the registry (`privacy.conn.<id>.name|purpose|data|frequency|setting|operator`,
+108 keys). All are marked `new` in the review spreadsheets.
+
+- The first run is the first thing a new user reads: plain words matter more
+  than precision there. "PC" is rendered کمپیوټر / کمپیوتر.
+- `privacy.conn.*` English must stay word for word what
+  `crates/khandaq-core/src/privacy/connections.rs` says (a test compares them);
+  the translations may be freer. Keep `agent.toml: [...]` settings, host names,
+  `SHA-256`, `User-Agent`, `CVE`, `API` and product names as they are.
+- Terms to confirm: "connection" اړیکه / اتصال; "switch" سویچ / کلید;
+  "breach check" kept as in `breach.title`.
+
+Removed from all three files (the old first run no longer uses them):
+`firstrun.first_scan`, `firstrun.scan_meta`, `firstrun.waiting`,
+`firstrun.in_progress`, `firstrun.done`, `firstrun.queued`,
+`firstrun.layer.*` (8), `firstrun.no_change`, `firstrun.offline_note`,
+`firstrun.how_run`, `firstrun.mode_*` (6), `firstrun.recommended`,
+`firstrun.continue`.
+
+## Added 2026-11-18 (launch round, agent text and digits): machine-written, unreviewed ⚠
+
+Agent text the app used to show in English now arrives as a key with named values.
+Please read these in the running app (Protection screen):
+
+- `sum.core.not_elevated`: a check skipped for lack of administrator rights.
+- `av.opinion.*`: the second opinion on a detection (Microsoft Defender, CIRCL hashlookup).
+- `bh.sum.rule`, `bh.sum.canary`, `bh.sum.encryption`, `bh.sum.encryption_renamed`:
+  what a process did, shown after its name ("{process} (process {pid}) …"), so they
+  start lower-case in English and read as a predicate. ⚠ word order after `bh.summary`;
+  `{op}` stays English ("write", "rename"), `{path}` and `{rule}` stay as they are.
+- `av.st.how.*`: how Microsoft Defender reacted in the self-test. "Real-time protection"
+  follows the existing terms ژوندۍ ساتنه / محافظت لحظه‌ای.
+- `av.ex.reason_demo`: the demo's exclusion reason. A reason the app writes when you mark
+  a detection safe is now stored with its key (`av.exclude_reason_default`), so it reads
+  in the current language; a person's own words are shown as typed.
+- `licence.name.proprietary` (ملکیتي / اختصاصی ⚠), `licence.name.first_epss`: licence
+  names the agent sends as identifiers. `LicenseRef-Al-Khandaq` shows as "Proprietary" too.
+
+Digits: commit `5f72b40` had written ۰–۹ into 28 Pashto and 40 Dari strings and into the
+fleet tables. They are Latin again (the Digits setting converts them on screen), and the
+`_one` plural forms take the number from `{n}`, because the Dari "one" form is also used
+for 0. Only `settings.digits_eastern` and the brand's `about.copyright` keep ۰–۹;
+`tests-js/i18n-digits.test.mjs` enforces this. Pashto `nav.overview` stays لنډیز (the
+fleet e2e test now reads it from the table).

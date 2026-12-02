@@ -1,0 +1,187 @@
+# Changelog
+
+What changed in Al-Khandaq, written for the people who use it. Newest first.
+Versions follow [semantic versioning](https://semver.org/).
+
+## Unreleased
+
+- The endpoint and shared first-party code are now GPL-3.0-only; the fleet server
+  is AGPL-3.0-only. Contributions use DCO sign-offs, with equal project authority
+  for the two founding maintainers. Earlier packages retain their original terms.
+- Updated YARA-X, Wasmtime, URL, cookie and RSA dependencies to compatible patched versions identified
+  by the pre-publication advisory review. These source changes take effect for
+  installed users only when a new package is built, signed and released.
+- Detection rules are stored encoded on disk and decoded only in memory.
+  Microsoft Defender quarantined the plain rule text of the content bundle as
+  malware, which silently emptied the rule set and made Windows upgrades fail.
+  A bundle damaged this way is now downloaded again instead of waiting for the
+  next one.
+- Offline content bundles (`.kqbundle`) and update mirrors now hold the
+  detection rules encoded too, so the antivirus on the computer or share that
+  keeps them has nothing to quarantine. Importing such a bundle or using such a
+  mirror needs this version; for older agents, build the bundle or mirror with
+  `--legacy-plain`. Automatic online updates work for every version as before.
+- Windows setup no longer fails when the antivirus blocks a file in the data
+  folder, and a failed upgrade now rolls back to the previous version instead
+  of leaving Al-Khandaq uninstalled.
+
+## 1.0.2 — 2026-11-19
+
+- The Mac app and installer drop the experimental pilot notices after live
+  installation, retained-data reinstallation, agent-only installation, signed
+  HTTPS upgrade and real installer rollback validation on Apple Silicon.
+- The compiled update address uses `downloads.al-khandaq.com`, matching the live
+  signed release and detection-content channels. The initial signed content
+  bundle provides 2,160 rules plus KEV, EPSS and LOLDrivers data.
+- The universal package includes Apple Silicon and Intel binaries. Intel scanner
+  and CLI tests use Rosetta; physical Intel hardware and fresh-OS installation
+  remain unverified. See the Mac coverage documentation for platform limitations.
+
+## 1.0.0 — 2026-11-19
+
+Everything since release candidate 1 (`v1.0.0-rc.1`, 2026-11-03).
+
+### Free for personal use, fixes included
+
+- Al-Khandaq is now completely free for personal and home use, **including every fix**. No key,
+  account or payment is needed. (Release candidate 1 still required a key for fixes.)
+- Keys are now only for organisation features: signed compliance reports today; the fleet console,
+  central policy and update mirror tool later. A key is still checked on the computer, with nothing
+  sent to us.
+- The licence card says "Free for personal use" and has a Donate button. Keys from rc.1 keep
+  working and unlock the organisation features for their period.
+
+### Al-Khandaq updates itself, safely
+
+- New versions and detection content arrive through a signed update channel. Every manifest,
+  release and content bundle is checked against our keys; a timestamp role stops an attacker from
+  replaying an old update; keys can be rotated with an offline recovery key; the publisher of the
+  installer is pinned.
+- The app's **Update Al-Khandaq** card shows what is available and warns when updates are stale.
+  Administrators can install tonight, cancel, or switch self-update off or to "ask first".
+- Offline and air-gapped networks: import a release (`.kqrelease`) or a content bundle
+  (`.kqbundle`), or point the agent at your own mirror.
+- Detection content can be rolled back to the previous bundle.
+
+### Privacy: every connection is a choice
+
+- One list of every place Al-Khandaq can connect to, what each receives and how to turn it off. It
+  is in **Settings → Privacy** and in [docs/privacy-connections.md](docs/privacy-connections.md),
+  and a test fails if the code connects anywhere not listed.
+- Nothing that sends data about your computer is on by default. Now off until you allow it: NVD,
+  FIRST EPSS, OSV.dev (Ubuntu package checks), CIRCL hashlookup, Pwned Passwords, the breached
+  account check and abuse.ch lists.
+- Vulnerability data now ships in the signed content bundle, so most checks need no other service.
+- All web connections use HTTPS only; the documented SOCKS5 proxy works.
+- Optional breach check in Settings (off by default).
+
+### Easier to use
+
+- **First run in three steps**: what will be checked, whether to look up known problems online,
+  and your result.
+- **Simple mode**: fewer, plainer words, a score explanation, and a glossary for security terms.
+  Settings are grouped.
+- **Start protection** when the service is not running, instead of a dead end; no placeholder text
+  and no white flash on start-up.
+- The screen redraws without losing your place, focus or what you were typing.
+- Motion and feedback: clear progress for long work, "Copied" confirmations, gentle exits, a calm
+  moment when your computer becomes safe. **Settings → Motion → Reduce** turns all motion off.
+- Sound cues have a volume control and a "Play a sample" button; the critical alert is softer.
+- Accessibility: stronger contrast for lines and secondary text in both themes, a "skip to content"
+  link, page landmarks, text at least 12 px and click targets at least 24 px. See
+  [docs/accessibility.md](docs/accessibility.md).
+- A fix that worked folds away from the list; fixes follow the finding's real state.
+- Overview lines say what the problem is; checks that could not run say why.
+
+### Languages
+
+- Every finding, check title, piece of advice and date is now translated into Pashto and Dari,
+  including Linux and macOS findings and plurals. Native Pashto and Dari speakers have reviewed
+  and corrected the translations.
+
+### Malware scanning (second opinion)
+
+- Called "malware scanning (second opinion)" everywhere: it works next to your computer's own
+  antivirus, not instead of it.
+- New and better rules for password stealers, LSASS credential theft, persistence and ransomware
+  precursors, measured by a new detection test harness on Windows and Ubuntu.
+- **Behaviour protection**: Sigma rules and ransomware heuristics on live process and file events
+  (ETW on Windows, optional Sysmon; Linux and macOS sources).
+- Scanned files are parsed in a sandboxed worker process. If it cannot start, files are reported as
+  not scanned instead of being opened by the service.
+- Fewer false positives: Al-Khandaq no longer quarantines itself; installer stubs are not
+  keyloggers; coin-miner and download-cradle rules are stricter; no duplicate rows.
+- Rule packs: YARA Forge pinned to the 20261108 release; share-alike and unspecified-licence rule
+  sets stay off by default.
+- On Linux, files downloaded from the web are treated like Windows "downloaded from the internet"
+  files.
+- Real-time scanning is paced and no longer re-hashes files every minute; moved folders are
+  covered.
+
+### Checks and fixes
+
+- Known flaws in installed Windows programs, ranked by known exploitation (CISA KEV), likelihood
+  (EPSS) and severity, using offline data first.
+- Vulnerable drivers (LOLDrivers), with reversible actions.
+- New Windows and Ubuntu checks for identity, persistence, legacy protocols, Defender, and home
+  basics (password manager, restore points, Find My Device; OneDrive sync is not a backup).
+- Router check: UPnP on your router (read-only, local network).
+- Framework mappings added for CIS Controls v8 IG1, NIST CSF 2.0, ISO 27001:2022 and Cyber
+  Essentials.
+- **Fix all safe**, per-update selection, Retry and the command to run by hand when a plan fails,
+  and a clear outcome for every approval.
+- Undo is more robust: changes are read back, restored exactly, and interrupted runs are detected.
+- Start-up items and drivers get reversible actions.
+- One problem count everywhere, Critical first; the score counts updates once, ignores test files
+  and treats a removed threat fairly.
+- Scans keep the last good answer when winget or a lookup fails.
+
+### Linux
+
+- A tray icon (StatusNotifierItem) with the same menu as on Windows.
+- Flatpak apps and runtimes are updated beside snaps.
+- Uninstall is complete and safe; install and uninstall are tested in CI on Ubuntu 22.04 and 24.04.
+
+### macOS
+
+- macOS 11 Big Sur and later is supported, on Apple silicon and Intel Macs, with one universal
+  installer signed with an Apple Developer ID and notarised by Apple.
+- Posture checks, malware scanning with a live file watch, alerts, fixes and a menu-bar app, tested
+  on real Macs.
+- A separate agent-only package for managed Macs.
+
+### For administrators and organisations
+
+- Organisation policy from Group Policy (ADMX template), Intune or `/etc/khandaq/policy.d`.
+- Alerts to the Windows Event Log, syslog (RFC 5424) and signed webhooks, queued and retried.
+- Compliance evidence report (PDF, HTML, CSV) with score history and drift; signing it needs an
+  organisation key.
+- A tamper-evident audit trail, signed regularly, plus self-integrity and service permission checks.
+- `khandaq` CLI: agent commands with `--json`, report formats, `diff` and `--wait`.
+- **Collect diagnostics** in Settings and `khandaq diag`, with secrets removed.
+- MSI features (Agent, Tray, App) and a silent-install matrix; the app can run as administrator
+  beside a normal copy.
+- Retention settings for history, events and the audit log.
+
+### Security hardening
+
+- The service identifies callers by token after reading their request, rate-limits what standard
+  users may ask for, records who planned every change, and audits refusals.
+- Linux system tools are run by absolute path; the agent's file system stays read-only under
+  systemd.
+- A crafted CAB file no longer crashes the unpacker; every parser of untrusted input is fuzzed in CI.
+- Release builds require update keys; third-party licence notices are generated from the
+  dependency tree.
+
+### Known limitations
+
+- Not yet tested with a screen reader.
+- The Windows installer is not yet code-signed; signing is on its way. The macOS installer is
+  signed and notarised.
+- The fleet console is a preview.
+
+## 1.0.0-rc.1 — 2026-11-03
+
+First release candidate, for a pilot on clean installs. See
+[docs/release-notes-1.0.0-rc.1.md](docs/release-notes-1.0.0-rc.1.md).
+</content>

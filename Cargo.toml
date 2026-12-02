@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# cargo-fuzz targets (nightly, libFuzzer): their own workspace, never built by default.
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "1.0.2"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+# Shared dependency versions. Crates opt in with `foo = { workspace = true }`
+# and may add their own `features = [...]` on top.
+[workspace.dependencies]
+khandaq-core = { path = "crates/khandaq-core" }
+khandaq-hardware = { path = "crates/khandaq-hardware" }
+khandaq-os = { path = "crates/khandaq-os" }
+khandaq-network = { path = "crates/khandaq-network" }
+khandaq-software = { path = "crates/khandaq-software" }
+khandaq-patch = { path = "crates/khandaq-patch" }
+khandaq-devices = { path = "crates/khandaq-devices" }
+khandaq-remote = { path = "crates/khandaq-remote" }
+khandaq-av = { path = "crates/khandaq-av" }
+khandaq-licence = { path = "crates/khandaq-licence" }
+khandaq-update = { path = "crates/khandaq-update" }
+khandaq-report = { path = "crates/khandaq-report" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+khandaq-time = { path = "crates/khandaq-time" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+clap = { version = "4", features = ["derive"] }
+
+windows = "0.62"
+wmi = "0.18"
+winreg = "0.56"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind" # the runner relies on catch_unwind to isolate faulty checks
+
+# Lints every crate opts into with `[lints] workspace = true`. CI runs clippy
+# with `-D warnings`, so anything listed here as "warn" fails the build.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"

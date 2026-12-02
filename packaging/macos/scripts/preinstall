@@ -1,0 +1,9 @@
+#!/bin/sh
+# preinstall for Al-Khandaq (macOS .pkg), run as root by Installer.
+# Stops a running agent before its binary is replaced; postinstall starts it again.
+AGENT=/usr/local/libexec/al-khandaq/khandaq-agent
+
+if [ -x "$AGENT" ] && /bin/launchctl print system/org.alkhandaq.agent >/dev/null 2>&1; then
+    "$AGENT" service stop >/dev/null 2>&1 || true
+fi
+exit 0

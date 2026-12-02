@@ -1,0 +1,43 @@
+{
+ "installed": [
+  {"name": "TeamViewer", "version": "15.60.3", "publisher": "TeamViewer", "location": "C:\\Program Files\\TeamViewer", "uninstall": "\"C:\\Program Files\\TeamViewer\\uninstall.exe\"", "source": "registry", "key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\TeamViewer"},
+  {"name": "AnyDesk", "version": "9.0.1", "publisher": "AnyDesk Software GmbH", "location": "\"C:\\Program Files (x86)\\AnyDesk\"", "uninstall": "\"C:\\Program Files (x86)\\AnyDesk\\AnyDesk.exe\" --uninstall", "source": "registry", "key": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AnyDesk"},
+  {"name": "Net Monitor for Employees Pro Agent", "version": "6.1.4", "publisher": "EduIQ.com", "location": "C:\\Program Files (x86)\\EduIQ\\Net Monitor for Employees Pro Agent\\", "uninstall": "MsiExec.exe /I{6E1B3C4A-1111-2222-3333-444455556666}", "source": "registry", "key": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6E1B3C4A-1111-2222-3333-444455556666}"},
+  {"name": "Google Chrome", "version": "130.0.6723.92", "publisher": "Google LLC", "location": "C:\\Program Files\\Google\\Chrome\\Application", "uninstall": "\"C:\\Program Files\\Google\\Chrome\\Application\\130.0.6723.92\\Installer\\setup.exe\" --uninstall", "source": "registry", "key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Google Chrome"},
+  {"name": "Microsoft Teams", "version": "24295.605.3225.8804", "publisher": "Microsoft", "source": "registry", "key": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Teams"},
+  {"name": "7-Zip 24.08 (x64)", "version": "24.08", "publisher": "Igor Pavlov", "location": "C:\\Program Files\\7-Zip\\", "uninstall": "\"C:\\Program Files\\7-Zip\\Uninstall.exe\"", "source": "registry", "key": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\7-Zip"}
+ ],
+ "services": [
+  {"name": "TeamViewer", "display_name": "TeamViewer", "image_path": "\"C:\\Program Files\\TeamViewer\\TeamViewer_Service.exe\"", "start": "auto", "running": true, "kind": "windows"},
+  {"name": "nmep_ctrlagentsvc", "display_name": "Net Monitor for Employees Agent", "image_path": "\"C:\\Program Files (x86)\\EduIQ\\Net Monitor for Employees Pro Agent\\nmep_ctrlagentsvc.exe\"", "start": "auto", "running": true, "kind": "windows"},
+  {"name": "Dnscache", "display_name": "DNS Client", "image_path": "C:\\Windows\\system32\\svchost.exe -k NetworkService -p", "start": "auto", "running": true, "kind": "windows"},
+  {"name": "EventLog", "display_name": "Windows Event Log", "image_path": "C:\\Windows\\System32\\svchost.exe -k LocalServiceNetworkRestricted -p", "start": "auto", "running": true, "kind": "windows"},
+  {"name": "TermService", "display_name": "Remote Desktop Services", "image_path": "C:\\Windows\\System32\\svchost.exe -k NetworkService", "start": "manual", "running": false, "kind": "windows"}
+ ],
+ "processes": [
+  {"pid": 4, "name": "System"},
+  {"pid": 1020, "name": "svchost.exe", "exe": "C:\\Windows\\System32\\svchost.exe"},
+  {"pid": 4100, "name": "TeamViewer_Service.exe", "exe": "C:\\Program Files\\TeamViewer\\TeamViewer_Service.exe"},
+  {"pid": 5200, "name": "nmep_ctrlagent.exe", "exe": "C:\\Program Files (x86)\\EduIQ\\Net Monitor for Employees Pro Agent\\nmep_ctrlagent.exe"},
+  {"pid": 6000, "name": "explorer.exe", "exe": "C:\\Windows\\explorer.exe"},
+  {"pid": 7000, "name": "chrome.exe", "exe": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"},
+  {"pid": 7100, "name": "ms-teams.exe", "exe": "C:\\Program Files\\WindowsApps\\MSTeams_24295.605.3225.8804_x64__8wekyb3d8bbwe\\ms-teams.exe"}
+ ],
+ "autostart": [
+  {"name": "SecurityHealth", "command": "%windir%\\system32\\SecurityHealthSystray.exe", "location": "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"},
+  {"name": "MicrosoftEdgeAutoLaunch", "command": "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --no-startup-window", "location": "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"}
+ ],
+ "connections": [
+  {"local_addr": "0.0.0.0", "local_port": 135, "state": "listen", "pid": 1020},
+  {"local_addr": "0.0.0.0", "local_port": 5938, "state": "listen", "pid": 4100},
+  {"local_addr": "127.0.0.1", "local_port": 5939, "state": "listen", "pid": 4100},
+  {"local_addr": "192.168.1.20", "local_port": 50112, "remote_addr": "217.146.28.10", "remote_port": 443, "state": "established", "pid": 4100},
+  {"local_addr": "192.168.1.20", "local_port": 50200, "remote_addr": "217.146.28.20", "remote_port": 443, "state": "established", "pid": 7000},
+  {"local_addr": "192.168.1.20", "local_port": 50300, "remote_addr": "52.113.194.132", "remote_port": 443, "state": "established", "pid": 7100}
+ ],
+ "resolved": [
+  {"name": "router15.teamviewer.com", "addrs": ["217.146.28.10"]},
+  {"name": "www.teamviewer.com", "addrs": ["217.146.28.20"]},
+  {"name": "teams.microsoft.com", "addrs": ["52.113.194.132"]}
+ ]
+}

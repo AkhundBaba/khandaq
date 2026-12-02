@@ -1,0 +1,73 @@
+[package]
+name = "khandaq-app"
+description = "Al-Khandaq desktop app (Tauri 2): overview, findings, fixes and tray for the local agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "khandaq-app"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+khandaq-core.workspace = true
+# Reads a licence key to show who it is for before installing it.
+khandaq-licence.workspace = true
+# The per-user update helper runs winget in the signed-in person's session.
+khandaq-patch.workspace = true
+# Opt-in breach check (Pwned Passwords range API, HIBP account lookup).
+khandaq-software.workspace = true
+# Compliance evidence report (Export, and the demo backend).
+khandaq-report.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+khandaq-time.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+tauri = { version = "2.12", features = ["tray-icon", "image-ico", "image-png"] }
+
+# macOS has no khandaq-tray: the app raises the alerts itself, with the tray's
+# rules and strings, through UNUserNotificationCenter when it runs from its
+# bundle, else notify-rust (Notification Center).
+[target.'cfg(target_os = "macos")'.dependencies]
+khandaq-tray = { path = "../khandaq-tray" }
+notify-rust = "4.18"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSString", "NSBundle", "NSError"] }
+objc2-user-notifications = { version = "0.3", features = ["block2"] }
+block2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+winreg.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Services",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+khandaq-licence = { workspace = true, features = ["dev-key"] }
+
+# Tests only: a fake agent behind a real named pipe.
+[target.'cfg(windows)'.dev-dependencies]
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Memory"] }
+
+[lints]
+workspace = true

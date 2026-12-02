@@ -1,0 +1,84 @@
+[package]
+name = "khandaq-av"
+description = "Antivirus: YARA-X scanning, quarantine, real-time file watch, Defender and clamd integration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+khandaq-core.workspace = true
+khandaq-time.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# YARA-X (BSD-3-Clause), pure Rust. Default modules: YARA Forge rules use pe, dotnet, hash.
+yara-x = "1.25.0"
+sha2 = "0.10"
+# SHA-1 of certificates found in files, for the SSL Blacklist (fingerprints are SHA-1).
+sha1 = "0.11"
+walkdir = "2.5"
+# ReadDirectoryChangesW on Windows, inotify on Linux. CC0-1.0.
+notify = { version = "8.2", default-features = false }
+# Rule pack download: same TLS setup as khandaq-software (rustls + ring, OS trust store).
+ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# Archive and container unpacking (see unpack.rs). All permissive:
+# cab MIT (with lzxd MIT/Apache-2.0), cfb MIT, sevenz-rust2 Apache-2.0
+# (with lzma-rust2 Apache-2.0). ISO 9660 and OneNote are parsed in unpack.rs.
+cab = { version = "0.6.0", default-features = false }
+cfb = { version = "0.14", default-features = false }
+sevenz-rust2 = { version = "0.24.2", default-features = false }
+# Processes running a flagged file, to stop them before quarantine. MIT.
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+# Behaviour layer: Sigma rule files (YAML; yaml-rust2 MIT/Apache-2.0, does
+# not expand aliases), the `re` modifier (regex MIT/Apache-2.0, linear time),
+# `cidr` (ipnet MIT/Apache-2.0), `base64offset` (base64 MIT/Apache-2.0).
+yaml-rust2 = { version = "0.10", default-features = false }
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+ipnet = "2"
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+wmi.workspace = true
+winreg.workspace = true
+windows = { workspace = true, features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_EventLog",
+    "Win32_System_JobObjects",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+
+# notify's macOS backend (FSEvents) needs its objc2 bindings, which
+# `default-features = false` leaves out; without them it does not compile.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+
+[dev-dependencies]
+tempfile = "3"
+# Builds 7z fixtures in the unpacker tests.
+sevenz-rust2 = { version = "0.24.2", default-features = false, features = ["compress", "util"] }
+
+[lints]
+workspace = true
+
+# Windows version resource (packaging/windows/versioninfo.rs, included by build.rs).
+[build-dependencies]
+embed-resource = "3.0.12"

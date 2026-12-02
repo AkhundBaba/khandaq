@@ -1,0 +1,58 @@
+#!/bin/sh
+# postinst for khandaq (agent, CLI, tray notifier).
+set -e
+
+UNIT=khandaq-agent.service
+
+add_groups() {
+    for g in khandaq khandaq-admin; do
+        getent group "$g" >/dev/null || addgroup --system --quiet "$g"
+    done
+}
+
+# The sudo user installing the package already has root, so adding them to
+# khandaq (read status) and khandaq-admin (approve changes) grants nothing new.
+add_sudo_user() {
+    if [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ] || ! id "$SUDO_USER" >/dev/null 2>&1; then
+        echo "Al-Khandaq: to let a user see status, run: sudo usermod -aG khandaq USER"
+        echo "            to let them approve fixes too:  sudo usermod -aG khandaq,khandaq-admin USER"
+        return
+    fi
+    added=""
+    for g in khandaq khandaq-admin; do
+        if ! id -nG "$SUDO_USER" | tr ' ' '\n' | grep -qx "$g"; then
+            usermod -aG "$g" "$SUDO_USER"
+            added="$added $g"
+        fi
+    done
+    if [ -n "$added" ]; then
+        echo "Al-Khandaq: added user '$SUDO_USER' to group(s):$added."
+        echo "            khandaq lets them read the agent's status; khandaq-admin lets them approve fixes."
+        echo "            Log out and back in (or run 'newgrp khandaq') for this to take effect."
+    fi
+}
+
+if [ "$1" = configure ]; then
+    add_groups
+    add_sudo_user
+
+    if [ -e /etc/systemd/system/$UNIT ]; then
+        echo "Al-Khandaq: note: /etc/systemd/system/$UNIT exists (from 'khandaq-agent service install')"
+        echo "            and overrides the packaged unit. Remove it and run 'systemctl daemon-reload'."
+    fi
+
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload >/dev/null || true
+        if [ -z "$2" ]; then
+            # Fresh install: enable and start.
+            systemctl enable --now $UNIT >/dev/null || echo "Al-Khandaq: could not start $UNIT; see 'journalctl -u $UNIT'" >&2
+        else
+            # Upgrade: restart if it was running; keep an administrator's disable.
+            systemctl try-restart $UNIT >/dev/null || true
+        fi
+    else
+        echo "Al-Khandaq: systemd is not running; start the agent with 'khandaq-agent run --console' or enable $UNIT later."
+    fi
+fi
+
+exit 0

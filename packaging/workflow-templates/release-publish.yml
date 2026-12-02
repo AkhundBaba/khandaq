@@ -1,0 +1,120 @@
+name: "Release 3: publish"
+
+# After the owner uploaded signed-release.zip (build-signed-release.ps1
+# -Stage publish) to the draft release: verifies everything as an agent and
+# apt/dnf would, adds the daily-style timestamp, uploads the tree to the
+# bucket in the contract order (crates/khandaq-publish/scripts/r2.py), then
+# publishes the GitHub release with the signed files. Runs in the `release`
+# environment: give it a required reviewer (the owner) and limit it to tags.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.1.0"
+        required: true
+      channel:
+        description: "Update channel the manifest was signed for"
+        required: true
+        default: stable
+        type: choice
+        options: [stable, beta]
+
+permissions:
+  contents: read
+
+# Every workflow that writes the bucket shares this group: a timestamp must
+# never be signed for a manifest that is being replaced.
+concurrency:
+  group: bucket-writes
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TAG: ${{ github.event.inputs.tag }}
+  CHANNEL: ${{ github.event.inputs.channel }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release
+    permissions:
+      contents: write
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      DEST: s3://${{ vars.KQ_BUCKET }}/${{ vars.KQ_PREFIX || 'al-khandaq' }}
+    steps:
+      - name: Configuration present
+        run: |
+          missing=
+          [ -n "${{ vars.KQ_BUCKET }}" ] || missing="$missing vars.KQ_BUCKET"
+          [ -n "$S3_ENDPOINT" ] || missing="$missing vars.S3_ENDPOINT"
+          [ -n "$AWS_ACCESS_KEY_ID" ] || missing="$missing secrets.R2_ACCESS_KEY_ID"
+          [ -n "${{ secrets.KQ_TIMESTAMP_KEY }}" ] || missing="$missing secrets.KQ_TIMESTAMP_KEY"
+          [ -z "$missing" ] || { echo "::error::not configured:$missing (docs/release-runbook.md, 'One-time setup')"; exit 1; }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo build --release --locked -p khandaq-publish
+      - name: Draft assets and the signed release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/kit"
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "::error::$TAG is not a draft"; exit 1; }
+          gh release download "$TAG" --dir "$d" --pattern '*'
+          mkdir -p "$RUNNER_TEMP/signed"
+          unzip -q "$d/signed-release.zip" -d "$RUNNER_TEMP/signed"
+      - name: Stage, timestamp and verify
+        env:
+          KQ_TIMESTAMP_KEY: ${{ secrets.KQ_TIMESTAMP_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KQ_TIMESTAMP_KEY" > "$RUNNER_TEMP/timestamp.key"
+          python3 crates/khandaq-publish/scripts/stage_release.py \
+            --kit "$RUNNER_TEMP/kit" --signed "$RUNNER_TEMP/signed" --channel "$CHANNEL" \
+            --publish target/release/khandaq-publish --timestamp-key "$RUNNER_TEMP/timestamp.key" \
+            --bucket "$DEST" --archive-fpr "${{ vars.KQ_ARCHIVE_KEY_FPR }}" \
+            --url-base "${{ vars.KQ_PUBLIC_URL || 'https://updates.akhundbaba.af/al-khandaq' }}" \
+            --out "$RUNNER_TEMP/stage"
+      - name: Remove the timestamp key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/timestamp.key"
+      - name: Upload to the bucket
+        run: |
+          python3 crates/khandaq-publish/scripts/r2.py upload --src "$RUNNER_TEMP/stage" --dest "$DEST" --log "$RUNNER_TEMP/upload.jsonl"
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel="$RUNNER_TEMP/stage/releases/${TAG#v}"
+          # The signed MSI replaces the unsigned one; working files leave the release.
+          gh release upload "$TAG" "$rel"/* --clobber
+          for a in $(gh release view "$TAG" --json assets -q '.assets[].name'); do
+            case $a in
+              kit-*|signed-*.zip|repo-unsigned.zip|release-kit.json) gh release delete-asset "$TAG" "$a" --yes ;;
+            esac
+          done
+          flags=--draft=false
+          [ "$CHANNEL" = stable ] || flags="$flags --prerelease"
+          gh release edit "$TAG" $flags --notes-file <(printf 'Al-Khandaq %s.\n\nVerify downloads: docs/release-runbook.md, "Checking a download". Update channel: %s.\n' "${TAG#v}" "$CHANNEL")
+      - name: winget manifests (submit by hand, see the runbook)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: winget-${{ env.TAG }}
+          path: ${{ runner.temp }}/signed/winget
+      - name: Summary
+        run: |
+          {
+            echo "### Published ${TAG} on ${CHANNEL}"
+            echo
+            echo "- Bucket: $(wc -l < "$RUNNER_TEMP/upload.jsonl") objects, signed files last"
+            echo "- winget: download the winget-${TAG} artifact, then"
+            echo '  `wingetcreate submit manifests/a/AkhundBaba/AlKhandaq/'"${TAG#v}"'` (PR text in PULL_REQUEST.md)'
+            echo "- Symbols (PDBs): the symbols-windows artifact of the 'Release 1: build' run (archive it offline)"
+          } >> "$GITHUB_STEP_SUMMARY"

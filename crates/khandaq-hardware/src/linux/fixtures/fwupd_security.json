@@ -1,0 +1,53 @@
+{
+  "HostSecurityId": "HSI:1! (v1.9.16)",
+  "SecurityAttributes": [
+    {
+      "AppstreamId": "org.fwupd.hsi.Uefi.SecureBoot",
+      "HsiLevel": 1,
+      "HsiResult": "enabled",
+      "Name": "UEFI secure boot",
+      "Plugin": "uefi_sbat",
+      "Flags": ["success", "action-config-fw"]
+    },
+    {
+      "AppstreamId": "org.fwupd.hsi.Spi.BiosWe",
+      "HsiLevel": 1,
+      "HsiResult": "not-enabled",
+      "Name": "SPI write",
+      "Plugin": "pci_bcr",
+      "Flags": ["success"]
+    },
+    {
+      "AppstreamId": "org.fwupd.hsi.IntelBootguard.Enabled",
+      "HsiLevel": 2,
+      "HsiResult": "not-enabled",
+      "Name": "Intel BootGuard",
+      "Plugin": "pci_mei",
+      "Flags": ["action-contact-oem"]
+    },
+    {
+      "AppstreamId": "org.fwupd.hsi.Iommu",
+      "HsiLevel": 2,
+      "HsiResult": "enabled",
+      "Name": "IOMMU",
+      "Plugin": "iommu",
+      "Flags": ["success"]
+    },
+    {
+      "AppstreamId": "org.fwupd.hsi.Kernel.Tainted",
+      "HsiLevel": 0,
+      "HsiResult": "tainted",
+      "Name": "Linux kernel",
+      "Plugin": "linux_tainted",
+      "Flags": ["runtime-issue"]
+    },
+    {
+      "AppstreamId": "org.fwupd.hsi.Uefi.Pk",
+      "HsiLevel": 1,
+      "HsiResult": "not-valid",
+      "Name": "UEFI platform key",
+      "Plugin": "uefi_pk",
+      "Flags": ["obsoleted"]
+    }
+  ]
+}

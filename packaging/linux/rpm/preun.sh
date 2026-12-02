@@ -1,0 +1,8 @@
+# %preun for khandaq ($1 = 0 on erase, 1 on upgrade).
+if [ "$1" -eq 0 ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now khandaq-agent.service >/dev/null 2>&1 || :
+    fi
+    pkill -x khandaq-tray >/dev/null 2>&1 || :
+    pkill -x khandaq-app >/dev/null 2>&1 || :
+fi

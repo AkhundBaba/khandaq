@@ -1,0 +1,2 @@
+# The systemd unit is compiled in and written on Linux; keep LF everywhere.
+packaging/linux/* text eol=lf

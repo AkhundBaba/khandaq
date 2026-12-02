@@ -1,0 +1,3 @@
+# cargo audit reads this; cargo deny reads deny.toml. Keep the two in step.
+[advisories]
+ignore = []

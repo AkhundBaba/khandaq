@@ -1,0 +1,102 @@
+# systemd unit for the Al-Khandaq agent.
+#
+# `khandaq-agent service install` writes this file to
+# /etc/systemd/system/khandaq-agent.service with ExecStart pointing at the
+# installed binary, then runs `systemctl daemon-reload` and
+# `systemctl enable --now khandaq-agent.service`. To install by hand, copy the
+# binary to /usr/local/bin and this file to /etc/systemd/system/.
+#
+# The agent runs as root because checks read root-only files such as
+# /etc/shadow and sshd_config. ProtectSystem=strict makes the whole file
+# system read-only for it; it may write only:
+#
+#   /var/lib/khandaq        StateDirectory: database, audit key, quarantine
+#   /var/lib/khandaq-licence StateDirectory: the licence ledger's system copy
+#                           (kept by `apt purge`, see docs/licensing.md)
+#   /var/lib/khandaq-update StateDirectory: the update trust ledger's system
+#                           copy (sequences, highest version; kept by
+#                           `apt purge` so a reinstall cannot roll it back)
+#   /var/log/khandaq        LogsDirectory
+#   /var/cache/khandaq      CacheDirectory: KEV/OSV feed cache
+#   /run/khandaq            RuntimeDirectory: the IPC socket
+#   /etc/khandaq            ConfigurationDirectory: agent.toml
+#   /etc/sysctl.d           the Linux hardening profile's 60-khandaq-*.conf
+#                           drop-ins (the agent checks the folder is root's)
+#   /home /root /tmp /var/tmp /srv /opt /media /mnt /run/media
+#                           antivirus quarantine and restore: removing a
+#                           flagged file needs write access to its folder,
+#                           and these are where downloads and droppers land.
+#                           Malware elsewhere (/usr, /etc) is reported and its
+#                           processes stopped, but the file stays in place
+#                           (quarantine fails with "read-only file system").
+#
+# Package installs and removals that a person approved (apt-get, dpkg,
+# apt-mark, flatpak) write most of the OS tree. The agent does not run them
+# itself: with KHANDAQ_UNIT_SANDBOX=1 it hands them to PID 1 with
+# `systemd-run --wait --pipe` as a transient khandaq-change-* unit
+# (khandaq_core::host_exec), which runs with an ordinary root environment.
+# snap and `systemctl` go through snapd and PID 1 anyway.
+#
+# Files the antivirus parses never reach this process: the sandboxed
+# khandaq-scan-worker does that (own network and IPC namespace, user nobody,
+# no_new_privs, seccomp), which is why RestrictNamespaces= allows net and ipc.
+#
+# Left out on purpose:
+#   PrivateDevices=         hardware checks read /dev (TPM, disks)
+#   ProtectKernelModules=   hides /usr/lib/modules, which module checks read
+#   ProtectKernelLogs=      firmware/secure boot checks may read the kernel log
+#   CapabilityBoundingSet=  checks use firewall, ptrace and raw-IO capabilities;
+#                           the scan worker needs CAP_SETUID/SETGID and
+#                           CAP_SYS_ADMIN (unshare) to confine itself
+#   MemoryDenyWriteExecute= YARA-X runs rule conditions as JIT-compiled wasm
+#   PrivateTmp=             the AV must see the real /tmp and /var/tmp, where
+#                           downloads and droppers land, and quarantine them
+#   ProtectHome=            the AV scans and quarantines in /home and /root
+# RestrictSUIDSGID=yes is now on: package installs (which create setuid
+# binaries such as sudo) run outside this unit.
+
+[Unit]
+Description=Al-Khandaq security posture agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/khandaq-agent service run
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=90
+Environment=KHANDAQ_UNIT_SANDBOX=1
+
+# Created by systemd. Data, logs and cache are root-only (0750); clients get
+# what they need over IPC.
+StateDirectory=khandaq khandaq-licence khandaq-update
+StateDirectoryMode=0750
+LogsDirectory=khandaq
+LogsDirectoryMode=0750
+CacheDirectory=khandaq
+CacheDirectoryMode=0750
+RuntimeDirectory=khandaq
+RuntimeDirectoryMode=0755
+ConfigurationDirectory=khandaq
+ConfigurationDirectoryMode=0755
+UMask=0027
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=no
+ReadWritePaths=-/etc/sysctl.d
+ReadWritePaths=-/home -/root -/tmp -/var/tmp -/srv -/opt -/media -/mnt -/run/media
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictNamespaces=net ipc
+LockPersonality=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,805 @@
+# Al-Khandaq (الخندق): features and checks reference
+
+What each part of Al-Khandaq looks at and what each action changes. Written
+from the code; where this page and the code disagree, the code is right.
+
+Platforms: **Win WS** = Windows client editions; **Win Srv** = Windows Server,
+domain controllers included; **Ubuntu** = Ubuntu Desktop and Server. Linux
+support targets Ubuntu; other distributions are not tested. **macOS** = macOS 11
+or later, Apple silicon and Intel.
+
+Counts on 2026-11-19: 181 checks across all platforms. 136 run on Windows, 77 on Ubuntu and 39 on macOS (see [Part 2](#part-2-checks-reference) for the split). At rc.1 there were 123 checks, 20 actions and 6 monitors; the action and monitor tables below list the current set.
+
+- [Part 1: Features](#part-1-features)
+  - [Scanning and scoring](#scanning-and-scoring)
+  - [Continuous monitoring](#continuous-monitoring)
+  - [Actions (fixes)](#actions-fixes)
+  - [Malware scanning (second opinion)](#malware-scanning-second-opinion)
+  - [Expert layer](#expert-layer)
+  - [Licensing](#licensing)
+  - [Fleet and webhook](#fleet-and-webhook)
+- [Part 2: Checks reference](#part-2-checks-reference)
+  - [Hardware](#hardware)
+  - [OS](#os)
+  - [Software](#software)
+  - [Network](#network)
+  - [Malware scanning checks](#malware-scanning-checks)
+  - [How checks stay honest](#how-checks-stay-honest)
+
+---
+
+# Part 1: Features
+
+## Scanning and scoring
+
+Checks are read-only. Each check has a stable dotted id, a default severity,
+target platforms, a re-run interval and a `requires_admin` flag
+(`crates/khandaq-core/src/check.rs`). Checks that do not target the running
+platform are dropped before the scan and never appear in a report.
+
+**Runner** (`crates/khandaq-core/src/runner.rs`):
+
+| Rule | Value |
+|---|---|
+| Checks running at once | 6 |
+| Per-check time limit | 30 s; a check may ask for longer (`os.update.pending` and `sw.winget.upgrades`: 60 s), never shorter |
+| Timed-out check | `Error` "Took too long", evidence `reason=timeout`; its thread is abandoned |
+| Previous run still alive | not started again; `Error`, `reason=still_running` |
+| More than 16 abandoned threads | checks that timed out before are skipped; `reason=too_many_stuck` |
+| `requires_admin` check, unelevated run | not run; `Error`, `reason=not_elevated` |
+| Check panics | `Error` "Check crashed", `reason=panic` |
+| Check returns nothing | `Error`, `reason=empty_result` |
+| Check returns an error | `Error` "Could not complete check: ..." |
+| Slow shared probes | `pro status` and similar run once per scan and are reused for 120 s |
+
+The agent schedules each check on its own interval (5 minutes to 24 hours,
+per check).
+
+**Finding statuses:** `Pass`, `Warn`, `Fail`, `Error` (could not determine),
+`NotApplicable` (does not apply here).
+
+**Score** (`crates/khandaq-core/src/score.rs`): start at 100 and subtract,
+per check, the cost of its single worst finding (a check with ten bad ports
+costs the same as one with one).
+
+| Severity | Fail costs | Warn costs |
+|---|---|---|
+| Info | 0 | 0 |
+| Low | 2 | 1 |
+| Medium | 6 | 3 |
+| High | 15 | 7 |
+| Critical | 30 | 15 |
+
+`Pass`, `Error` and `NotApplicable` cost nothing. `unknown` counts distinct
+checks with an `Error` finding.
+
+**Points lost and the score.** `lost` is the sum above. The score is
+`100 - lost` up to 60 points lost; past that the remaining 40 halve with every
+further 60 lost (`score::soften`), so a long tail of small problems never
+adds up to 0 and a bad machine still scores differently from a worse one. A
+single Critical costs 30 (score 70) and sets the verdict to Critical; it does
+not zero the score. Every score carries `lost` and `drivers`, the five checks
+that cost the most points with their cost and finding, and `score::explain`
+turns them into "score 33: 75 points lost, mostly av.detection (critical, -30),
+...". The CLI (`scan`, `status`), the evidence report ("Score because") and the
+JSON all carry it, so a low score always says why.
+
+**Counting rule** (one rule, in `khandaq-core::score`; every screen, the CLI,
+reports and JSON read the numbers from `Score`, none recounts):
+
+- A *unit* is one check and item: the check id plus the finding's `subject`
+  evidence, or its text when it names no item (`Finding::problem_key`). The
+  same finding listed twice is one unit; of fail and warn for one unit, the
+  fail counts.
+- `failed` and `warnings` count units (accepted ones excluded), and
+  `problems = failed + warnings`. `passed` counts passing units, `accepted`
+  the accepted problems, `unknown` the checks with an `Error` finding.
+- A person who may see only their own items (a standard user) gets the same
+  numbers computed over what they see, so the list and the counts agree.
+- NEW since the last scan uses the same key, so "31 updates" turning into "35"
+  is the same problem (the updates and CVE findings set a `subject`).
+
+**Verdict**, first match wins:
+
+| Verdict | When |
+|---|---|
+| Critical | any Critical `Fail` |
+| At risk | any High `Fail`; any High or Critical `Warn`; any accepted High or Critical problem; or score under 80 |
+| Incomplete | a High or Critical check errored, or an admin-only check was skipped (`not_elevated`) |
+| Safe | none of the above |
+
+A known problem outranks not knowing: at risk and incomplete together says
+"At risk".
+
+**Accepted findings:** an administrator can accept a problem for a whole check
+or for one item (matched on the finding's `subject` evidence), with a note and
+a review date. Accepted problems are counted separately and cost no points,
+but an accepted High or Critical problem still keeps the verdict at "At risk"
+or worse. On its review date (UTC) an acceptance lapses and the finding counts
+again; the agent (`Acceptance::covers`) and the app apply the same rule.
+Accepting and un-accepting need a local administrator.
+
+## Continuous monitoring
+
+Monitors are long-running watchers; every event is a finding and goes through
+the same history, notification and webhook paths. Monitors observe only;
+responding is an action.
+
+The agent (`crates/khandaq-agent/src/monitors.rs`) runs each monitor on its own
+thread, restarts it after a failure with backoff (2 s doubling to 5 min, reset
+after 5 min of healthy running), skips admin-only monitors when not elevated,
+and rate-limits each monitor (burst 20, then one event per 3 s). Events are
+kept 30 days or 10,000 rows. Fail events go to the webhook if one is set.
+
+| Id | Title | Platforms | Admin | What it does |
+|---|---|---|---|---|
+| `os.update.refresh` | Windows Update metadata refresh | Win WS, Win Srv | no | Asks Windows Update for new updates every 6 hours in the background, so scans can read the pending list from disk. Skips metered connections. Never downloads or installs. |
+| `hw.privacy.inuse` | Camera and microphone in use | Win WS, Win Srv, Ubuntu | no | Tells you when an app starts or stops using the camera or microphone. |
+| `hw.usb.arrival` | USB device arrival | Win WS, Win Srv, Ubuntu | no | Tells you when a USB device is connected or removed, and warns when a new keyboard appears next to a USB drive (BadUSB). |
+| `sw.remote.started` | Remote access app started | Win WS, Win Srv, Ubuntu | no | Notices when a remote-access, RMM, monitoring or stalkerware app starts, or connects to its servers. |
+| `av.realtime.files` | Real-time file scanning | Win WS, Win Srv, Ubuntu | no | Scans new and changed files in Downloads, Desktop, Temp and start-up folders right after they are written. |
+| `av.realtime.exec` | Block malware before it runs (Linux) | Ubuntu | yes | Uses fanotify to stop programs that match Critical rules from starting. Off by default; enable with block_exec in av.json. |
+
+## Actions (fixes)
+
+Actions are the only code that changes the machine
+(`crates/khandaq-core/src/action.rs`). Each runs in two steps:
+
+1. **plan**: read-only; lists every item that would change, from what to
+   what, whether a reboot may follow, and warnings.
+2. **apply**: runs only the approved plan, item by item, stops between items
+   when cancelled, writes the outcome (with the verified approver) to the audit
+   log. The agent rescans afterwards.
+
+Who may apply: a local administrator (Windows: an enabled
+BUILTIN\Administrators group in the client's token, so a non-elevated admin
+does not count; Linux: uid 0 or group `khandaq-admin`). Separately, an action
+marked "Admin" also needs the agent itself to run elevated (the service does).
+No action needs a licence (see [Licensing](#licensing)): personal use is free,
+fixes included. Findings point at the action that fixes them.
+
+"Undo" below is the code's `reversible` flag, with the action that reverses
+it. The three on-demand scans and the Defender scan are flagged reversible in
+code; they change nothing apart from writing scan logs.
+
+| Id | Title | Platforms | Admin | Undo | What it changes |
+|---|---|---|---|---|---|
+| `os.update.install` | Install system updates | Win WS, Win Srv, Ubuntu | yes | no | Installs Windows updates through the Windows Update Agent, or `apt-get install --only-upgrade` per package. Args `only`, `security_only`. Never restarts |
+| `sw.package.upgrade` | Update apps | Win WS, Win Srv, Ubuntu | no | no | `winget upgrade` per package (Windows) or `snap refresh <name>` (Ubuntu). Arg `package`, empty for all |
+| `hw.privacy.block_app` | Block this app's access | Win WS, Win Srv, Ubuntu | no | yes (`hw.privacy.allow_app`) | Sets the app's ConsentStore `Value` to `Deny` for camera, microphone or location (per user). Not supported on Ubuntu |
+| `hw.privacy.allow_app` | Allow this app's access again | Win WS, Win Srv, Ubuntu | no | yes (`hw.privacy.block_app`) | Sets the ConsentStore `Value` back to `Allow`. Not supported on Ubuntu |
+| `hw.usb.block_storage` | Block USB storage | Win WS, Win Srv | yes | yes (`hw.usb.allow_storage`) | Sets `HKLM\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices` `Deny_All` |
+| `hw.usb.allow_storage` | Allow USB storage again | Win WS, Win Srv | yes | yes (`hw.usb.block_storage`) | Removes the `Deny_All` policy value |
+| `hw.bluetooth.remove_device` | Remove Bluetooth pairing | Win WS, Win Srv, Ubuntu | no | no | Unpairs a device (`BluetoothRemoveDevice` or `bluetoothctl remove`) |
+| `sw.remote.disable` | Stop and disable | Win WS, Win Srv, Ubuntu | yes | yes (`sw.remote.enable`) | Stops the app's services and sets them to Disabled (`systemctl disable --now` on Ubuntu); records the prior start type |
+| `sw.remote.enable` | Switch back on | Win WS, Win Srv, Ubuntu | yes | yes (`sw.remote.disable`) | Restores the recorded start type and starts the services that were running |
+| `sw.remote.uninstall` | Uninstall | Win WS, Win Srv, Ubuntu | yes | no | Runs the app's own uninstaller from its Uninstall entry, or removes the package with apt-get, snap or flatpak |
+| `av.scan.quick` | Run a quick scan | Win WS, Win Srv, Ubuntu | no | nothing to undo | Read-only scan of Downloads, Desktop, Temp, start-up folders, browser download folders, running programs; writes a scan log |
+| `av.scan.full` | Run a full scan | Win WS, Win Srv, Ubuntu | yes | nothing to undo | Read-only scan of every file on fixed drives (OS-only folders and pseudo filesystems excluded); writes a scan log |
+| `av.scan.path` | Scan a folder or file | Win WS, Win Srv, Ubuntu | no | nothing to undo | Read-only scan of the `path` argument; writes a scan log |
+| `av.quarantine` | Quarantine file | Win WS, Win Srv, Ubuntu | yes | yes (`av.restore`) | Moves the flagged file into the quarantine folder (XOR-obfuscated `.kqq` plus JSON sidecar) after checking its SHA-256 |
+| `av.restore` | Restore quarantined file | Win WS, Win Srv, Ubuntu | yes | yes (`av.quarantine`) | Puts a quarantined file back at its original path after verifying the hash; never creates folders or overwrites |
+| `av.delete` | Delete quarantined file permanently | Win WS, Win Srv, Ubuntu | yes | no | Deletes a quarantined file permanently |
+| `av.rules.update` | Update malware scanning rules | Win WS, Win Srv, Ubuntu | yes | no | Downloads the pinned YARA Forge core pack, checks SHA-256 against GitHub's digest and the pinned value, test-compiles, installs into `rules/` |
+| `av.defender.scan` | Run a Microsoft Defender quick scan | Win WS, Win Srv | no | nothing to undo | Runs `MpCmdRun.exe -Scan -ScanType 1` and waits |
+| `expert.profile.apply` | Apply a hardening profile | Win WS, Win Srv, Ubuntu | yes | yes (`expert.profile.rollback`) | Writes every catalogue setting of the chosen profile that differs (HKLM REG_DWORD, or `/proc/sys` plus `/etc/sysctl.d/60-khandaq-<id>.conf`); journals prior values first |
+| `expert.profile.rollback` | Undo a hardening profile | Win WS, Win Srv, Ubuntu | yes | no (a run rolls back once) | Writes each journalled prior value back, or deletes it if it was absent. |
+
+## Malware scanning (second opinion)
+
+A second opinion next to the computer's antivirus (usually Microsoft
+Defender), not a replacement for it: it has not been tested by an
+independent lab. Measured detection and false-positive rates are in
+the detection evaluation published with the source (`docs/detection-eval-*.md`;
+harness: `crates/khandaq-av/tests/detect_eval.rs`).
+
+`crates/khandaq-av`. Data lives under `%ProgramData%\Al-Khandaq` (Windows) or
+`/var/lib/khandaq` (Linux): `av.json` (settings), `quarantine/`, `rules/`,
+`scans/`.
+
+**Engines**
+
+| Engine | Where | Notes |
+|---|---|---|
+| YARA-X | both | Rules compiled once and cached. Each file is read up to the size cap, hashed with SHA-256 and scanned with a per-file timeout. Unreadable files are counted as skipped, not errors |
+| clamd | Linux, optional | Only an already-running `clamd`, over its socket (INSTREAM); ClamAV is never linked |
+| Microsoft Defender | Windows | Not driven by Al-Khandaq except `av.defender.scan`; its detections are shown by `av.defender.detections`. On Windows, blocking before run is Defender's job |
+
+**Rules**
+
+- Starter pack: `crates/khandaq-av/rules/khandaq-starter.yar`, built in, small
+  and conservative; always loaded, so scanning works without a download.
+- YARA Forge "core" pack: installed by `av.rules.update`. Release tag and
+  SHA-256 are pinned in `updater.rs` (`PINNED_TAG`, currently `20261108`);
+  moving to a newer pack is a code change. If the installed pack fails to
+  compile, the starter pack is used alone.
+- Licence filter, applied at load time from `av.json`: rule sets under
+  copyleft (GPL/AGPL/LGPL), share-alike (CC BY-SA, e.g. Malpedia) or
+  non-commercial licences are dropped unless
+  `allow_copyleft_rules` / `allow_noncommercial_rules` is true.
+- Every detection carries `rule`, `rule_source`, `rule_author` and
+  `rule_license` evidence.
+- Detection severity: rule metadata `severity: critical` gives Critical, any
+  other value High; without it, a YARA Forge `score` of 90 or more gives
+  Critical, otherwise High.
+
+**Settings (`av.json`)**, defaults in brackets: `max_file_size_mb` [64],
+`scan_timeout_secs` [10], `block_exec` [false], `block_exec_budget_ms` [250],
+`allow_copyleft_rules` [false], `allow_noncommercial_rules` [false],
+`extra_watch_folders` [none], `realtime_max_mb_per_sec` [32; 0 = no limit],
+`realtime_max_files_per_sec` [200; 0 = no limit],
+`realtime_rescan_cooldown_secs` [600: a file that keeps changing is scanned
+again at most this often, every 30 s if it is a program or script, and its
+last version is always scanned; 0 = every change]. Under `schedule`:
+`quiet_hours` [`{"start": 23, "end": 6}`, local hours; `null` = none; a
+scheduled scan does not start inside them], `defer_fullscreen` [true: wait
+while someone runs a full-screen app or game, as reported by the tray, for at
+most 7 days past the interval]. Manual scans ignore both.
+
+**Scans:** quick (each user's Downloads, Desktop, Temp, Startup folder,
+including where a signed-in person's Desktop, Downloads and Temp really are
+when Windows or OneDrive moved them; online-only cloud files are skipped, not
+downloaded;
+Linux: Downloads, Desktop, `~/.config/autostart`, `~/.local/bin`; plus the
+system temp folders and all-users Startup (Linux: `/tmp`, `/var/tmp`,
+`/dev/shm`, `/etc/xdg/autostart`), browser download folders and running
+programs' images), full (fixed
+drives minus OS-only and pseudo filesystems), or one path. Each scan writes one
+JSON line per file (path, size, SHA-256, result) to `scans/` and records
+detections in `scans/detections.json`.
+
+**Realtime**
+
+- `av.realtime.files` (both): post-write scanning of the quick-scan folders
+  plus `extra_watch_folders` (ReadDirectoryChangesW / inotify). Files are
+  scanned after they have been quiet for a moment; nothing is blocked.
+- `av.realtime.exec` (Linux, root, off by default, `block_exec: true`):
+  fanotify `FAN_OPEN_EXEC_PERM` on every local filesystem. The executing
+  process waits while the file is scanned; execution is denied only when a
+  **Critical** rule matches. Timeouts, oversize files and errors are allowed.
+  Decisions are bounded by `block_exec_budget_ms` and cached per (device,
+  inode, ctime, size). Scripts run as `bash script.sh` are opened for reading,
+  not execution, and are left to the file watch. Needs kernel 5.0 or later.
+  Risk: a false positive on a Critical rule stops a legitimate program until
+  the rule is fixed or the feature turned off.
+
+**Quarantine and restore**
+
+- Quarantine streams the file into `quarantine/<id>.kqq`, XOR-obfuscated so it
+  cannot run and is not matched again by any scanner, with a JSON sidecar
+  (original path, SHA-256, owner, rule, time). The original is removed only
+  after the copy is complete; if removal fails the copy is rolled back.
+- No junction or symbolic link is followed (Windows: handles opened with
+  `FILE_FLAG_OPEN_REPARSE_POINT` and final-path checks; Linux: `openat` with
+  `O_NOFOLLOW` from `/`). The file is hashed, read and deleted through one
+  handle and its hash must equal the detection's.
+- Restore verifies the hash, never creates folders and never replaces an
+  existing file. `av.delete` is permanent.
+
+**Behaviour protection (`av.behaviour`)**
+
+A user-mode behaviour layer for what static scanning misses, above all
+ransomware. No kernel driver; it detects and reacts, it does not block a
+program from starting (that stays Defender's job on Windows and
+`av.realtime.exec` on Linux). Code: `crates/khandaq-av/src/behaviour/`.
+
+| Part | What it does |
+|---|---|
+| Event sources | Windows: one real-time ETW session (Microsoft-Windows-Kernel-Process, -Kernel-File, -DNS-Client, -Kernel-Network), decoded with TDH, plus the Sysmon channel when Sysmon is installed. Linux: proc connector (exec/exit), fanotify `FAN_CLOSE_WRITE` (writer pid), inotify (renames, attributed to the last writer), `/proc/net/tcp*`. macOS: process polling and FSEvents (no Endpoint Security entitlement; file events have no process) |
+| Sigma rules | A safe Sigma subset evaluator (`sigma.rs`): map and list selections, keywords, wildcards, `contains`/`startswith`/`endswith`/`all`/`windash`/`cased`/`re`/`cidr`/`exists`/`base64`/`base64offset`/`wide`/`lt`..`gte`, conditions with `and`/`or`/`not`/`1 of`/`all of`/`them`. Unsupported features make the rule fail to load with a reason. Bundled: 10 SigmaHQ rules (DRL 1.1; shadow copy and backup deletion, bcdedit recovery tampering, encoded PowerShell, Office spawning shells, comsvcs MiniDump and ProcDump on LSASS, certutil download/encode, mshta, Startup-folder writes) and 7 own rules (wbadmin, event log clearing, Run-key and scheduled-task persistence from user folders, Linux `/dev/shm` execution and curl-pipe-shell, macOS osascript password prompts). Every detection carries the rule's author and licence |
+| Ransomware | Per process over 60 s: existing files rewritten so they now look encrypted (entropy of the first 64 KB at or above 7.2 bits/byte and no known format header), mass renames to one unfamiliar extension, breadth. Canary files `~$khandaq-canary-*.docx/.xlsx` (hidden, `~$` keeps them out of OneDrive, Dropbox and Google Drive sync) in each person's Documents, Desktop and Pictures. Shadow-copy and backup deletion through the T1490 rules |
+| Response | Ransomware, canary hits and recovery tampering: the process tree is suspended at once (thread suspension / SIGSTOP), then the `av-response` policy runs `av.behaviour.contain` within seconds: stop the tree, quarantine the program (never an OS or installed signed program). A program that already exited still has its file quarantined. Other High/Critical rules alert only unless `stop_on_rules` |
+| False-positive guards | Signed backup and sync tools allowed (OneDrive, Dropbox, Google Drive, iCloud, Backblaze, Veeam, Acronis, Macrium...; name plus a matching publisher signature on Windows), `allow_programs`, `.git`/`node_modules`/package caches ignored, brand-new compressed files that replace nothing ignored, Explorer deleting a canary only recreates it, learning period (default 3 days) during which heuristic verdicts only alert |
+| Memory | YARA scan of a flagged process's private executable memory (Windows `VirtualQueryEx`/`ReadProcessMemory`, Linux `/proc/<pid>/maps` + `mem`), through the sandboxed scan worker, one scan per 10 s, 64 MB per process |
+| Network | DNS answers and TCP connections matched against Feodo Tracker C2 addresses (CC0, bundled or from the content bundle); alert, and `av.net.block` (outbound firewall rule; undo `av.net.block.undo`) on its own when `block_c2` is on, else offered as a button |
+| Updates | Sigma files ship in the signed content bundle (role `sigma`, `khandaq-publish content --sigma`); a rule with the same `id` replaces the bundled one; one invalid or unlicensed rule refuses the bundle |
+| Outputs | Monitor events in history, notifications and toasts, SIEM event 3002 `av.behaviour` (rule, author, licence, tree, response), webhook for Fail events; containment runs are audited as `policy:av-response` |
+
+Settings (`av.json`, `behaviour`), defaults in brackets: `enabled` [true],
+`learning_days` [3], `canaries` [true], `stop_ransomware` [true],
+`stop_on_rules` [false], `memory_scan` [true], `network_iocs` [true],
+`block_c2` [false], `allow_programs` [none], `use_sysmon` [true]. Policy
+keys: `av.behaviour_*` (docs/policy.md).
+
+Measured on the development PC (16 cores, Windows 11, elevated, other
+builds running): idle CPU of the engine 0.23 % of one core (0.015 % of the
+machine) over 60 s with ~14,000 file events; `khandaq-agent simulate
+ransomware` detected after ~12-19 of 60 dummy files, frozen, stopped and
+quarantined in 10-14 s from start.
+
+**Try it:** `khandaq-agent simulate ransomware` (add `--canary` to also
+plant canaries in the simulation folder), `simulate lolbin`, `simulate idle
+--seconds 60`. Only dummy files in a fresh temporary folder are touched;
+the simulated ransomware is a copy of the agent binary that refuses any
+folder that is not a simulation folder. Run as an administrator on Windows
+(the kernel ETW providers need it); `--service` leaves detection to the
+running agent.
+
+## Expert layer
+
+`crates/khandaq-core/src/expert/`, described in `docs/expert-layer.md`. It
+adds ordering, context and reversible hardening on top of checks; it never
+hides a finding and never changes the score or verdict.
+
+### Fix first
+
+`priority::rank` keeps problems (Fail or Warn, not accepted), one entry per
+check (its worst finding), and scores each:
+
+| Factor | Points |
+|---|---|
+| Severity base | Critical 100, High 60, Medium 30, Low 12, Info 4 |
+| Only a warning | minus 40% of the base |
+| Known exploited (`sw.vuln.kev`, `kev_count` > 0, or `ransomware_use=known`) | +40 |
+| Reachable from the network (`net.remote.*`, `net.firewall.remote_rules`, `sw.remote.sessions`, `os.ssh.*`, or `net.ports.listening` with a non-loopback address) | +20 |
+| ATT&CK techniques mapped | +5 each, at most +15 |
+| Maps to an Essential Eight ML1 requirement | +10 |
+| A fix action exists on this agent | +10 (effort: one click) |
+| High effort (`hw.tpm`, `hw.boot`, `hw.vbs`, `hw.dma`, `hw.cpu`, `hw.fwupd`, `hw.kernel.lockdown`, `os.bitlocker`, `os.encryption`, `os.lifecycle`, `os.update.release_support`), when no fix action applies | -15 |
+| Role advice (below) | see table |
+
+Each factor is returned as a reason code. Ties break on severity, then check id.
+
+### Machine role
+
+`role::detect` combines the edition (workstation, server, domain controller)
+with portability: Windows reads `GetSystemPowerStatus` (battery flag) only;
+Linux reads `/sys/class/dmi/id/chassis_type` and `/sys/class/power_supply`
+(device-scope batteries such as mice ignored). The chassis type outranks the
+battery. Roles: laptop, desktop, server, domain controller. There is no
+manual override; a desktop on a UPS that reports a system battery is taken for
+a laptop on Windows.
+
+| Check(s) | Laptop | Desktop | Server | DC |
+|---|---|---|---|---|
+| `net.remote.rdp`, `net.firewall.remote_rules` | +15 | +15 | -10 | -10 |
+| `net.remote.assistance` | +15 | +15 | - | - |
+| `net.remote.ssh`, `os.ssh.password_auth`, `os.ssh.root_login` | +10 | +10 | +5 | +5 |
+| `sw.remote.installed`, `sw.remote.sessions` | +5 | +5 | 0 (note only) | 0 (note only) |
+| `net.wifi.*` | +10 | -20 | -20 | -20 |
+| `net.firewall.profiles` | +10 | - | - | - |
+| `os.bitlocker.os_volume`, `os.encryption.root_volume` | +20 | - | -5 | -5 |
+| `hw.usb.*`, `hw.bluetooth.*` | +5 | - | -10 | -10 |
+| `os.dc.*` | - | - | - | +20 |
+| `os.accounts.admins`, `os.accounts.builtin_admin` | - | - | - | +10 |
+| `hw.privacy.camera`, `.microphone`, `.location` | - | - | -10 | -10 |
+
+### Essential Eight coverage
+
+`coverage::essential_eight` lists, per strategy and maturity level, the checks
+on this machine that map to it (from `frameworks.rs`) and each one's worst
+state. Levels with no check are listed empty; checks that errored are
+"unknown", never passing. No overall maturity level is computed. Multi-factor
+authentication has no check at any level.
+
+### Hardening profiles
+
+Catalogue in `crates/khandaq-core/src/expert/profiles.rs`. Basic ⊂
+Recommended ⊂ Strict: applying a level also applies the lower levels'
+settings. Windows settings are REG_DWORD values under HKLM (64-bit view);
+Linux settings are sysctl integers written to `/proc/sys/...` and persisted in
+`/etc/sysctl.d/60-khandaq-<id>.conf` (opened `O_NOFOLLOW`, no process
+execution). Every Strict setting has a compatibility warning.
+
+Applied with `expert.profile.apply` (plan lists only settings that differ,
+prior values journalled in the agent's database before writing) and undone
+with `expert.profile.rollback` (once per run; values come from the journal,
+never from the client). Both need an administrator.
+
+| Setting | Level | Where | Value | Check | Reboot | Compatibility warning |
+|---|---|---|---|---|---|---|
+| `win.wdigest` (Do not keep WDigest passwords in memory) | Basic | `HKLM\SYSTEM\CurrentControlSet\Control\SecurityProviders\WDigest\UseLogonCredential` | 0 | `os.hardening.wdigest` | no | - |
+| `win.autorun_drives` (Turn off AutoRun on every drive type) | Basic | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\NoDriveTypeAutoRun` | 255 | `os.hardening.autorun` | no | - |
+| `win.autorun_commands` (Do not run autorun commands) | Basic | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer\NoAutorun` | 1 | `hw.usb.autoplay` | no | - |
+| `win.uac` (Keep User Account Control on) | Basic | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\EnableLUA` | 1 | `os.hardening.uac` | yes | - |
+| `win.blank_passwords` (Allow blank passwords only at the console) | Basic | `HKLM\SYSTEM\CurrentControlSet\Control\Lsa\LimitBlankPasswordUse` | 1 | - | no | - |
+| `win.smartscreen` (Turn on SmartScreen for downloaded programs) | Basic | `HKLM\SOFTWARE\Policies\Microsoft\Windows\System\EnableSmartScreen` | 1 | `os.hardening.smartscreen` | no | - |
+| `win.llmnr` (Turn off LLMNR name resolution) | Recommended | `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient\EnableMulticast` | 0 | `os.hardening.llmnr` | no | - |
+| `win.scriptblock_logging` (Log PowerShell script blocks) | Recommended | `HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging\EnableScriptBlockLogging` | 1 | `os.hardening.ps_scriptblock_logging` | no | - |
+| `win.smb1_server` (Turn off the SMB 1.0 server) | Recommended | `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\SMB1` | 0 | `os.hardening.smb1` | yes | - |
+| `win.remote_assistance` (Turn off Remote Assistance requests) | Recommended | `HKLM\SYSTEM\CurrentControlSet\Control\Remote Assistance\fAllowToGetHelp` | 0 | `net.remote.assistance` | no | - |
+| `win.pua` (Block potentially unwanted apps in Microsoft Defender) | Recommended | `HKLM\SOFTWARE\Policies\Microsoft\Windows Defender\PUAProtection` | 1 | `os.defender.pua` | no | - |
+| `win.netbios_off` (Turn off NetBIOS over TCP/IP on every network adapter) | Strict | `HKLM\SYSTEM\CurrentControlSet\Services\NetBT\Parameters\Interfaces\*\NetbiosOptions` | 2 | `os.hardening.netbios` | yes | Computers and printers found only by NetBIOS name on the local network stop resolving unless a WINS server exists. |
+| `win.ntlmv2_only` (Send NTLMv2 only; refuse LM and NTLM) | Strict | `HKLM\SYSTEM\CurrentControlSet\Control\Lsa\LmCompatibilityLevel` | 5 | `os.dc.ntlmv1` | no | Old NAS boxes, printers and apps that only speak LM or NTLMv1 can no longer sign in. |
+| `win.smb_signing_server` (Require signing for file sharing (server)) | Strict | `HKLM\SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters\RequireSecuritySignature` | 1 | `os.dc.smb_signing` | no | Old devices that cannot sign SMB traffic can no longer open this computer's shared folders; large copies may be slower. |
+| `win.smb_signing_client` (Require signing for file sharing (client)) | Strict | `HKLM\SYSTEM\CurrentControlSet\Services\LanmanWorkstation\Parameters\RequireSecuritySignature` | 1 | - | no | Shares on old NAS boxes that cannot sign SMB traffic stop opening. |
+| `win.usb_storage` (Block USB storage) | Strict | `HKLM\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices\Deny_All` | 1 | - | no | USB drives, SD cards and phones in file-transfer mode stop opening for everyone on this computer. |
+| `linux.aslr` (Full address space layout randomisation) | Basic | `kernel.randomize_va_space` | 2 | - | no | - |
+| `linux.protected_symlinks` (Protect symbolic links in shared folders) | Basic | `fs.protected_symlinks` | 1 | - | no | - |
+| `linux.protected_hardlinks` (Protect hard links in shared folders) | Basic | `fs.protected_hardlinks` | 1 | - | no | - |
+| `linux.accept_redirects` (Ignore ICMP redirects (IPv4)) | Basic | `net.ipv4.conf.all.accept_redirects` | 0 | `os.hardening.sysctl` | no | - |
+| `linux.accept_redirects6` (Ignore ICMP redirects (IPv6)) | Basic | `net.ipv6.conf.all.accept_redirects` | 0 | `os.hardening.sysctl` | no | - |
+| `linux.send_redirects` (Do not send ICMP redirects) | Basic | `net.ipv4.conf.all.send_redirects` | 0 | `os.hardening.sysctl` | no | - |
+| `linux.kptr_restrict` (Hide kernel addresses from users) | Recommended | `kernel.kptr_restrict` | 1 | - | no | - |
+| `linux.dmesg_restrict` (Restrict the kernel log to administrators) | Recommended | `kernel.dmesg_restrict` | 1 | - | no | - |
+| `linux.syncookies` (Turn on TCP SYN cookies) | Recommended | `net.ipv4.tcp_syncookies` | 1 | - | no | - |
+| `linux.source_route` (Refuse source-routed packets) | Recommended | `net.ipv4.conf.all.accept_source_route` | 0 | - | no | - |
+| `linux.ptrace` (Allow debugging other programs only for administrators) | Strict | `kernel.yama.ptrace_scope` | 2 | - | no | Debuggers (gdb, strace) and some crash reporters stop working for normal users. |
+| `linux.ip_forward` (Do not route packets between networks) | Strict | `net.ipv4.ip_forward` | 0 | `os.hardening.sysctl` | no | Docker, LXD, virtual machines with NAT, VPN servers and Wi-Fi hotspots lose their network. |
+| `linux.rp_filter` (Drop packets with spoofed source addresses) | Strict | `net.ipv4.conf.all.rp_filter` | 1 | - | no | Machines with several network connections and asymmetric routes can lose traffic. |
+
+Deliberately not in the catalogue (undo is not a simple write): LSA protection
+with UEFI lock, PowerShell 2.0 removal, BitLocker,
+`kernel.unprivileged_bpf_disabled=1` (the kernel will not turn it back off),
+ASR rules, Office macro policy.
+
+### Drift
+
+The agent keeps a baseline per check: the last run in which every finding of
+that check passed. Against it:
+
+- **regressed**: the baseline passed and the check now fails or warns. Raised
+  once; the check must pass again before it can raise another.
+- **changed**: a configuration check still passes but its evidence differs.
+  Configuration checks: `os.accounts.admins`, `os.accounts.uid0`,
+  `os.accounts.sudo_nopasswd`, `os.hardening.*`, `os.ssh.*`,
+  `os.defender.exclusions`, `net.firewall.profiles`, `net.dns.servers`,
+  `net.proxy.settings`, `net.hosts.redirects`, `net.certs.roots`.
+
+No baseline (first run, or never passed) raises nothing; an errored run leaves
+the baseline alone. Drift events are `agent.drift` findings in the events
+table; they are not sent to the webhook.
+
+### Triage ("I think I've been hacked")
+
+Read-only regrouping of the latest findings and the last 7 days of monitor and
+drift events, problems first, in this order: persistence (`os.persistence.*`),
+accounts (`os.accounts.*`), remote access (`sw.remote.*`, `net.remote.*`,
+`net.firewall.remote_rules`, `os.ssh.*`), malware (`os.defender.*`, `av.*`),
+network (`net.ports.listening`, `net.hosts.redirects`, `net.proxy.settings`,
+`net.dns.servers`, `net.certs.roots`), USB (`hw.usb.*`). The only action on
+the page is "Scan everything now"; next steps are fixed text.
+
+## Licensing
+
+`docs/licensing.md`, `crates/khandaq-licence`, enforced in
+`crates/khandaq-agent/src/licence.rs`. Checked offline: Ed25519-signed keys
+(`KQL1.<payload>.<signature>`), nothing phones home.
+
+Free for personal and home use: with no key, scans, reports, every fix,
+profile, automatic policy and rollback work. Fixes need an administrator's
+approval, never a licence. A key unlocks organisation features only.
+
+| Feature flag | Unlocks | In this version |
+|---|---|---|
+| `org.fleet` | Fleet enrolment and management | Flag only |
+| `org.reports` | Signed compliance reports | Enforced (`report --sign`, "Sign it") |
+| `org.policy` | Central hardening policy | Flag only |
+| `org.mirror` | Offline update mirror tooling | Flag only |
+
+| Key state | Everything on one computer | Organisation features |
+|---|---|---|
+| `missing` (no key) | yes | no |
+| `valid` | yes | those the key carries |
+| `grace` (up to 7 days after expiry) | yes | yes, with a notice |
+| `expired`, `invalid`, `other_machine`, `not_yet_valid`, `clock_back` | yes | no: "This is an organisation feature and needs an Al-Khandaq organisation key" |
+
+- Keys issued before feature flags (`features: ["fix"]`) still verify and
+  grant all four organisation features.
+- Keys can be bound to one machine (hash of `MachineGuid` or
+  `/etc/machine-id`) or work on any machine.
+- Trial keys run `valid_days` from first install; a ledger kept in the data
+  folder and in `HKLM\SOFTWARE\Akhund Baba\Al-Khandaq Licence` or
+  `/var/lib/khandaq-licence/ledger.json` stops a reinstall from restarting the
+  trial. With a trial key loaded, a clock found more than 2 days behind the
+  latest seen time gives `clock_back`. The ledger is not written or read for
+  anything else: never without a key, never for a fixed-date key.
+- Installing a key needs a local administrator.
+- Settings > Licence says "Free for personal use" and has a Donate link
+  (`khandaq_core::ipc::DONATE_URL`).
+
+## Fleet and webhook
+
+**Webhook** (`crates/khandaq-agent/src/webhook.rs`): off unless
+`[webhook] url` is set in `agent.toml`. After a scan the agent POSTs one JSON
+document when the verdict got worse than the previous scan's or a check
+reports a `Fail` it did not report last time (history-based, so a restart does
+not repeat it); Fail monitor events are sent too. The payload has a `text`
+field for Slack/Mattermost-style hooks. Optional `authorization` header
+(redirects are not followed), `timeout_secs` default 10 (1 to 120).
+
+**Fleet** (`crates/khandaq-fleet`, `khandaq-fleet-client`,
+`khandaq-fleet-proto`): a server with a script-free web console (English,
+Pashto, Dari; TLS always on; SQLite). Agents enroll once with an
+admin-issued token, then authenticate with a per-machine key, upload reports
+and poll for commands (`ScanNow`; `RequestPlan` reserved). The agent parses a
+`[fleet]` section in `agent.toml` but is not yet wired to the fleet client, so
+fleet reporting and licence renewal over fleet are not active.
+
+---
+
+# Part 2: Checks reference
+
+Checks per layer and platform (a check with one id counts once, however many
+platforms it runs on):
+
+| Layer | All | Windows | Ubuntu | macOS |
+|---|---|---|---|---|
+| Hardware | 27 | 24 | 16 | 1 |
+| OS | 120 | 81 | 39 | 21 |
+| Software | 12 | 10 | 7 | 4 |
+| Network | 16 | 15 | 10 | 9 |
+| Malware scanning (Software domain) | 6 | 6 | 5 | 4 |
+| **Total** | **181** | **136** | **77** | **39** |
+
+Columns:
+
+- **Platforms**: from the check's `targets`. Ids with a Windows, an Ubuntu or a
+  macOS implementation are one row; where title, severity or admin differ,
+  both are shown.
+- **Severity**: the default severity when the check fails; individual
+  findings may differ (noted where the code documents it).
+- **Admin**: `requires_admin`. "yes" means the runner does not run it
+  unelevated and reports `not_elevated`. "(part)" means it runs unelevated but
+  reports `not_elevated` for the part that needs admin.
+- **[per user]**: reads per-user locations; all users when elevated or as the
+  service, only the current user (and labelled so) otherwise.
+- **E8**: Essential Eight strategy and the lowest maturity level that asks for
+  the control. **ATT&CK**: techniques the control makes harder (ATT&CK v20).
+  Both from `crates/khandaq-core/src/frameworks.rs`, which also holds the
+  baseline setting references (`khandaq list --frameworks`).
+- DC checks target Windows Server and report `NotApplicable` on a member
+  server.
+
+## Hardware
+
+27 checks (crates `khandaq-hardware`, `khandaq-devices`).
+
+| Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
+|---|---|---|---|---|---|---|---|
+| `hw.tpm.present` | TPM present | Win WS, Win Srv, Ubuntu | High | no | Win: WMI `Win32_Tpm` (`ROOT\CIMV2\Security\MicrosoftTpm`). Ubuntu: `/sys/class/tpm/tpm0` | - | - |
+| `hw.tpm.version` | TPM version 2.0 | Win WS, Win Srv, Ubuntu | Medium | no | Win: `Win32_Tpm.SpecVersion`. Ubuntu: `tpm_version_major` in `/sys/class/tpm/tpm0`, `/dev/tpmrm0` fallback | - | - |
+| `hw.tpm.ready` | TPM enabled and activated | Win WS, Win Srv | High | yes | `Win32_Tpm` `IsEnabled_InitialValue`, `IsActivated_InitialValue` | - | - |
+| `hw.boot.uefi` | UEFI boot mode | Win WS, Win Srv, Ubuntu | High | no | Win: `GetFirmwareType`. Ubuntu: whether `/sys/firmware/efi` exists | - | T1542.003 |
+| `hw.boot.secure_boot` | Secure Boot enabled / Startup security (macOS) | Win WS, Win Srv, Ubuntu, macOS (admin) | High | no | Win: `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State` `UEFISecureBootEnabled`. Ubuntu: `SecureBoot` EFI variable in efivarfs, fallback `mokutil --sb-state` | - | T1542.003 |
+| `hw.boot.ca2023` | Secure Boot 2023 certificates | Win WS, Win Srv | High | no | `HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\Servicing` `UEFICA2023Status`, `UEFICA2023Error`, `WindowsUEFICA2023Capable` | Patch OS ML1 | T1542.003 |
+| `hw.vbs.enabled` | Virtualization-based security running | Win WS, Win Srv | Medium | no | `Win32_DeviceGuard.VirtualizationBasedSecurityStatus` (`ROOT\Microsoft\Windows\DeviceGuard`) | - | T1068 |
+| `hw.vbs.hvci` | Memory integrity (HVCI) running | Win WS, Win Srv | High | no | `Win32_DeviceGuard.SecurityServicesRunning` contains 2 (HVCI) | Restrict admin ML3 | T1068, T1014 |
+| `hw.vbs.credential_guard` | Credential Guard running | Win WS, Win Srv | Medium | no | `Win32_DeviceGuard.SecurityServicesRunning` contains 1 (Credential Guard) | Restrict admin ML3 | T1003.001, T1550.002 |
+| `hw.cpu.speculation` | CPU speculative execution mitigations | Win WS, Win Srv, Ubuntu | High | no | Win: `NtQuerySystemInformation` classes 201 (speculation control) and 196 (KVA shadow). Ubuntu: `/sys/devices/system/cpu/vulnerabilities/*` | Patch OS ML1 | - |
+| `hw.dma.kernel_protection` | Kernel DMA Protection | Win WS, Ubuntu | Medium | no | Win: `NtQuerySystemInformation` class 202 (DMA guard policy, undocumented). Ubuntu: `/sys/class/iommu`, `/sys/bus/thunderbolt/devices/*/{security,iommu_dma_protection}`, IOMMU options in `/proc/cmdline` | - | T1200 |
+| `hw.driver.blocklist` | Vulnerable driver blocklist enabled | Win WS, Win Srv | Medium | no | `HKLM\SYSTEM\CurrentControlSet\Control\CI\Config` `VulnerableDriverBlocklistEnable` (on by default from build 22621) | App control ML3 | T1068, T1685 |
+| `hw.bios.info` | BIOS/UEFI firmware version | Win WS, Win Srv, Ubuntu | Info | no | Win: `Win32_BIOS` (Manufacturer, SMBIOSBIOSVersion, ReleaseDate). Ubuntu: `/sys/class/dmi/id` | - | T1542.001 |
+| `hw.boot.shim` | Shim and Machine Owner Keys | Ubuntu | Info | no | shim's `MokSBStateRT` (efivarfs or `/sys/firmware/efi/mok-variables`), `mokutil` | - | T1542.003 |
+| `hw.kernel.lockdown` | Kernel lockdown | Ubuntu | Medium | no | Active mode in `/sys/kernel/security/lockdown` | - | T1547.006, T1014 |
+| `hw.fwupd.hsi` | Firmware security level (fwupd HSI) | Ubuntu | Info | no | `fwupdmgr security --json --force` (HSI level; NotApplicable when fwupd is not installed) | - | T1542.001 |
+| `hw.privacy.camera` | Camera use by apps | Win WS, Win Srv, Ubuntu | Medium | no | Win: each user hive's `...\CapabilityAccessManager\ConsentStore\webcam` per-app `LastUsedTimeStart/Stop`, plus the app's signature and folder. Ubuntu: processes holding `/dev/video*` (`/proc/*/fd`) [per user] | - | T1125 |
+| `hw.privacy.microphone` | Microphone use by apps | Win WS, Win Srv, Ubuntu | Medium | no | Win: ConsentStore `microphone` per app, as for the camera. Ubuntu: PipeWire `pw-dump` capture streams, or `pactl list source-outputs` [per user] | - | T1123 |
+| `hw.privacy.location` | Location use by apps | Win WS, Win Srv | Low | no | ConsentStore `location` per-app last-used times [per user] | - | - |
+| `hw.privacy.switches` | Camera, microphone and location switches | Win WS, Win Srv | Info | no | ConsentStore `Value` (machine and per user) and `HKLM\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy` `LetAppsAccessCamera/Microphone/Location` [per user] | - | T1125, T1123 |
+| `hw.usb.devices` | Connected USB devices | Win WS, Win Srv, Ubuntu | Info | no | Win: CfgMgr32 device nodes (`USB`, `USBSTOR`, `HID` enumerators) grouped by container. Ubuntu: `/sys/bus/usb/devices` | - | T1200 |
+| `hw.usb.badusb` | Keyboard appeared next to a USB drive (BadUSB) | Win WS, Win Srv, Ubuntu | High | no | Same device list: a new keyboard that arrived within 60 s of a USB storage device | - | T1200 |
+| `hw.usb.storage_history` | USB storage history | Win WS, Win Srv | Info | no | `HKLM\SYSTEM\CurrentControlSet\Enum\USBSTOR` with first and last connection times | - | T1052.001, T1091 |
+| `hw.usb.storage_policy` | Removable storage policy | Win WS, Win Srv | Info | no | `HKLM\SOFTWARE\Policies\Microsoft\Windows\RemovableStorageDevices` `Deny_All`, and disk-class `Deny_Read/Write/Execute` | - | T1052.001, T1091 |
+| `hw.usb.autoplay` | AutoPlay for USB drives | Win WS, Win Srv | Low | no | Explorer policy `NoDriveTypeAutoRun` (HKLM) and the user's `...\Explorer\AutoplayHandlers` `DisableAutoplay` [per user] | - | T1091 |
+| `hw.bluetooth.adapter` | Bluetooth adapter | Win WS, Win Srv, Ubuntu | Low | no | Win: `BluetoothFindFirstRadio`, `BluetoothIsDiscoverable`, WinRT radio state. Ubuntu: `bluetoothctl show` | - | T1011.001 |
+| `hw.bluetooth.paired` | Paired Bluetooth devices | Win WS, Win Srv, Ubuntu | Medium | no | Win: `BluetoothFindFirstDevice` and BTHLE device nodes. Ubuntu: `bluetoothctl devices Paired` / `info`, pairing time from `/var/lib/bluetooth` | - | T1011.001 |
+
+## OS
+
+120 checks (crates `khandaq-os`, `khandaq-patch`). Every persistence finding (`os.persistence.*`) records the file it starts or loads (`file`), its signer from WinVerifyTrust, embedded signature or system catalog (`signer`), and `unsigned_in_user_writable_path`; an unsigned program in a user-writable folder is at least a Low warning. Persistence checks count as configuration for drift, so a new entry is reported as a change.
+
+| Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
+|---|---|---|---|---|---|---|---|
+| `os.update.reboot_pending` | Pending reboot | Win WS, Win Srv, Ubuntu | Medium | no | Win: registry markers `...\Component Based Servicing\RebootPending`, `...\WindowsUpdate\Auto Update\RebootRequired`. Ubuntu: `/var/run/reboot-required(.pkgs)` | Patch OS ML1 | - |
+| `os.update.build` | Windows version | Win WS, Win Srv | Info | no | `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion` (edition, release, build, UBR) | Patch OS ML1 | - |
+| `os.update.latest_age` | Recent Windows updates | Win WS, Win Srv | High | no | `Win32_QuickFixEngineering.InstalledOn`; newest update should be under 45 days old | Patch OS ML1 | T1068, T1210 |
+| `os.lifecycle.support` | Windows support lifecycle / macOS version support (macOS) | Win WS, Win Srv, macOS | High | no | Build and `EditionID` against a dated end-of-servicing table; ESU from `SoftwareLicensingProduct.LicenseStatus` | Patch OS ML1 | T1068, T1210 |
+| `os.defender.antivirus` | Antivirus active | Win WS, Win Srv | Critical | no | `AntiVirusProduct` in `ROOT\SecurityCenter2` (not on Server) and `MSFT_MpComputerStatus` (`AMServiceEnabled`, `AntivirusEnabled`, `AMRunningMode`) | - | T1685 |
+| `os.defender.realtime` | Defender real-time protection | Win WS, Win Srv | High | no | `MSFT_MpComputerStatus.RealTimeProtectionEnabled` | - | T1685 |
+| `os.defender.tamper` | Defender tamper protection | Win WS, Win Srv | Medium | no | `MSFT_MpComputerStatus.IsTamperProtected` | - | T1685 |
+| `os.defender.signatures` | Defender signature age | Win WS, Win Srv | High | no | `MSFT_MpComputerStatus.AntivirusSignatureAge` (over 3 days fails) | - | T1685 |
+| `os.defender.scan` | Defender recent scan | Win WS, Win Srv | Low | no | `MSFT_MpComputerStatus.FullScanAge` / `QuickScanAge` (full scan within 30 days) | - | - |
+| `os.defender.pua` | Defender PUA protection | Win WS, Win Srv | Low | no | `MSFT_MpPreference.PUAProtection` | - | - |
+| `os.defender.exclusions` | Defender exclusions | Win WS, Win Srv | Medium | yes | `MSFT_MpPreference` `ExclusionPath`, `ExclusionExtension`, `ExclusionProcess`; flags whole drives, download/temp or broad folders, executable or script extensions, shell and script-host processes | - | T1685 |
+| `os.defender.threats` | Active threats | Win WS, Win Srv | Critical | no | `MSFT_MpThreat` rows with `IsActive` | - | - |
+| `os.bitlocker.os_volume` | BitLocker on the system drive | Win WS, Win Srv | High | yes | `Win32_EncryptableVolume` (`ROOT\CIMV2\Security\MicrosoftVolumeEncryption`) protection/conversion status and method; `Win32_SystemEnclosure` chassis sets High (portable) or Medium | - | - |
+| `os.hardening.smb1` | SMBv1 disabled | Win WS, Win Srv | High | no | `Win32_OptionalFeature` `SMB1Protocol`, `LanmanServer\Parameters\SMB1`, `Services\mrxsmb10\Start` | - | T1210 |
+| `os.hardening.lsa_protection` | LSA protection | Win WS, Win Srv | Medium | no (part) | `HKLM\SYSTEM\CurrentControlSet\Control\Lsa` `RunAsPPL`, `RunAsPPLBoot`, and LSASS's running protection level (needs admin; unelevated reports not_elevated) | Restrict admin ML3 | T1003.001 |
+| `os.hardening.uac` | User Account Control | Win WS, Win Srv | High | no | `...\CurrentVersion\Policies\System` `EnableLUA`, `ConsentPromptBehaviorAdmin`, `PromptOnSecureDesktop` | - | T1548.002 |
+| `os.hardening.powershell_v2` | PowerShell 2.0 engine removed | Win WS, Win Srv | Medium | no | `Win32_OptionalFeature` `MicrosoftWindowsPowerShellV2Root`, `MicrosoftWindowsPowerShellV2` | User app hardening ML3 | T1059.001, T1689 |
+| `os.hardening.wdigest` | WDigest credential caching | Win WS, Win Srv | High | no | `...\SecurityProviders\WDigest` `UseLogonCredential` | - | T1003.001 |
+| `os.hardening.llmnr` | LLMNR disabled | Win WS, Win Srv | Medium | no | `HKLM\SOFTWARE\Policies\Microsoft\Windows NT\DNSClient` `EnableMulticast` | - | T1557.001 |
+| `os.hardening.netbios` | NetBIOS over TCP/IP | Win WS, Win Srv | Low | no | `NetbiosOptions` under each `Services\NetBT\Parameters\Interfaces\Tcpip_*` | - | T1557.001 |
+| `os.hardening.autorun` | AutoRun / AutoPlay | Win WS | Low | no | `NoDriveTypeAutoRun` (HKLM and each user's Explorer policy), per-user `AutoplayHandlers\DisableAutoplay` [per user] | - | T1091 |
+| `os.hardening.ps_scriptblock_logging` | PowerShell script block logging | Win WS, Win Srv | Low | no | `HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging` `EnableScriptBlockLogging` | User app hardening ML2 | T1059.001 |
+| `os.hardening.smartscreen` | SmartScreen for apps and files | Win WS, Win Srv | Medium | no | `...\CurrentVersion\Explorer` `SmartScreenEnabled` and policy `...\Windows\System` `EnableSmartScreen` | - | T1204.002, T1566.001 |
+| `os.accounts.admins` | Local administrators (Win) / sudo group members (Ubuntu) / Administrators (macOS) | Win WS, Win Srv, Ubuntu, macOS | Info | no | Win: `NetLocalGroupGetMembers` on Administrators. Ubuntu: `sudo` / `admin` members in `/etc/group` | Restrict admin ML1 | T1078.003, T1098 |
+| `os.accounts.guest` | Guest account disabled | Win WS, Win Srv, macOS | Medium | no | `Win32_UserAccount` (local), RID 501 `Disabled` | - | T1078.001 |
+| `os.accounts.no_password` | Accounts without a required password (Win) / Accounts with empty passwords (Ubuntu) | Win WS, Win Srv, Ubuntu | Medium (Win) / High (Ubuntu) | no (Win) / yes (Ubuntu) | Win: `Win32_UserAccount.PasswordRequired` on enabled local accounts. Ubuntu: empty password field in `/etc/shadow` | - | T1078.003 |
+| `os.accounts.builtin_admin` | Built-in Administrator disabled | Win WS, Win Srv | Medium | no | `Win32_UserAccount` (local), RID 500 `Disabled` | - | T1078.001 |
+| `os.persistence.run_keys` | Registry Run keys | Win WS, Win Srv | Info | no | HKLM `Run`/`RunOnce` (64- and 32-bit) and every user's HKCU `Run`/`RunOnce`; warns on temp/download/public paths [per user] | - | T1547.001 |
+| `os.persistence.startup_folders` | Startup folders (Win) / Desktop autostart entries (Ubuntu) | Win WS, Win Srv, Ubuntu | Info | no | Win: per-user and all-users `Start Menu\Programs\Startup`. Ubuntu: each user's `~/.config/autostart` (`/etc/xdg/autostart` counted) [per user] | - | T1547.001 |
+| `os.persistence.scheduled_tasks` | Non-Microsoft scheduled tasks (Win) / Cron jobs (Ubuntu) / Cron and periodic jobs (macOS) | Win WS, Win Srv, Ubuntu, macOS (admin) | Info | no | Win: Task Scheduler COM (`ITaskService`), enabled tasks outside `\Microsoft\`. Ubuntu: `/etc/crontab`, `/etc/cron.d`, `/etc/cron.{hourly,daily,weekly,monthly}`, `/var/spool/cron/crontabs` (root) | - | T1053.005 |
+| `os.persistence.services` | Auto-start services in user folders / Launch daemons and agents (macOS) | Win WS, Win Srv, macOS (Info) | Medium | no | `Win32_Service` with `StartMode='Auto'` whose `PathName` is in a user-writable folder | - | T1543.003 |
+| `os.persistence.wmi_consumers` | WMI event consumers | Win WS, Win Srv | Medium | yes | `__EventConsumer` in `ROOT\subscription` (default SCM Event Log Consumer ignored) | - | T1546.003 |
+| `os.dc.ldap_signing` | LDAP signing required (domain controller) | Win Srv (DC only) | High | no | `Services\NTDS\Parameters` `LDAPServerIntegrity`, `LdapEnforceChannelBinding` | - | T1557 |
+| `os.dc.smb_signing` | SMB signing required (domain controller) | Win Srv (DC only) | High | no | `LanmanServer\Parameters` `RequireSecuritySignature` | - | T1557 |
+| `os.dc.print_spooler` | Print Spooler on a domain controller | Win Srv (DC only) | High | no | `Win32_Service` `Spooler` state and start mode | - | T1068, T1187 |
+| `os.dc.ntlmv1` | NTLMv1 refused (domain controller) | Win Srv (DC only) | High | no | `HKLM\SYSTEM\CurrentControlSet\Control\Lsa` `LmCompatibilityLevel` | - | T1557.001, T1550.002 |
+| `os.appcontrol.enforced` | Application control enforced | Win WS, Win Srv | Medium | no | `Win32_DeviceGuard.UsermodeCodeIntegrityPolicyEnforcementStatus`, `CI\Policy\VerifiedAndReputablePolicyState` (Smart App Control), AppLocker `SrpV2\Exe\|Script` rules and `EnforcementMode`, AppIDSvc state | App control ML1 | T1204.002, T1218, T1059 |
+| `os.hardening.ps_clm` | PowerShell Constrained Language Mode | Win WS, Win Srv | Low | no | Same App Control / AppLocker state, plus `Session Manager\Environment` `__PSLockdownPolicy` | User app hardening ML3 | T1059.001 |
+| `os.office.macros` | Office macro settings | Win WS, Win Srv | Medium | no | Each user's `Software\Policies\Microsoft\Office\<ver>\<app>\Security` `blockcontentexecutionfrominternet`, `vbawarnings`; user `VBAWarnings`; `common\security\macroruntimescanscope` [per user] | Office macros ML1 | T1566.001, T1204.002, T1059.005 |
+| `os.asr.rules` | Attack surface reduction rules | Win WS, Win Srv | Low | no | `MSFT_MpPreference` `AttackSurfaceReductionRules_Ids/_Actions`, `MSFT_MpComputerStatus.AMRunningMode`; Adobe Reader via App Paths | User app hardening ML2 | T1204.002, T1055, T1059.005 |
+| `os.office.macro_win32_api` | Office macros blocked from Win32 API calls | Win WS, Win Srv | Low | no | Same ASR data: the 'Block Win32 API calls from Office macros' rule | Office macros ML2 | T1059.005, T1106 |
+| `os.backup.recent` | Backups present and recent | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Win: Windows Backup event 4 (`Microsoft-Windows-Backup`), each user's File History `ProtectedUpToTime`, OneDrive folder sync (`OneDrive\Accounts\*\UserFolder`) is listed but is not a backup: sync alone is a Low warning with 3-2-1 advice. Ubuntu: Timeshift config and snapshots, backup timers and cron jobs (restic, Borg, Kopia, ...), Deja Dup `last-backup` (gsettings) [per user] | Backups ML1 | T1486, T1490, T1485 |
+| `os.browser.ie11` | Internet Explorer 11 disabled | Win WS, Win Srv | Medium | no | `Win32_OptionalFeature` `Internet-Explorer-Optional-*`, policy `...\Internet Explorer\Main` `NotifyDisableIEOptions` | User app hardening ML1 | T1189, T1203 |
+| `os.browser.policy` | Browser security settings locked | Win WS | Low | no | HKLM Edge policy `SmartScreenEnabled`, `PreventSmartScreenPromptOverride(ForFiles)`; Chrome `SafeBrowsingProtectionLevel`/`SafeBrowsingEnabled`, `DisableSafeBrowsingProceedAnyway` | User app hardening ML1 | T1189, T1566.002 |
+| `os.accounts.laps` | Local administrator password managed (LAPS) | Win WS, Win Srv | Low | no (part) | Windows LAPS policy (MDM, Group Policy, local) `BackupDirectory`, `PasswordAgeDays`; legacy `AdmPwdEnabled`; rotation from the LAPS event log (admin part) | Restrict admin ML2 | T1078.003, T1550.002 |
+| `os.hardening.remote_credential_guard` | Remote Credential Guard | Win WS | Low | no | `HKLM\SOFTWARE\Policies\Microsoft\Windows\CredentialsDelegation` `RestrictedRemoteAdministration(Type)` | Restrict admin ML3 | T1003, T1550.002, T1021.001 |
+| `os.hardening.process_cmdline_audit` | Process creation logged with command lines | Win WS, Win Srv | Low | no (part) | Process Creation audit policy (`AuditQuerySystemPolicy`, admin part), `...\Policies\System\Audit` `ProcessCreationIncludeCmdLine_Enabled`, Sysmon service | User app hardening ML2 | T1059 |
+| `os.hardening.ps_module_logging` | PowerShell module logging | Win WS, Win Srv | Low | no | `...\PowerShell\ModuleLogging` `EnableModuleLogging` and `ModuleNames` | User app hardening ML2 | T1059.001 |
+| `os.hardening.ps_transcription` | PowerShell transcription | Win WS, Win Srv | Low | no | `...\PowerShell\Transcription` `EnableTranscripting`, `OutputDirectory` | User app hardening ML2 | T1059.001 |
+| `os.hardening.netfx3` | .NET Framework 3.5 removed | Win WS, Win Srv | Low | no | `Win32_OptionalFeature` `NetFx3`, `NetFx3ServerFeatures` | User app hardening ML3 | T1689 |
+| `os.update.release_support` | Ubuntu release support | Ubuntu | High | no | `/etc/os-release` `VERSION_ID` against Canonical support dates; ESM from `pro status --format json` | Patch OS ML1 | T1068, T1210 |
+| `os.update.ubuntu_pro` | Ubuntu Pro / ESM | Ubuntu | Low | no | `pro status --format json` (`esm-infra`, `esm-apps`) | Patch OS ML1 | T1068, T1210 |
+| `os.update.livepatch` | Canonical Livepatch | Ubuntu | Info | no | `pro status --format json` (`livepatch` service) | Patch OS ML1 | T1068 |
+| `os.update.pending_security` | Pending security updates / Pending macOS updates (macOS) | Ubuntu, macOS | High | no | `apt list --upgradable` or `/usr/lib/update-notifier/apt-check` (existing cache, no `apt update`) | Patch OS ML1 | T1068, T1210 |
+| `os.update.auto_updates` | Automatic security updates / Automatic macOS updates (macOS) | Ubuntu, macOS | Medium | no | `unattended-upgrades` installed, `apt-config dump` (`APT::Periodic` settings) | Patch OS ML1 | - |
+| `os.hardening.apparmor` | AppArmor | Ubuntu | Medium | no | `/sys/module/apparmor/parameters/enabled`, `/sys/kernel/security/apparmor/profiles` or `aa-status` | - | - |
+| `os.ssh.root_login` | SSH root login | Ubuntu | High | no | `PermitRootLogin` from `sshd -T -C` (as root and as an ordinary user), else `/etc/ssh/sshd_config` and its Includes | Restrict admin ML1 | T1021.004, T1078.003 |
+| `os.ssh.password_auth` | SSH password authentication | Ubuntu | Medium | no | `PasswordAuthentication`, same sources | - | T1110 |
+| `os.ssh.empty_passwords` | SSH empty passwords | Ubuntu | High | no | `PermitEmptyPasswords`, same sources | - | T1078.003 |
+| `os.ssh.x11_forwarding` | SSH X11 forwarding | Ubuntu | Low | no | `X11Forwarding`, same sources | - | T1021.004 |
+| `os.accounts.uid0` | Extra UID 0 accounts | Ubuntu | High | no | `/etc/passwd`: UID 0 accounts other than `root` | Restrict admin ML1 | T1078.003, T1136.001 |
+| `os.accounts.sudo_nopasswd` | Passwordless sudo rules | Ubuntu | Medium | yes | `NOPASSWD` rules in `/etc/sudoers` and `/etc/sudoers.d/*` | Restrict admin ML1 | T1548.003 |
+| `os.encryption.root_volume` | Root filesystem encryption / FileVault disk encryption (macOS) | Ubuntu, macOS | High | no | `lsblk -J` crypt layer below `/` (from `/proc/mounts`), or `zfs get encryption` | - | - |
+| `os.hardening.sysctl` | Kernel hardening settings | Ubuntu | Medium | no | `/proc/sys`: `kernel.randomize_va_space`=2, `kptr_restrict`>=1, `dmesg_restrict`=1, `unprivileged_bpf_disabled`>=1, `fs.protected_{hardlinks,symlinks}`=1, `fs.protected_{fifos,regular}`>=1, `net.ipv4.conf.all.accept_redirects`=0, `net.ipv4.ip_forward`=0 (Info on servers) | - | T1557 |
+| `os.hardening.auditd` | Audit daemon (auditd) | Ubuntu | Low | no | `auditd` binary present and its systemd unit active | - | T1685.004 |
+| `os.persistence.systemd_units` | Admin-installed systemd units | Ubuntu | Info | no | Enabled units defined in `/etc/systemd/system` rather than by a package | - | T1543.002 |
+| `os.persistence.rc_local` | rc.local | Ubuntu | Low | no | `/etc/rc.local`: exists, executable, has commands | - | T1037.004 |
+| `os.update.pending` | Pending updates | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Win: offline Windows Update Agent search (list refreshed by `os.update.refresh`; stale after 3 days) and `winget upgrade`. Ubuntu: `apt-get -s dist-upgrade` (existing lists) and `snap refresh --list`. 60 s limit | Patch OS ML1 | T1068, T1210 |
+| `os.identity.screen_lock` | Screen locks when idle | Win WS, Win Srv, Ubuntu | Medium | no | Win: `...\Policies\System` `InactivityTimeoutSecs` (900 s or less), else each user's secure screen saver (`Control Panel\Desktop` and its policy key) [per user]. Ubuntu: GNOME `lock-enabled` / `idle-delay` from `/etc/dconf/db/*.d` and the session's `gsettings` | - | T1078 |
+| `os.identity.sleep_lock` | Sign-in required after sleep | Win WS, Win Srv | Medium | no | Policy `...\Power\PowerSettings\0e796bdb-...` `ACSettingIndex`/`DCSettingIndex`, else the active power plan's CONSOLELOCK value | - | T1078 |
+| `os.identity.autologon` | Automatic sign-in | Win WS, Win Srv | High | no | `Winlogon` `AutoAdminLogon`, `DefaultUserName`, presence (never the value) of `DefaultPassword` | - | T1552.002, T1078.003 |
+| `os.identity.password_policy` | Local password and lockout policy / Password length policy (macOS) | Win WS, Win Srv, macOS (Low) | Medium | no | `NetUserModalsGet` levels 0 and 3: minimum length 14, lockout after at most 10 tries for at least 10 minutes | - | T1110.001, T1110.003 |
+| `os.identity.hello` | Windows Hello sign-in | Win WS, Win Srv | Low | no | PIN credential provider `{D6886603-...}` subkeys per user SID; `PassportForWork\Enabled` policy | MFA ML1 | T1110, T1556 |
+| `os.identity.online_account` | Microsoft and work account sign-in | Win WS, Win Srv | Low | yes | Entra SIDs (`S-1-12-1-`), `IdentityCRL\UserExtendedProperties` presence, `CloudDomainJoin\JoinInfo`, PIN provider subkeys. Whether the account requires two-step sign-in cannot be read locally and is never claimed | MFA ML1 | T1110, T1078.004 |
+| `os.identity.cached_logons` | Cached domain sign-ins | Win WS, Win Srv | Low | no | `Win32_ComputerSystem.PartOfDomain`; `Winlogon` `CachedLogonsCount` (4 or fewer) | - | T1003.005 |
+| `os.identity.always_install_elevated` | Installer always elevated | Win WS, Win Srv | Critical | no | `...\Policies\Microsoft\Windows\Installer` `AlwaysInstallElevated`, machine and each user [per user] | Restrict admin ML1 | T1548.002, T1218.007 |
+| `os.identity.no_lm_hash` | LAN Manager hashes not stored | Win WS, Win Srv | High | no | `Control\Lsa` `NoLMHash` | - | T1003.002, T1110.002 |
+| `os.identity.restrict_anonymous` | Anonymous enumeration restricted | Win WS, Win Srv | Medium | no | `Control\Lsa` `RestrictAnonymous`, `RestrictAnonymousSAM`, `EveryoneIncludesAnonymous` | - | T1087.001, T1135 |
+| `os.identity.unattend` | Setup answer files with passwords | Win WS, Win Srv | High | no | `Panther\Unattend*.xml`, `System32\Sysprep\*`, `sysprep.inf`, `C:\unattend.xml`: a password `<Value>` that is not `*SENSITIVE*DATA*DELETED*` (never copied into evidence) | - | T1552.001 |
+| `os.identity.hidden_accounts` | Accounts hidden from the sign-in screen | Win WS, Win Srv | Medium | no | `Winlogon\SpecialAccounts\UserList` value 0 matched to enabled local accounts; administrators by SID; Windows-managed accounts ignored | Restrict admin ML1 | T1564.002, T1136.001 |
+| `os.identity.password_manager` | Password manager | Win WS | Info | no | Installed programs (`Uninstall` keys, machine and each user) and Store packages matching known password managers; advice only | - | T1110.004, T1555.003 |
+| `os.identity.faillock` | Lockout after failed logins | Ubuntu | Medium | no | `pam_faillock.so` in `/etc/pam.d/common-auth`; `deny` from `/etc/security/faillock.conf` or the PAM line | - | T1110.001 |
+| `os.identity.password_ageing` | Password hashing and ageing | Ubuntu | Low | no | `/etc/login.defs` `ENCRYPT_METHOD` (yescrypt or SHA-512), `UMASK`; ageing values are reported, not judged (NIST SP 800-63B) | - | T1110 |
+| `os.identity.docker_group` | Members of the docker group | Ubuntu | Medium | no | `docker` and `lxd` members in `/etc/group` and primary groups in `/etc/passwd` | Restrict admin ML1 | T1611, T1548 |
+| `os.persistence.ifeo` | Image hijacks (IFEO and silent process exit) | Win WS, Win Srv | Medium | no | `Image File Execution Options\*` `Debugger` (64- and 32-bit), `GlobalFlag` 0x200 with `SilentProcessExit\*\MonitorProcess`; accessibility programs (sethc, utilman, ...) fail High | - | T1546.012 |
+| `os.persistence.appinit_dlls` | AppInit_DLLs | Win WS, Win Srv | Medium | no | `...\Windows NT\CurrentVersion\Windows` `AppInit_DLLs` with `LoadAppInit_DLLs` (64- and 32-bit) | - | T1546.010 |
+| `os.persistence.winlogon` | Winlogon shell and userinit | Win WS, Win Srv | Medium | no | `Winlogon` `Userinit` and `Shell`, machine and each user, beyond Windows' own values [per user] | - | T1547.004 |
+| `os.persistence.com_hijack` | Per-user COM overrides | Win WS, Win Srv | Medium | no | Each user's `Software\Classes\CLSID\*\InprocServer32` whose CLSID also exists under HKLM with a different DLL [per user] | - | T1546.015 |
+| `os.persistence.lsa_packages` | LSA packages | Win WS, Win Srv | Medium | no | `Control\Lsa` `Security Packages`, `Authentication Packages`, `Notification Packages`, `Lsa\OSConfig`; Windows' own names ignored | - | T1547.002, T1547.005, T1556.002 |
+| `os.persistence.netsh_helpers` | Netsh helper DLLs | Win WS, Win Srv | Low | no | `HKLM\SOFTWARE\Microsoft\NetSh` values; Microsoft-signed helpers outside user folders are not listed | - | T1546.007 |
+| `os.persistence.print_monitors` | Print monitors | Win WS, Win Srv | Low | no | `Control\Print\Monitors\*` `Driver` | - | T1547.010 |
+| `os.persistence.authorized_keys` | SSH authorized keys | Ubuntu | Medium | no | `~/.ssh/authorized_keys(2)` of root and UID 1000+ accounts: one finding per key, plus file mode and owner | - | T1098.004 |
+| `os.persistence.ld_preload` | /etc/ld.so.preload | Ubuntu | High | no | Any library listed | - | T1574.006 |
+| `os.persistence.shell_profiles` | Login and shell start-up scripts / Shell start-up files (macOS) | Ubuntu, macOS | Medium | no | `/etc/profile`, `/etc/profile.d/*`, `/etc/bash.bashrc`, `/etc/environment`, zsh files, each user's rc files: download-and-run, reverse shells, encoded commands, `LD_PRELOAD`, sudo/su/ssh aliases, world-writable files | - | T1546.004 |
+| `os.persistence.udev_rules` | Local udev rules that run programs | Ubuntu | Medium | no | `RUN+=` and `PROGRAM=` in `/etc/udev/rules.d/*.rules` | - | T1546.017 |
+| `os.persistence.pam_modules` | PAM modules | Ubuntu | High | no | Modules in `/etc/pam.d/*`: absolute paths outside the system PAM folders, files no package owns (`dpkg-query -S`), `pam_exec` | - | T1556.003 |
+| `os.defender.cfa` | Controlled folder access | Win WS, Win Srv | Low | no | `MSFT_MpPreference.EnableControlledFolderAccess` (only when Defender is the primary antivirus) | - | T1486 |
+| `os.defender.network_protection` | Network protection | Win WS, Win Srv | Medium | no | `MSFT_MpPreference.EnableNetworkProtection` (only when Defender is the primary antivirus) | User app hardening ML1 | T1189, T1071.001 |
+| `os.legacy.schannel` | TLS 1.0, TLS 1.1 and RC4 off | Win WS, Win Srv | Medium | no | `SCHANNEL\Protocols\TLS 1.0` and `TLS 1.1` `Server`/`Client` `Enabled`, `Ciphers\RC4 128/128` `Enabled`; unset TLS 1.0/1.1 is a Low warning (Windows default) | - | T1557, T1040 |
+| `os.legacy.cert_padding` | Strict Authenticode signature check | Win WS, Win Srv | Low | no | `Cryptography\Wintrust\Config` `EnableCertPaddingCheck`, 64- and 32-bit keys | - | T1553.002 |
+| `os.hardening.exploit_protection` | System exploit protection | Win WS, Win Srv | Medium | no | `Win32_OperatingSystem.DataExecutionPrevention_SupportPolicy`, `kernel` `DisableExceptionChainValidation`, system `MitigationOptions` (CFG and bottom-up ASLR) | User app hardening ML3 | T1203, T1068 |
+| `os.inventory.wsl` | WSL distributions | Win WS, Win Srv | Info | no | Each user's `Lxss\{guid}` `DistributionName`, `Version`, `BasePath` [per user] | - | T1202 |
+| `os.update.blacklotus` | BlackLotus boot manager revocation | Win WS, Win Srv | Medium | yes | UEFI `dbx` variable lists "Microsoft Windows Production PCA 2011" (Microsoft's KB5025885 verification); `SecureBoot\AvailableUpdates` as evidence | Patch OS ML1 | T1542.003 |
+| `os.privacy.recall` | Windows Recall snapshots | Win WS, Win Srv | Low | no | `Recall` optional feature; `WindowsAI` `DisableAIDataAnalysis`, `AllowRecallEnablement` (machine and each user) | - | T1113, T1005 |
+| `os.backup.restore_points` | System Restore points | Win WS | Low | yes | `Win32_ShadowCopy` of the system volume (newest within 30 days), `SystemRestore` `RPSessionInterval`, policy `DisableSR` | Backups ML1 | T1490 |
+| `os.device.find_my_device` | Find My Device / Find My Mac (macOS) | Win WS, macOS | Low | no | `Win32_Battery` (laptops only), `Settings\FindMyDevice` `LocationSyncEnabled`, policy `AllowFindMyDevice` | - | - |
+| `os.hardening.core_dumps` | Core dumps of privileged programs | Ubuntu | Low | no | `/proc/sys/fs/suid_dumpable` and `kernel/core_pattern` | - | T1003.007 |
+| `os.hardening.suid_files` | Set-ID programs | Ubuntu | Medium | no | Set-user/group-ID files under `/usr`, `/opt`, `/etc`, `/var`, `/tmp`, `/home` and others (one file system each); owning package from `dpkg-query -S`; the full list is the drift baseline | - | T1548.001 |
+| `os.hardening.world_writable` | World-writable folders without sticky bit | Ubuntu | Medium | no | Directories writable by everyone without the sticky bit under the main trees | - | T1222.002 |
+| `os.hardening.tmp_mount` | /tmp mount options | Ubuntu | Low | no | `/proc/self/mounts`: `/tmp` a separate mount with `nodev,nosuid,noexec` | - | T1059.004 |
+| `os.hardening.yama` | Yama ptrace restriction | Ubuntu | Medium | no | `/proc/sys/kernel/yama/ptrace_scope` 1 or more | - | T1055.008, T1003.007 |
+| `os.update.apt_keys` | APT signing keys | Ubuntu | Low | no | Non-empty `/etc/apt/trusted.gpg`; `trusted=yes`, `Trusted: yes` or `allow-insecure=yes` in sources | Patch OS ML1 | T1195.002 |
+| `os.hardening.sip` | System Integrity Protection | macOS | High | no | `csrutil status` | - | T1685 |
+| `os.hardening.authenticated_root` | Sealed system volume | macOS | High | no | `csrutil authenticated-root status` (the Mac refuses to start from a modified system volume) | - | T1542 |
+| `os.hardening.gatekeeper` | Gatekeeper | macOS | High | no | `spctl --status`: apps must be signed by an identified developer and notarized by Apple | - | T1204.002, T1553.001 |
+| `os.hardening.screen_lock` | Screen lock | macOS | Medium | no | Whether the Mac asks for the password soon after sleep or the screen saver starts | - | - |
+| `os.hardening.xprotect` | XProtect malware definitions | macOS | Medium | no | XProtect definition bundles present and recent | - | T1685 |
+| `os.privacy.full_disk_access` | Full Disk Access for the agent | macOS | Medium | yes | Whether the agent can open the TCC database; without Full Disk Access malware scans cannot read Desktop, Downloads or Documents | - | - |
+| `os.accounts.autologin` | Automatic login | macOS | High | no | `autoLoginUser` in the login window preferences | - | - |
+| `os.persistence.auth_plugins` | Login (authorization) plug-ins | macOS | Medium | no | Plug-ins in `/Library/Security/SecurityAgentPlugins`, which run inside the login window | - | T1547.002 |
+
+## Software
+
+12 checks (crates `khandaq-software`, `khandaq-remote`).
+
+| Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
+|---|---|---|---|---|---|---|---|
+| `sw.inventory` | Installed software inventory | Win WS, Win Srv, Ubuntu, macOS | Info | no | Win: HKLM and HKCU `...\CurrentVersion\Uninstall` (64- and 32-bit). Ubuntu: `/var/lib/dpkg/status`, `snap list`, `flatpak list --app` | Patch apps ML1 | - |
+| `sw.vuln.kev` | Known-exploited software | Win WS, Win Srv, macOS | High | no | Inventory against the CISA KEV catalogue (downloaded from cisa.gov, cached, refreshed daily, stale copy on failure) and a built-in minimum-safe-version table | Patch apps ML1 | T1190, T1203 |
+| `sw.vuln.apps` | Vulnerable programs | Win WS, Win Srv | High | no | 64 common third-party programs (browsers, PDF readers, Office suites, chat, archivers, Java, Python, Node.js, Git, .NET, VS Code, PuTTY, remote access, VPN, password managers, media) recognised in the Uninstall registry, registry versions normalised (`3.10.6150.0` -> Python 3.10.6, `8.0.4310.11` -> Java 8u431, `0.81.0.0` -> 0.81). Offline first: CVEs from the signed content bundle's OSV subset when younger than 14 days (age = older of install time and the subset's own `generated` date); otherwise, only if "Send my program list" is allowed, the NVD CVE API 2.0 by CPE and version (cached a day; proxy honoured; optional `[network] nvd_api_key`), with the old subset standing in for programs NVD has not answered; otherwise the old subset with a "data is N days old" warning; with no data at all, Error "This check is off" (never "no known vulnerabilities"). Ranked CISA KEV ("attackers are using this now") > EPSS (bundle CSV; api.first.org only when allowed, for CVEs the CSV lacks) > CVSS. One finding per program whose summary leads with the strongest reason, data age in evidence, with a winget upgrade fix when the id is known | Patch apps ML1 | T1190, T1203 |
+| `sw.drivers.vulnerable` | Vulnerable drivers | Win WS, Win Srv | High | no (loaded list needs admin) | Loaded drivers (`EnumDeviceDrivers`) and every kernel / file-system driver service, hashed (SHA-256 and Authenticode) against LOLDrivers (Apache-2.0; content bundle or weekly download of loldrivers.io). Hash match fails (Critical when malicious); same file name and non-Microsoft signer with another hash warns | - | T1068, T1562.001 |
+| `sw.eol` | End-of-life software | Win WS, Win Srv, Ubuntu, macOS | High | no | Win: inventory against a built-in table (Flash, Shockwave, Java 6/7, Python 2, Python 3.10 and older, IE, out-of-support perpetual Office, Silverlight, QuickTime). Ubuntu: apt packages for Python 2, OpenSSL 1.x, unsupported Java | Patch apps ML1 | T1190, T1203 |
+| `sw.browser.extensions` | Browser extensions | Win WS, Ubuntu, macOS | Low | no | Chrome/Edge/Brave `User Data\<profile>\Extensions` manifests, Firefox `extensions.json`, for every readable user; Ubuntu adds Chromium and snap profile paths [per user] | - | T1176.001 |
+| `sw.browser.safebrowsing` | Browser Safe Browsing | Win WS | Medium | no | Chrome and Brave profile `Preferences` `safebrowsing` settings [per user] | - | T1189, T1566.002 |
+| `sw.winget.upgrades` | Available app updates (winget) | Win WS, Win Srv | Low | no | `winget upgrade --include-unknown --disable-interactivity` (English output only; else Error). 60 s limit | Patch apps ML1 | - |
+| `sw.vuln.osv` | Vulnerable packages (OSV) | Ubuntu | High | no | dpkg source packages against OSV.dev `querybatch` (`Ubuntu:<ver>:LTS`, plus Pro/FIPS ecosystems when in use), cached; KEV raises severity | Patch apps ML1; Patch OS ML1 | T1190, T1203 |
+| `sw.updates` | Available package updates (apt) | Ubuntu | Info | no | `apt-get -s -q dist-upgrade` dry run against the lists on disk | Patch apps ML1; Patch OS ML1 | - |
+| `sw.remote.installed` | Remote access and monitoring apps | Win WS, Win Srv, Ubuntu | Medium | no | Catalogue (LOLRMM, Echap, curated) matched against installed programs/packages, services/units, running processes, autostart entries, non-browser connections to known domains | - | T1219.002 |
+| `sw.remote.sessions` | Recent incoming remote sessions | Win WS, Win Srv, Ubuntu | Medium | no | Last 1 MB of TeamViewer `Connections_incoming.txt`, AnyDesk `connection_trace.txt`, RustDesk server logs; last 30 days | - | T1219.002, T1021 |
+
+## Network
+
+16 checks (crate `khandaq-network`).
+
+| Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
+|---|---|---|---|---|---|---|---|
+| `net.firewall.profiles` | Windows Firewall profiles (Win) / Host firewall (ufw / nftables / iptables) (Ubuntu) / macOS firewall (macOS) | Win WS, Win Srv, Ubuntu, macOS (Medium) | High | no | Win: `INetFwPolicy2` enabled state and default inbound action per profile. Ubuntu: `ufw status verbose`, `nft list ruleset`, `iptables -S` / `ip6tables -S` (live rules need root) | - | T1686 |
+| `net.firewall.remote_rules` | Inbound firewall rules for remote access | Win WS, Win Srv | Low | no | `INetFwPolicy2` rules: enabled inbound allow rules by `Grouping` and `LocalPorts` (RDP, WinRM, file sharing ...) | - | T1021.001, T1686 |
+| `net.ports.listening` | Listening network services / Listening network ports (macOS) | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Win: `GetExtendedTcpTable` / `GetExtendedUdpTable` with owning PID. Ubuntu: `/proc/net/{tcp,tcp6,udp,udp6}` mapped to processes via `/proc/*/fd` | - | T1210 |
+| `net.remote.rdp` | Remote Desktop | Win WS, Win Srv | High | no | `Control\Terminal Server` `fDenyTSConnections` (and policy), `WinStations\RDP-Tcp` `UserAuthentication`, `PortNumber` | - | T1021.001 |
+| `net.remote.services` | Remote management services / Remote sharing services (macOS) | Win WS, Win Srv, macOS | Medium | no | Service Control Manager state of `TlntSvr`, `WinRM`, `RemoteRegistry`, `SNMP`, `sshd`, and their `Start` value | - | T1021.006 |
+| `net.remote.assistance` | Remote Assistance | Win WS, Win Srv | Low | no | `Control\Remote Assistance` `fAllowToGetHelp` and the Terminal Services policy value | - | T1021 |
+| `net.remote.smb_shares` | Network file shares | Win WS, Win Srv | Low | no | Values under `LanmanServer\Shares` (administrative `$` shares skipped) | - | T1021.002, T1039 |
+| `net.wifi.encryption` | Wi-Fi encryption (Win) / Wi-Fi connection security (Ubuntu) | Win WS, Ubuntu desktop, macOS | High | no | Win: `WlanQueryInterface` current connection auth and cipher. Ubuntu desktop: NetworkManager (`nmcli`) | - | T1557 |
+| `net.wifi.open_profiles` | Saved open Wi-Fi networks | Win WS, Ubuntu desktop | Medium | no | Win: `WlanGetProfile` XML `authentication` and `connectionMode`. Ubuntu desktop: `/etc/NetworkManager/system-connections` keyfiles and `nmcli` | - | T1557, T1557.004 |
+| `net.dns.dhcp` | DNS handed out by your network | Win WS | Info | no | `DhcpNameServer` per connected interface, unless DNS is set by hand; compared with local ranges and well-known resolvers. An unrecognised server is usually the provider's, so it costs no points | - | T1557, T1584 |
+| `net.dns.servers` | DNS resolvers / DNS servers (macOS) | Win WS, Win Srv, Ubuntu, macOS | Info | no | Win: `GetAdaptersAddresses`, per-interface `DohInterfaceSettings`, policy `DNSClient\DoHPolicy`. Ubuntu: `resolvectl status` or `/etc/resolv.conf`, DNS-over-TLS | - | T1557 |
+| `net.proxy.settings` | Proxy settings (Win) / Proxy configuration (Ubuntu) | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Win: `WinHttpGetDefaultProxyConfiguration`, each user's `Internet Settings` `ProxyEnable`/`ProxyServer`/`AutoConfigURL`. Ubuntu: `/etc/environment` `*_proxy`, `/etc/apt/apt.conf(.d)`, GNOME proxy (gsettings) [per user] | - | T1557, T1090 |
+| `net.hosts.redirects` | Hosts file redirections | Win WS, Win Srv, Ubuntu, macOS | High | no | Win: `%SystemRoot%\System32\drivers\etc\hosts`, `Tcpip\Parameters\DataBasePath`. Ubuntu: `/etc/hosts` | - | T1557, T1685 |
+| `net.certs.roots` | Trusted root certificates (Win) / Locally added root certificates (Ubuntu) | Win WS, Win Srv, Ubuntu, macOS | Low | no | Win: `CertOpenStore` LocalMachine `Root` and each user's `Root`. Ubuntu: `/usr/local/share/ca-certificates` [per user] | - | T1553.004 |
+| `net.router.upnp` | Router UPnP port opening | Win WS, Ubuntu desktop | Medium | no | One SSDP search for an Internet Gateway Device on the local network; only private or link-local answers whose description URL is the same address are used; port mappings listed with `GetGenericPortMappingEntry` (read-only) | - | T1133, T1090 |
+| `net.remote.ssh` | SSH server exposure / Remote Login (SSH) (macOS) | Ubuntu, macOS | Medium | no | A listener on TCP 22 or owned by `sshd` on a non-loopback address (`/proc/net/*`) | - | T1021.004 |
+
+## Malware scanning checks
+
+6 checks (crate `khandaq-av`; domain `Software` in reports).
+
+| Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
+|---|---|---|---|---|---|---|---|
+| `av.scan.detections` | Files flagged by Al-Khandaq scans | Win WS, Win Srv, Ubuntu, macOS | High | no | `scans/detections.json` in the AV data folder; entries whose file is still on disk | - | - |
+| `av.quarantine.items` | Quarantined files | Win WS, Win Srv, Ubuntu, macOS | Info | no | JSON sidecars in the quarantine folder | - | - |
+| `av.rules.status` | Malware scanning rules | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Starter pack plus the installed Forge pack's manifest in `rules/`; active rule count. Warns with the `av.rules.update` fix when only starter rules are active or the pack is not the pinned one; warns with no fix ("update Al-Khandaq to get newer rules") when the pinned pack is more than 45 days past its release date (the `YYYYMMDD` tag) | - | - |
+| `av.content.age` | Detection content age | Win WS, Win Srv, Ubuntu, macOS | Medium | no | One line with the date and age of the YARA rules, IOC lists, Sigma rules and CISA KEV catalogue; warns when any is more than 30 days old. A KEV cache older than 30 days is no longer used when the download fails | - | - |
+| `av.defender.detections` | Microsoft Defender detections | Win WS, Win Srv | High | no | `MSFT_MpThreat` joined with `MSFT_MpThreatDetection`, last 30 days | - | - |
+| `av.persistence.targets` | Programs that start automatically | Win WS, Win Srv, Ubuntu | High | no | Scans the programs that Run keys, services, scheduled tasks, WMI consumers, systemd units and cron start, and records who signed them | - | T1547.001, T1543.003, T1053.005, T1546.003 |
+
+## How checks stay honest
+
+See also `docs/frameworks.md` ("How the gap checks avoid false passes").
+
+- **Not knowing is not passing.** A check that cannot read what it needs
+  reports `Error`, never `Pass`. Where an unset value has a documented Windows
+  default (for example UAC), unset is judged as that default but an
+  unreadable value is an error. Errors cost no points but
+  are counted ("N checks couldn't run"), and an errored High or Critical check
+  makes the verdict `Incomplete` instead of `Safe`.
+- **NotApplicable is for "does not apply".** No Wi-Fi adapter, Defender not
+  the active antivirus, fwupd not installed, a DC check on a member server, a
+  firmware check under WSL. It is not used to hide a failure to read.
+- **not_elevated.** Admin-only checks are not run unelevated; they report
+  `Error` with `reason=not_elevated`, which also makes the verdict
+  `Incomplete`. Checks with an admin-only part (`os.accounts.laps`,
+  `os.hardening.process_cmdline_audit`, `os.hardening.lsa_protection`)
+  report a configured but unconfirmed setting as "needs admin", not a pass.
+- **Per-user hives.** The agent runs as LocalSystem or root, where HKCU and
+  `%APPDATA%` are the service's own profile. Elevated, per-user checks walk
+  every loaded hive under `HKEY_USERS` and every profile in `ProfileList`
+  (Linux: every home directory). Unelevated, they read the current user only
+  and label findings "current user only". `os.office.macros` turns signed-out,
+  unread profiles into a warning.
+- **Visible limits are stated.** `os.backup.recent` never fails: finding no
+  backup is a warning saying third-party backup agents cannot be seen. ASR
+  checks report "could not check" when Defender is not the primary antivirus.
+  `sw.winget.upgrades` reports `Error` on non-English output rather than
+  guessing. `sw.vuln.kev` fails (High, Critical with known ransomware use)
+  only when its built-in table knows a minimum safe version and the installed
+  one is older; otherwise a KEV match is a Low warning (new KEV entries in the
+  last 30 days) or an Info pass.
+- **CVE matches are re-checked locally.** `sw.vuln.apps` asks NVD for one exact
+  product version, then keeps a CVE only when one of its CPE criteria names
+  that product, a Windows (or any) build and a version range that includes the
+  installed version. Criteria with no version and no range ("every version")
+  and macOS-only or Android-only configurations are dropped. A program the
+  table does not know is not guessed at; `sw.vuln.kev` still covers it by name.
+- **Breach check is opt-in and outside the scan.** Settings → Breach check is off
+  by default. The password is hashed with SHA-1 in the app and only the first
+  5 hex characters are sent to the Pwned Passwords range API (with padding);
+  the address check runs only with the person's own HIBP API key. Nothing is
+  stored or logged, and no finding is created.
+- **Every check is mapped.** Every registered check must have an entry in
+  `frameworks.rs`; a registry test fails the build otherwise. An empty
+  E8/ATT&CK cell means nothing fits, not that nobody looked.

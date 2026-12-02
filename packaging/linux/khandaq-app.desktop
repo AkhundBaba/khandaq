@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Al-Khandaq
+Name[ar]=الخندق
+GenericName=Security Posture
+Comment=See and fix this computer's security posture
+Comment[ar]=اعرض وضع أمان هذا الحاسوب وأصلحه
+Exec=/usr/bin/khandaq-app
+Icon=al-khandaq
+Terminal=false
+Categories=System;Security;Monitor;
+Keywords=security;protection;firewall;patch;posture;
+StartupNotify=true

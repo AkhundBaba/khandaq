@@ -1,0 +1,13 @@
+{
+  "identifier": "frame",
+  "description": "The main window draws its own frame on Windows: caption buttons, dragging the top bar, and asking for attention while hidden. Nothing else about any window.",
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-request-user-attention"
+  ]
+}

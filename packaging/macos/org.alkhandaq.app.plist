@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Starts the Al-Khandaq app in the menu bar (no window, no Dock icon) when any
+  user logs in to the desktop: the macOS counterpart of the Windows HKLM Run
+  value and the Linux /etc/xdg/autostart entry. The installer puts it in
+  /Library/LaunchAgents. Not KeepAlive: Quit in the menu ends it until the
+  next login.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>org.alkhandaq.app</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/Al-Khandaq.app/Contents/MacOS/khandaq-app</string>
+		<string>--hidden</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+</dict>
+</plist>

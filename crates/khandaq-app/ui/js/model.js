@@ -1,0 +1,214 @@
+// Turns a snapshot (StatusData + acceptances) into what the screens draw.
+// Every number shown on screen is counted here from the agent's report.
+
+import { known, lang, t } from "./i18n.js";
+
+/** The summary in the reader's language when the check gave a key for it and the string table has it; the English summary otherwise. */
+export function said(f) {
+  const m = f.summary_key;
+  if (!m || !m.key) return f.summary;
+  const text = t(m.key, m.args || {});
+  return text === m.key ? f.summary : text;
+}
+
+/** Agent text that came with a `{ key, args }` message: the reader's language when the table has the key, else the English. */
+export const localText = (m, english) => (m?.key ? known(m.key, m.args || {}) ?? english : english);
+
+/** Licence names the agent sends as identifiers ("Proprietary", "FIRST EPSS terms"), in the reader's language. */
+const LICENCE_KEYS = { Proprietary: "licence.name.proprietary", "LicenseRef-Al-Khandaq": "licence.name.proprietary", "FIRST EPSS terms": "licence.name.first_epss" };
+export const licenceName = (name) => (LICENCE_KEYS[name] ? t(LICENCE_KEYS[name]) : name);
+
+/**
+ * A check's title in the reader's language: `check.<id>`, or `check.<id>.on_<family>`
+ * where that platform names the check differently; the agent's English title otherwise.
+ */
+export function checkTitle(id, english, family) {
+  return (family ? known(`check.${id}.on_${family}`) : null) ?? known(`check.${id}`) ?? english;
+}
+
+/**
+ * What to do, in the reader's language: the first sentence of the structured
+ * remedy the string table has, else the agent's English `remediation`.
+ */
+export function advice(f) {
+  for (const s of f.remedy?.steps || []) {
+    if (s.kind !== "text") continue;
+    const text = known(s.key, s.args || {});
+    if (text !== null) return text;
+  }
+  return f.remediation ?? null;
+}
+
+/** A Fix-first row in the reader's language: the agent ranks by English text, the finding has the key. */
+export const prioritySummary = (m, p) => m.findings.find((f) => f.check_id === p.check_id && f.english === p.summary)?.summary ?? p.summary;
+
+/** An action from the agent whose title reads in the current language (the agent's title is English). */
+export const localAction = (a) => ({
+  ...a,
+  get title() { return known(`actiontitle.${a.id}`) ?? a.title; },
+  get description() { return lang() === "en" ? a.description : ""; },
+});
+
+const WHY = ["timeout", "still_running", "too_many_stuck", "not_elevated", "empty_result", "panic", "read_failed", "security_center_unreadable", "winget_not_provisioned_for_system"];
+
+/**
+ * The true reason a check could not run, as a string key (`why.<code>`), from the
+ * agent's evidence `reason`. A read-only check is never "run it as administrator":
+ * the service is the one that holds those rights, so a missing right is the service's.
+ */
+export function whyKey(f) {
+  const r = (f.evidence || {}).reason;
+  return `why.${WHY.includes(r) ? r : "failed"}`;
+}
+
+/** Strata order, top to bottom: most exposed first, the floor last. */
+export const DOMAINS = ["network", "software", "os", "hardware"];
+
+const PREFIX_DOMAIN = { hw: "hardware", os: "os", sw: "software", net: "network" };
+
+/** Glyph level of a finding: ok | info | warn | bad | crit | unknown | na. */
+export function level(f) {
+  switch (f.status) {
+    case "pass": return "ok";
+    case "error": return "unknown";
+    case "not_applicable": return "na";
+    case "warn": return f.severity === "info" ? "info" : "warn";
+    default:
+      return { critical: "crit", high: "bad", medium: "warn", low: "warn", info: "info" }[f.severity] || "warn";
+  }
+}
+
+const RANK = { crit: 5, bad: 4, warn: 3, info: 2, unknown: 1, ok: 0, na: -1 };
+export const rank = (lvl) => RANK[lvl] ?? -1;
+export const worst = (levels) => levels.reduce((a, b) => (rank(b) > rank(a) ? b : a), "ok");
+
+// Same rule as `Acceptance::covers` in the agent: from its review date (UTC)
+// an acceptance lapses and the finding counts again.
+export function covers(acceptance, f, today = new Date().toISOString().slice(0, 10)) {
+  return (acceptance.review_on == null || today < acceptance.review_on) &&
+    acceptance.check_id === f.check_id &&
+    (acceptance.subject == null || (f.evidence || {}).subject === acceptance.subject);
+}
+
+/** Section membership by check id. Backends not merged yet simply add ids here. */
+export const SECTIONS = {
+  protection: (id) => id.startsWith("os.defender.") || id.startsWith("av."),
+  updates: (id) => /^(os\.update\.|os\.lifecycle\.|sw\.winget\.|sw\.package\.|sw\.apt|sw\.snap|sw\.flatpak|sw\.updates|os\.apt)/.test(id),
+  devices: (id) => /^(dev\.|privacy\.|hw\.usb|hw\.bluetooth|os\.privacy)/.test(id),
+  remote: (id) => /^(net\.remote\.|sw\.remote|ra\.)/.test(id) || id === "net.firewall.remote_rules",
+};
+
+export function build(snapshot) {
+  const status = snapshot?.status || null;
+  const report = status?.report || null;
+  const acceptances = Array.isArray(snapshot?.acceptances) ? snapshot.acceptances : [];
+  const runs = report?.runs || [];
+  const findings = [];
+  // The agent says which findings are the problems (score.counted): one per
+  // item, never info, never accepted. A report from before it did falls back
+  // to the same rule, without the once-per-item part.
+  const score = report?.score;
+  const countedRows = Array.isArray(score?.counted) ? new Set(score.counted) : null;
+  const decidedRows = Array.isArray(score?.counted_accepted) ? new Set(score.counted_accepted) : null;
+  const isProblem = (f) => (f.status === "fail" || f.status === "warn");
+  let row = 0;
+  const family = report?.platform?.family;
+  runs.forEach((run, ri) => {
+    const title = checkTitle(run.check_id, run.title, family);
+    run.findings.forEach((f, fi) => {
+      const index = row++;
+      const domain = f.domain || PREFIX_DOMAIN[f.check_id.split(".")[0]] || "os";
+      const accepted = acceptances.find((a) => covers(a, f)) || null;
+      const counted = countedRows ? countedRows.has(index) : isProblem(f) && f.severity !== "info" && !accepted;
+      const decided = decidedRows ? decidedRows.has(index) : isProblem(f) && !!accepted;
+      findings.push({ ...f, summary: said(f), english: f.summary, remediation: advice(f), englishRemediation: f.remediation ?? null, key: `${ri}.${fi}`, title, domain, level: level(f), accepted, counted, decided });
+    });
+  });
+  const problems = findings.filter((f) => f.counted)
+    .sort((a, b) => rank(b.level) - rank(a.level) || order(a) - order(b));
+  const acceptedList = findings.filter((f) => f.decided);
+  const unknown = findings.filter((f) => f.level === "unknown");
+
+  const domains = DOMAINS.map((d) => {
+    const dRuns = runs.filter((r) => runDomain(r) === d);
+    const dFindings = findings.filter((f) => f.domain === d);
+    const dProblems = problems.filter((f) => f.domain === d);
+    const dUnknown = unknown.filter((f) => f.domain === d);
+    return {
+      domain: d,
+      checks: dRuns.length,
+      level: dProblems.length ? worst(dProblems.map((f) => f.level)) : dUnknown.length ? "unknown" : "ok",
+      problems: dProblems,
+      unknown: dUnknown,
+      unknownChecks: checksIn(dUnknown),
+      passed: dFindings.filter((f) => f.level === "ok"),
+    };
+  });
+
+  const counts = {
+    crit: problems.filter((f) => f.level === "crit").length,
+    bad: problems.filter((f) => f.level === "bad").length,
+    warn: problems.filter((f) => f.level === "warn").length,
+    info: findings.filter((f) => f.level === "info" && !f.accepted).length,
+  };
+
+  return {
+    online: !!snapshot?.online,
+    demo: !!snapshot?.demo,
+    error: snapshot?.error || null,
+    receivedAt: snapshot?.received_at || null,
+    status,
+    report,
+    score: report?.score || null,
+    platform: report?.platform || null,
+    elevated: !!report?.elevated,
+    scanning: !!status?.scanning,
+    runs,
+    findings,
+    problems,
+    accepted: acceptedList,
+    acceptances,
+    unknown,
+    // Checks, not results: one check can leave several results that couldn't be read.
+    unknownChecks: checksIn(unknown),
+    domains,
+    counts,
+    scan: lastScan(status, report),
+    newProblems: status?.new_problems || [],
+    running: status?.running_actions || [],
+    byKey: (key) => findings.find((f) => f.key === key),
+    section: (name) => findings.filter((f) => SECTIONS[name](f.check_id)),
+  };
+}
+
+/**
+ * THE last scan, as `khandaq status` reports it: the last full pass when there
+ * is one, otherwise the last pass with how many checks it covered.
+ */
+function lastScan(status, report) {
+  if (!report) return null;
+  const s = status?.scan;
+  if (s?.last_full_at) return { at: s.last_full_at, ms: s.last_full_duration_ms, run: s.checks_total, total: s.checks_total };
+  if (s) return { at: s.last_started_at, ms: s.last_duration_ms, run: s.last_checks_run, total: s.checks_total };
+  return { at: report.started_at, ms: report.duration_ms, run: report.runs.length, total: report.runs.length };
+}
+
+/** How many distinct checks a list of findings comes from. */
+const checksIn = (list) => new Set(list.map((f) => f.check_id)).size;
+
+function runDomain(run) {
+  return run.findings[0]?.domain || PREFIX_DOMAIN[run.check_id.split(".")[0]] || "os";
+}
+
+// Fail before warn within one level, so a high failure leads a high warning.
+const order = (f) => (f.status === "fail" ? 0 : 1);
+
+/** Subject of a finding for accept/expected decisions, when the check names one. */
+export const subjectOf = (f) => (f.evidence || {}).subject ?? null;
+
+/** Parses winget-style evidence values: "Microsoft Edge 1.2 -> 1.3". */
+export function upgradeLine(value) {
+  const [left, to = ""] = value.split(" -> ");
+  const i = left.lastIndexOf(" ");
+  return i > 0 ? { name: left.slice(0, i), from: left.slice(i + 1), to } : { name: left, from: "", to };
+}

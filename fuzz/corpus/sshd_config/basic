@@ -1,0 +1,6 @@
+Port 22
+PermitRootLogin no
+PasswordAuthentication yes
+Include /etc/ssh/sshd_config.d/*.conf
+Match User bob
+  PasswordAuthentication no

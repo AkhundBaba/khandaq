@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Example configuration profile for Al-Khandaq on macOS (docs/admin-guide.md).
+
+  Upload it to your MDM (or install it by hand to try it: double-click, then
+  System Settings > General > Device Management). macOS writes the inner
+  payload's keys to /Library/Managed Preferences/org.alkhandaq.agent.plist,
+  which the agent reads as organisation policy: the same sections and keys as
+  /etc/khandaq/policy.d/*.toml and the Windows ADMX (crates/khandaq-core/src/managed.rs).
+  The profile wins key by key over the policy files. Remove what you do not
+  want to manage: only keys present are locked in the app.
+
+  Replace both PayloadUUID values with your own (uuidgen) before deploying.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadType</key>
+			<string>org.alkhandaq.agent</string>
+			<key>PayloadIdentifier</key>
+			<string>org.alkhandaq.agent.policy</string>
+			<key>PayloadUUID</key>
+			<string>3F1C2B7A-0D4E-4B8C-9A61-5E2F7C8D9A10</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>PayloadDisplayName</key>
+			<string>Al-Khandaq policy</string>
+			<key>updates</key>
+			<dict>
+				<key>security</key>
+				<string>automatic</string>
+				<key>other</key>
+				<string>ask</string>
+				<key>defer_days</key>
+				<integer>3</integer>
+			</dict>
+			<key>av</key>
+			<dict>
+				<key>quarantine_suspicious</key>
+				<true/>
+			</dict>
+			<key>notifications</key>
+			<dict>
+				<key>level</key>
+				<string>important</string>
+			</dict>
+			<key>self_update</key>
+			<dict>
+				<key>enabled</key>
+				<true/>
+			</dict>
+		</dict>
+	</array>
+	<key>PayloadDisplayName</key>
+	<string>Al-Khandaq</string>
+	<key>PayloadIdentifier</key>
+	<string>org.alkhandaq.profile</string>
+	<key>PayloadOrganization</key>
+	<string>Your organisation</string>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>9B6D1E2F-7A3C-4D5E-8F90-1A2B3C4D5E6F</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>

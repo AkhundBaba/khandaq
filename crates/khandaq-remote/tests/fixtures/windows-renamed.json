@@ -1,0 +1,14 @@
+{
+ "processes": [
+  {"pid": 900, "name": "winhlp.exe", "exe": "C:\\Windows\\SysWOW64\\winhlp.exe"},
+  {"pid": 901, "name": "msedge.exe", "exe": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"}
+ ],
+ "connections": [
+  {"local_addr": "10.0.0.8", "local_port": 51000, "remote_addr": "34.120.10.7", "remote_port": 443, "state": "established", "pid": 900},
+  {"local_addr": "10.0.0.8", "local_port": 51001, "remote_addr": "34.120.10.7", "remote_port": 443, "state": "established", "pid": 901},
+  {"local_addr": "10.0.0.8", "local_port": 51002, "remote_addr": "34.120.10.7", "remote_port": 443, "state": "established"}
+ ],
+ "resolved": [
+  {"name": "api.activtrak.com", "addrs": ["34.120.10.7"]}
+ ]
+}

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Al-Khandaq: approving a change from the desktop app.
+
+  The app runs pkexec /usr/bin/khandaq-app with one approve, accept or
+  unaccept flag and its value (see src/elevate.rs). The helper validates its one
+  argument, sends that single change to the local agent as root and exits.
+  Members of the `khandaq-admin` group never reach this: the agent accepts
+  their direct request.
+
+  Install to /usr/share/polkit-1/actions/af.akhundbaba.khandaq.policy.
+  The exec.path annotation must match where the package installs the app.
+-->
+<policyconfig>
+  <vendor>Akhund Baba</vendor>
+  <vendor_url>https://akhundbaba.af</vendor_url>
+  <icon_name>khandaq</icon_name>
+
+  <action id="af.akhundbaba.khandaq.approve">
+    <description>Approve a change suggested by Al-Khandaq</description>
+    <description xml:lang="ps">د الخندق وړاندیز شوی بدلون تایید کړئ</description>
+    <description xml:lang="fa_AF">تغییری را که الخندق پیشنهاد کرده است تأیید کنید</description>
+    <message>Al-Khandaq needs administrator permission to apply the change you approved.</message>
+    <message xml:lang="ps">د منظور شوي بدلون د پلي کولو لپاره الخندق د ادارې اجازې ته اړتیا لري.</message>
+    <message xml:lang="fa_AF">الخندق برای اعمال تغییری که تأیید کرده‌اید به اجازهٔ مدیر سیستم نیاز دارد.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <!-- Ask for an administrator's password every time; never remembered. -->
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/khandaq-app</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,32 @@
+{
+ "installed": [
+  {"name": "rustdesk", "version": "1.3.1", "publisher": "rustdesk <info@rustdesk.com>", "source": "dpkg", "key": "rustdesk"},
+  {"name": "xrdp", "version": "0.9.24-4", "publisher": "Debian Remote Maintainers", "source": "dpkg", "key": "xrdp"},
+  {"name": "gnome-remote-desktop", "version": "46.0-1", "source": "dpkg", "key": "gnome-remote-desktop"},
+  {"name": "openssh-server", "version": "1:9.6p1-3ubuntu13", "source": "dpkg", "key": "openssh-server"},
+  {"name": "firefox", "version": "131.0.3", "location": "/snap/firefox", "source": "snap", "key": "firefox"}
+ ],
+ "services": [
+  {"name": "rustdesk", "image_path": "/usr/bin/rustdesk --service", "start": "auto", "running": true, "kind": "systemd"},
+  {"name": "xrdp", "image_path": "/usr/sbin/xrdp $XRDP_OPTIONS", "start": "manual", "running": false, "kind": "systemd"},
+  {"name": "xrdp-sesman", "image_path": "/usr/sbin/xrdp-sesman $SESMAN_OPTIONS", "start": "manual", "running": false, "kind": "systemd"},
+  {"name": "gnome-remote-desktop", "image_path": "/usr/libexec/gnome-remote-desktop-daemon --system", "start": "manual", "running": false, "kind": "systemd"},
+  {"name": "ssh", "image_path": "/usr/sbin/sshd -D $SSHD_OPTS", "start": "auto", "running": true, "kind": "systemd"}
+ ],
+ "processes": [
+  {"pid": 1, "name": "systemd", "exe": "/usr/lib/systemd/systemd"},
+  {"pid": 812, "name": "sshd", "exe": "/usr/sbin/sshd"},
+  {"pid": 1200, "name": "rustdesk", "exe": "/usr/bin/rustdesk"},
+  {"pid": 3000, "name": "HubstaffClient.bin.x86_64", "exe": "/opt/Hubstaff/HubstaffClient.bin.x86_64"},
+  {"pid": 3100, "name": "firefox", "exe": "/snap/firefox/5091/usr/lib/firefox/firefox"}
+ ],
+ "autostart": [
+  {"name": "Hubstaff", "command": "/opt/Hubstaff/HubstaffClient.bin.x86_64", "location": "/home/example3/.config/autostart/hubstaff.desktop"}
+ ],
+ "connections": [
+  {"local_addr": "0.0.0.0", "local_port": 22, "state": "listen"},
+  {"local_addr": "0.0.0.0", "local_port": 21118, "state": "listen", "pid": 1200},
+  {"local_addr": "127.0.0.1", "local_port": 21119, "state": "listen", "pid": 1200},
+  {"local_addr": "192.168.1.30", "local_port": 40100, "remote_addr": "104.18.20.33", "remote_port": 443, "state": "established", "pid": 3000}
+ ]
+}

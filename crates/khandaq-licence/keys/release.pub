@@ -1,0 +1,11 @@
+# Al-Khandaq release licence keys: one standard base64 Ed25519 public key per
+# line. Release builds trust only these. See docs/licensing.md.
+#
+# Generate the key ON AN OFFLINE MACHINE and paste its public key below:
+#   cargo run --release -p khandaq-licence --features issue -- keygen --out <offline path>\licence-signing.key
+
+# Key 90aae5cd, made 2026-11-02 (private half: kept by Akhund Baba, offline).
+mzlIy4pzK8Y7pyWCJDtuVT1CKBG7101GdcujXVjd9UU=
+
+# Key 43d2bb7d, generated offline by the owner on 2026-11-17.
+v3cC76i7p0Pb06/vi+GHMvBn2RQBWKdtl/y9YSH6zbQ=

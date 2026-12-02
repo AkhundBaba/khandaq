@@ -1,0 +1,103 @@
+[package]
+name = "khandaq-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+description = "cargo-fuzz targets for every parser that reads untrusted bytes"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: never part of `cargo build` at the root.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+khandaq-core = { path = "../crates/khandaq-core" }
+khandaq-os = { path = "../crates/khandaq-os", features = ["fuzzing"] }
+khandaq-av = { path = "../crates/khandaq-av" }
+khandaq-software = { path = "../crates/khandaq-software" }
+khandaq-devices = { path = "../crates/khandaq-devices" }
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "sshd_config"
+path = "fuzz_targets/sshd_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sudoers"
+path = "fuzz_targets/sudoers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "registry_values"
+path = "fuzz_targets/registry_values.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "osv_json"
+path = "fuzz_targets/osv_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "kev_json"
+path = "fuzz_targets/kev_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rule_bundle_zip"
+path = "fuzz_targets/rule_bundle_zip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "quarantine_sidecar"
+path = "fuzz_targets/quarantine_sidecar.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "winget_table"
+path = "fuzz_targets/winget_table.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ipc_request"
+path = "fuzz_targets/ipc_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "archive_unpack"
+path = "fuzz_targets/archive_unpack.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "worker_frames"
+path = "fuzz_targets/worker_frames.rs"
+test = false
+doc = false
+bench = false
+

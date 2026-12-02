@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose an improvement for discussion.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What problem would this solve?
+      description: Explain the affected workflow or users without private data.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed behaviour and alternatives
+    validations:
+      required: true

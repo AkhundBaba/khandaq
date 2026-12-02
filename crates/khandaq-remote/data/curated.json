@@ -1,0 +1,347 @@
+{
+ "source": "Al-Khandaq rules, written from vendor documentation and install footprints",
+ "license": "GPL-3.0-only (© 2026 Akhund Baba, see the root LICENSE)",
+ "note": "Entries whose name matches a LOLRMM or Echap entry (ignoring case) extend it: lists are appended, category, vendor, builtin and session_log replace. All matching is case-insensitive; '*' is a wildcard. Paths match as prefixes.",
+ "tools": [
+  {
+   "name": "TeamViewer",
+   "display_names": ["TeamViewer*"],
+   "executables": ["TeamViewer_Service.exe", "teamviewerd", "TeamViewer"],
+   "services": ["TeamViewer"],
+   "units": ["teamviewerd"],
+   "packages": ["teamviewer", "teamviewer-host"],
+   "install_paths": ["C:\\Program Files (x86)\\TeamViewer", "/opt/teamviewer"],
+   "ports": [5938],
+   "session_log": "teamviewer"
+  },
+  {
+   "name": "AnyDesk",
+   "display_names": ["AnyDesk*"],
+   "executables": ["anydesk"],
+   "units": ["anydesk"],
+   "packages": ["anydesk"],
+   "install_paths": ["/usr/libexec/anydesk", "/usr/share/anydesk"],
+   "ports": [6568, 7070],
+   "session_log": "anydesk"
+  },
+  {
+   "name": "RustDesk",
+   "display_names": ["RustDesk*"],
+   "executables": ["rustdesk"],
+   "units": ["rustdesk"],
+   "packages": ["rustdesk"],
+   "install_paths": ["/usr/share/rustdesk", "/usr/lib/rustdesk"],
+   "ports": [21115, 21116, 21117, 21118, 21119],
+   "session_log": "rustdesk"
+  },
+  {
+   "name": "Chrome Remote Desktop",
+   "display_names": ["Chrome Remote Desktop Host"],
+   "executables": ["remoting_host.exe", "chrome-remote-desktop-host"],
+   "services": ["chromoting"],
+   "units": ["chrome-remote-desktop@*", "chrome-remote-desktop"],
+   "packages": ["chrome-remote-desktop"],
+   "install_paths": ["C:\\Program Files\\Google\\Chrome Remote Desktop", "/opt/google/chrome-remote-desktop"]
+  },
+  {
+   "name": "NoMachine",
+   "display_names": ["NoMachine*"],
+   "executables": ["nxserver.bin", "nxnode.bin", "nxd"],
+   "services": ["nxservice"],
+   "units": ["nxserver"],
+   "packages": ["nomachine"],
+   "install_paths": ["C:\\Program Files\\NoMachine", "C:\\Program Files (x86)\\NoMachine", "/usr/NX"],
+   "ports": [4000]
+  },
+  {
+   "name": "X2Go",
+   "executables": ["x2gocleansessions"],
+   "units": ["x2goserver"],
+   "packages": ["x2goserver"]
+  },
+  {
+   "name": "XRDP",
+   "executables": ["xrdp", "xrdp-sesman"],
+   "units": ["xrdp", "xrdp-sesman"],
+   "packages": ["xrdp"]
+  },
+  {
+   "name": "TigerVNC",
+   "executables": ["Xtigervnc", "x0vncserver", "x0tigervncserver"],
+   "units": ["vncserver@*", "tigervncserver@*"],
+   "packages": ["tigervnc-standalone-server", "tigervnc-scraping-server"],
+   "ports": [5900, 5901]
+  },
+  {
+   "name": "RealVNC",
+   "display_names": ["RealVNC Server", "VNC Server*"],
+   "executables": ["vncserver.exe", "vncserver-x11", "vncserver-x11-core", "vncserver-x11-serviced", "vncagent.exe"],
+   "services": ["vncserver"],
+   "units": ["vncserver-x11-serviced", "vncserver-virtuald"],
+   "packages": ["realvnc-vnc-server"],
+   "install_paths": ["C:\\Program Files\\RealVNC\\VNC Server", "/usr/lib/realvnc"],
+   "ports": [5900]
+  },
+  {
+   "name": "x11vnc",
+   "category": "remote_desktop",
+   "vendor": "libvnc.github.io",
+   "executables": ["x11vnc"],
+   "packages": ["x11vnc"],
+   "units": ["x11vnc"],
+   "ports": [5900],
+   "source": "https://github.com/LibVNC/x11vnc"
+  },
+  {
+   "name": "KDE Desktop Sharing",
+   "category": "remote_desktop",
+   "vendor": "kde.org",
+   "executables": ["krfb"],
+   "packages": ["krfb"],
+   "source": "https://apps.kde.org/krfb/"
+  },
+  {
+   "name": "GNOME Remote Desktop",
+   "category": "remote_desktop",
+   "vendor": "gnome.org",
+   "builtin": true,
+   "executables": ["gnome-remote-desktop-daemon"],
+   "units": ["gnome-remote-desktop"],
+   "source": "https://gitlab.gnome.org/GNOME/gnome-remote-desktop"
+  },
+  {
+   "name": "Tailscale",
+   "display_names": ["Tailscale"],
+   "executables": ["tailscaled"],
+   "services": ["Tailscale"],
+   "units": ["tailscaled"],
+   "packages": ["tailscale"],
+   "install_paths": ["C:\\Program Files\\Tailscale"]
+  },
+  {
+   "name": "ZeroTier",
+   "display_names": ["ZeroTier One"],
+   "executables": ["zerotier-one", "zerotier-one_x64.exe", "zerotier-one_x86.exe"],
+   "services": ["ZeroTierOneService"],
+   "units": ["zerotier-one"],
+   "packages": ["zerotier-one"],
+   "ports": [9993]
+  },
+  {
+   "name": "CloudFlare Tunnel",
+   "display_names": ["cloudflared"],
+   "executables": ["cloudflared", "cloudflared.exe"],
+   "units": ["cloudflared"],
+   "packages": ["cloudflared"]
+  },
+  {
+   "name": "ngrok",
+   "executables": ["ngrok"],
+   "units": ["ngrok"],
+   "packages": ["ngrok"]
+  },
+  {
+   "name": "MeshCentral",
+   "display_names": ["Mesh Agent"],
+   "executables": ["meshagent"],
+   "services": ["Mesh Agent"],
+   "units": ["meshagent"],
+   "install_paths": ["C:\\Program Files\\Mesh Agent"]
+  },
+  {
+   "name": "DWService",
+   "category": "rmm",
+   "vendor": "dwservice.net",
+   "display_names": ["DWAgent"],
+   "executables": ["dwagsvc.exe", "dwagent.exe", "dwagent"],
+   "services": ["DWAgent"],
+   "units": ["dwagent"],
+   "install_paths": ["C:\\Program Files\\DWAgent", "/usr/share/dwagent"],
+   "domains": ["*.dwservice.net"],
+   "source": "https://www.dwservice.net/en/docs-installation.html"
+  },
+  {
+   "name": "Quick Assist",
+   "builtin": true
+  },
+  {
+   "name": "Microsoft Remote Assistance",
+   "category": "remote_desktop",
+   "vendor": "microsoft.com",
+   "builtin": true,
+   "executables": ["msra.exe"],
+   "source": "https://learn.microsoft.com/troubleshoot/windows-server/remote/remote-assistance"
+  },
+  {
+   "name": "Net Monitor for Employees",
+   "category": "employee_monitoring",
+   "display_names": ["Net Monitor for Employees*"],
+   "install_paths": ["*\\Net Monitor for Employees*"],
+   "domains": ["*.networklookout.com"]
+  },
+  {
+   "name": "Teramind",
+   "category": "employee_monitoring",
+   "display_names": ["Teramind*"],
+   "units": ["tmsysd", "teramind*"],
+   "install_paths": ["/usr/local/teramind"]
+  },
+  {
+   "name": "KickIdler",
+   "category": "employee_monitoring",
+   "display_names": ["Kickidler*"],
+   "install_paths": ["*\\Kickidler*", "/opt/kickidler"],
+   "packages": ["kickidler*"],
+   "domains": ["*.kickidler.com"]
+  },
+  {
+   "name": "Controlio",
+   "category": "employee_monitoring",
+   "display_names": ["Controlio*"],
+   "domains": ["*.controlio.net"]
+  },
+  {
+   "name": "ActivTrak",
+   "category": "employee_monitoring",
+   "vendor": "activtrak.com",
+   "display_names": ["ActivTrak*"],
+   "executables": ["svctcom.exe", "scthost.exe"],
+   "install_paths": ["*\\ActivTrak"],
+   "domains": ["*.activtrak.com", "*.activtrak.net"],
+   "source": "https://support.activtrak.com/"
+  },
+  {
+   "name": "Hubstaff",
+   "category": "employee_monitoring",
+   "vendor": "hubstaff.com",
+   "display_names": ["Hubstaff*"],
+   "executables": ["Hubstaff.exe", "HubstaffClient.exe", "HubstaffClient", "HubstaffClient.bin.x86_64"],
+   "install_paths": ["*\\Hubstaff", "/opt/Hubstaff"],
+   "domains": ["*.hubstaff.com"],
+   "source": "https://support.hubstaff.com/"
+  },
+  {
+   "name": "Veriato",
+   "category": "employee_monitoring",
+   "vendor": "veriato.com",
+   "display_names": ["Veriato*"],
+   "install_paths": ["*\\Veriato"],
+   "domains": ["*.veriato.com"],
+   "source": "https://www.veriato.com/"
+  },
+  {
+   "name": "InterGuard",
+   "category": "employee_monitoring",
+   "vendor": "interguardsoftware.com",
+   "display_names": ["InterGuard*"],
+   "install_paths": ["*\\InterGuard"],
+   "domains": ["*.interguardsoftware.com", "*.awarenesstechnologies.com"],
+   "source": "https://www.interguardsoftware.com/"
+  },
+  {
+   "name": "Insightful (Workpuls)",
+   "category": "employee_monitoring",
+   "vendor": "insightful.io",
+   "display_names": ["Insightful*", "Workpuls*"],
+   "executables": ["Insightful.exe", "Workpuls.exe", "insightful", "workpuls"],
+   "install_paths": ["*\\Insightful", "*\\Workpuls", "/opt/Insightful", "/opt/Workpuls"],
+   "domains": ["*.insightful.io", "*.workpuls.com"],
+   "source": "https://www.insightful.io/"
+  },
+  {
+   "name": "Time Doctor",
+   "category": "employee_monitoring",
+   "vendor": "timedoctor.com",
+   "display_names": ["Time Doctor*"],
+   "install_paths": ["*\\Time Doctor*", "/opt/timedoctor*"],
+   "domains": ["*.timedoctor.com"],
+   "source": "https://www.timedoctor.com/"
+  },
+  {
+   "name": "DeskTime",
+   "category": "employee_monitoring",
+   "vendor": "desktime.com",
+   "display_names": ["DeskTime*"],
+   "install_paths": ["*\\DeskTime"],
+   "domains": ["*.desktime.com"],
+   "source": "https://desktime.com/"
+  },
+  {
+   "name": "CurrentWare",
+   "category": "employee_monitoring",
+   "vendor": "currentware.com",
+   "display_names": ["CurrentWare*", "BrowseReporter*"],
+   "install_paths": ["*\\CurrentWare"],
+   "domains": ["*.currentware.com"],
+   "source": "https://www.currentware.com/"
+  },
+  {
+   "name": "StaffCop",
+   "category": "employee_monitoring",
+   "vendor": "staffcop.com",
+   "display_names": ["StaffCop*"],
+   "install_paths": ["*\\StaffCop"],
+   "packages": ["staffcop*"],
+   "domains": ["*.staffcop.com", "*.staffcop.ru"],
+   "source": "https://www.staffcop.com/"
+  },
+  {
+   "name": "Spyrix",
+   "category": "stalkerware",
+   "vendor": "spyrix.com",
+   "display_names": ["Spyrix*"],
+   "install_paths": ["*\\Spyrix*"],
+   "domains": ["*.spyrix.com", "*.spyrix.net"],
+   "source": "https://www.spyrix.com/"
+  },
+  {
+   "name": "Refog",
+   "category": "stalkerware",
+   "vendor": "refog.com",
+   "display_names": ["REFOG*"],
+   "install_paths": ["*\\REFOG*"],
+   "domains": ["*.refog.com"],
+   "source": "https://www.refog.com/"
+  },
+  {
+   "name": "mSpy",
+   "category": "stalkerware",
+   "vendor": "mspy.com",
+   "display_names": ["mSpy*"],
+   "install_paths": ["*\\mSpy"],
+   "domains": ["*.mspy.com", "*.mspyonline.com"],
+   "source": "https://www.mspy.com/"
+  },
+  {
+   "name": "FlexiSpy",
+   "category": "stalkerware",
+   "vendor": "flexispy.com",
+   "display_names": ["FlexiSPY*"],
+   "install_paths": ["*\\FlexiSPY"],
+   "domains": ["*.flexispy.com"],
+   "source": "https://www.flexispy.com/"
+  },
+  {
+   "name": "pcTattletale",
+   "category": "stalkerware",
+   "vendor": "pctattletale.com",
+   "display_names": ["pcTattletale*"],
+   "install_paths": ["*\\pcTattletale"],
+   "domains": ["*.pctattletale.com"]
+  },
+  {
+   "name": "SentryPC",
+   "category": "stalkerware",
+   "vendor": "sentrypc.com",
+   "display_names": ["SentryPC*"],
+   "domains": ["*.sentrypc.com"]
+  },
+  {
+   "name": "Hoverwatch",
+   "category": "stalkerware",
+   "vendor": "hoverwatch.com",
+   "display_names": ["Hoverwatch*"],
+   "domains": ["*.hoverwatch.com"]
+  }
+ ]
+}

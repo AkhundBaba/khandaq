@@ -1,0 +1,420 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Full debug info for ~20 crates and their tests fills the 14 GB runner disk.
+  CARGO_PROFILE_DEV_DEBUG: "line-tables-only"
+  RUST_BACKTRACE: "1"
+  # Ubuntu packages the desktop app (Tauri) needs to build.
+  APT_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+    libayatana-appindicator3-dev librsvg2-dev pkg-config
+
+jobs:
+  fmt:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --all --check
+      # The fuzz crate is a workspace of its own.
+      - run: cargo fmt --all --check
+        working-directory: fuzz
+
+  # The app UI's own tests (redraws keep focus and typed input): Node's
+  # built-in test runner and a small DOM shim, no packages, no browser.
+  ui-js:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - run: node --version
+      # Files, not the folder: older Node treats a folder argument as a module.
+      - run: node --test crates/khandaq-app/tests-js/*.test.mjs
+
+  # The release pipeline's Python helpers (stdlib only) and shell scripts.
+  publish-scripts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 -m unittest discover -s crates/khandaq-publish/scripts -v
+      - run: python3 -m unittest discover -s packaging/winget -v
+      - run: python3 -m unittest discover -s packaging -p 'test_check_release.py' -v
+      - run: python3 -m unittest discover -s tools -p 'test_check_dco.py' -v
+      - run: bash -n packaging/build-linux.sh packaging/linux/repo/build-repos.sh packaging/linux/repo/sign-repos.sh
+
+  build-test:
+    name: build + test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS: build, unit tests (parsers and decisions run everywhere) and
+        # clippy, including the user-level Seatbelt worker integration test.
+        # Root launchd service and real fixes are checked on a Mac by hand.
+        os: [windows-2025, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Ubuntu build packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - name: Free disk space (Ubuntu)
+        if: runner.os == 'Linux'
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build
+        run: cargo build --workspace --all-targets --locked
+      - name: Test
+        # --no-fail-fast: report every failing crate in one run, not just the first.
+        run: cargo test --workspace --locked --no-fail-fast
+      - name: Production licence trust
+        # A separate invocation avoids dev-dependency feature unification from
+        # workspace tests. Ordinary release libraries must trust only release keys.
+        run: cargo test --release --locked -p khandaq-licence --test release_trust
+      - name: macOS packaging scripts
+        if: runner.os == 'macOS'
+        run: |
+          python3 packaging/macos/test-scripts.py
+          bash -n packaging/build-macos.sh packaging/macos/signing.sh
+          sh -n packaging/macos/scripts/preinstall packaging/macos/scripts/postinstall packaging/macos/uninstall.sh
+          plutil -lint packaging/macos/scanner-entitlements.plist
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  # Detection and false-positive rates per category (crates/khandaq-av/tests/detect_eval.rs):
+  # the curated samples (built in memory, never on disk), lookalike admin
+  # scripts, and the runner's own files read in place as the benign corpus.
+  # Own rules are asserted; the pinned YARA Forge pack is measured and reported.
+  detection:
+    name: detection eval (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Install toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Pinned YARA Forge pack
+        shell: bash
+        run: |
+          src=crates/khandaq-av/src/updater.rs
+          tag=$(sed -n 's/^pub const PINNED_TAG: &str = "\(.*\)";/\1/p' "$src")
+          sha=$(sed -n 's/^pub const PINNED_SHA256: &str = "\(.*\)";/\1/p' "$src")
+          mkdir -p "$RUNNER_TEMP/forge" && cd "$RUNNER_TEMP/forge"
+          curl -fsSL -o core.zip "https://github.com/YARAHQ/yara-forge/releases/download/$tag/yara-forge-rules-core.zip"
+          echo "$sha  core.zip" | sha256sum -c -
+          unzip -q core.zip
+          echo "KQ_FORGE_TAG=$tag" >> "$GITHUB_ENV"
+          # A scanner on the runner may remove the rule text; then only the own rules are measured.
+          if [ -f packages/core/yara-rules-core.yar ]; then
+            echo "KQ_FORGE_RULES=$RUNNER_TEMP/forge/packages/core/yara-rules-core.yar" >> "$GITHUB_ENV"
+          fi
+      - name: Installers for the benign corpus (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/installers" && cd "$RUNNER_TEMP/installers"
+          sudo apt-get update
+          for p in curl git openssh-client python3-minimal vlc-bin libreoffice-core thunderbird; do
+            apt-get download "$p" || echo "not downloaded: $p"
+          done
+          ls -la
+          echo "KQ_BENIGN_INSTALLERS=$RUNNER_TEMP/installers" >> "$GITHUB_ENV"
+      - name: Detection eval
+        shell: bash
+        env:
+          KQ_DETECT_FULL: "1"
+        run: |
+          export KQ_DETECT_REPORT="$RUNNER_TEMP/detection-eval-${{ runner.os }}.md"
+          status=0
+          cargo test --release --locked -p khandaq-av --test detect_eval -- --nocapture || status=$?
+          [ -f "$KQ_DETECT_REPORT" ] && cat "$KQ_DETECT_REPORT" >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: detection-eval-${{ runner.os }}
+          path: ${{ runner.temp }}/detection-eval-*.md
+          if-no-files-found: ignore
+
+  deny:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2.1.1
+        with:
+          command: check
+
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-audit
+      # Fails on vulnerabilities. Unmaintained/unsound notices (transitive,
+      # mostly the Linux GTK stack under Tauri) are printed but gated by
+      # cargo deny's [advisories] policy instead. No vulnerability advisory is ignored.
+      - run: cargo audit
+
+  # A release build as packaging makes it: KHANDAQ_RELEASE_BUILD=1 makes
+  # khandaq-update/build.rs refuse empty update-key files, and the step before
+  # the build checks every public-key file a release needs.
+  #
+  # Production public trust keys are present. A broken release build is a
+  # failing check; public keys never require private signing credentials.
+  release-build:
+    runs-on: ubuntu-24.04
+    env:
+      KHANDAQ_RELEASE_BUILD: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Every release key file has a key
+        run: |
+          set -u
+          missing=0
+          for f in crates/khandaq-update/keys/release.pub crates/khandaq-update/keys/content.pub packaging/keys/release-files.pub crates/khandaq-licence/keys/release.pub; do
+            if ! tr -d '\r' <"$f" | grep -qv '^[[:space:]]*\(#\|$\)'; then
+              echo "::error file=$f::no public key in $f (make it offline first: docs/release-runbook.md)"
+              missing=1
+            fi
+          done
+          exit $missing
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Install Ubuntu build packages
+        run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: cargo build --release
+        run: cargo build --release --locked -p khandaq-agent -p khandaq-cli -p khandaq-tray -p khandaq-app
+      - name: No development licence key in release binaries
+        run: >-
+          python3 packaging/check-release.py
+          target/release/khandaq-agent target/release/khandaq
+          target/release/khandaq-tray target/release/khandaq-app
+
+  # The third-party licence notices shipped with every package, made by
+  # cargo-about from about.toml. Fails when a dependency's licence is not
+  # accepted there, or when the committed files are stale (Cargo.lock changed:
+  # rerun `python -I crates/khandaq-app/licenses/gen_licenses.py` and commit).
+  notices:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-about@0.9.3
+      - name: Generate
+        run: python3 -I crates/khandaq-app/licenses/gen_licenses.py
+      - name: Committed notices are current
+        run: git diff --exit-code -- packaging/common/THIRD-PARTY-NOTICES.txt crates/khandaq-app/ui/licenses/third-party.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: THIRD-PARTY-NOTICES
+          path: packaging/common/THIRD-PARTY-NOTICES.txt
+
+  # GitHub's Windows runners run as an administrator, which the ignored
+  # data-folder ACL tests need (crates/khandaq-agent/src/paths.rs).
+  elevated-windows:
+    runs-on: windows-2025
+    needs: build-test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Ignored agent tests (elevated)
+        run: cargo test -p khandaq-agent --locked -- --ignored
+      - name: Agent as a real service
+        shell: pwsh
+        run: |
+          cargo build -p khandaq-agent -p khandaq-cli --locked
+          $bin = Join-Path $env:GITHUB_WORKSPACE 'target\debug'
+          & "$bin\khandaq-agent.exe" service install
+          if ($LASTEXITCODE -ne 0) { throw 'service install failed' }
+          try {
+            & "$bin\khandaq-agent.exe" service start
+            $deadline = (Get-Date).AddMinutes(3)
+            do { Start-Sleep 5; & "$bin\khandaq.exe" status --json > status.json } until ($LASTEXITCODE -eq 0 -or (Get-Date) -gt $deadline)
+            if ($LASTEXITCODE -ne 0) { throw 'agent did not answer status' }
+            & "$bin\khandaq.exe" events --json | Out-Null
+            & "$bin\khandaq.exe" audit --json | Out-Null
+            & "$bin\khandaq-agent.exe" diag --out diag.zip
+            if (-not (Test-Path diag.zip)) { throw 'no diagnostics zip' }
+          } finally {
+            & "$bin\khandaq-agent.exe" service stop
+            & "$bin\khandaq-agent.exe" service uninstall
+          }
+
+  # A real systemd (PID 1) with passwordless sudo: install the unit, start
+  # it, talk to it, and run the tests that need root.
+  systemd-ubuntu:
+    runs-on: ubuntu-24.04
+    needs: build-test
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Ignored tests as root
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+          KHANDAQ_AV_DIR: ${{ runner.temp }}/av
+        run: |
+          mkdir -p "$KHANDAQ_AV_DIR"
+          # --skip eicar: the on-disk EICAR test is for desktops with an antivirus.
+          cargo test -p khandaq-agent -p khandaq-av --locked -- --ignored --skip eicar
+      - name: Agent as a systemd service
+        run: |
+          set -eu
+          cargo build -p khandaq-agent -p khandaq-cli --locked
+          sudo install -m 0755 target/debug/khandaq-agent /usr/local/bin/khandaq-agent
+          sudo install -m 0755 target/debug/khandaq /usr/local/bin/khandaq
+          # The unit is khandaq-agent.service; `service install` also starts it.
+          trap 'sudo journalctl -u khandaq-agent --no-pager | tail -100; sudo khandaq-agent service uninstall || true' EXIT
+          sudo khandaq-agent service install
+          sudo systemctl start khandaq-agent
+          for i in $(seq 1 36); do sudo khandaq status --json >status.json && break; sleep 5; done
+          test -s status.json
+          sudo khandaq events --json >/dev/null
+          sudo khandaq audit --json >/dev/null
+          sudo khandaq-agent diag --out diag.zip
+          test -s diag.zip
+          sudo systemctl stop khandaq-agent
+
+  # The .deb as people install it, on clean Ubuntu 22.04 and 24.04 runners
+  # (systemd as PID 1): install, then apt remove, then apt purge, and nothing
+  # may remain but the documented leftovers (packaging/linux/test-install.sh).
+  # Built on each release so the package's libc6 dependency fits it; 24.04
+  # also builds and installs khandaq-desktop (polkit policy, .desktop file).
+  linux-install:
+    name: install + uninstall (${{ matrix.os }})
+    needs: build-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            build: --no-app
+          - os: ubuntu-24.04
+            build: --app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: Build packages
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev pkg-config $APT_PACKAGES
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build the .debs
+        # In ./target, which rust-cache keeps between runs.
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
+        run: OUT="$RUNNER_TEMP/debs" packaging/build-linux.sh ${{ matrix.build }}
+      - name: Install, remove, purge
+        run: sudo env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" SKIP_PATHS="$RUNNER_TEMP /home/runner/.cargo /home/runner/.rustup" packaging/linux/test-install.sh "$RUNNER_TEMP/debs"
+
+  # The MSI as people install it, on a clean Windows runner: install, default
+  # uninstall (data kept), install again, uninstall with PURGE_DATA=1, and no
+  # service, task, firewall rule, Run value, PATH entry, folder or registry
+  # key may remain but the documented ledgers
+  # (packaging/windows/test-uninstall.ps1, which refuses to run outside CI).
+  windows-install:
+    runs-on: windows-2025
+    needs: build-test
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: WiX 5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+      - name: Build the MSI (test build without update keys)
+        shell: pwsh
+        run: packaging\build-windows.ps1 -AllowMissingUpdateKeys -OutDir "$env:RUNNER_TEMP\dist"
+      - name: Install, uninstall, purge
+        shell: pwsh
+        run: packaging\windows\test-uninstall.ps1 -Msi (Get-ChildItem "$env:RUNNER_TEMP\dist\*.msi" | Select-Object -First 1).FullName
+      - name: msiexec logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: msiexec-logs
+          path: ${{ runner.temp }}/kq-uninstall-test/
+
+  # Optional (session 6B): Windows on Arm. A cross build of the service,
+  # CLI, tray and scanner on the x64 runner; nothing runs. Allowed to fail
+  # until someone decides to ship Arm64.
+  windows-arm64:
+    runs-on: windows-2025
+    needs: build-test
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: rustup target add aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: cargo build (aarch64-pc-windows-msvc)
+        run: cargo build --locked --target aarch64-pc-windows-msvc -p khandaq-agent -p khandaq-av -p khandaq-cli -p khandaq-tray
+
+  # Every fuzz target for 60 s on the seed corpus (libFuzzer, nightly).
+  # Crashes upload as artifacts; add fixed inputs to fuzz/corpus/<target>/.
+  fuzz:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      # cargo-fuzz starts cargo itself; without this the repo's pinned stable
+      # toolchain (rust-toolchain.toml) builds the targets and lacks -Z support.
+      RUSTUP_TOOLCHAIN: nightly
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-fuzz
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: fuzz
+      - name: Run each target briefly
+        working-directory: fuzz
+        run: |
+          set -e
+          for t in $(cargo +nightly fuzz list); do
+            mkdir -p "corpus/$t"
+            echo "::group::$t"
+            # No sanitizer: recent nightlies refuse ASan without a rebuilt std,
+            # and the targets are safe Rust, where a panic is the finding.
+            # --target: the prebuilt cargo-fuzz is a musl binary and would
+            # otherwise build for musl, which the nightly toolchain lacks.
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu --sanitizer none "$t" "corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048 -timeout=30
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts

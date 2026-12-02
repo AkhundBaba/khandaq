@@ -1,0 +1,97 @@
+[package]
+name = "khandaq-agent"
+description = "Background agent: scheduled scans, actions, monitors, history, latest.json, the local API (v2) and webhook alerts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "khandaq-agent"
+path = "src/main.rs"
+
+[dependencies]
+khandaq-core.workspace = true
+khandaq-hardware.workspace = true
+khandaq-os.workspace = true
+khandaq-network.workspace = true
+khandaq-software.workspace = true
+khandaq-patch.workspace = true
+khandaq-devices.workspace = true
+khandaq-remote.workspace = true
+khandaq-av.workspace = true
+khandaq-licence.workspace = true
+khandaq-update.workspace = true
+khandaq-report.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+khandaq-time.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+# CPU use of `simulate idle`. MIT; already used by khandaq-av.
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+tracing-appender = "0.2"
+rusqlite = { version = "0.41", features = ["bundled"] }
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+# Webhook alerts. Same TLS stack as the KEV download in khandaq-software:
+# rustls + ring, trusting the OS certificate store.
+ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier", "socks-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Syslog over TLS trusts the OS roots like ureq does; HMAC-SHA256 and
+# SHA-256 for webhook signatures and pinned certificates; audit chain hashes
+# and the per-install Ed25519 checkpoint key (audit.rs).
+rustls-platform-verifier = "0.7"
+ring = "0.17"
+# plan_id / run_id: 128 random bits from the OS.
+getrandom = "0.4"
+# Diagnostics bundle (diag.rs).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+# Self-signed certificate for the syslog TLS test.
+rcgen = { version = "0.13", default-features = false, features = ["ring"] }
+# Tests sign licences with the development key, also in --release test runs.
+khandaq-licence = { workspace = true, features = ["dev-key"] }
+
+[features]
+# Compiles in a harmless demo check, action and monitor (`demo.*`) for trying
+# the action and monitor paths end to end. Never enable it in release builds.
+demo = []
+# Honours the `[update] dev_*` settings (extra trusted keys, unsigned
+# packages, simulated installs) outside debug builds. Never in releases.
+dev-updates = []
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.8"
+winreg.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_EventLog",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_RestartManager",
+    "Win32_System_Services",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true
+
+# Windows version resource (packaging/windows/versioninfo.rs, included by build.rs).
+[build-dependencies]
+embed-resource = "3.0.12"

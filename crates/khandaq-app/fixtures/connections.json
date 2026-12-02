@@ -1,0 +1,390 @@
+[
+  {
+    "data_sent": "Your IP address, the app's version (in the User-Agent) and the update channel name. No installation id and nothing about this computer.",
+    "default_on": true,
+    "frequency": "Every 6 hours by default.",
+    "hosts": [
+      "downloads.al-khandaq.com"
+    ],
+    "id": "updates",
+    "machine_data": false,
+    "name": "Al-Khandaq update server",
+    "operator": "Akhund Baba, the publisher of Al-Khandaq",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Checks for new versions of Al-Khandaq and downloads the signed content bundle: detection rules, threat lists and vulnerability data, so most checks need no other service.",
+    "setting": "agent.toml: [update] enabled = false stops it; content = false stops only the content bundle; url points it at your own mirror.",
+    "state": "on",
+    "switch": "setting",
+    "url": "https://downloads.al-khandaq.com/al-khandaq",
+    "used_by": [
+      "agent.update",
+      "agent.content"
+    ]
+  },
+  {
+    "data_sent": "Your IP address and the app's version (in the User-Agent).",
+    "default_on": true,
+    "frequency": "At most once a day, and not while the content bundle's copy is less than a day old.",
+    "hosts": [
+      "www.cisa.gov"
+    ],
+    "id": "kev",
+    "machine_data": false,
+    "name": "CISA Known Exploited Vulnerabilities",
+    "operator": "CISA (United States)",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Downloads the public list of vulnerabilities attackers are using now, to raise the severity of those flaws.",
+    "setting": "No switch. With the content bundle installed it is rarely needed.",
+    "state": "on",
+    "switch": "always",
+    "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "used_by": [
+      "sw.vuln.kev",
+      "sw.vuln.apps",
+      "sw.vuln.osv"
+    ]
+  },
+  {
+    "data_sent": "Your IP address and the app's version (in the User-Agent).",
+    "default_on": true,
+    "frequency": "At most once a week, and not while the content bundle carries the list.",
+    "hosts": [
+      "www.loldrivers.io"
+    ],
+    "id": "loldrivers",
+    "machine_data": false,
+    "name": "LOLDrivers",
+    "operator": "The LOLDrivers project (magicsword-io)",
+    "platforms": "Windows",
+    "purpose": "Downloads the public list of vulnerable and malicious Windows drivers.",
+    "setting": "No switch. With the content bundle installed it is rarely needed.",
+    "state": "on",
+    "switch": "always",
+    "url": "https://www.loldrivers.io/api/drivers.json",
+    "used_by": [
+      "sw.drivers.vulnerable"
+    ]
+  },
+  {
+    "data_sent": "Your IP address and the app's version (in the User-Agent).",
+    "default_on": true,
+    "frequency": "Once, on a computer with no rules yet; again only when an administrator runs Update malware scanning rules.",
+    "hosts": [
+      "api.github.com",
+      "github.com",
+      "objects.githubusercontent.com",
+      "release-assets.githubusercontent.com"
+    ],
+    "id": "yara_forge",
+    "machine_data": false,
+    "name": "YARA Forge rule pack (GitHub)",
+    "operator": "GitHub (Microsoft), hosting the YARA Forge project",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Downloads the pinned malware scanning rule pack when no rule pack and no content bundle is installed yet.",
+    "setting": "Malware scanning settings: auto_install_rules = false.",
+    "state": "on",
+    "switch": "setting",
+    "url": "https://github.com/YARAHQ/yara-forge",
+    "used_by": [
+      "av.rules.update",
+      "agent.content"
+    ]
+  },
+  {
+    "data_sent": "A standard UPnP discovery message and port-mapping queries. Nothing leaves your local network.",
+    "default_on": true,
+    "frequency": "With each network scan.",
+    "hosts": [
+      "239.255.255.250:1900 (SSDP, local network)",
+      "your router's own address"
+    ],
+    "id": "upnp",
+    "machine_data": false,
+    "name": "Your router (UPnP)",
+    "operator": "Your router, on your local network",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Asks the router whether UPnP is on and which ports it has opened to the internet.",
+    "setting": "No switch.",
+    "state": "on",
+    "switch": "always",
+    "url": "",
+    "used_by": [
+      "net.router.upnp"
+    ]
+  },
+  {
+    "data_sent": "Names already in this computer's DNS cache. Usually answered from that cache without leaving the computer.",
+    "default_on": true,
+    "frequency": "With each remote-access check.",
+    "hosts": [
+      "the DNS server this computer uses"
+    ],
+    "id": "dns",
+    "machine_data": false,
+    "name": "Your DNS server",
+    "operator": "Whoever runs your DNS (usually your router or internet provider)",
+    "platforms": "Windows",
+    "purpose": "Looks up again the addresses of remote-access services this computer has already contacted, to tell which app is connected.",
+    "setting": "No switch.",
+    "state": "on",
+    "switch": "always",
+    "url": "",
+    "used_by": [
+      "sw.remote.installed",
+      "sw.remote.started"
+    ]
+  },
+  {
+    "data_sent": "What Windows Update itself sends; Al-Khandaq adds nothing.",
+    "default_on": true,
+    "frequency": "Every 6 hours, never on a metered connection.",
+    "hosts": [
+      "Microsoft's Windows Update servers, or your organisation's WSUS"
+    ],
+    "id": "windows_update",
+    "machine_data": false,
+    "name": "Windows Update (or your WSUS)",
+    "operator": "Microsoft, or your organisation",
+    "platforms": "Windows",
+    "purpose": "Asks Windows to refresh its list of pending updates, so the update check is quick and current.",
+    "setting": "Windows Update policy controls it.",
+    "state": "on",
+    "switch": "operating_system",
+    "url": "",
+    "used_by": [
+      "os.update.refresh",
+      "os.update.pending"
+    ]
+  },
+  {
+    "data_sent": "What winget itself sends; Al-Khandaq adds nothing.",
+    "default_on": true,
+    "frequency": "With each scan, and when updates are installed.",
+    "hosts": [
+      "the sources winget is configured with (by default Microsoft's)"
+    ],
+    "id": "winget",
+    "machine_data": false,
+    "name": "winget sources",
+    "operator": "Microsoft, or the sources you added to winget",
+    "platforms": "Windows",
+    "purpose": "Asks winget which installed programs have updates, and installs them when someone approves.",
+    "setting": "winget's own settings control it.",
+    "state": "on",
+    "switch": "operating_system",
+    "url": "",
+    "used_by": [
+      "sw.winget.upgrades",
+      "sw.package.upgrade"
+    ]
+  },
+  {
+    "data_sent": "What apt, snap, Flatpak or softwareupdate themselves send; Al-Khandaq adds nothing.",
+    "default_on": true,
+    "frequency": "With each scan on macOS; on Ubuntu only when updates are planned or installed.",
+    "hosts": [
+      "the apt, snap and Flatpak sources (such as Flathub) configured on Ubuntu",
+      "Apple's software update servers on macOS"
+    ],
+    "id": "system_updates",
+    "machine_data": false,
+    "name": "Ubuntu and macOS update servers",
+    "operator": "Canonical, Flathub, Apple, or your mirrors",
+    "platforms": "Linux, macOS",
+    "purpose": "Lists pending system updates (macOS) and plans and installs updates someone approved (apt, snap, Flatpak, softwareupdate).",
+    "setting": "The system's own update settings control it.",
+    "state": "on",
+    "switch": "operating_system",
+    "url": "",
+    "used_by": [
+      "os.update.pending",
+      "sw.package.upgrade"
+    ]
+  },
+  {
+    "data_sent": "The names and versions of installed programs Al-Khandaq recognises, your IP address, and your NVD API key if you set one.",
+    "default_on": false,
+    "frequency": "With each scan; each answer is reused for a day.",
+    "hosts": [
+      "services.nvd.nist.gov"
+    ],
+    "id": "nvd",
+    "machine_data": true,
+    "name": "NVD (National Vulnerability Database)",
+    "operator": "NIST (United States)",
+    "platforms": "Windows",
+    "purpose": "Looks up known flaws in your programs when the content bundle's vulnerability data is missing or older than two weeks.",
+    "setting": "Settings, Privacy: Send my program list (agent.toml: [privacy] nvd_lookups).",
+    "state": "off",
+    "switch": "software_lookups",
+    "url": "https://services.nvd.nist.gov/rest/json/cves/2.0",
+    "used_by": [
+      "sw.vuln.apps"
+    ]
+  },
+  {
+    "data_sent": "The CVE numbers found for your programs, and your IP address.",
+    "default_on": false,
+    "frequency": "With each scan, for numbers the content bundle does not have; each answer is reused for a day.",
+    "hosts": [
+      "api.first.org"
+    ],
+    "id": "epss",
+    "machine_data": true,
+    "name": "FIRST EPSS",
+    "operator": "FIRST (an international body of security teams)",
+    "platforms": "Windows",
+    "purpose": "Gets the likelihood that each flaw found in your programs will be exploited, to rank them.",
+    "setting": "Settings, Privacy: Send my program list (agent.toml: [privacy] nvd_lookups).",
+    "state": "off",
+    "switch": "software_lookups",
+    "url": "https://api.first.org/data/v1/epss",
+    "used_by": [
+      "sw.vuln.apps"
+    ]
+  },
+  {
+    "data_sent": "The name and version of every installed Ubuntu package (kernel packages excepted), the Ubuntu release and whether it uses Ubuntu Pro or FIPS, and your IP address.",
+    "default_on": false,
+    "frequency": "Every 6 hours; each answer is reused for a day.",
+    "hosts": [
+      "api.osv.dev"
+    ],
+    "id": "osv",
+    "machine_data": true,
+    "name": "OSV.dev",
+    "operator": "Google, for the Open Source Vulnerabilities project",
+    "platforms": "Linux (Ubuntu)",
+    "purpose": "Looks up known flaws in installed Ubuntu packages when the content bundle has no current Ubuntu vulnerability data.",
+    "setting": "Settings, Privacy: Send my program list (agent.toml: [privacy] nvd_lookups).",
+    "state": "off",
+    "switch": "software_lookups",
+    "url": "https://api.osv.dev/v1",
+    "used_by": [
+      "sw.vuln.osv"
+    ]
+  },
+  {
+    "data_sent": "The SHA-256 hash of that file, and your IP address.",
+    "default_on": false,
+    "frequency": "Only for files that malware scanning flags at its lowest level.",
+    "hosts": [
+      "hashlookup.circl.lu"
+    ],
+    "id": "hashlookup",
+    "machine_data": true,
+    "name": "CIRCL hashlookup",
+    "operator": "CIRCL (Luxembourg)",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Asks whether a file that malware scanning finds mildly suspicious is a known, legitimate file (NSRL), to avoid false alarms.",
+    "setting": "Malware scanning settings: known_good_online = true.",
+    "state": "off",
+    "switch": "setting",
+    "url": "https://hashlookup.circl.lu/lookup/sha256/",
+    "used_by": [
+      "av.scan"
+    ]
+  },
+  {
+    "data_sent": "The first 5 characters of the password's SHA-1 hash, never the password, and your IP address.",
+    "default_on": false,
+    "frequency": "Only when you check a password.",
+    "hosts": [
+      "api.pwnedpasswords.com"
+    ],
+    "id": "pwned_passwords",
+    "machine_data": true,
+    "name": "Have I Been Pwned: Pwned Passwords",
+    "operator": "Have I Been Pwned (Troy Hunt)",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Tells you whether a password you type has appeared in a data breach.",
+    "setting": "Only runs when you use the breach check in the app.",
+    "state": "on_request",
+    "switch": "person_asks",
+    "url": "https://api.pwnedpasswords.com/range/",
+    "used_by": [
+      "breach.password"
+    ]
+  },
+  {
+    "data_sent": "The email address you type, your own HIBP API key, and your IP address.",
+    "default_on": false,
+    "frequency": "Only when you check an address.",
+    "hosts": [
+      "haveibeenpwned.com"
+    ],
+    "id": "hibp_account",
+    "machine_data": true,
+    "name": "Have I Been Pwned: breached accounts",
+    "operator": "Have I Been Pwned (Troy Hunt)",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Tells you whether an email address you type appears in known data breaches.",
+    "setting": "Only offered when you enter your own HIBP API key.",
+    "state": "on_request",
+    "switch": "person_asks",
+    "url": "https://haveibeenpwned.com/api/v3/breachedaccount/",
+    "used_by": [
+      "breach.account"
+    ]
+  },
+  {
+    "data_sent": "Your IP address and the app's version (in the User-Agent).",
+    "default_on": false,
+    "frequency": "Only when an administrator runs Update known-bad lists.",
+    "hosts": [
+      "sslbl.abuse.ch",
+      "feodotracker.abuse.ch"
+    ],
+    "id": "abuse_ch",
+    "machine_data": false,
+    "name": "abuse.ch SSL Blacklist and Feodo Tracker",
+    "operator": "abuse.ch (Switzerland)",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Downloads fresh copies of two public lists of malicious certificates and command-and-control servers. Copies ship with the app.",
+    "setting": "Only runs as the Update known-bad lists action.",
+    "state": "on_request",
+    "switch": "person_asks",
+    "url": "https://sslbl.abuse.ch",
+    "used_by": [
+      "av.iocs.update"
+    ]
+  },
+  {
+    "data_sent": "Findings and events as exports show them (names hidden when Hide names is on).",
+    "default_on": false,
+    "frequency": "When something worth an alert happens.",
+    "hosts": [],
+    "id": "webhook",
+    "machine_data": true,
+    "name": "Your webhook",
+    "operator": "Whoever runs the address the administrator set",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Sends alerts to a chat or ticket system.",
+    "setting": "agent.toml: [webhook] url.",
+    "state": "not_configured",
+    "switch": "admin_sets",
+    "url": "",
+    "used_by": [
+      "agent.webhook"
+    ]
+  },
+  {
+    "data_sent": "Events and findings as exports show them (names hidden when Hide names is on), with this computer's name unless that is hidden too.",
+    "default_on": false,
+    "frequency": "As events happen.",
+    "hosts": [],
+    "id": "syslog",
+    "machine_data": true,
+    "name": "Your syslog or SIEM server",
+    "operator": "Whoever runs the server the administrator set",
+    "platforms": "Windows, Linux, macOS",
+    "purpose": "Sends security events to a central log.",
+    "setting": "agent.toml: [syslog] server.",
+    "state": "not_configured",
+    "switch": "admin_sets",
+    "url": "",
+    "used_by": [
+      "agent.siem"
+    ]
+  }
+]

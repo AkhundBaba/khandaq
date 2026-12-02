@@ -1,0 +1,109 @@
+name: "Updates: weekly content"
+
+# Every Monday: fetch KEV, EPSS, LOLDrivers, YARA Forge and NVD (for the OSV
+# subset), test-compile the rules and scan a clean Windows corpus, sign the
+# bundle with the content key (rules and data only, never code), timestamp it
+# and upload it with the last 7 bundles kept as rollback points.
+# Manual run with "rollback" re-publishes the previous bundle; disable this
+# workflow first (gh workflow disable content.yml) or the next scheduled run replaces it.
+# Until the update keys exist (O2) it does nothing and says so.
+on:
+  schedule:
+    - cron: "41 4 * * 1"  # weekly (Monday 04:41 UTC): keeps Actions minutes low; bundles last 30 days
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Content channel"
+        default: stable
+        type: choice
+        options: [stable, beta]
+      rollback:
+        description: "Re-publish the previous bundle instead of building one"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bucket-writes
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CHANNEL: ${{ github.event.inputs.channel || 'stable' }}
+
+jobs:
+  content:
+    # Windows: the false-positive corpus is the runner's own Windows files.
+    runs-on: windows-2025
+    timeout-minutes: 120
+    environment: content
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      S3_ENDPOINT: ${{ vars.S3_ENDPOINT }}
+      DEST: s3://${{ vars.KQ_BUCKET }}/${{ vars.KQ_PREFIX || 'al-khandaq' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Keys and bucket configured?
+        id: ready
+        run: |
+          if ! grep -qv '^[[:space:]]*\(#\|$\)' crates/khandaq-update/keys/content.pub; then
+            echo "::notice::crates/khandaq-update/keys/content.pub is empty (O2): no content bundle yet"; exit 0
+          fi
+          if [ -z "${{ vars.KQ_BUCKET }}" ] || [ -z "$S3_ENDPOINT" ] || [ -z "$AWS_ACCESS_KEY_ID" ] \
+             || [ -z "${{ secrets.KQ_CONTENT_KEY }}" ] || [ -z "${{ secrets.KQ_TIMESTAMP_KEY }}" ]; then
+            echo "::error::keys are pinned but the bucket, KQ_CONTENT_KEY or KQ_TIMESTAMP_KEY is not configured"; exit 1
+          fi
+          echo "go=1" >> "$GITHUB_OUTPUT"
+      - name: Keep Defender away from the rule text
+        if: steps.ready.outputs.go
+        shell: pwsh
+        run: Add-MpPreference -ExclusionPath $env:RUNNER_TEMP
+      - if: steps.ready.outputs.go
+        run: rustup show active-toolchain || rustup toolchain install
+      # No cache: this job holds the content and timestamp keys.
+      - if: steps.ready.outputs.go
+        run: cargo build --release --locked -p khandaq-publish
+      - name: Fetch feeds
+        if: steps.ready.outputs.go && github.event.inputs.rollback != 'true'
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          target/release/khandaq-publish catalog-cpes > "$RUNNER_TEMP/cpes.txt"
+          # NVD is slow and rate-limited: without it the bundle keeps the rules
+          # and data; agents warn once the OSV subset is 14 days old.
+          python crates/khandaq-publish/scripts/fetch_feeds.py --out "$RUNNER_TEMP/feeds" \
+            --cpes "$RUNNER_TEMP/cpes.txt" --optional nvd
+          cat "$RUNNER_TEMP/feeds/sources.json"
+      - name: Build, sign and upload
+        if: steps.ready.outputs.go
+        env:
+          KQ_CONTENT_KEY: ${{ secrets.KQ_CONTENT_KEY }}
+          KQ_TIMESTAMP_KEY: ${{ secrets.KQ_TIMESTAMP_KEY }}
+          ROLLBACK: ${{ github.event.inputs.rollback }}
+          CORPUS: ${{ vars.KQ_FP_CORPUS }}
+        run: |
+          umask 077
+          k="$RUNNER_TEMP/keys"; mkdir -p "$k"
+          trap 'rm -rf "$k"' EXIT
+          printf '%s\n' "$KQ_CONTENT_KEY" > "$k/content.key"
+          printf '%s\n' "$KQ_TIMESTAMP_KEY" > "$k/timestamp.key"
+          common=(--dest "$DEST" --publish target/release/khandaq-publish --content-key "$k/content.key"
+                  --timestamp-key "$k/timestamp.key" --channel "$CHANNEL" --work "$RUNNER_TEMP/work")
+          if [ "$ROLLBACK" = true ]; then
+            python crates/khandaq-publish/scripts/publish_content.py rollback "${common[@]}"
+            exit 0
+          fi
+          corpus=()
+          IFS=';' read -ra dirs <<< "${CORPUS:-C:/Windows/System32/drivers;C:/Windows/System32/WindowsPowerShell;C:/Windows/Microsoft.NET/Framework64/v4.0.30319;C:/Program Files/Git/usr/bin}"
+          for d in "${dirs[@]}"; do [ -d "$d" ] && corpus+=(--corpus "$d"); done
+          python crates/khandaq-publish/scripts/publish_content.py build "${common[@]}" \
+            --feeds "$RUNNER_TEMP/feeds" "${corpus[@]}"

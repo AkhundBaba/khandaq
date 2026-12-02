@@ -1,0 +1,226 @@
+/* Fleet console layout. The canvas boards use inline style attributes; the
+   server's CSP forbids those, so the same values live here as classes. */
+
+html, body { margin: 0; background: var(--bg); }
+a { color: var(--accent); }
+a:hover { color: var(--accent-hover); }
+.fl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.fl-app { width: 100%; min-height: 100vh; display: flex; flex-direction: column; }
+.fl-top { height: auto; min-height: 52px; flex-wrap: wrap; row-gap: var(--sp-2); column-gap: var(--sp-3); padding-block: var(--sp-2);
+  padding-inline: clamp(16px, 2vw, 24px); border-block-end: 1px solid var(--line); background: var(--bg-void); }
+.fl-top .rs-brand { align-items: center; gap: 10px; flex: none; }
+/* The lockup carries one name, the page language's (ui.rs product_name): in Pashto and Dari it is the name, not a muted second one. */
+.rs-brand .ar { color: var(--ink); font-size: 16px; }
+.fl-top .rs-strip { text-decoration: none; color: var(--ink); }
+.fl-top form { margin: 0; }
+.fl-search { flex: 1 1 220px; max-width: 360px; min-width: 0; margin: 0; }
+.fl-search input { min-width: 0; flex: 1; background: transparent; border: 0; color: var(--ink); font: 400 13px var(--font-ui); outline: none; }
+.fl-account { display: flex; align-items: center; gap: var(--sp-2); color: var(--ink-2); font-size: 13px; }
+.fl-avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--panel); border: 1px solid var(--line); display: grid;
+  place-items: center; font-size: 12px; font-weight: 600; color: var(--ink); }
+
+.fl-body { display: flex; flex-wrap: wrap; flex: 1; min-height: 0; }
+.fl-rail { flex: 0 0 auto; border-radius: 0; background: var(--bg-void); border-inline-end: 1px solid var(--line); padding-block-start: var(--sp-3); }
+.fl-rail a { text-decoration: none; color: var(--ink-2); font-size: 12px; }
+.fl-main { flex: 999 1 560px; min-width: 0; padding: var(--sp-6) clamp(16px, 3vw, 40px) var(--sp-7); }
+.fl-wrap { max-width: 1240px; display: flex; flex-direction: column; gap: var(--sp-6); }
+
+.fl-headline { display: flex; flex-direction: column; gap: var(--sp-4); }
+.fl-headline-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-5); }
+.fl-h1 { margin: 0; flex: 1 1 420px; font-size: 30px; line-height: 1.2; font-weight: 650; letter-spacing: -0.3px; max-width: 760px; }
+.fl-headline > .fl-h1 { flex: none; }
+.fl-asof { font-size: 12px; white-space: nowrap; }
+.fl-lede { margin: 0; color: var(--ink-2); max-width: 720px; }
+.fl-bar { display: block; width: 100%; height: 10px; margin-block-start: var(--sp-2); }
+.fl-bar .crit { fill: var(--critical); }
+.fl-bar .warn { fill: var(--warn); }
+.fl-bar .ok { fill: var(--ok); }
+.fl-bar .info { fill: transparent; stroke: var(--info); stroke-width: 1.5; }
+.fl-bar .unknown { fill: transparent; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.fl-legend { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); font-size: 13px; }
+.fl-legend li { display: flex; align-items: center; gap: var(--sp-2); }
+.fl-legend a { color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: var(--sp-2); }
+.fl-legend a:hover { text-decoration: underline; }
+.fl-n { font-family: var(--font-mono); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.fl-card { min-width: 0; }
+.fl-card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-3); }
+.fl-card-head h2, .fl-h2 { margin: 0; font-size: 16px; font-weight: 640; }
+.fl-card-head .sub { font-size: 13px; color: var(--ink-2); }
+.fl-card-head .kq-link { font-size: 13px; }
+.fl-card-body { padding: 0 var(--sp-4) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+.fl-card-body p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.fl-scroll { overflow-x: auto; }
+
+.fl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fl-table.w860 { min-width: 860px; }
+.fl-table.w1080 { min-width: 1080px; }
+.fl-table.w640 { min-width: 640px; }
+.fl-table th { text-align: start; padding: 0 12px; height: 32px; border-block: 1px solid var(--line); color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.fl-table td { padding: 0 12px; height: 44px; border-block-end: 1px solid var(--line-soft); }
+.fl-table tr:last-child td { border-block-end: 0; }
+.fl-table th:first-child, .fl-table td:first-child { padding-inline-start: 16px; }
+.fl-table th:last-child, .fl-table td:last-child { padding-inline-end: 16px; }
+.fl-table .end { text-align: end; }
+.fl-table .num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.fl-table .muted { color: var(--ink-2); }
+.fl-table .nowrap { white-space: nowrap; }
+.fl-table .strong { font-weight: 500; }
+.fl-table .grow { min-width: 300px; }
+.fl-table .time { font-family: var(--font-mono); color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+.fl-table .time.end { text-align: end; }
+.fl-table td.empty { color: var(--ink-2); height: 56px; }
+.fl-inline { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.fl-inline-6 { display: inline-flex; align-items: center; gap: 6px; }
+.fl-sub { color: var(--ink-2); font-size: 12px; }
+.fl-gold { color: var(--gold); }
+.fl-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); max-width: 760px; }
+.fl-table form { margin: 0; display: inline; }
+
+/* Filters */
+.fl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-3); }
+.fl-filters .rs-seg a { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px;
+  color: var(--ink-2); text-decoration: none; font-size: 13px; }
+.fl-filters .rs-seg a[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); }
+.fl-filter-note { font-size: 13px; color: var(--ink-2); }
+
+/* Machine detail */
+.fl-crumbs ol { margin: 0; padding: 0; list-style: none; display: flex; gap: var(--sp-2); font-size: 13px; color: var(--ink-2); }
+.fl-mhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--sp-4) var(--sp-6); }
+.fl-mhead-id { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.fl-mhead h1 { margin: 0; font-size: 30px; line-height: 1.2; font-weight: 600; letter-spacing: -0.3px; }
+.fl-chips { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.fl-chips .rs-chip { font-size: 12px; }
+.fl-mscore { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-2); }
+.fl-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-5); align-items: start; }
+@media (max-width: 1280px) { .fl-cols { grid-template-columns: minmax(0, 1fr); } }
+.fl-col { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
+.fl-aside .kq-card { padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); }
+.fl-aside h2 { margin: 0; font-size: 15px; font-weight: 640; }
+.fl-aside p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.fl-aside form { margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.fl-aside .rs-btn { justify-content: center; width: 100%; }
+.fl-aside ul { margin: 0; padding-inline-start: 18px; font-size: 13px; color: var(--ink); display: flex; flex-direction: column; gap: 4px; }
+.fl-stamp { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); }
+.kq-layer .state { min-width: 0; }
+.kq-layer .state span.txt { overflow: hidden; text-overflow: ellipsis; }
+
+.fl-chart { display: block; width: 100%; height: auto; padding: 0 var(--sp-4); box-sizing: border-box; }
+.fl-chart .grid { stroke: var(--line); stroke-width: 1; }
+.fl-chart .axis { fill: var(--ink-2); font: 400 12px var(--font-mono); }
+.fl-chart .line { stroke: var(--ink); stroke-width: 2; fill: none; }
+.fl-chart .gap { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+.fl-chart .last { fill: var(--ink); font: 500 12px var(--font-mono); }
+
+/* Forms */
+.fl-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4); }
+.fl-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.fl-input { height: 34px; padding: 0 var(--sp-3); border-radius: var(--r-2); border: 1px solid var(--line); background: var(--panel-2);
+  color: var(--ink); font: 400 14px var(--font-ui); min-width: 0; }
+.fl-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fl-input.w-num { width: 96px; font-family: var(--font-mono); }
+.fl-input.w-label { width: 260px; }
+.fl-secret { margin: 0 var(--sp-4) var(--sp-4); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--accent-line); border-radius: var(--r-2);
+  background: var(--panel-2); display: flex; flex-direction: column; gap: var(--sp-2); }
+.fl-secret code { font: 500 13px var(--font-mono); color: var(--ink); word-break: break-all; user-select: all; }
+.fl-error { margin: 0; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: var(--sp-2); }
+
+/* Sign-in. The column gap (48px) keeps the Akhund Baba footer more than one
+   AB-mark height (90 / 2.156 = 42px) away from the Al-Khandaq mark. */
+.fl-login { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-7);
+  padding: var(--sp-5); box-sizing: border-box; }
+.fl-login-card { width: min(380px, 100%); padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-5); box-sizing: border-box; }
+.fl-login-card form { display: flex; flex-direction: column; gap: var(--sp-4); margin: 0; }
+.fl-login-card .fl-input { width: 100%; box-sizing: border-box; }
+.fl-login-card .rs-brand { align-items: center; gap: 10px; }
+.fl-login-card h1 { margin: 0; font-size: 20px; font-weight: 600; }
+.fl-login-card .rs-btn { justify-content: center; }
+
+.fl-empty { padding: var(--sp-4); }
+
+/* Language links under the sign-in form; account page and top bar */
+.fl-langs { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--sp-2); font-size: 13px; color: var(--ink-2); }
+.fl-langs [aria-current] { color: var(--ink); font-weight: 600; }
+.fl-account-link { display: flex; align-items: center; gap: var(--sp-2); color: var(--ink-2); text-decoration: none; }
+.fl-account-link:hover { color: var(--ink); }
+.fl-account-link[aria-current="page"] { color: var(--ink); }
+.fl-lang { color: var(--ink-2); text-decoration: none; font-size: 13px; padding: 1px var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-1); }
+.fl-lang:hover { color: var(--ink); border-color: var(--ink-2); }
+.fl-radios { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5); }
+.fl-radio { display: inline-flex; align-items: center; gap: var(--sp-2); font-size: 15px; color: var(--ink); cursor: pointer; }
+.fl-radio input { margin: 0; accent-color: var(--accent); }
+
+/* Footer: the Akhund Baba endorsement. Quiet, one ink (the surface's muted
+   text colour, never the accent), mark at least 90px wide, never mirrored. */
+.fl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); margin-block-start: var(--sp-7);
+  padding: var(--sp-4) clamp(16px, 3vw, 40px); border-block-start: 1px solid var(--line-soft); color: var(--ink-2); font-size: 13px; line-height: 1.4; }
+.fl-foot a.fl-ab, .fl-foot a.fl-ab:hover { display: inline-flex; align-items: center; gap: var(--sp-3); color: inherit; text-decoration: none; }
+.fl-foot a.fl-ab:hover span { text-decoration: underline; }
+.fl-foot a.fl-ab:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.fl-ab-mark { display: block; flex: none; width: 90px; min-width: 90px; height: auto; color: inherit; }
+.fl-foot-dot { color: var(--ink-2); }
+.fl-login .fl-foot { margin: 0; padding: 0; border: 0; justify-content: center; }
+
+/* ---------- Pashto and Dari ----------
+   Noto Naskh Arabic for Arabic-script text only (unicode-range), so Latin
+   names, numbers and code keep Inter / JetBrains Mono. Arabic script is never
+   below 15px, never tracked, never italic and never upper-cased. Layout
+   mirrors through logical properties; the brand lockup and both marks do not. */
+@font-face { font-family: "KQ Naskh"; font-weight: 400 700; src: url(fonts/NotoNaskhArabic-Bold.ttf) format("truetype");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }
+/* Bahij TheSansArabic, Akhund Baba's licensed face, first when the build
+   carries it (build.rs; never committed), else Noto Naskh. Its defects: weights
+   declared per face, one line box for all weights, and no italic (emphasis is
+   SemiBold upright). */
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 300; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Light.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 400; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Plain.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 600; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-SemiBold.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 700; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Bold.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+@font-face { font-family: "Bahij TheSansArabic"; font-weight: 900; font-style: normal; font-display: swap;
+  src: url(fonts/licensed/BahijTheSansArabic-Black.woff2) format("woff2");
+  ascent-override: 107.28%; descent-override: 50.05%; line-gap-override: 0%; }
+html[dir="rtl"] { --font-ui: "Bahij TheSansArabic", "KQ Naskh", "Noto Naskh Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Bahij TheSansArabic", "KQ Naskh", ui-monospace, monospace; }
+html[dir="rtl"] :is(em, i, cite, dfn, var) { font-style: normal; font-weight: 600; }
+html[dir="rtl"] .kq-root { font-size: 15px; line-height: 1.7; }
+html[dir="rtl"] .kq-root *:not(.rs-brand, .rs-brand *) { letter-spacing: 0 !important; text-transform: none !important; font-style: normal !important; }
+html[dir="rtl"] :is(.fl-account, .fl-rail a, .fl-search input, .fl-legend, .fl-card-head .sub, .fl-card-head .kq-link, .fl-card-body p,
+  .fl-table, .fl-table .time, .fl-sub, .fl-note, .fl-filters .rs-seg a, .fl-filter-note, .fl-crumbs ol, .fl-chips .rs-chip,
+  .fl-aside p, .fl-aside ul, .fl-stamp, .fl-field, .fl-error, .fl-asof, .kq-layer .state, .kq-layer .count, .kq-kv, .kq-kv dd,
+  .kq-sev, .rs-micro, .rs-btn, .rs-strip, .rs-chip, .rs-banner, .fl-foot, .fl-langs, .fl-lang, .fl-input, .kq-score small, .fl-radio) {
+  font-size: 15px; }
+html[dir="rtl"] .kq-sev, html[dir="rtl"] .rs-micro { font-family: var(--font-ui); font-weight: 600; }
+html[dir="rtl"] .fl-table th { height: 38px; }
+html[dir="rtl"] .fl-rail { width: 92px; }
+html[dir="rtl"] .fl-rail a { text-align: center; line-height: 1.35; padding-inline: 4px; }
+html[dir="rtl"] .kq-layer { grid-template-columns: 128px 1fr auto; }
+/* Arabic-script words shown on an English page (language names). */
+:is(.fl-langs, .fl-radios, .fl-lang) :is([lang="ps"], [lang="fa-AF"]), .fl-radio:is([lang="ps"], [lang="fa-AF"]), .fl-lang:is([lang="ps"], [lang="fa-AF"]) {
+  font-family: "Bahij TheSansArabic", "KQ Naskh", "Noto Naskh Arabic", system-ui, sans-serif; font-size: 15px; letter-spacing: 0; }
+/* Ids, host names, numbers and times stay left to right inside RTL text. */
+[dir="ltr"] { unicode-bidi: isolate; }
+
+/* 1.0: the console is a preview (agents do not report to it yet). Arabic-script
+   labels must not be letter-spaced. */
+.fl-preview { border-style: dashed; color: var(--ink-2); }
+.fl-preview:lang(ps), .fl-preview:lang(fa-AF) { letter-spacing: 0; font-family: inherit; }
+
+/* ---- Accessibility (5C) ---- */
+/* Skip link: hidden until focused, then first on screen at the reading start corner. */
+.skip-link { font-family: var(--font-ui); position: fixed; inset-block-start: var(--sp-2); inset-inline-start: var(--sp-2); z-index: 40; padding: var(--sp-2) var(--sp-4);
+  border-radius: var(--r-2); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none;
+  transform: translateY(calc(-100% - var(--sp-4))); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; color: var(--on-accent); }
+main:focus { outline: none; }
+/* 24 px minimum targets (WCAG 2.5.8). */
+.fl-lang, .fl-filters .rs-seg a { display: inline-flex; align-items: center; min-height: 24px; }
+.rs-seg button, summary { min-height: 24px; }

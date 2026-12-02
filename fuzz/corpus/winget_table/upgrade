@@ -1,0 +1,5 @@
+Name               Id                 Version   Available Source
+------------------------------------------------------------------
+Git                Git.Git            2.47.1    2.56.0    winget
+CMake              Kitware.CMake      3.31.1    4.4.4     winget
+2 upgrades available.

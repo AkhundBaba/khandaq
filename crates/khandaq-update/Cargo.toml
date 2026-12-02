@@ -1,0 +1,23 @@
+[package]
+name = "khandaq-update"
+description = "Signed update manifests (agent releases and the daily content channel): format, Ed25519 verification, key rotation, rollback protection, staged rollout and offline bundles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+khandaq-licence.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+khandaq-time.workspace = true
+# SHA-256 of artifacts; Ed25519 itself goes through khandaq-licence (ring).
+ring = "0.17"
+base64 = "0.22"
+# Version ordering for releases (MIT OR Apache-2.0).
+semver = "1"
+# Offline bundles are zip files (stored or deflate).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[lints]
+workspace = true

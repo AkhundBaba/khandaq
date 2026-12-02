@@ -1,0 +1,2810 @@
+{
+  "agent_version": "0.1.0",
+  "scanning": false,
+  "report": {
+    "started_at": "2026-10-31T06:47:57.904862Z",
+    "duration_ms": 7045,
+    "elevated": false,
+    "platform": {
+      "family": "windows",
+      "edition": "workstation",
+      "name": "Windows 11 Enterprise",
+      "version": "26H2",
+      "build": 26300,
+      "distro": null,
+      "wsl": false
+    },
+    "runs": [
+      {
+        "check_id": "hw.tpm.present",
+        "title": "TPM present",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.tpm.present",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "A TPM is present",
+            "summary_key": {
+              "key": "sum.hw.tpm.present.ok"
+            },
+            "evidence": {
+              "tbs_version": "2.0"
+            },
+            "observed_at": "2026-10-31T06:47:57.905251Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.tpm.version",
+        "title": "TPM version 2.0",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.tpm.version",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "TPM implements spec version 2.0",
+            "summary_key": {
+              "key": "sum.hw.tpm.version.v20"
+            },
+            "evidence": {
+              "tbs_version": "2.0"
+            },
+            "observed_at": "2026-10-31T06:47:57.905286400Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.tpm.ready",
+        "title": "TPM enabled and activated",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.tpm.ready",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:47:57.905326100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.boot.uefi",
+        "title": "UEFI boot mode",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.boot.uefi",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Windows booted in UEFI mode",
+            "summary_key": {
+              "key": "sum.hw.boot.uefi.uefi"
+            },
+            "evidence": {
+              "firmware_type": "uefi"
+            },
+            "observed_at": "2026-10-31T06:47:57.905460Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.boot.secure_boot",
+        "title": "Secure Boot enabled",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.boot.secure_boot",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Secure Boot is enabled",
+            "summary_key": {
+              "key": "sum.hw.boot.secure_boot.on"
+            },
+            "evidence": {
+              "UEFISecureBootEnabled": "1"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-secure-boot"
+            ],
+            "observed_at": "2026-10-31T06:47:57.905615Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.boot.ca2023",
+        "title": "Secure Boot 2023 certificates",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.boot.ca2023",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "The 2023 Secure Boot certificates are installed and in use",
+            "summary_key": {
+              "key": "sum.hw.boot.ca2023.ok"
+            },
+            "evidence": {
+              "AvailableUpdates": "0x0",
+              "UEFICA2023Status": "Updated",
+              "WindowsUEFICA2023Capable": "2"
+            },
+            "references": [
+              "CVE-2026-21265",
+              "https://support.microsoft.com/en-us/topic/registry-key-updates-for-secure-boot-windows-devices-with-it-managed-updates-a7be69c9-4634-42e1-9ca1-df06f43f360d",
+              "https://support.microsoft.com/en-US/servicing/os/secure-boot/2025/06/windows-secure-boot-certificate-expiration-and-ca-updates"
+            ],
+            "observed_at": "2026-10-31T06:47:57.905719500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.vbs.enabled",
+        "title": "Virtualization-based security running",
+        "duration_ms": 56,
+        "findings": [
+          {
+            "check_id": "hw.vbs.enabled",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Virtualization-based security is running",
+            "summary_key": {
+              "key": "sum.hw.vbs.enabled.running"
+            },
+            "evidence": {
+              "services_configured": "2,5",
+              "services_running": "1,2,5",
+              "vbs_status": "2"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/oem-vbs"
+            ],
+            "observed_at": "2026-10-31T06:47:57.961922400Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.vbs.hvci",
+        "title": "Memory integrity (HVCI) running",
+        "duration_ms": 44,
+        "findings": [
+          {
+            "check_id": "hw.vbs.hvci",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Memory integrity (HVCI) is running",
+            "summary_key": {
+              "key": "sum.hw.vbs.hvci.running"
+            },
+            "evidence": {
+              "services_configured": "2,5",
+              "services_running": "1,2,5",
+              "vbs_status": "2"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity"
+            ],
+            "observed_at": "2026-10-31T06:47:57.950079100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.vbs.credential_guard",
+        "title": "Credential Guard running",
+        "duration_ms": 4,
+        "findings": [
+          {
+            "check_id": "hw.vbs.credential_guard",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Credential Guard is running",
+            "summary_key": {
+              "key": "sum.hw.vbs.credential_guard.running"
+            },
+            "evidence": {
+              "edition": "Enterprise",
+              "services_configured": "2,5",
+              "services_running": "1,2,5",
+              "vbs_status": "2"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows/security/identity-protection/credential-guard/"
+            ],
+            "observed_at": "2026-10-31T06:47:57.966966100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.cpu.speculation",
+        "title": "CPU speculative execution mitigations",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.cpu.speculation",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Spectre v2 mitigation is enabled",
+            "summary_key": {
+              "key": "sum.hw.cpu.speculation.spectre_v2_on"
+            },
+            "evidence": {
+              "cve": "CVE-2017-5715",
+              "enhanced_ibrs": "true",
+              "kva_shadow_flags": "0x00003020",
+              "retpoline": "false",
+              "speculation_flags": "0x7d8f93f9 0x0bdabe57",
+              "vulnerability": "Branch Target Injection (Spectre v2)"
+            },
+            "references": [
+              "CVE-2017-5715",
+              "https://support.microsoft.com/help/4073119",
+              "https://github.com/microsoft/SpeculationControl"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962189100Z"
+          },
+          {
+            "check_id": "hw.cpu.speculation",
+            "domain": "hardware",
+            "severity": "high",
+            "status": "pass",
+            "summary": "CPU is not affected by Meltdown",
+            "summary_key": {
+              "key": "sum.hw.cpu.speculation.meltdown_not_affected"
+            },
+            "evidence": {
+              "cve": "CVE-2017-5754",
+              "kva_shadow_enabled": "false",
+              "kva_shadow_flags": "0x00003020",
+              "pcid": "false",
+              "speculation_flags": "0x7d8f93f9 0x0bdabe57",
+              "vulnerability": "Rogue Data Cache Load (Meltdown)"
+            },
+            "references": [
+              "CVE-2017-5754",
+              "https://support.microsoft.com/help/4073119",
+              "https://github.com/microsoft/SpeculationControl"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962193800Z"
+          },
+          {
+            "check_id": "hw.cpu.speculation",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "CPU is not affected by L1 Terminal Fault",
+            "summary_key": {
+              "key": "sum.hw.cpu.speculation.l1tf_not_affected"
+            },
+            "evidence": {
+              "cve": "CVE-2018-3620",
+              "kva_shadow_flags": "0x00003020",
+              "l1tf_flush_supported": "true",
+              "l1tf_mitigation_present": "true",
+              "speculation_flags": "0x7d8f93f9 0x0bdabe57",
+              "vulnerability": "L1 Terminal Fault"
+            },
+            "references": [
+              "CVE-2018-3620",
+              "https://support.microsoft.com/help/4073119",
+              "https://github.com/microsoft/SpeculationControl"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962195900Z"
+          },
+          {
+            "check_id": "hw.cpu.speculation",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "CPU is not affected by MDS",
+            "summary_key": {
+              "key": "sum.hw.cpu.speculation.mds_not_affected"
+            },
+            "evidence": {
+              "cve": "CVE-2018-12130",
+              "kva_shadow_flags": "0x00003020",
+              "speculation_flags": "0x7d8f93f9 0x0bdabe57",
+              "vulnerability": "Microarchitectural Data Sampling"
+            },
+            "references": [
+              "CVE-2018-12130",
+              "https://support.microsoft.com/help/4073119",
+              "https://github.com/microsoft/SpeculationControl"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962199500Z"
+          },
+          {
+            "check_id": "hw.cpu.speculation",
+            "domain": "hardware",
+            "severity": "info",
+            "status": "warn",
+            "summary": "Speculative Store Bypass mitigation is not enabled system-wide (Windows default)",
+            "summary_key": {
+              "key": "sum.hw.cpu.speculation.ssb_off"
+            },
+            "evidence": {
+              "cve": "CVE-2018-3639",
+              "kva_shadow_flags": "0x00003020",
+              "speculation_flags": "0x7d8f93f9 0x0bdabe57",
+              "ssbd_hardware_support": "true",
+              "vulnerability": "Speculative Store Bypass"
+            },
+            "remediation": "Usually no action is needed. Enable it system-wide only if Microsoft guidance applies to this machine's workloads, since it costs performance.",
+            "references": [
+              "CVE-2018-3639",
+              "https://support.microsoft.com/help/4073119",
+              "https://github.com/microsoft/SpeculationControl"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962202600Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.dma.kernel_protection",
+        "title": "Kernel DMA Protection",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.dma.kernel_protection",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Kernel DMA Protection is on",
+            "summary_key": {
+              "key": "sum.hw.dma.kernel_protection.on"
+            },
+            "evidence": {
+              "source": "NtQuerySystemInformation class 202 (undocumented)"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows/security/hardware-security/kernel-dma-protection-for-thunderbolt"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962300800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.driver.blocklist",
+        "title": "Vulnerable driver blocklist enabled",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "hw.driver.blocklist",
+            "domain": "hardware",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The vulnerable driver blocklist is enabled",
+            "summary_key": {
+              "key": "sum.hw.driver.blocklist.on"
+            },
+            "evidence": {
+              "VulnerableDriverBlocklistEnable": "1",
+              "os_build": "26300"
+            },
+            "references": [
+              "https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules"
+            ],
+            "observed_at": "2026-10-31T06:47:57.962498800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "hw.bios.info",
+        "title": "BIOS/UEFI firmware version",
+        "duration_ms": 4,
+        "findings": [
+          {
+            "check_id": "hw.bios.info",
+            "domain": "hardware",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Firmware FX507VI.329 from American Megatrends International, LLC., released 2025-02-04",
+            "summary_key": {
+              "key": "sum.hw.bios.info.undated",
+              "args": {
+                "version": "FX507VI.329",
+                "vendor": "American Megatrends International, LLC., released 2025-02-04"
+              }
+            },
+            "evidence": {
+              "release_date": "2025-02-04",
+              "vendor": "American Megatrends International, LLC.",
+              "version": "FX507VI.329"
+            },
+            "remediation": "Compare with the latest firmware on the device maker's support site and install updates.",
+            "observed_at": "2026-10-31T06:47:57.971654300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.update.reboot_pending",
+        "title": "Pending reboot",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.update.reboot_pending",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No reboot is pending",
+            "summary_key": {
+              "key": "sum.os.update.reboot_pending.no"
+            },
+            "observed_at": "2026-10-31T06:47:57.967242800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.update.build",
+        "title": "Windows version",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.update.build",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Windows 11 Enterprise 26H2 (build 26300.9711)",
+            "summary_key": {
+              "key": "sum.os.update.build.plain",
+              "args": {
+                "product": "Windows 11 Enterprise 26H2",
+                "build": "26300.9711"
+              }
+            },
+            "evidence": {
+              "build": "26300",
+              "display_version": "26H2",
+              "product": "Windows 11 Enterprise",
+              "ubr": "9711"
+            },
+            "observed_at": "2026-10-31T06:47:57.967362900Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.update.latest_age",
+        "title": "Recent Windows updates",
+        "duration_ms": 2180,
+        "findings": [
+          {
+            "check_id": "os.update.latest_age",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Newest installed update is 13 days old",
+            "summary_key": {
+              "key": "sum.os.update.latest_age.ok",
+              "args": {
+                "days": "13"
+              }
+            },
+            "evidence": {
+              "age_days": "13",
+              "installed_on": "2026-10-18",
+              "newest_update": "KB5127648",
+              "threshold_days": "45"
+            },
+            "observed_at": "2026-10-31T06:48:00.147545300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.lifecycle.support",
+        "title": "Windows support lifecycle",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.lifecycle.support",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Windows 11 26H2 (Enterprise/Education) is supported until 2029-10-09",
+            "summary_key": {
+              "key": "sum.os.lifecycle.support.ok",
+              "args": {
+                "product": "Windows 11 26H2 (Enterprise/Education)",
+                "end": "2029-10-09"
+              }
+            },
+            "evidence": {
+              "build": "26300",
+              "days_left": "1074",
+              "edition_id": "Enterprise",
+              "end_of_support": "2029-10-09",
+              "product": "Windows 11 26H2 (Enterprise/Education)",
+              "table_verified": "2026-10-31"
+            },
+            "references": [
+              "https://learn.microsoft.com/windows/release-health/windows11-release-information"
+            ],
+            "observed_at": "2026-10-31T06:48:00.147894300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.antivirus",
+        "title": "Antivirus active",
+        "duration_ms": 54,
+        "findings": [
+          {
+            "check_id": "os.defender.antivirus",
+            "domain": "os",
+            "severity": "critical",
+            "status": "pass",
+            "summary": "Microsoft Defender is the active antivirus",
+            "summary_key": {
+              "key": "sum.os.defender.antivirus.defender"
+            },
+            "evidence": {
+              "defender_mode": "Normal"
+            },
+            "observed_at": "2026-10-31T06:48:00.202087400Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.realtime",
+        "title": "Defender real-time protection",
+        "duration_ms": 51,
+        "findings": [
+          {
+            "check_id": "os.defender.realtime",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Real-time protection is on",
+            "summary_key": {
+              "key": "sum.os.defender.realtime.on"
+            },
+            "observed_at": "2026-10-31T06:48:00.199017700Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.tamper",
+        "title": "Defender tamper protection",
+        "duration_ms": 50,
+        "findings": [
+          {
+            "check_id": "os.defender.tamper",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Tamper protection is on",
+            "summary_key": {
+              "key": "sum.os.defender.tamper.on"
+            },
+            "observed_at": "2026-10-31T06:48:00.198638500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.signatures",
+        "title": "Defender signature age",
+        "duration_ms": 74,
+        "findings": [
+          {
+            "check_id": "os.defender.signatures",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Antivirus definitions are 0 day(s) old",
+            "summary_key": {
+              "key": "sum.os.defender.signatures.age",
+              "args": {
+                "days": "0"
+              }
+            },
+            "evidence": {
+              "signature_age_days": "0"
+            },
+            "observed_at": "2026-10-31T06:48:00.276543200Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.scan",
+        "title": "Defender recent scan",
+        "duration_ms": 74,
+        "findings": [
+          {
+            "check_id": "os.defender.scan",
+            "domain": "os",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Last full scan 2 day(s) ago",
+            "summary_key": {
+              "key": "sum.os.defender.scan.full",
+              "args": {
+                "days": "2"
+              }
+            },
+            "evidence": {
+              "full_scan_age_days": "2",
+              "quick_scan_age_days": "1"
+            },
+            "observed_at": "2026-10-31T06:48:00.276669600Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.pua",
+        "title": "Defender PUA protection",
+        "duration_ms": 99,
+        "findings": [
+          {
+            "check_id": "os.defender.pua",
+            "domain": "os",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Potentially unwanted app blocking is on",
+            "summary_key": {
+              "key": "sum.os.defender.pua.on"
+            },
+            "evidence": {
+              "pua_protection": "1"
+            },
+            "observed_at": "2026-10-31T06:48:00.301754600Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.exclusions",
+        "title": "Defender exclusions",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.defender.exclusions",
+            "domain": "os",
+            "severity": "medium",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:48:00.202430Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.defender.threats",
+        "title": "Active threats",
+        "duration_ms": 45,
+        "findings": [
+          {
+            "check_id": "os.defender.threats",
+            "domain": "os",
+            "severity": "critical",
+            "status": "pass",
+            "summary": "Defender lists no active threats",
+            "summary_key": {
+              "key": "sum.os.defender.threats.none"
+            },
+            "evidence": {
+              "threats_in_history": "0"
+            },
+            "observed_at": "2026-10-31T06:48:00.347210300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.bitlocker.os_volume",
+        "title": "BitLocker on the system drive",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.bitlocker.os_volume",
+            "domain": "os",
+            "severity": "high",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:48:00.302046Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.smb1",
+        "title": "SMBv1 disabled",
+        "duration_ms": 1153,
+        "findings": [
+          {
+            "check_id": "os.hardening.smb1",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "SMBv1 is not enabled",
+            "summary_key": {
+              "key": "sum.os.hardening.smb1.off"
+            },
+            "evidence": {
+              "feature": "Disabled",
+              "mrxsmb10_start": "absent",
+              "server_smb1_param": "unset"
+            },
+            "references": [
+              "https://learn.microsoft.com/windows/security/operating-system-security/device-management/windows-security-configuration-framework/windows-security-baselines"
+            ],
+            "observed_at": "2026-10-31T06:48:01.455633900Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.lsa_protection",
+        "title": "LSA protection",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.lsa_protection",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "LSA protection is on",
+            "evidence": {
+              "RunAsPPL": "2",
+              "RunAsPPLBoot": "2"
+            },
+            "references": [
+              "https://learn.microsoft.com/windows/security/operating-system-security/device-management/windows-security-configuration-framework/windows-security-baselines"
+            ],
+            "observed_at": "2026-10-31T06:48:00.302221800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.uac",
+        "title": "User Account Control",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.uac",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "UAC is on: notify when apps make changes (default)",
+            "summary_key": {
+              "key": "sum.os.hardening.uac.on.default"
+            },
+            "evidence": {
+              "ConsentPromptBehaviorAdmin": "5",
+              "EnableLUA": "1",
+              "PromptOnSecureDesktop": "1",
+              "level": "notify when apps make changes (default)"
+            },
+            "observed_at": "2026-10-31T06:48:01.455941400Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.powershell_v2",
+        "title": "PowerShell 2.0 engine removed",
+        "duration_ms": 1272,
+        "findings": [
+          {
+            "check_id": "os.hardening.powershell_v2",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The PowerShell 2.0 engine is not installed",
+            "summary_key": {
+              "key": "sum.os.hardening.powershell_v2.absent"
+            },
+            "evidence": {
+              "features": "not present"
+            },
+            "observed_at": "2026-10-31T06:48:02.728311200Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.wdigest",
+        "title": "WDigest credential caching",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.wdigest",
+            "domain": "os",
+            "severity": "high",
+            "status": "pass",
+            "summary": "WDigest does not cache plaintext passwords",
+            "summary_key": {
+              "key": "sum.os.hardening.wdigest.off"
+            },
+            "evidence": {
+              "UseLogonCredential": "unset"
+            },
+            "references": [
+              "DISA STIG WN10-CC-000038"
+            ],
+            "observed_at": "2026-10-31T06:48:01.456065900Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.llmnr",
+        "title": "LLMNR disabled",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.llmnr",
+            "domain": "os",
+            "severity": "medium",
+            "status": "warn",
+            "summary": "LLMNR is enabled",
+            "summary_key": {
+              "key": "sum.os.hardening.llmnr.on"
+            },
+            "evidence": {
+              "EnableMulticast": "unset"
+            },
+            "remediation": "Set the policy Computer Configuration > Administrative Templates > Network > DNS Client > Turn off multicast name resolution to Enabled.",
+            "references": [
+              "https://learn.microsoft.com/windows/security/operating-system-security/device-management/windows-security-configuration-framework/windows-security-baselines"
+            ],
+            "observed_at": "2026-10-31T06:48:01.456125900Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.netbios",
+        "title": "NetBIOS over TCP/IP",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.netbios",
+            "domain": "os",
+            "severity": "low",
+            "status": "warn",
+            "summary": "NetBIOS over TCP/IP may be active on 8 of 9 interface(s)",
+            "summary_key": {
+              "key": "sum.os.hardening.netbios.on",
+              "args": {
+                "count": "8",
+                "n": "9"
+              }
+            },
+            "evidence": {
+              "interfaces_enabled": "8",
+              "interfaces_total": "9"
+            },
+            "remediation": "In each adapter's IPv4 properties > Advanced > WINS, choose 'Disable NetBIOS over TCP/IP' unless you need legacy file sharing.",
+            "observed_at": "2026-10-31T06:48:02.728803200Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.autorun",
+        "title": "AutoRun / AutoPlay",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.autorun",
+            "domain": "os",
+            "severity": "low",
+            "status": "warn",
+            "summary": "AutoPlay is on for removable media",
+            "summary_key": {
+              "key": "sum.os.hardening.autorun.on"
+            },
+            "evidence": {
+              "DisableAutoplay": "0",
+              "NoDriveTypeAutoRun_machine": "unset",
+              "NoDriveTypeAutoRun_user": "unset"
+            },
+            "remediation": "Open Settings > Bluetooth & devices > AutoPlay and turn off 'Use AutoPlay for all media and devices'.",
+            "observed_at": "2026-10-31T06:48:02.728721900Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.ps_scriptblock_logging",
+        "title": "PowerShell script block logging",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.ps_scriptblock_logging",
+            "domain": "os",
+            "severity": "low",
+            "status": "pass",
+            "summary": "PowerShell script block logging is on",
+            "summary_key": {
+              "key": "sum.os.hardening.ps_scriptblock_logging.on"
+            },
+            "evidence": {
+              "EnableScriptBlockLogging": "1"
+            },
+            "references": [
+              "https://learn.microsoft.com/windows/security/operating-system-security/device-management/windows-security-configuration-framework/windows-security-baselines"
+            ],
+            "observed_at": "2026-10-31T06:48:02.728690700Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.hardening.smartscreen",
+        "title": "SmartScreen for apps and files",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.hardening.smartscreen",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "SmartScreen for apps and files is on",
+            "summary_key": {
+              "key": "sum.os.hardening.smartscreen.on"
+            },
+            "evidence": {
+              "EnableSmartScreen_policy": "unset",
+              "SmartScreenEnabled": "unset"
+            },
+            "observed_at": "2026-10-31T06:48:02.728732Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.accounts.admins",
+        "title": "Local administrators",
+        "duration_ms": 1,
+        "findings": [
+          {
+            "check_id": "os.accounts.admins",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'[MACHINE-NAME]\\Administrator' is a local administrator",
+            "summary_key": {
+              "key": "sum.os.accounts.admins.member",
+              "args": {
+                "name": "[MACHINE-NAME]\\Administrator"
+              }
+            },
+            "evidence": {
+              "group_size": "2",
+              "kind": "user",
+              "member": "[MACHINE-NAME]\\Administrator",
+              "sid": "S-1-5-21-94911714-2638876236-3170095664-500"
+            },
+            "observed_at": "2026-10-31T06:48:02.730326600Z"
+          },
+          {
+            "check_id": "os.accounts.admins",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'[MACHINE-NAME]\\user' is a local administrator",
+            "summary_key": {
+              "key": "sum.os.accounts.admins.member",
+              "args": {
+                "name": "[MACHINE-NAME]\\user"
+              }
+            },
+            "evidence": {
+              "group_size": "2",
+              "kind": "user",
+              "member": "[MACHINE-NAME]\\user",
+              "sid": "S-1-5-21-94911714-2638876236-3170095664-1001"
+            },
+            "observed_at": "2026-10-31T06:48:02.730328300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.accounts.guest",
+        "title": "Guest account disabled",
+        "duration_ms": 18,
+        "findings": [
+          {
+            "check_id": "os.accounts.guest",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The Guest account is disabled",
+            "summary_key": {
+              "key": "sum.os.accounts.guest.off"
+            },
+            "evidence": {
+              "account": "Guest"
+            },
+            "observed_at": "2026-10-31T06:48:02.747386100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.accounts.no_password",
+        "title": "Accounts without a required password",
+        "duration_ms": 19,
+        "findings": [
+          {
+            "check_id": "os.accounts.no_password",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Every enabled local account requires a password",
+            "summary_key": {
+              "key": "sum.os.accounts.no_password.ok"
+            },
+            "evidence": {
+              "accounts_checked": "9"
+            },
+            "observed_at": "2026-10-31T06:48:02.748173Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.accounts.builtin_admin",
+        "title": "Built-in Administrator disabled",
+        "duration_ms": 20,
+        "findings": [
+          {
+            "check_id": "os.accounts.builtin_admin",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "The built-in Administrator account is disabled",
+            "summary_key": {
+              "key": "sum.os.accounts.builtin_admin.off"
+            },
+            "evidence": {
+              "account": "Administrator"
+            },
+            "observed_at": "2026-10-31T06:48:02.749290300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.persistence.run_keys",
+        "title": "Registry Run keys",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'SecurityHealth'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "SecurityHealth"
+              }
+            },
+            "evidence": {
+              "command": "%windir%\\system32\\SecurityHealthSystray.exe",
+              "location": "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749681100Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'ASUS Smart Display Control'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "ASUS Smart Display Control"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files (x86)\\ASUS\\ASUS Smart Display Control\\ASUSSmartDisplayControl.exe\"",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749682600Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'IncrediBuild Agent Monitor'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "IncrediBuild Agent Monitor"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\IncrediBuild\\BuildTrayIcon.exe",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749684200Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Adobe CCXProcess'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "Adobe CCXProcess"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\Adobe\\Adobe Creative Cloud Experience\\CCXProcess.exe",
+              "location": "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749684900Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'OneDrive'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "OneDrive"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749685600Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'IDMan'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "IDMan"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\Internet Download Manager\\IDMan.exe /onboot",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749686100Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'utweb'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "utweb"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Users\\user\\AppData\\Roaming\\uTorrent Web\\utweb.exe\" /MINIMIZED",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749686700Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'EPLTarget\\P0000000000000001'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "EPLTarget\\P0000000000000001"
+              }
+            },
+            "evidence": {
+              "command": "C:\\WINDOWS\\system32\\spool\\DRIVERS\\x64\\3\\E_YATIYWE.EXE /EPT \"EPLTarget\\P0000000000000001\" /M \"L3250 Series\"",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749687400Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Proton VPN'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "Proton VPN"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\Proton\\VPN\\ProtonVPN.Launcher.exe \"----ms-protocol:ms-encodedlaunch:App?ContractId=Windows.StartupTask&TaskId=Proton%20VPN\"",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749688200Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'Docker Desktop'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "Docker Desktop"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749688800Z"
+          },
+          {
+            "check_id": "os.persistence.run_keys",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Run entry 'MicrosoftEdgeAutoLaunch_B420FFE8D3DCF15D91A6304886C6A3D5'",
+            "summary_key": {
+              "key": "sum.os.persistence.run_keys.entry",
+              "args": {
+                "name": "MicrosoftEdgeAutoLaunch_B420FFE8D3DCF15D91A6304886C6A3D5"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe\" --no-startup-window --win-session-start",
+              "location": "HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run"
+            },
+            "observed_at": "2026-10-31T06:48:02.749689600Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.persistence.startup_folders",
+        "title": "Startup folders",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.persistence.startup_folders",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Startup item 'Ollama.lnk'",
+            "summary_key": {
+              "key": "sum.os.persistence.startup_folders.entry",
+              "args": {
+                "name": "Ollama.lnk"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Users\\user\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Ollama.lnk",
+              "location": "C:\\Users\\user\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
+            },
+            "observed_at": "2026-10-31T06:48:02.749792700Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.persistence.scheduled_tasks",
+        "title": "Non-Microsoft scheduled tasks",
+        "duration_ms": 26,
+        "findings": [
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\HPCustParticipation HP LaserJet Pro M148f-M149f'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\HPCustParticipation HP LaserJet Pro M148f-M149f"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\HP\\HP LaserJet Pro M148f-M149f\\Bin\\HPCustPartic.exe\" /UA 19.6",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776197100Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\Launch Adobe CCXProcess'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\Launch Adobe CCXProcess"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\Adobe\\Adobe Creative Cloud Experience\\CCXProcess.exe\"",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776199Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\NVIDIA App SelfUpdate_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\NVIDIA App SelfUpdate_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\NVIDIA Corporation\\NVIDIA App\\CEF\\NVIDIA App.exe\"",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776200200Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Per-Machine Standalone Update Task'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\OneDrive Per-Machine Standalone Update Task"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\OneDriveStandaloneUpdater.exe",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776201Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\OneDriveStandaloneUpdater.exe /reporting",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776201900Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\Microsoft OneDrive\\26.145.0728.0011\\OneDriveLauncher.exe /startInstances",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776202700Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\RtkAudUService64_BG'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\RtkAudUService64_BG"
+              }
+            },
+            "evidence": {
+              "command": "\"\"C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\realtekservice.inf_amd64_55047240f73a1fa6\\RtkAudUService64.exe\"\" -background",
+              "location": "\\",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776203600Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\AcPowerNotification'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\ASUS\\AcPowerNotification"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\AcPowerNotification\\AcPowerNotification.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776204400Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\ArmourySocketServer'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\ASUS\\ArmourySocketServer"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\ArmourySocketServer\\TaskSchedulerTool_ArmourySocketServer.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776205100Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\Aura Wallpaper Service'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\ASUS\\Aura Wallpaper Service"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files\\ASUS\\Aura Wallpaper Service\\Aura Wallpaper Service.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776206Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\ASUS\\P508PowerAgent_sdk'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\ASUS\\P508PowerAgent_sdk"
+              }
+            },
+            "evidence": {
+              "command": "C:\\Program Files (x86)\\ASUS\\ArmouryDevice\\dll\\ShareFromArmouryIII\\Mouse\\ROG STRIX CARRY\\P508PowerAgent.exe",
+              "location": "\\ASUS",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776206700Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelperOnUnlock'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelperOnUnlock"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\"",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776207500Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelper_Daily'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelper_Daily"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\"",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776208100Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\GoogleUserPEH\\RunPlatformExperienceHelper_Metrics'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\GoogleUserPEH\\RunPlatformExperienceHelper_Metrics"
+              }
+            },
+            "evidence": {
+              "command": "\"C:\\Program Files\\Google\\Chrome\\Application\\PlatformExperienceHelper\\platform_experience_helper.exe\" --chrome-upload-metrics",
+              "location": "\\GoogleUserPEH",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776208900Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask"
+              }
+            },
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776209700Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}"
+              }
+            },
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776210500Z"
+          },
+          {
+            "check_id": "os.persistence.scheduled_tasks",
+            "domain": "os",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask'",
+            "summary_key": {
+              "key": "sum.os.persistence.scheduled_tasks.entry",
+              "args": {
+                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask"
+              }
+            },
+            "evidence": {
+              "command": "(COM handler or other non-exec action)",
+              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012",
+              "visibility": "partial (not elevated)"
+            },
+            "observed_at": "2026-10-31T06:48:02.776211Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.persistence.services",
+        "title": "Auto-start services in user folders",
+        "duration_ms": 629,
+        "findings": [
+          {
+            "check_id": "os.persistence.services",
+            "domain": "os",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No automatic services run from user-writable folders",
+            "summary_key": {
+              "key": "sum.os.persistence.services.ok"
+            },
+            "evidence": {
+              "services_checked": "121"
+            },
+            "observed_at": "2026-10-31T06:48:03.379008700Z"
+          }
+        ]
+      },
+      {
+        "check_id": "os.persistence.wmi_consumers",
+        "title": "WMI event consumers",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "os.persistence.wmi_consumers",
+            "domain": "os",
+            "severity": "medium",
+            "status": "error",
+            "summary": "Needs administrator rights; run Al-Khandaq elevated or as the service",
+            "evidence": {
+              "reason": "not_elevated"
+            },
+            "observed_at": "2026-10-31T06:48:03.379383800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.inventory",
+        "title": "Installed software inventory",
+        "duration_ms": 30,
+        "findings": [
+          {
+            "check_id": "sw.inventory",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "470 installed programs found",
+            "summary_key": {
+              "key": "sum.sw.inventory.count",
+              "args": {
+                "n": "470"
+              }
+            },
+            "evidence": {
+              "hidden_components": "336",
+              "source.HKCU64": "12",
+              "source.HKLM32": "265",
+              "source.HKLM64": "193",
+              "total": "470"
+            },
+            "observed_at": "2026-10-31T06:48:03.409923400Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.vuln.kev",
+        "title": "Known-exploited software",
+        "duration_ms": 537,
+        "findings": [
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Checked 470 programs against 1766 KEV entries",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.checked",
+              "args": {
+                "programs": "470",
+                "entries": "1766"
+              }
+            },
+            "evidence": {
+              "cache": "C:\\ProgramData\\Al-Khandaq\\cache\\cisa_kev.json",
+              "cache_age_hours": "0",
+              "catalog_version": "2026.10.30"
+            },
+            "references": [
+              "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+            ],
+            "observed_at": "2026-10-31T06:48:03.413335200Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft SQL Server (34 installed components) has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft SQL Server (34 installed components)"
+              }
+            },
+            "evidence": {
+              "kev_count": "2",
+              "kev_latest": "CVE-2019-1068, CVE-2020-0618",
+              "kev_latest_added": "2026-08-26",
+              "programs": "Browser for SQL Server 2022 16.0.1000.6; Microsoft ODBC Driver 17 for SQL Server 17.10.6.1; Microsoft OLE DB Driver for SQL Server 18.7.4.0; Microsoft SQL Server 2019 LocalDB 15.0.4382.1; Microsoft SQL Server 2022 (64-bit); Microsoft SQL Server 2022 RsFx Driver 16.0.1000.6; Microsoft SQL Server 2022 Setup (English) 16.0.1210.3; Microsoft SQL Server Management Studio - 20.2 20.2.30.0; Microsoft System CLR Types for SQL Server 2019 15.0.2000.5; Microsoft System CLR Types for SQL Server 2019 CTP2.2 15.0.1200.24",
+              "ransomware_use": "known"
+            },
+            "references": [
+              "CVE-2019-1068",
+              "CVE-2020-0618",
+              "https://portal.msrc.microsoft.com/en-US/security-guidance/advisory/CVE-2019-1068"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916726500Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft .NET Framework (11 installed components) has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft .NET Framework (11 installed components)"
+              }
+            },
+            "evidence": {
+              "kev_count": "3",
+              "kev_latest": "CVE-2024-29059, CVE-2020-0646, CVE-2017-8759",
+              "kev_latest_added": "2025-02-04",
+              "programs": "ClickOnce Bootstrapper Package for Microsoft .NET Framework 4.8.04739; Microsoft .NET Framework 4 Multi-Targeting Pack 4.0.30319; Microsoft .NET Framework 4.5 Multi-Targeting Pack 4.5.50710; Microsoft .NET Framework 4.5.1 Multi-Targeting Pack 4.5.50932; Microsoft .NET Framework 4.5.2 Multi-Targeting Pack 4.5.51209; Microsoft .NET Framework 4.6 Targeting Pack 4.6.00081; Microsoft .NET Framework 4.6.1 Targeting Pack 4.6.01055; Microsoft .NET Framework 4.7.2 Targeting Pack 4.7.03062; Microsoft .NET Framework 4.7.2 Targeting Pack (ENU) 4.7.03062; Microsoft .NET Framework 4.8 SDK 4.8.03928"
+            },
+            "references": [
+              "CVE-2024-29059",
+              "CVE-2020-0646",
+              "CVE-2017-8759",
+              "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-29059"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916737800Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Git 2.47.1 has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Git 2.47.1"
+              }
+            },
+            "evidence": {
+              "installed_version": "2.47.1",
+              "kev_count": "1",
+              "kev_latest": "CVE-2025-48384",
+              "kev_latest_added": "2025-08-25"
+            },
+            "references": [
+              "CVE-2025-48384",
+              "https://access.redhat.com/errata/RHSA-2025:13933"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916742400Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Google Chrome 156.0.8078.74 has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Google Chrome 156.0.8078.74"
+              }
+            },
+            "evidence": {
+              "installed_version": "156.0.8078.74",
+              "kev_count": "71",
+              "kev_latest": "CVE-2026-87491, CVE-2026-85046, CVE-2026-11645, CVE-2026-3910, CVE-2026-2441",
+              "kev_latest_added": "2026-09-09"
+            },
+            "references": [
+              "CVE-2026-87491",
+              "CVE-2026-85046",
+              "CVE-2026-11645",
+              "https://chromereleases.googleblog.com/2026/09/stable-channel-update-for-desktop_0808145027.html"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916747400Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft Edge 156.0.4314.50 has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft Edge 156.0.4314.50"
+              }
+            },
+            "evidence": {
+              "installed_version": "156.0.4314.50",
+              "kev_count": "70",
+              "kev_latest": "CVE-2026-87491, CVE-2026-85046, CVE-2026-11645, CVE-2026-3910, CVE-2026-2441",
+              "kev_latest_added": "2026-09-09",
+              "ransomware_use": "known"
+            },
+            "references": [
+              "CVE-2026-87491",
+              "CVE-2026-85046",
+              "CVE-2026-11645",
+              "https://chromereleases.googleblog.com/2026/09/stable-channel-update-for-desktop_0808145027.html"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916751900Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft Edge WebView2 Runtime 156.0.4314.50 has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft Edge WebView2 Runtime 156.0.4314.50"
+              }
+            },
+            "evidence": {
+              "installed_version": "156.0.4314.50",
+              "kev_count": "65",
+              "kev_latest": "CVE-2026-87491, CVE-2026-85046, CVE-2026-11645, CVE-2026-3910, CVE-2026-2441",
+              "kev_latest_added": "2026-09-09"
+            },
+            "references": [
+              "CVE-2026-87491",
+              "CVE-2026-85046",
+              "CVE-2026-11645",
+              "https://chromereleases.googleblog.com/2026/09/stable-channel-update-for-desktop_0808145027.html"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916754200Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft Office (2 installed components) has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft Office (2 installed components)"
+              }
+            },
+            "evidence": {
+              "kev_count": "29",
+              "kev_latest": "CVE-2009-0238, CVE-2026-21514, CVE-2026-21509, CVE-2009-0556, CVE-2007-0671",
+              "kev_latest_added": "2026-04-14",
+              "programs": "Microsoft Office LTSC Standard 2021 - en-us 16.0.20527.20088; Office 16 Click-to-Run Extensibility Component 16.0.20527.20016",
+              "ransomware_use": "known"
+            },
+            "references": [
+              "CVE-2009-0238",
+              "CVE-2026-21514",
+              "CVE-2026-21509",
+              "https://learn.microsoft.com/en-us/security-updates/securitybulletins/2009/ms09-009"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916762300Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft Project Professional 2021 - en-us 16.0.20527.20088 has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft Project Professional 2021 - en-us 16.0.20527.20088"
+              }
+            },
+            "evidence": {
+              "installed_version": "16.0.20527.20088",
+              "kev_count": "1",
+              "kev_latest": "CVE-2024-38189",
+              "kev_latest_added": "2024-08-13"
+            },
+            "references": [
+              "CVE-2024-38189",
+              "https://msrc.microsoft.com/update-guide/vulnerability/CVE-2024-38189"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916765900Z"
+          },
+          {
+            "check_id": "sw.vuln.kev",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Microsoft DirectX (5 installed components) has known-exploited CVEs in CISA KEV; keep it updated",
+            "summary_key": {
+              "key": "sum.sw.vuln.kev.listed",
+              "args": {
+                "label": "Microsoft DirectX (5 installed components)"
+              }
+            },
+            "evidence": {
+              "kev_count": "1",
+              "kev_latest": "CVE-2009-1537",
+              "kev_latest_added": "2026-05-20",
+              "programs": "Windows SDK DirectX x64 Remote 10.1.22621.3233; Windows SDK DirectX x86 Remote 10.1.22621.3233; Windows SDK for Windows Store Apps DirectX x86 Remote 10.1.19041.685; Windows SDK for Windows Store Apps DirectX x86 Remote 10.1.22621.3233; Windows SDK for Windows Store Apps DirectX x86 Remote 10.1.22000.194"
+            },
+            "references": [
+              "CVE-2009-1537",
+              "https://learn.microsoft.com/en-us/security-updates/securitybulletins/2009/ms09-028"
+            ],
+            "observed_at": "2026-10-31T06:48:03.916767500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.eol",
+        "title": "End-of-life software",
+        "duration_ms": 30,
+        "findings": [
+          {
+            "check_id": "sw.eol",
+            "domain": "software",
+            "severity": "high",
+            "status": "fail",
+            "summary": "Microsoft Office 2021 is end-of-life and no longer gets security fixes",
+            "summary_key": {
+              "key": "sum.sw.eol.found",
+              "args": {
+                "product": "Microsoft Office 2021"
+              }
+            },
+            "evidence": {
+              "product": "Microsoft Office (perpetual, out of support)",
+              "program": "Microsoft Office LTSC Standard 2021 - en-us 16.0.20527.20088",
+              "support_ended": "2007: 2017-10-10; 2010: 2020-10-13; 2013: 2023-04-11; 2016/2019: 2025-10-14; 2021: 2026-10-13"
+            },
+            "remediation": "Move to a supported Office release (Microsoft 365 Apps or Office LTSC 2024).",
+            "observed_at": "2026-10-31T06:48:03.410006Z"
+          },
+          {
+            "check_id": "sw.eol",
+            "domain": "software",
+            "severity": "high",
+            "status": "fail",
+            "summary": "Microsoft Project 2021 is end-of-life and no longer gets security fixes",
+            "summary_key": {
+              "key": "sum.sw.eol.found",
+              "args": {
+                "product": "Microsoft Project 2021"
+              }
+            },
+            "evidence": {
+              "product": "Microsoft Office (perpetual, out of support)",
+              "program": "Microsoft Project Professional 2021 - en-us 16.0.20527.20088",
+              "support_ended": "2007: 2017-10-10; 2010: 2020-10-13; 2013: 2023-04-11; 2016/2019: 2025-10-14; 2021: 2026-10-13"
+            },
+            "remediation": "Move to a supported Office release (Microsoft 365 Apps or Office LTSC 2024).",
+            "observed_at": "2026-10-31T06:48:03.410007600Z"
+          },
+          {
+            "check_id": "sw.eol",
+            "domain": "software",
+            "severity": "high",
+            "status": "fail",
+            "summary": "Microsoft Visio 2021 is end-of-life and no longer gets security fixes",
+            "summary_key": {
+              "key": "sum.sw.eol.found",
+              "args": {
+                "product": "Microsoft Visio 2021"
+              }
+            },
+            "evidence": {
+              "product": "Microsoft Office (perpetual, out of support)",
+              "program": "Microsoft Visio LTSC Professional 2021 - en-us 16.0.20527.20088",
+              "support_ended": "2007: 2017-10-10; 2010: 2020-10-13; 2013: 2023-04-11; 2016/2019: 2025-10-14; 2021: 2026-10-13"
+            },
+            "remediation": "Move to a supported Office release (Microsoft 365 Apps or Office LTSC 2024).",
+            "observed_at": "2026-10-31T06:48:03.410008200Z"
+          },
+          {
+            "check_id": "sw.eol",
+            "domain": "software",
+            "severity": "low",
+            "status": "warn",
+            "summary": "Python 3.10 is end-of-life and no longer gets security fixes",
+            "summary_key": {
+              "key": "sum.sw.eol.found",
+              "args": {
+                "product": "Python 3.10"
+              }
+            },
+            "evidence": {
+              "product": "Python 3.10 and older",
+              "program": "Python 3.10.6 (64-bit) 3.10.6150.0",
+              "support_ended": "3.10: 2026-10; 3.9: 2025-10; 3.8: 2024-10"
+            },
+            "remediation": "Install a supported Python 3 release and uninstall the old one.",
+            "observed_at": "2026-10-31T06:48:03.410008600Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.browser.extensions",
+        "title": "Browser extensions",
+        "duration_ms": 6,
+        "findings": [
+          {
+            "check_id": "sw.browser.extensions",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Chrome (user, Default): 5 extension(s) installed",
+            "summary_key": {
+              "key": "sum.sw.browser.extensions.profile",
+              "args": {
+                "browser": "Chrome",
+                "user": "user",
+                "profile": "Default",
+                "n": "5"
+              }
+            },
+            "evidence": {
+              "fcoeoabgfenejglbffodgkkbkcdhcgfn": "Claude 1.0.102",
+              "fldmhceldgbpfpkbgopacenieobmligc": "Kimi 2.0.28",
+              "ghbmnnjooekpmoecnnnilnnbdlolhkhi": "Google Docs Offline 1.111.1",
+              "ngpampappnmepgilojfohadhhmbhlaek": "IDM Integration Module 6.43.1",
+              "nmmhkkegccagdldgiimedpiccmgmieda": "Chrome Web Store Payments 1.0.0.6"
+            },
+            "observed_at": "2026-10-31T06:48:03.923693300Z"
+          },
+          {
+            "check_id": "sw.browser.extensions",
+            "domain": "software",
+            "severity": "info",
+            "status": "pass",
+            "summary": "Edge (user, Default): 2 extension(s) installed",
+            "summary_key": {
+              "key": "sum.sw.browser.extensions.profile",
+              "args": {
+                "browser": "Edge",
+                "user": "user",
+                "profile": "Default",
+                "n": "2"
+              }
+            },
+            "evidence": {
+              "ghbmnnjooekpmoecnnnilnnbdlolhkhi": "Google Docs Offline 1.111.1",
+              "jmjflgjpcpepeafmmgdpfkogkghcpiha": "Edge relevant text changes 1.2.1"
+            },
+            "observed_at": "2026-10-31T06:48:03.923696100Z"
+          },
+          {
+            "check_id": "sw.browser.extensions",
+            "domain": "software",
+            "severity": "medium",
+            "status": "warn",
+            "summary": "Chrome extension \"Claude\" has very broad permissions",
+            "summary_key": {
+              "key": "sum.sw.browser.extensions.broad",
+              "args": {
+                "browser": "Chrome",
+                "name": "Claude"
+              }
+            },
+            "evidence": {
+              "browser": "Chrome",
+              "id": "fcoeoabgfenejglbffodgkkbkcdhcgfn",
+              "permissions": "<all_urls> nativeMessaging debugger",
+              "profile": "Default",
+              "user": "user",
+              "version": "1.0.102"
+            },
+            "remediation": "Keep it only if you installed it on purpose and trust the publisher; remove it otherwise.",
+            "observed_at": "2026-10-31T06:48:03.923699Z"
+          },
+          {
+            "check_id": "sw.browser.extensions",
+            "domain": "software",
+            "severity": "medium",
+            "status": "warn",
+            "summary": "Chrome extension \"IDM Integration Module\" has very broad permissions",
+            "summary_key": {
+              "key": "sum.sw.browser.extensions.broad",
+              "args": {
+                "browser": "Chrome",
+                "name": "IDM Integration Module"
+              }
+            },
+            "evidence": {
+              "browser": "Chrome",
+              "id": "ngpampappnmepgilojfohadhhmbhlaek",
+              "permissions": "*://*/* webRequest nativeMessaging proxy management",
+              "profile": "Default",
+              "user": "user",
+              "version": "6.43.1"
+            },
+            "remediation": "Keep it only if you installed it on purpose and trust the publisher; remove it otherwise.",
+            "observed_at": "2026-10-31T06:48:03.923702300Z"
+          },
+          {
+            "check_id": "sw.browser.extensions",
+            "domain": "software",
+            "severity": "medium",
+            "status": "warn",
+            "summary": "Chrome extension \"Kimi\" has very broad permissions",
+            "summary_key": {
+              "key": "sum.sw.browser.extensions.broad",
+              "args": {
+                "browser": "Chrome",
+                "name": "Kimi"
+              }
+            },
+            "evidence": {
+              "browser": "Chrome",
+              "id": "fldmhceldgbpfpkbgopacenieobmligc",
+              "permissions": "<all_urls> webRequest debugger",
+              "profile": "Default",
+              "user": "user",
+              "version": "2.0.28"
+            },
+            "remediation": "Keep it only if you installed it on purpose and trust the publisher; remove it otherwise.",
+            "observed_at": "2026-10-31T06:48:03.923703700Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.browser.safebrowsing",
+        "title": "Browser Safe Browsing",
+        "duration_ms": 5,
+        "findings": [
+          {
+            "check_id": "sw.browser.safebrowsing",
+            "domain": "software",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "Safe Browsing is on in every Chrome and Brave profile",
+            "summary_key": {
+              "key": "sum.sw.browser.safebrowsing.on"
+            },
+            "evidence": {
+              "profiles": "Chrome/user/Default: Standard"
+            },
+            "observed_at": "2026-10-31T06:48:03.923043200Z"
+          }
+        ]
+      },
+      {
+        "check_id": "sw.winget.upgrades",
+        "title": "Available app updates (winget)",
+        "duration_ms": 975,
+        "findings": [
+          {
+            "check_id": "sw.winget.upgrades",
+            "domain": "software",
+            "severity": "low",
+            "status": "warn",
+            "summary": "40 installed program(s) have updates available",
+            "summary_key": {
+              "key": "sum.sw.winget.upgrades.available",
+              "args": {
+                "n": "40"
+              }
+            },
+            "evidence": {
+              "Amazon.AWSCLI": "AWS Command Line Interface v2 2.33.17.0 -> 2.39.3",
+              "Amazon.Kiro": "Kiro (User) 0.12.333 -> 1.4.62",
+              "Anysphere.Cursor": "Cursor (User) 3.13.10 -> 3.20.14",
+              "Apple.AppleMobileDeviceSupport": "Apple Mobile Device Support 16.5.0.12 -> 19.4.0.10",
+              "BlenderFoundation.Blender": "Blender 5.2.0 -> 5.2.3",
+              "Docker.DockerDesktop": "Docker Desktop 4.90.0 -> 4.97.0",
+              "EclipseAdoptium.Temurin.25.JDK": "Eclipse Temurin JDK with Hotspot 25.0.4+7 (x64) 25.0.4.7 -> 25.0.5.8",
+              "Git.Git": "Git 2.47.1 -> 2.56.0.4",
+              "GitHub.cli": "GitHub CLI 2.76.2 -> 2.103.3",
+              "Kitware.CMake": "CMake 3.31.1 -> 4.4.4",
+              "Microsoft.Edge": "Microsoft Edge 156.0.4314.50 -> 156.0.4314.58",
+              "Microsoft.OneDrive": "Microsoft OneDrive 26.145.0728.0011 -> 26.183.0920.0005",
+              "Microsoft.SQLServer.OLEDBDriver": "Microsoft OLE DB Driver for SQL Server 18.7.4.0 -> 19.4.3",
+              "Microsoft.SQLServerManagementStudio": "Microsoft SQL Server Management Studio - 20.2 20.2 -> 20.2.1",
+              "Microsoft.msmpi": "Microsoft MPI (10.1.12498.18) 10.1.12498.18 -> 10.1.12498.52",
+              "Microsoft.msodbcsql.17": "Microsoft ODBC Driver 17 for SQL Server 17.10.6.1 -> 17.11.1.1",
+              "MoonshotAI.Kimi": "Kimi 3.2.21 -> 3.2.23",
+              "OpenAI.ChatGPT": "ChatGPT 26.1023.6621.0 -> 26.1027.3384.0",
+              "Tonec.InternetDownloadManager": "Internet Download Manager 6.42.27 -> 6.43.16",
+              "count": "40",
+              "gstreamerproject.gstreamer": "GStreamer 1.0 1.24.9 -> 1.28.8"
+            },
+            "remediation": "Run `winget upgrade --all` (or update each program) to install them.",
+            "observed_at": "2026-10-31T06:48:04.892842500Z",
+            "fix": {
+              "action_id": "sw.package.upgrade"
+            }
+          }
+        ]
+      },
+      {
+        "check_id": "net.firewall.profiles",
+        "title": "Windows Firewall profiles",
+        "duration_ms": 6,
+        "findings": [
+          {
+            "check_id": "net.firewall.profiles",
+            "domain": "network",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Firewall profile 'Domain' is on and blocks inbound by default",
+            "summary_key": {
+              "key": "sum.net.firewall.profiles.on",
+              "args": {
+                "profile": "Domain"
+              }
+            },
+            "evidence": {
+              "active": "false",
+              "default_inbound": "block",
+              "enabled": "true",
+              "profile": "Domain"
+            },
+            "observed_at": "2026-10-31T06:48:03.923186900Z"
+          },
+          {
+            "check_id": "net.firewall.profiles",
+            "domain": "network",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Firewall profile 'Private' is on and blocks inbound by default",
+            "summary_key": {
+              "key": "sum.net.firewall.profiles.on",
+              "args": {
+                "profile": "Private"
+              }
+            },
+            "evidence": {
+              "active": "false",
+              "default_inbound": "block",
+              "enabled": "true",
+              "profile": "Private"
+            },
+            "observed_at": "2026-10-31T06:48:03.923311800Z"
+          },
+          {
+            "check_id": "net.firewall.profiles",
+            "domain": "network",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Firewall profile 'Public' is on and blocks inbound by default",
+            "summary_key": {
+              "key": "sum.net.firewall.profiles.on",
+              "args": {
+                "profile": "Public"
+              }
+            },
+            "evidence": {
+              "active": "true",
+              "default_inbound": "block",
+              "enabled": "true",
+              "profile": "Public"
+            },
+            "observed_at": "2026-10-31T06:48:03.923618800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.firewall.remote_rules",
+        "title": "Inbound firewall rules for remote access",
+        "duration_ms": 46,
+        "findings": [
+          {
+            "check_id": "net.firewall.remote_rules",
+            "domain": "network",
+            "severity": "medium",
+            "status": "warn",
+            "summary": "10 inbound rule(s) allow 'File and Printer Sharing'",
+            "summary_key": {
+              "key": "sum.net.firewall.remote_rules.open",
+              "args": {
+                "n": "10",
+                "group": "File and Printer Sharing"
+              }
+            },
+            "evidence": {
+              "group": "File and Printer Sharing",
+              "profiles": "Public",
+              "rules": "File and Printer Sharing (LLMNR-UDP-In); File and Printer Sharing (NB-Datagram-In); File and Printer Sharing (Echo Request - ICMPv6-In); File and Printer Sharing (SMB-In); File and Printer Sharing (Echo Request - ICMPv4-In); File and Printer Sharing (NB-Session-In); File and Printer Sharing (Spooler Service - RPC-EPMAP); File and Printer Sharing (NB-Name-In); File and Printer Sharing (Spooler Service Worker - RPC); File and Printer Sharing (Spooler Service - RPC)"
+            },
+            "remediation": "If you do not use this feature, disable it or its firewall rules (wf.msc > Inbound Rules).",
+            "observed_at": "2026-10-31T06:48:04.939628900Z"
+          },
+          {
+            "check_id": "net.firewall.remote_rules",
+            "domain": "network",
+            "severity": "low",
+            "status": "warn",
+            "summary": "6 inbound rule(s) allow 'Remote Assistance'",
+            "summary_key": {
+              "key": "sum.net.firewall.remote_rules.open",
+              "args": {
+                "n": "6",
+                "group": "Remote Assistance"
+              }
+            },
+            "evidence": {
+              "group": "Remote Assistance",
+              "profiles": "Domain,Private",
+              "rules": "Remote Assistance (TCP-In); Remote Assistance (SSDP TCP-In); Remote Assistance (SSDP UDP-In); Remote Assistance (PNRP-In); Remote Assistance (RA Server TCP-In); Remote Assistance (DCOM-In)"
+            },
+            "remediation": "If you do not use this feature, disable it or its firewall rules (wf.msc > Inbound Rules).",
+            "observed_at": "2026-10-31T06:48:04.939631100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.ports.listening",
+        "title": "Listening network services",
+        "duration_ms": 1,
+        "findings": [
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "severity": "low",
+            "status": "warn",
+            "summary": "NetBIOS session (SMB) is listening on tcp/139 (a network interface)",
+            "summary_key": {
+              "key": "sum.net.ports.listening.iface",
+              "args": {
+                "service": "NetBIOS session (SMB)",
+                "proto": "tcp",
+                "port": "139"
+              }
+            },
+            "evidence": {
+              "addresses": "172.19.48.1, 172.30.80.1, 192.168.2.234",
+              "pids": "4, 4, 4",
+              "port": "tcp/139",
+              "process": "System",
+              "service": "NetBIOS session (SMB)"
+            },
+            "remediation": "If you do not need NetBIOS session (SMB) reachable from other devices, stop the service or bind it to 127.0.0.1,              and keep the firewall blocking it on Public networks.",
+            "observed_at": "2026-10-31T06:48:04.894420800Z"
+          },
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "severity": "low",
+            "status": "warn",
+            "summary": "SMB file sharing is listening on tcp/445 (all interfaces)",
+            "summary_key": {
+              "key": "sum.net.ports.listening.all",
+              "args": {
+                "service": "SMB file sharing",
+                "proto": "tcp",
+                "port": "445"
+              }
+            },
+            "evidence": {
+              "addresses": "0.0.0.0, ::",
+              "pids": "4, 4",
+              "port": "tcp/445",
+              "process": "System",
+              "service": "SMB file sharing"
+            },
+            "remediation": "If you do not need SMB file sharing reachable from other devices, stop the service or bind it to 127.0.0.1,              and keep the firewall blocking it on Public networks.",
+            "observed_at": "2026-10-31T06:48:04.894424500Z"
+          },
+          {
+            "check_id": "net.ports.listening",
+            "domain": "network",
+            "severity": "info",
+            "status": "pass",
+            "summary": "132 sockets reachable from the network",
+            "summary_key": {
+              "key": "sum.net.ports.listening.summary",
+              "args": {
+                "n": "132"
+              }
+            },
+            "evidence": {
+              "loopback_only_count": "39",
+              "tcp_exposed": "135 pid 1940 (0.0.0.0, ::); 139 System (172.19.48.1, 172.30.80.1, 192.168.2.234); 445 System (0.0.0.0, ::); 2179 pid 3708 (0.0.0.0, ::); 2383 pid 26012 (0.0.0.0, ::); 5040 pid 14548 (0.0.0.0); 7680 pid 12836 (0.0.0.0, ::); 8391 System (0.0.0.0, ::); 16450 pid 23280 (0.0.0.0, ::); 16451 pid 66668 (0.0.0.0, ::); 16452 pid 66668 (0.0.0.0, ::); 16453 pid 23280 (0.0.0.0, ::); 17001 pid 23280 (0.0.0.0, ::); 31104 pid 8504 (0.0.0.0); 31105 pid 8512 (0.0.0.0); 49664 pid 1632 (0.0.0.0, ::); 49665 pid 1464 (0.0.0.0, ::); 49666 pid 3384 (0.0.0.0, ::); 49667 pid 3832 (0.0.0.0, ::); 49668 pid 5080 (0.0.0.0, ::); 49690 pid 1580 (0.0.0.0, ::)",
+              "udp_exposed_count": "92"
+            },
+            "observed_at": "2026-10-31T06:48:04.894438100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.remote.rdp",
+        "title": "Remote Desktop",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.remote.rdp",
+            "domain": "network",
+            "severity": "high",
+            "status": "pass",
+            "summary": "Remote Desktop is disabled",
+            "summary_key": {
+              "key": "sum.net.remote.rdp.off"
+            },
+            "evidence": {
+              "enabled": "false",
+              "nla_required": "true",
+              "port": "3389",
+              "set_by_policy": "false"
+            },
+            "observed_at": "2026-10-31T06:48:04.893296Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.remote.services",
+        "title": "Remote management services",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.remote.services",
+            "domain": "network",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No remote management services (WinRM, Remote Registry, SSH, Telnet, SNMP) are running",
+            "summary_key": {
+              "key": "sum.net.remote.services.none"
+            },
+            "observed_at": "2026-10-31T06:48:04.893848800Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.remote.assistance",
+        "title": "Remote Assistance",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.remote.assistance",
+            "domain": "network",
+            "severity": "low",
+            "status": "pass",
+            "summary": "Remote Assistance is not allowed",
+            "summary_key": {
+              "key": "sum.net.remote.assistance.off"
+            },
+            "observed_at": "2026-10-31T06:48:04.940333500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.remote.smb_shares",
+        "title": "Network file shares",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.remote.smb_shares",
+            "domain": "network",
+            "severity": "low",
+            "status": "pass",
+            "summary": "No folders are shared on the network",
+            "summary_key": {
+              "key": "sum.net.remote.smb_shares.none"
+            },
+            "observed_at": "2026-10-31T06:48:04.940412500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.wifi.encryption",
+        "title": "Wi-Fi encryption",
+        "duration_ms": 2,
+        "findings": [
+          {
+            "check_id": "net.wifi.encryption",
+            "domain": "network",
+            "severity": "high",
+            "status": "not_applicable",
+            "summary": "Not connected to a Wi-Fi network",
+            "summary_key": {
+              "key": "sum.common.no_wifi_connection"
+            },
+            "observed_at": "2026-10-31T06:48:04.943235300Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.wifi.open_profiles",
+        "title": "Saved open Wi-Fi networks",
+        "duration_ms": 4,
+        "findings": [
+          {
+            "check_id": "net.wifi.open_profiles",
+            "domain": "network",
+            "severity": "low",
+            "status": "warn",
+            "summary": "Saved Wi-Fi network 'STARLINK' is open",
+            "summary_key": {
+              "key": "sum.net.wifi.open_profiles.open",
+              "args": {
+                "name": "STARLINK"
+              }
+            },
+            "evidence": {
+              "authentication": "open",
+              "auto_connect": "false",
+              "encryption": "none",
+              "profile": "STARLINK"
+            },
+            "remediation": "Forget the network (Settings > Network & internet > Wi-Fi > Manage known networks) or turn off 'Connect automatically'.",
+            "observed_at": "2026-10-31T06:48:04.944920400Z",
+            "fix": {
+              "action_id": "net.wifi.forget",
+              "args": {
+                "profile": "STARLINK"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "check_id": "net.dns.servers",
+        "title": "DNS resolvers",
+        "duration_ms": 4,
+        "findings": [
+          {
+            "check_id": "net.dns.servers",
+            "domain": "network",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'ProTUN' uses expected DNS resolvers",
+            "summary_key": {
+              "key": "sum.net.dns.servers.ok",
+              "args": {
+                "adapter": "ProTUN"
+              }
+            },
+            "evidence": {
+              "adapter": "ProTUN",
+              "doh": "off",
+              "doh_policy": "not set",
+              "servers": "10.2.0.1"
+            },
+            "observed_at": "2026-10-31T06:48:04.949770Z"
+          },
+          {
+            "check_id": "net.dns.servers",
+            "domain": "network",
+            "severity": "info",
+            "status": "pass",
+            "summary": "'Ethernet' uses expected DNS resolvers",
+            "summary_key": {
+              "key": "sum.net.dns.servers.ok",
+              "args": {
+                "adapter": "Ethernet"
+              }
+            },
+            "evidence": {
+              "adapter": "Ethernet",
+              "doh": "off",
+              "doh_policy": "not set",
+              "servers": "8.8.8.8 (Google Public DNS), 8.8.4.4 (Google Public DNS)"
+            },
+            "observed_at": "2026-10-31T06:48:04.949773500Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.proxy.settings",
+        "title": "Proxy settings",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.proxy.settings",
+            "domain": "network",
+            "severity": "medium",
+            "status": "pass",
+            "summary": "No proxy or PAC script is configured",
+            "summary_key": {
+              "key": "sum.net.proxy.settings.none"
+            },
+            "observed_at": "2026-10-31T06:48:04.945808100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.hosts.redirects",
+        "title": "Hosts file redirections",
+        "duration_ms": 0,
+        "findings": [
+          {
+            "check_id": "net.hosts.redirects",
+            "domain": "network",
+            "severity": "info",
+            "status": "warn",
+            "summary": "Hosts file has 3 other custom entries",
+            "summary_key": {
+              "key": "sum.net.hosts.redirects.other",
+              "args": {
+                "n": "3"
+              }
+            },
+            "evidence": {
+              "entries": "host.docker.internal -> 192.168.1.21; gateway.docker.internal -> 192.168.1.21; kubernetes.docker.internal -> 127.0.0.1"
+            },
+            "remediation": "Review the entries; they override DNS for these names.",
+            "observed_at": "2026-10-31T06:48:04.945342100Z"
+          }
+        ]
+      },
+      {
+        "check_id": "net.certs.roots",
+        "title": "Trusted root certificates",
+        "duration_ms": 4,
+        "findings": [
+          {
+            "check_id": "net.certs.roots",
+            "domain": "network",
+            "severity": "info",
+            "status": "pass",
+            "summary": "73 trusted root certificates in LocalMachine\\Root, 0 user-only",
+            "summary_key": {
+              "key": "sum.net.certs.roots.summary",
+              "args": {
+                "machine": "73",
+                "user_only": "0"
+              }
+            },
+            "evidence": {
+              "machine_roots": "73",
+              "machine_self_signed": "73",
+              "user_only_roots": "0"
+            },
+            "observed_at": "2026-10-31T06:48:04.950057Z"
+          }
+        ]
+      }
+    ],
+    "score": {
+      "value": 71,
+      "verdict": "at_risk",
+      "failed": 3,
+      "warnings": 13,
+      "passed": 94,
+      "unknown": 4,
+      "accepted": 0,
+      "problems": 16,
+      "info": 2,
+      "counted": [
+        35,
+        36,
+        37,
+        87,
+        88,
+        89,
+        90,
+        93,
+        94,
+        95,
+        97,
+        101,
+        102,
+        103,
+        104,
+        111
+      ],
+      "counted_accepted": [],
+      "lost": 29,
+      "drivers": [
+        {
+          "check_id": "sw.eol",
+          "severity": "high",
+          "status": "fail",
+          "cost": 15,
+          "summary": "Microsoft Office 2021 is end-of-life and no longer gets security fixes"
+        },
+        {
+          "check_id": "net.firewall.remote_rules",
+          "severity": "medium",
+          "status": "warn",
+          "cost": 3,
+          "summary": "10 inbound rule(s) allow 'File and Printer Sharing'"
+        },
+        {
+          "check_id": "os.hardening.llmnr",
+          "severity": "medium",
+          "status": "warn",
+          "cost": 3,
+          "summary": "LLMNR is enabled"
+        },
+        {
+          "check_id": "sw.browser.extensions",
+          "severity": "medium",
+          "status": "warn",
+          "cost": 3,
+          "summary": "Chrome extension \"Claude\" has very broad permissions"
+        },
+        {
+          "check_id": "net.ports.listening",
+          "severity": "low",
+          "status": "warn",
+          "cost": 1,
+          "summary": "NetBIOS session (SMB) is listening on tcp/139 (a network interface)"
+        }
+      ]
+    }
+  },
+  "new_problems": [
+    {
+      "check_id": "sw.eol",
+      "domain": "software",
+      "severity": "high",
+      "status": "fail",
+      "summary": "Microsoft Office 2021 is end-of-life and no longer gets security fixes",
+      "summary_key": {
+        "key": "sum.sw.eol.found",
+        "args": {
+          "product": "Microsoft Office 2021"
+        }
+      },
+      "evidence": {
+        "product": "Microsoft Office (perpetual, out of support)",
+        "program": "Microsoft Office LTSC Standard 2021 - en-us 16.0.20527.20088",
+        "support_ended": "2007: 2017-10-10; 2010: 2020-10-13; 2013: 2023-04-11; 2016/2019: 2025-10-14; 2021: 2026-10-13"
+      },
+      "remediation": "Move to a supported Office release (Microsoft 365 Apps or Office LTSC 2024).",
+      "observed_at": "2026-10-31T06:48:03.410006Z"
+    },
+    {
+      "check_id": "sw.winget.upgrades",
+      "domain": "software",
+      "severity": "low",
+      "status": "warn",
+      "summary": "40 installed program(s) have updates available",
+      "summary_key": {
+        "key": "sum.sw.winget.upgrades.available",
+        "args": {
+          "n": "40"
+        }
+      },
+      "evidence": {
+        "Amazon.AWSCLI": "AWS Command Line Interface v2 2.33.17.0 -> 2.39.3",
+        "Amazon.Kiro": "Kiro (User) 0.12.333 -> 1.4.62",
+        "Anysphere.Cursor": "Cursor (User) 3.13.10 -> 3.20.14",
+        "Apple.AppleMobileDeviceSupport": "Apple Mobile Device Support 16.5.0.12 -> 19.4.0.10",
+        "BlenderFoundation.Blender": "Blender 5.2.0 -> 5.2.3",
+        "Docker.DockerDesktop": "Docker Desktop 4.90.0 -> 4.97.0",
+        "EclipseAdoptium.Temurin.25.JDK": "Eclipse Temurin JDK with Hotspot 25.0.4+7 (x64) 25.0.4.7 -> 25.0.5.8",
+        "Git.Git": "Git 2.47.1 -> 2.56.0.4",
+        "GitHub.cli": "GitHub CLI 2.76.2 -> 2.103.3",
+        "Kitware.CMake": "CMake 3.31.1 -> 4.4.4",
+        "Microsoft.Edge": "Microsoft Edge 156.0.4314.50 -> 156.0.4314.58",
+        "Microsoft.OneDrive": "Microsoft OneDrive 26.145.0728.0011 -> 26.183.0920.0005",
+        "Microsoft.SQLServer.OLEDBDriver": "Microsoft OLE DB Driver for SQL Server 18.7.4.0 -> 19.4.3",
+        "Microsoft.SQLServerManagementStudio": "Microsoft SQL Server Management Studio - 20.2 20.2 -> 20.2.1",
+        "Microsoft.msmpi": "Microsoft MPI (10.1.12498.18) 10.1.12498.18 -> 10.1.12498.52",
+        "Microsoft.msodbcsql.17": "Microsoft ODBC Driver 17 for SQL Server 17.10.6.1 -> 17.11.1.1",
+        "MoonshotAI.Kimi": "Kimi 3.2.21 -> 3.2.23",
+        "OpenAI.ChatGPT": "ChatGPT 26.1023.6621.0 -> 26.1027.3384.0",
+        "Tonec.InternetDownloadManager": "Internet Download Manager 6.42.27 -> 6.43.16",
+        "count": "40",
+        "gstreamerproject.gstreamer": "GStreamer 1.0 1.24.9 -> 1.28.8"
+      },
+      "remediation": "Run `winget upgrade --all` (or update each program) to install them.",
+      "observed_at": "2026-10-31T06:48:04.892842500Z",
+      "fix": {
+        "action_id": "sw.package.upgrade"
+      }
+    }
+  ],
+  "monitors": [],
+  "running_actions": []
+}

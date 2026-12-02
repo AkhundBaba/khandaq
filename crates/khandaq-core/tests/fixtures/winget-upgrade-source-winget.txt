@@ -1,0 +1,42 @@
+Name                                                         Id                                     Version              Available
+--------------------------------------------------------------------------------------------------------------------------------------------
+Apple Mobile Device Support                                  Apple.AppleMobileDeviceSupport         16.5.0.12            19.4.0.10
+AWS Command Line Interface v2                                Amazon.AWSCLI                          2.33.17.0            2.39.3
+Blender                                                      BlenderFoundation.Blender              5.2.0                5.2.3
+CMake                                                        Kitware.CMake                          3.31.1               4.4.4
+Cursor (User)                                                Anysphere.Cursor                       3.13.10              3.27.12
+Docker Desktop                                               Docker.DockerDesktop                   4.90.0               4.98.0
+Eclipse Temurin JDK with Hotspot 25.0.4+7 (x64)              EclipseAdoptium.Temurin.25.JDK         25.0.4.7             25.0.5.8
+Epson Scan 2                                                 EPSON.EpsonScan2                       Unknown              6.7.81.0
+Git                                                          Git.Git                                2.47.1               2.56.0.4
+GitHub CLI                                                   GitHub.cli                             2.76.2               2.103.3
+GStreamer 1.0                                                gstreamerproject.gstreamer             1.24.9               1.28.8
+Internet Download Manager                                    Tonec.InternetDownloadManager          6.42.27              6.43.17
+Kimi                                                         MoonshotAI.Kimi                        3.2.21               3.2.23
+Kiro (User)                                                  Amazon.Kiro                            0.12.333             1.4.86
+Microsoft MPI (10.1.12498.18)                                Microsoft.msmpi                        10.1.12498.18        10.1.12498.52
+Microsoft ODBC Driver 17 for SQL Server                      Microsoft.msodbcsql.17                 17.10.6.1            17.11.1.1
+Microsoft OLE DB Driver for SQL Server                       Microsoft.SQLServer.OLEDBDriver        18.7.4.0             19.4.3
+Microsoft OneDrive                                           Microsoft.OneDrive                     26.145.0728.0011     26.183.0920.0005
+Microsoft SQL Server Management Studio - 20.2                Microsoft.SQLServerManagementStudio    20.2                 20.2.1
+Microsoft Teams                                              Microsoft.Teams                        25072.1611.3570.1995 26276.513.5241.9675
+Microsoft Visual C++ v14 Redistributable (x86) - 14.50.35719 Microsoft.VCRedist.2015+.x86           14.50.35719.0        14.51.36247.0
+Microsoft Visual Studio Code Insiders (User)                 Microsoft.VisualStudioCode.Insiders    1.100.0              1.127.0
+MongoDB 8.2.4 2008R2Plus SSL (64 bit)                        MongoDB.Server                         8.2.4                9.0.4
+MongoDB Compass                                              MongoDB.Compass.Full                   1.49.1               1.53.2.0
+Node.js                                                      OpenJS.NodeJS.LTS                      24.18.0              26.13.0
+NVIDIA CUDA Toolkit 12.4                                     Nvidia.CUDA                            12.4                 13.4
+NVIDIA Nsight Compute 2024.1.0                               Nvidia.Nsight.Compute                  < 2026.3.1           2026.3.1
+Ollama version 0.34.4                                        Ollama.Ollama                          0.34.4               0.40.14
+OpenCode 1.16.2                                              SST.OpenCodeDesktop                    1.16.2               1.19.5
+Outlook for Windows                                          Microsoft.Outlook                      1.2024.903.200       1.2026.812.100
+PuTTY release 0.81 (64-bit)                                  PuTTY.PuTTY                            0.81.0.0             0.85.0.0
+Python 3.10.6 (64-bit)                                       Python.Python.3.10                     3.10.6               3.10.11
+Python Launcher                                              Python.Launcher                        3.12.6               3.14.7
+R for Windows 4.4.2                                          RProject.R                             4.4.2                4.6.2
+Rustup: the Rust toolchain installer                         Rustlang.Rustup                        1.29.2               1.29.3
+Visual Studio Build Tools 2019 (2)                           Microsoft.VisualStudio.2019.BuildTools 16.11.42             16.11.62
+Visual Studio Build Tools 2022                               Microsoft.VisualStudio.2022.BuildTools 17.12.1              17.14.44
+Visual Studio Community 2022 (2)                             Microsoft.VisualStudio.2022.Community  17.12.2              17.14.44
+Windows Terminal                                             Microsoft.WindowsTerminal              1.24.12741.0         1.25.2733.0
+39 upgrades available.

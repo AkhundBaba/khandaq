@@ -1,0 +1,49 @@
+Source Output #42
+	Driver: protocol-native.c
+	Owner Module: 10
+	Client: 55
+	Source: 1
+	Sample Specification: s16le 1ch 48000Hz
+	Channel Map: mono
+	Format: pcm, format.sample_format = "\"s16le\""  format.rate = "48000"  format.channels = "1"  format.channel_map = "\"mono\""
+	Corked: no
+	Mute: no
+	Volume: mono: 65536 / 100% / 0.00 dB
+	        balance 0.00
+	Buffer Latency: 0 usec
+	Source Latency: 0 usec
+	Resample method: n/a
+	Properties:
+		media.name = "RecordStream"
+		application.name = "Zoom"
+		native-protocol.peer = "UNIX socket client"
+		native-protocol.version = "35"
+		application.process.id = "3100"
+		application.process.user = "amr"
+		application.process.host = "ubuntu"
+		application.process.binary = "zoom"
+		application.language = "C"
+
+Source Output #43
+	Driver: protocol-native.c
+	Owner Module: 10
+	Client: 60
+	Source: 1
+	Corked: yes
+	Mute: no
+	Properties:
+		media.name = "ALSA Capture"
+		application.name = "arecord"
+		application.process.id = "3200"
+		application.process.binary = "arecord"
+
+Source Output #44
+	Driver: protocol-native.c
+	Client: 61
+	Source: 0
+	Corked: no
+	Properties:
+		media.name = "Peak detect"
+		application.name = "PulseAudio Volume Control"
+		application.process.binary = "pavucontrol"
+		stream.capture.sink = "true"

@@ -1,0 +1,194 @@
+name: "Release 2: package"
+
+# After the owner uploaded signed-binaries.zip (build-signed-release.ps1
+# -Stage binaries) to the draft release: checks the offline signatures,
+# builds the MSI, .deb and .rpm packages around exactly those binaries, the
+# SBOMs and the (unsigned) apt and yum repositories, and leaves them in the
+# draft with release-kit.json. Next: build-signed-release.ps1 -Stage publish.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v1.1.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-package-${{ github.event.inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TAG: ${{ github.event.inputs.tag }}
+  APT_PACKAGES: >-
+    libwebkit2gtk-4.1-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+    libayatana-appindicator3-dev librsvg2-dev pkg-config dpkg-dev apt-utils createrepo-c zip
+
+jobs:
+  # The binaries in signed-binaries.zip are the ones the tag built (Linux:
+  # byte for byte; Windows: same files plus an Authenticode signature by the
+  # pinned certificate), and both binary manifests verify with release-files.pub.
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - id: v
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::not a version tag: $TAG"; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo build --release --locked -p khandaq-publish
+      - name: Check the offline signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/in"
+          gh release download "$TAG" --pattern 'kit-linux-bin.zip' --pattern 'signed-binaries.zip' --pattern BUILDINFO.json --dir "$d"
+          mkdir -p "$d/s" "$d/l"
+          unzip -q "$d/signed-binaries.zip" -d "$d/s"
+          unzip -q "$d/kit-linux-bin.zip" -d "$d/l"
+          p=target/release/khandaq-publish
+          $p verify-files --keys packaging/keys/release-files.pub "$d/s/linux/khandaq-binaries.sha256" "$d/s/windows/khandaq-binaries.sha256"
+          # Linux: the signed manifest names exactly the binaries the tag built.
+          (cd "$d/l" && sha256sum -c "$d/s/linux/khandaq-binaries.sha256")
+          # Windows: every program listed, hashes as signed.
+          # (CRLF: written on Windows as build-windows.ps1 does; the signature covers those bytes.)
+          (cd "$d/s/windows" && tr -d '\r' < khandaq-binaries.sha256 | sha256sum -c -)
+
+  windows:
+    needs: verify
+    runs-on: windows-2025
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - name: WiX 5 and cargo-cyclonedx
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+          cargo install cargo-cyclonedx --locked
+      - name: Signed programs carry the pinned certificate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $d = "$env:RUNNER_TEMP\in"
+          gh release download $env:TAG --pattern signed-binaries.zip --dir $d
+          Expand-Archive "$d\signed-binaries.zip" "$d\s"
+          $pins = Get-Content crates\khandaq-update\keys\authenticode.sha256 | Where-Object { $_ -match '^[0-9a-fA-F]{64}$' }
+          foreach ($f in Get-ChildItem "$d\s\windows\*.exe") {
+            $s = Get-AuthenticodeSignature $f.FullName
+            if ($s.Status -ne 'Valid') { throw "$($f.Name): signature $($s.Status)" }
+            $t = $s.SignerCertificate.GetCertHashString('SHA256').ToLowerInvariant()
+            if ($pins -notcontains $t) { throw "$($f.Name): certificate $t is not pinned in keys\authenticode.sha256" }
+          }
+      - name: MSI around the signed programs
+        shell: pwsh
+        run: packaging\build-windows.ps1 -BinDir "$env:RUNNER_TEMP\in\s\windows" -PresignedBinaries -OutDir "$env:RUNNER_TEMP\dist"
+      - name: Upload to the draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = Get-ChildItem "$env:RUNNER_TEMP\dist" -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' }
+          $files | ForEach-Object { $_.Name }
+          gh release upload $env:TAG ($files | ForEach-Object FullName) --clobber
+          if ($LASTEXITCODE) { exit 1 }
+
+  linux:
+    needs: verify
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
+      - run: cargo install --locked cargo-generate-rpm cargo-cyclonedx
+      - name: Packages around the signed binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/dist
+        run: |
+          d="$RUNNER_TEMP/in"
+          gh release download "$TAG" --pattern 'kit-linux-bin.zip' --pattern 'signed-binaries.zip' --dir "$d"
+          mkdir -p "$d/bin" "$d/s"
+          unzip -q "$d/kit-linux-bin.zip" -d "$d/bin"
+          unzip -q "$d/signed-binaries.zip" -d "$d/s"
+          cp "$d/s/linux/khandaq-binaries.sha256" "$d/s/linux/khandaq-binaries.sha256.sig" "$d/bin/"
+          chmod 755 "$d/bin"/khandaq*
+          chmod 644 "$d/bin"/khandaq-binaries.sha256*
+          packaging/build-linux.sh --bin-dir "$d/bin" --app
+      - name: apt and yum repositories (unsigned)
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          mkdir -p "$RUNNER_TEMP/debs" "$RUNNER_TEMP/rpms"
+          cp "$RUNNER_TEMP"/dist/*.deb "$RUNNER_TEMP/debs/"
+          cp "$RUNNER_TEMP"/dist/*.rpm "$RUNNER_TEMP/rpms/"
+          packaging/linux/repo/build-repos.sh --out "$RUNNER_TEMP/repo" --debs "$RUNNER_TEMP/debs" --rpms "$RUNNER_TEMP/rpms"
+          (cd "$RUNNER_TEMP/repo" && zip -X -q -r "$RUNNER_TEMP/dist/repo-unsigned.zip" .)
+      - name: Upload to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          rm -f SHA256SUMS-linux.txt
+          ls -la
+          gh release upload "$TAG" *.deb *.rpm *.cdx.json install.sh repo-unsigned.zip --clobber
+
+  kit:
+    needs: [verify, windows, linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: release-kit.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          d="$RUNNER_TEMP/kit"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$d" \
+            --pattern '*.msi' --pattern '*.deb' --pattern '*.rpm' --pattern '*.cdx.json' \
+            --pattern '*-admx.zip' --pattern install.sh --pattern repo-unsigned.zip
+          python3 - "$d" > "$d/release-kit.json" <<'PY'
+          import hashlib, json, os, pathlib, sys
+          d = pathlib.Path(sys.argv[1])
+          files = []
+          for p in sorted(d.iterdir()):
+              if p.name in ("repo-unsigned.zip", "release-kit.json"):
+                  continue
+              os_ = "windows" if p.suffix == ".msi" or p.name.endswith("-admx.zip") or "windows" in p.name else "linux"
+              files.append({"name": p.name, "os": os_, "size": p.stat().st_size, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()})
+          print(json.dumps({"version": os.environ["VERSION"], "tag": os.environ["TAG"],
+                            "run_url": f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                            "files": files}, indent=2))
+          PY
+          cat "$d/release-kit.json"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "$d/release-kit.json" --clobber
+          {
+            echo "### ${TAG}: packages are in the draft release"
+            echo
+            echo "Next, on the offline signing machine (docs/release-runbook.md, step 4):"
+            echo '```'
+            echo "gh release download $TAG --dir C:\\rel\\$VERSION\\pkg --pattern '*'"
+            echo ".\\packaging\\build-signed-release.ps1 -Stage publish -Kit C:\\rel\\$VERSION\\pkg -Out C:\\rel\\$VERSION\\signed2 -FilesKey ... -ReleaseKey ... -RepoKey ... -Channel stable -Sequence <next> -Rollout 10"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

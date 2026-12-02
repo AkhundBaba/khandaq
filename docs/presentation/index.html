@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Al-Khandaq · Product Presentation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Naskh+Arabic:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#0b0f13;--bg:#101418;--panel:#1a2027;--panel2:#141a21;--line:#242e38;
+  --ink:#e8edf2;--ink2:#919fae;--ink3:#5c6b7a;
+  --accent:#a99bff;--ok:#58b368;--info:#5a9bd8;--warn:#d9a442;--bad:#c9564a;--crit:#e5484d;--gold:#d8b65c;--ai:#5ec9d6;
+  --ui:Inter,"Noto Naskh Arabic",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace;--ar:"Noto Naskh Arabic",Inter,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--void);color:var(--ink);font-family:var(--ui);overflow:hidden}
+body{display:flex;align-items:center;justify-content:center}
+#stage{width:1280px;height:720px;position:relative;transform-origin:center center;flex:none}
+.slide{position:absolute;inset:0;background:var(--bg);border-radius:14px;overflow:hidden;padding:56px 72px 64px;
+  opacity:0;visibility:hidden;transform:translateX(40px) scale(.985);transition:opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1),visibility 0s .55s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .55s ease,transform .55s cubic-bezier(.2,.7,.2,1)}
+.noanim,.noanim *{transition:none!important}
+.slide.back{transform:translateX(-40px) scale(.985)}
+.slide::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(900px 420px at 85% -10%,rgba(169,155,255,.10),transparent 60%),
+             linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px) 0 0/40px 40px,
+             linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px) 0 0/40px 40px}
+.slide>*{position:relative}
+/* reveal animation */
+.r{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.on .r{opacity:1;transform:none}
+.on .r:nth-child(1){transition-delay:.10s}.on .r:nth-child(2){transition-delay:.18s}.on .r:nth-child(3){transition-delay:.26s}
+.on .r:nth-child(4){transition-delay:.34s}.on .r:nth-child(5){transition-delay:.42s}.on .r:nth-child(6){transition-delay:.50s}
+.on .r:nth-child(7){transition-delay:.58s}.on .r:nth-child(8){transition-delay:.66s}.on .r:nth-child(9){transition-delay:.74s}
+.on .r:nth-child(10){transition-delay:.82s}.on .r:nth-child(11){transition-delay:.9s}.on .r:nth-child(12){transition-delay:.98s}
+.kicker{font:600 13px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:22px;height:2px;background:var(--accent)}
+h1{font-size:64px;line-height:1.05;font-weight:800;letter-spacing:-.02em}
+h2{font-size:42px;line-height:1.1;font-weight:750;letter-spacing:-.015em;margin-bottom:10px}
+h3{font-size:19px;font-weight:650;margin-bottom:6px}
+p,li{font-size:19px;line-height:1.5;color:var(--ink2)}
+.lead{font-size:23px;color:var(--ink2);max-width:900px;line-height:1.45}
+b,strong{color:var(--ink);font-weight:650}
+.mono{font-family:var(--mono)}
+.ar{font-family:var(--ar);font-weight:700}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.card p,.card li{font-size:16.5px}
+.card ul{padding-left:18px}.card li{margin:3px 0}
+.pill{display:inline-block;font:600 12px/1 var(--mono);padding:6px 9px;border-radius:999px;border:1px solid var(--line);color:var(--ink2);margin:3px 4px 0 0}
+.tag-ok{color:var(--ok);border-color:rgba(88,179,104,.4)}.tag-warn{color:var(--warn);border-color:rgba(217,164,66,.4)}
+.tag-bad{color:var(--crit);border-color:rgba(229,72,77,.45)}.tag-info{color:var(--info);border-color:rgba(90,155,216,.4)}
+.shot{max-height:470px;object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);box-shadow:0 30px 60px -20px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);display:block;width:100%;height:auto}
+.shotwrap{position:relative}
+.shotwrap .cap{position:absolute;left:12px;bottom:12px;background:rgba(11,15,19,.85);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font:500 12.5px/1.3 var(--mono);color:var(--ink2)}
+.split{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center;height:calc(100% - 20px)}
+.split.rev{grid-template-columns:1.25fr 1fr}
+.check{list-style:none;padding:0}
+.check li{padding-left:28px;position:relative;margin:9px 0}
+.check.tight li{font-size:16px;margin:6px 0}
+.check li::before{content:"";position:absolute;left:2px;top:9px;width:12px;height:12px;border-radius:3px;background:var(--accent);opacity:.85;transform:rotate(45deg) scale(.8)}
+/* glossary terms + footnotes */
+.t{color:var(--ink);border-bottom:1px dashed rgba(169,155,255,.55);cursor:help;position:relative}
+.t sup{font:700 10px/0 var(--mono);color:var(--accent);margin-left:2px}
+.t:hover::after{content:attr(data-def);position:absolute;left:0;top:calc(100% + 8px);width:320px;z-index:20;background:#0b0f13;border:1px solid var(--accent);
+  color:var(--ink);font:400 14px/1.45 var(--ui);padding:10px 12px;border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.5);white-space:normal}
+.fn{position:absolute;left:72px;right:72px;bottom:16px;border-top:1px solid var(--line);padding-top:7px;display:flex;flex-wrap:wrap;gap:2px 18px;list-style:none}
+.fn li{font-size:11.5px;line-height:1.35;color:var(--ink3);max-width:100%}
+.fn li b{color:var(--ink2);font-weight:600}
+.fn li span.n{font:700 10.5px var(--mono);color:var(--accent);margin-right:4px}
+/* chrome */
+#bar{position:fixed;left:0;top:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--ai));width:0;transition:width .5s ease;z-index:50}
+#ui{position:fixed;right:18px;top:12px;display:flex;gap:8px;align-items:center;z-index:50;font:500 13px var(--mono);color:var(--ink3)}
+#ui button{background:var(--panel);border:1px solid var(--line);color:var(--ink2);width:34px;height:34px;border-radius:8px;cursor:pointer;font:600 15px var(--mono)}
+#ui button:hover{color:var(--ink);border-color:var(--accent)}
+#help{position:fixed;left:18px;top:16px;font:500 12px var(--mono);color:var(--ink3);z-index:50}
+/* strata mark */
+.strata rect{fill:var(--ink)}
+.strata .l{transform-box:fill-box;opacity:0;transform:translateX(-30px);transition:transform .8s cubic-bezier(.2,.7,.2,1),opacity .8s}
+.strata .rr{transform:translateX(30px)}
+.on .strata .l{opacity:1;transform:none}
+.on .strata .d1{transition-delay:.15s}.on .strata .d2{transition-delay:.3s}.on .strata .d3{transition-delay:.45s}.on .strata .d4{transition-delay:.6s}
+/* title slide */
+.title-wrap{display:flex;flex-direction:column;justify-content:center;height:100%}
+.brandrow{display:flex;align-items:center;gap:26px;margin-bottom:28px}
+.big-ar{font-family:var(--ar);font-size:54px;color:var(--ink2);font-weight:700}
+.meta{display:flex;gap:28px;margin-top:40px;font:500 14px var(--mono);color:var(--ink3)}
+.meta span b{color:var(--ink2)}
+/* loop */
+.loop{display:flex;align-items:stretch;gap:0;margin-top:34px}
+.step{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 16px;position:relative;margin-right:26px}
+.step:last-child{margin-right:0}
+.step::after{content:"→";position:absolute;right:-22px;top:50%;transform:translateY(-50%);color:var(--accent);font:700 18px var(--mono)}
+.step:last-child::after{content:""}
+.step .n{font:700 12px var(--mono);color:var(--accent)}
+.step h3{margin-top:6px}
+.step p{font-size:15px}
+.pulse{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(169,155,255,0)}50%{box-shadow:0 0 0 6px rgba(169,155,255,.12)}}
+/* numbers */
+.stat{font:800 54px/1 var(--ui);letter-spacing:-.02em;color:var(--ink)}
+.stat small{font-size:22px;color:var(--ink3);font-weight:600}
+.statlbl{font-size:15px;color:var(--ink2);margin-top:6px}
+/* score table */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);font-size:16px;color:var(--ink2);vertical-align:top}
+th{font:600 12.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink3)}
+td b{color:var(--ink)}
+.cmp td,.cmp th{font-size:14.5px;padding:8px 10px}
+.cmp td:nth-child(2),.cmp th:nth-child(2){background:rgba(169,155,255,.07);color:var(--ink)}
+.y{color:var(--ok)!important}.n{color:var(--ink3)!important}
+/* architecture */
+.arch{position:relative;height:440px;margin-top:10px}
+.box{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.box h3{font-size:16px;margin:0 0 4px}.box p{font-size:13.5px;line-height:1.4}
+.box.hl{border-color:var(--accent)}
+.box.sb{border-style:dashed;border-color:var(--warn)}
+svg.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg.wires path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:6 6;animation:dash 1.4s linear infinite;opacity:.8}
+@keyframes dash{to{stroke-dashoffset:-24}}
+/* refs */
+.shelf{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;margin-top:16px}
+.cover{height:178px;border-radius:4px 9px 9px 4px;padding:12px 11px 10px 16px;position:relative;display:flex;flex-direction:column;justify-content:space-between;
+  box-shadow:inset 6px 0 0 rgba(0,0,0,.25),0 14px 24px -12px rgba(0,0,0,.7);transition:transform .25s}
+.cover:hover{transform:translateY(-6px) rotate(-1deg)}
+.cover::before{content:"";position:absolute;left:5px;top:0;bottom:0;width:1px;background:rgba(255,255,255,.18)}
+.cover .pub{font:600 9.5px/1.2 var(--mono);letter-spacing:.06em;text-transform:uppercase;opacity:.8}
+.cover .tt{font:750 14px/1.2 var(--ui)}
+.cover .use{font:500 10.5px/1.3 var(--ui);opacity:.85}
+.c1{background:linear-gradient(160deg,#1f4e79,#14324f);color:#eaf3ff}.c2{background:linear-gradient(160deg,#7a1f2b,#4f141c);color:#ffecee}
+.c3{background:linear-gradient(160deg,#21503a,#143326);color:#eafff3}.c4{background:linear-gradient(160deg,#5b4a1a,#3b3011);color:#fff6e0}
+.c5{background:linear-gradient(160deg,#3d2f6e,#271e48);color:#efeaff}.c6{background:linear-gradient(160deg,#2a3440,#1a2129);color:#e8edf2}
+.c7{background:linear-gradient(160deg,#1d5560,#12373e);color:#e6fbff}
+/* layers */
+.layers{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.layer{display:grid;grid-template-columns:200px 90px 1fr;align-items:center;gap:18px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 20px}
+.layer .nm{font-weight:700;font-size:20px}
+.layer .ct{font:800 30px var(--ui);color:var(--accent)}
+.layer p{font-size:16px}
+.verdicts{display:flex;gap:10px;margin-top:14px}
+.v{flex:1;border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:var(--panel)}
+.v h3{font-size:17px;margin:0}.v p{font-size:14px}
+.gloss{columns:4;column-gap:22px;margin-top:6px}
+.gloss div{break-inside:avoid;margin:0 0 7px;font-size:11.6px;line-height:1.34;color:var(--ink2)}
+.gloss b{color:var(--ink);font-size:12.2px}
+.note{font-size:13px;color:var(--ink3);margin-top:10px}
+.quote{border-left:3px solid var(--accent);padding:6px 0 6px 18px;font-size:22px;color:var(--ink);font-style:italic;margin-top:22px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage">
+
+<!-- 1 TITLE -->
+<section class="slide">
+  <div class="title-wrap">
+    <div class="brandrow r">
+      <svg class="strata" width="120" height="120" viewBox="0 0 256 256" aria-label="Al-Khandaq Strata mark">
+        <g class="l d1"><rect x="28" y="30" width="68" height="40" rx="8"/></g><g class="l rr d1"><rect x="160" y="30" width="68" height="40" rx="8"/></g>
+        <g class="l d2"><rect x="28" y="82" width="78" height="40" rx="8"/></g><g class="l rr d2"><rect x="150" y="82" width="78" height="40" rx="8"/></g>
+        <g class="l d3"><rect x="28" y="134" width="88" height="40" rx="8"/></g><g class="l rr d3"><rect x="140" y="134" width="88" height="40" rx="8"/></g>
+        <g class="l d4"><rect x="28" y="186" width="200" height="40" rx="8"/></g>
+      </svg>
+      <div><h1>Al-Khandaq</h1><div class="big-ar">الخندق</div></div>
+    </div>
+    <p class="lead r">Is my computer safe? Al-Khandaq checks it all the time, explains what is wrong in plain words, and helps fix it — safely, with an undo.</p>
+    <div class="meta r"><span>by <b>Akhund Baba</b> · Kabul</span><span>Version <b>1.0 release candidate</b></span><span>November 2026</span></div>
+    <p class="note r" style="margin-top:60px">Use ← → or Space to move. Dashed words have a short explanation at the bottom of the slide (hover for a pop-up).</p>
+  </div>
+</section>
+
+<!-- 2 STUDIO -->
+<section class="slide">
+  <div class="kicker r">The studio</div>
+  <div class="split" style="height:auto;margin-top:20px">
+    <div>
+      <h2 class="r">Akhund Baba <span class="ar" style="color:var(--ink2)">آخند بابا</span></h2>
+      <p class="lead r" style="margin-top:12px">A software studio in Kabul, Afghanistan. Al-Khandaq is its security product — designed, written and owned in-house.</p>
+      <ul class="check r" style="margin-top:22px">
+        <li><b>Own design system</b> — “Al-Rasid”: one look for app, tray, reports and web console.</li>
+        <li><b>Own research</b> — a study of the open-source security tools before writing a line of code.</li>
+        <li><b>Made for our region</b> — English, Pashto and Dari, with right-to-left screens.</li>
+        <li><b>Contact</b> — <span class="mono">info@akhundbaba.af</span> · <span class="mono">akhundbaba.af</span></li>
+      </ul>
+    </div>
+    <div class="r" style="display:flex;justify-content:center;align-items:center">
+      <div class="card pulse" style="padding:48px 56px;text-align:center">
+        <img src="shots/akhundbaba-logo-knockout.svg" alt="Akhund Baba logo" style="width:300px;height:auto;display:block;margin:0 auto 18px">
+        <div class="mono" style="color:var(--ink3);font-size:13px">Proprietary software · © 2026 Akhund Baba</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 PROBLEM -->
+<section class="slide">
+  <div class="kicker r">The problem</div>
+  <h2 class="r">Computers become unsafe quietly.</h2>
+  <p class="lead r">A missed update, a firewall rule left open, a program that stopped getting security fixes. Nobody sees it until something goes wrong.</p>
+  <div class="grid g3" style="margin-top:34px">
+    <div class="card r"><h3>Tools speak to experts</h3><p>Most security tools send results to a dashboard for an IT team. The person using the computer never hears about it.</p></div>
+    <div class="card r"><h3>Fixes feel risky</h3><p>Changing security settings can break printers, shares or old apps. Without a clear way back, people do nothing.</p></div>
+    <div class="card r"><h3>“Unknown” looks like “fine”</h3><p>If a check could not run, many tools stay silent. Silence is not safety.</p></div>
+  </div>
+  <div class="quote r">“None of these platforms is built around local user notifications.”<div class="note" style="font-style:normal">— our research report on open-source <span class="t" data-g="endpoint">endpoint</span> security tools, 2026</div></div>
+</section>
+
+<!-- 4 WHAT IT IS -->
+<section class="slide">
+  <div class="kicker r">What it is</div>
+  <h2 class="r">A security guard that lives on the computer.</h2>
+  <p class="lead r">Al-Khandaq is a background <span class="t" data-g="agent">agent</span> for Windows and Ubuntu. It looks at four layers of the machine, gives one score, and tells you in plain words what to fix first.</p>
+  <div class="split" style="height:auto;margin-top:26px;grid-template-columns:auto 1fr;gap:46px">
+    <svg class="strata r" width="230" height="230" viewBox="0 0 256 256">
+      <g class="l d1"><rect x="28" y="30" width="68" height="40" rx="8"/></g><g class="l rr d1"><rect x="160" y="30" width="68" height="40" rx="8"/></g>
+      <g class="l d2"><rect x="28" y="82" width="78" height="40" rx="8"/></g><g class="l rr d2"><rect x="150" y="82" width="78" height="40" rx="8"/></g>
+      <g class="l d3"><rect x="28" y="134" width="88" height="40" rx="8"/></g><g class="l rr d3"><rect x="140" y="134" width="88" height="40" rx="8"/></g>
+      <g class="l d4"><rect x="28" y="186" width="200" height="40" rx="8"/></g>
+    </svg>
+    <div>
+      <p class="r"><b>The name.</b> <span class="ar">الخندق</span> means “the trench” — the defensive ditch dug around a city.</p>
+      <p class="r" style="margin-top:12px"><b>The logo (“Strata”).</b> Four layers — network, software, operating system, hardware — with a trench cut through them. The bottom layer is never cut: the floor holds.</p>
+      <p class="r" style="margin-top:12px"><b>Not an <span class="t" data-g="edr">EDR</span>.</b> It does not replace your antivirus. It makes sure your protection is on, up to date and set up well — and adds its own malware scanning.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 HOW IT WORKS -->
+<section class="slide">
+  <div class="kicker r">How it works</div>
+  <h2 class="r">One simple loop, running all day.</h2>
+  <div class="loop">
+    <div class="step r"><div class="n">01</div><h3>Check</h3><p>Read-only checks run on their own timers, from every 5 minutes to once a day.</p></div>
+    <div class="step r"><div class="n">02</div><h3>Score</h3><p>All results become one score out of 100 and one verdict.</p></div>
+    <div class="step r"><div class="n">03</div><h3>Explain</h3><p>Plain-language problems, ranked: what to fix first and why.</p></div>
+    <div class="step r pulse"><div class="n">04</div><h3>Fix</h3><p>A preview of the exact change. An administrator approves it. Then it runs.</p></div>
+    <div class="step r"><div class="n">05</div><h3>Undo &amp; watch</h3><p>Every change can be undone. Live monitors raise alerts as things happen.</p></div>
+  </div>
+  <div class="grid g3" style="margin-top:30px">
+    <div class="card r"><h3>Safe by design</h3><p>Checks only <b>read</b>. Nothing changes without a person saying yes. No automatic fixes ship.</p></div>
+    <div class="card r"><h3>Small parts, little power</h3><p>Only the background service has admin rights. The app, tray and command line just ask it over <span class="t" data-g="ipc">IPC</span>.</p></div>
+    <div class="card r"><h3>Always rechecks</h3><p>After any fix the agent scans again, so the screen shows the real result, not a hope.</p></div>
+  </div>
+</section>
+
+<!-- 6 SCORE -->
+<section class="slide">
+  <div class="kicker r">The score</div>
+  <h2 class="r">One number. One honest verdict.</h2>
+  <div class="grid g2" style="margin-top:18px;gap:34px">
+    <div class="r">
+      <p>Start at <b>100</b>. For each check, take away points for its worst problem:</p>
+      <table style="margin-top:12px">
+        <tr><th>Severity</th><th>Failed</th><th>Warning</th></tr>
+        <tr><td><b style="color:var(--crit)">Critical</b></td><td>−30</td><td>−15</td></tr>
+        <tr><td><b style="color:var(--bad)">High</b></td><td>−15</td><td>−7</td></tr>
+        <tr><td><b style="color:var(--warn)">Medium</b></td><td>−6</td><td>−3</td></tr>
+        <tr><td><b style="color:var(--info)">Low</b></td><td>−2</td><td>−1</td></tr>
+      </table>
+    </div>
+    <div class="r">
+      <p>Then the verdict — first match wins:</p>
+      <div class="verdicts" style="flex-direction:column">
+        <div class="v" style="border-color:rgba(229,72,77,.5)"><h3 style="color:var(--crit)">■ Critical</h3><p>Any critical problem.</p></div>
+        <div class="v" style="border-color:rgba(217,164,66,.5)"><h3 style="color:var(--warn)">▲ At risk</h3><p>Real problems, or a score under 80.</p></div>
+        <div class="v"><h3 style="color:var(--info)">○ Incomplete</h3><p>Some checks could not run (often: needs admin rights).</p></div>
+        <div class="v" style="border-color:rgba(88,179,104,.5)"><h3 style="color:var(--ok)">● Safe</h3><p>Everything checked, nothing serious.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="quote r" style="font-size:20px">“Not knowing is not passing.” — a check that cannot run never counts as a pass.</div>
+</section>
+
+<!-- 7 OVERVIEW SCREEN -->
+<section class="slide">
+  <div class="split rev" style="height:100%">
+    <div class="shotwrap r"><img class="shot" src="shots/overview.png" alt="Overview screen"><div class="cap">Overview · demo data</div></div>
+    <div>
+      <div class="kicker r">The app</div>
+      <h2 class="r">You see the answer first.</h2>
+      <ul class="check r">
+        <li>Big verdict and score at the top.</li>
+        <li>One line per layer: network, software, OS, hardware.</li>
+        <li><b>Fix first</b>: the few problems that matter most, with one-click fixes where safe.</li>
+        <li><b>What we couldn’t check</b> — shown, never hidden.</li>
+        <li><b>“I think I’ve been hacked”</b> — calm next steps.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 8 FOUR LAYERS -->
+<section class="slide">
+  <div class="kicker r">What it checks</div>
+  <h2 class="r">Four layers, 120+ checks.</h2>
+  <div class="layers">
+    <div class="layer r"><div class="nm">Hardware &amp; firmware</div><div class="ct">27</div><p><span class="t" data-g="tpm">TPM</span>, <span class="t" data-g="secureboot">Secure Boot</span> (incl. the 2023 certificate change), memory protection, CPU fixes, USB and “BadUSB” devices, camera/mic in use.</p></div>
+    <div class="layer r"><div class="nm">Operating system</div><div class="ct">111</div><p>Updates, Defender, <span class="t" data-g="bitlocker">BitLocker / LUKS</span>, accounts, <span class="t" data-g="hardening">hardening</span> settings, start-up programs (with who signed them), SSH and sudo, backups.</p></div>
+    <div class="layer r"><div class="nm">Software</div><div class="ct">10</div><p>What is installed; programs on the <span class="t" data-g="kev">KEV</span> list; out-of-support software; risky browser extensions; remote-control apps (catalogue of 433).</p></div>
+    <div class="layer r"><div class="nm">Network</div><div class="ct">15</div><p><span class="t" data-g="firewall">Firewall</span>, open ports, Remote Desktop, file shares, Wi-Fi encryption, DNS, proxy, trusted root certificates, router UPnP.</p></div>
+  </div>
+  <p class="note r">Counts are the checks listed per layer in the Features guide; some apply to only one OS. A test scan ran 96 checks on Windows 11 and 57 on Ubuntu.</p>
+</section>
+
+<!-- 9 MALWARE -->
+<section class="slide">
+  <div class="split" style="height:100%">
+    <div>
+      <div class="kicker r">Malware protection</div>
+      <h2 class="r" style="font-size:34px">Works with your antivirus, adds its own eyes.</h2>
+      <ul class="check r tight" style="margin-top:8px">
+        <li><b>Rule-based scanning</b> with <span class="t" data-g="yara">YARA-X</span> and the YARA Forge rule pack (pinned and hash-checked).</li>
+        <li><b>Real-time scanning</b> of new files in Downloads, Desktop, Temp, start-up folders and USB drives.</li>
+        <li><b>On Windows</b>: keeps Microsoft Defender on and current; blocking before a file runs stays Defender’s job.</li>
+        <li><b>On Ubuntu</b>: optional block-before-run with <span class="t" data-g="fanotify">fanotify</span> (critical rules only).</li>
+        <li><b><span class="t" data-g="quarantine">Quarantine</span></b> that is hash-checked and never overwrites on restore.</li>
+        <li>Opens archives (zip, 7z, CAB, ISO, Office, OneNote) inside a <span class="t" data-g="sandbox">sandbox</span>.</li>
+      </ul>
+    </div>
+    <div class="shotwrap r"><img class="shot" src="shots/protection.png" alt="Protection screen"><div class="cap">Protection · demo data</div></div>
+  </div>
+</section>
+
+<!-- 10 FIXES -->
+<section class="slide">
+  <div class="kicker r">Fixing</div>
+  <h2 class="r">Fixes you can trust — and take back.</h2>
+  <div class="loop" style="margin-top:22px">
+    <div class="step r"><div class="n">PLAN</div><h3>Preview</h3><p>Shows each setting: value now → value after. Read-only.</p></div>
+    <div class="step r"><div class="n">APPROVE</div><h3>A person says yes</h3><p>Only an administrator can approve. The plan expires in 10 minutes.</p></div>
+    <div class="step r"><div class="n">APPLY</div><h3>Record, then change</h3><p>An audit row is written <b>before</b> anything changes.</p></div>
+    <div class="step r"><div class="n">UNDO</div><h3><span class="t" data-g="rollback">Rollback</span></h3><p>Old values were saved. One click puts them back.</p></div>
+  </div>
+  <div class="split" style="height:auto;margin-top:26px;grid-template-columns:1fr 1fr;gap:28px">
+    <div class="r">
+      <h3>Hardening profiles</h3>
+      <p><b>Basic</b> ⊂ <b>Recommended</b> ⊂ <b>Strict</b> — 29 well-known settings. Every Strict setting warns what it may break (old printers, shares, VPNs) before you apply it.</p>
+      <div style="margin-top:10px"><span class="pill tag-ok">Basic · no known side effects</span><span class="pill tag-info">Recommended</span><span class="pill tag-warn">Strict · warns first</span></div>
+    </div>
+    <div class="shotwrap r"><img class="shot" style="max-height:300px" src="shots/expert-hardening.jpg" alt="Hardening profiles screen"><div class="cap">Expert · Hardening</div></div>
+  </div>
+</section>
+
+<!-- 11 EXPERT -->
+<section class="slide">
+  <div class="split rev" style="height:100%">
+    <div class="shotwrap r"><img class="shot" src="shots/expert-fix-first.jpg" alt="Expert fix first screen"><div class="cap">Expert · Fix first</div></div>
+    <div>
+      <div class="kicker r">Expert view</div>
+      <h2 class="r">Thinks like a security expert.</h2>
+      <ul class="check r">
+        <li><b>Fix first</b> ranking: how bad, whether attackers already use it (<span class="t" data-g="kev">KEV</span>), whether it is reachable from the network, and how easy the fix is.</li>
+        <li>Knows the machine’s <b>role</b>: laptop, desktop, server or domain controller.</li>
+        <li>Coverage against the <span class="t" data-g="e8">Essential Eight</span>.</li>
+        <li><b>Drift</b> alerts when a good setting goes bad again.</li>
+        <li>Each problem shows its <span class="t" data-g="attack">MITRE ATT&amp;CK</span> techniques.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 12 UPDATES + DEVICES -->
+<section class="slide">
+  <div class="kicker r">Updates · devices · remote access</div>
+  <h2 class="r">The everyday holes, closed.</h2>
+  <div class="grid g3" style="margin-top:18px">
+    <div class="r"><img class="shot" src="shots/updates.png" alt="Updates screen"><h3 style="margin-top:12px">Updates</h3><p style="font-size:16px">Windows Update / apt for the system; winget / snap / Flatpak for apps; your own per-user apps too. You choose when; every install waits for approval.</p></div>
+    <div class="r"><img class="shot" src="shots/devices.png" alt="Devices and privacy screen"><h3 style="margin-top:12px">Devices &amp; privacy</h3><p style="font-size:16px">See which app uses the camera or mic. New USB devices, including keyboards that may be fake (“BadUSB”).</p></div>
+    <div class="r"><img class="shot" src="shots/remote.png" alt="Remote access screen"><h3 style="margin-top:12px">Remote access</h3><p style="font-size:16px">Finds remote-control tools (<span class="t" data-g="rmm">RMM</span>) — a favourite of scammers — from a catalogue of 433 apps.</p></div>
+  </div>
+</section>
+
+<!-- 13 HISTORY + REPORTS -->
+<section class="slide">
+  <div class="split" style="height:100%">
+    <div>
+      <div class="kicker r">History &amp; reports</div>
+      <h2 class="r">Proof, not promises.</h2>
+      <ul class="check r">
+        <li>Score history for 90 days, per layer.</li>
+        <li>Compare two scans: what appeared, what went away.</li>
+        <li><b>Signed evidence report</b> in PDF, HTML, CSV and JSON.</li>
+        <li>Export to <span class="t" data-g="sarif">SARIF</span> and CSV from the command line.</li>
+        <li>Send events to your <span class="t" data-g="siem">SIEM</span>: Windows Event Log, <span class="t" data-g="syslog">syslog</span> (also over TLS) or webhook. Examples for Splunk, Elastic and Wazuh.</li>
+      </ul>
+    </div>
+    <div class="shotwrap r"><img class="shot" src="shots/history-chart.jpg" alt="History screen with 90-day score chart"><div class="cap">History · demo data</div></div>
+  </div>
+</section>
+
+<!-- 14 LANGUAGE -->
+<section class="slide">
+  <div class="split rev" style="height:100%">
+    <div class="shotwrap r"><img class="shot" src="shots/overview-ps.png" alt="Overview in Pashto"><div class="cap">پښتو · Pashto, right-to-left</div></div>
+    <div>
+      <div class="kicker r">Your language</div>
+      <h2 class="r">Three languages.</h2>
+      <div class="r" style="font-size:30px;margin-bottom:10px"><bdi>English</bdi> · <bdi class="ar">پښتو</bdi> · <bdi class="ar">دری</bdi></div>
+      <p class="lead r" style="font-size:20px">The app, tray, alerts and web console work in English, Pashto and Dari, with full <span class="t" data-g="rtl">right-to-left</span> layout.</p>
+      <ul class="check r" style="margin-top:16px">
+        <li>Light and dark themes.</li>
+        <li>Desktop alerts you actually notice, with sound and motion.</li>
+        <li>Honest note: Pashto and Dari texts are waiting for native-speaker review; finding details are still English.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 15 ORGANISATIONS -->
+<section class="slide">
+  <div class="kicker r">For organisations</div>
+  <h2 class="r">Fits how IT teams already work.</h2>
+  <div class="split" style="height:auto;margin-top:16px;grid-template-columns:1fr 1fr;gap:30px">
+    <div class="grid" style="gap:12px">
+      <div class="card r"><h3>Central settings</h3><p><span class="t" data-g="gpo">Group Policy / Intune</span> on Windows; policy files on Linux.</p></div>
+      <div class="card r"><h3>Free for personal use</h3><p>Every check and every fix is free at home. Organisation keys are checked on the machine — nothing “phones home” — and only add organisation features. Undo always works.</p></div>
+      <div class="card r"><h3>Installers</h3><p><span class="mono">.msi</span> for Windows, <span class="mono">.deb</span> for Ubuntu (and <span class="mono">.rpm</span> as an untested extra), each with a parts list (<span class="t" data-g="sbom">SBOM</span>).</p></div>
+    </div>
+    <div class="r">
+      <img class="shot" src="shots/fleet.jpg" alt="Fleet console overview">
+      <p style="font-size:15.5px;margin-top:10px"><span class="pill tag-warn">PREVIEW</span> <b>Fleet console</b> — a web dashboard for many machines. In 1.0 the agents do not report to it yet; that comes later, with privacy safeguards.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 16 ENGINEERING ARCH -->
+<section class="slide">
+  <div class="kicker r">Engineering · architecture</div>
+  <h2 class="r">Built in Rust, in 20 small parts.</h2>
+  <div class="arch r">
+    <svg class="wires" viewBox="0 0 1136 440" preserveAspectRatio="none">
+      <path d="M190 60 C 300 60, 330 200, 430 200"/><path d="M190 165 C 300 165, 330 205, 430 205"/><path d="M190 270 C 300 270, 330 210, 430 210"/>
+      <path d="M700 185 C 760 120, 790 60, 840 60"/><path d="M700 205 L 840 175"/><path d="M700 225 L 840 290"/><path d="M700 240 C 760 330, 790 395, 840 395"/>
+    </svg>
+    <div class="box" style="left:0;top:20px;width:190px"><h3>Desktop app</h3><p>Tauri 2 · no admin rights</p></div>
+    <div class="box" style="left:0;top:125px;width:190px"><h3>Tray &amp; alerts</h3><p>per user · no admin rights</p></div>
+    <div class="box" style="left:0;top:230px;width:190px"><h3>Command line</h3><p><span class="mono">khandaq scan</span></p></div>
+    <div class="box" style="left:0;top:345px;width:300px;border-style:dashed"><p><b>Local IPC</b>: named pipe (Windows) / Unix socket (Linux). Who is calling comes from the OS, never from the request.</p></div>
+    <div class="box hl" style="left:430px;top:120px;width:270px;height:180px"><h3>Agent service</h3><p>The only part with admin rights. Scheduler, scoring, history database, approvals, <span class="t" data-g="audit">audit trail</span>, alerts.</p><p class="mono" style="margin-top:8px;color:var(--accent)">Windows service · systemd</p></div>
+    <div class="box" style="left:840px;top:25px;width:296px"><h3>Checks</h3><p>hardware · os · software · network — read-only</p></div>
+    <div class="box" style="left:840px;top:140px;width:296px"><h3>Actions</h3><p>plan → approve → apply → undo</p></div>
+    <div class="box" style="left:840px;top:255px;width:296px"><h3>Monitors</h3><p>6 live watchers: files, USB, camera/mic, remote tools…</p></div>
+    <div class="box sb" style="left:840px;top:360px;width:296px"><h3>Scan worker</h3><p>parses untrusted files in a sandbox (AppContainer / seccomp)</p></div>
+  </div>
+  <p class="note r">Why <span class="t" data-g="rust">Rust</span>: memory-safe by default, fast, one small binary per OS. A crashed check becomes an “Error” result — it cannot take the agent down (<span class="t" data-g="panic">panic isolation</span>).</p>
+</section>
+
+<!-- 17 ENGINEERING QUALITY -->
+<section class="slide">
+  <div class="kicker r">Engineering · trust in the tool itself</div>
+  <h2 class="r">A security tool must be secure first.</h2>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card r"><h3>Tamper-evident log</h3><p>Every audit row is chained with <span class="t" data-g="sha256">SHA-256</span> (a <span class="t" data-g="hashchain">hash chain</span>); the chain head is signed with <span class="t" data-g="ed25519">Ed25519</span>. <span class="mono">khandaq audit verify</span> checks it.</p></div>
+    <div class="card r"><h3>Signed everything</h3><p>Licences, release checksums, content bundles and evidence reports are signed with separate offline keys. A build with the test key fails the release check.</p></div>
+    <div class="card r"><h3>Locked-down IPC</h3><p>Requests capped at 64 KiB, 10-second deadlines, 8 connections per account. Clients check they talk to the real service.</p></div>
+    <div class="card r"><h3>Tested</h3><p><span class="stat" style="font-size:34px" data-count="1193">1193</span> unit tests in the code. Release candidate: 796 passed on Windows, 735 on Ubuntu.</p></div>
+    <div class="card r"><h3>Fuzzed</h3><p>11 <span class="t" data-g="fuzz">fuzz</span> targets attack the parsers: archives, IPC, feeds, sudoers, sshd_config, quarantine files…</p></div>
+    <div class="card r"><h3>Clean supply chain</h3><p>Only permissive licences allowed (checked by <span class="mono">cargo deny</span>); no GPL code. <span class="t" data-g="sbom">SBOM</span> per package; <span class="t" data-g="repro">reproducible-build</span> settings.</p></div>
+  </div>
+</section>
+
+<!-- 18 THREAT MODEL -->
+<section class="slide">
+  <div class="kicker r">Engineering · threat model</div>
+  <h2 class="r">Who we defend against — and where we stop.</h2>
+  <table class="r" style="margin-top:14px">
+    <tr><th style="width:28%">Attacker</th><th>What Al-Khandaq does</th><th style="width:16%">Result</th></tr>
+    <tr><td><b>A bad file</b></td><td>Parsed only inside the sandboxed scan worker; quarantine is hash-checked.</td><td><span class="pill tag-ok">prevent</span></td></tr>
+    <tr><td><b>Hostile network / poisoned feed</b></td><td>TLS for feeds; rule packs pinned by hash; content bundles signed.</td><td><span class="pill tag-ok">prevent</span></td></tr>
+    <tr><td><b>Normal local user</b></td><td>Can read but not approve; identity comes from the OS; sees only own private data.</td><td><span class="pill tag-ok">prevent</span></td></tr>
+    <tr><td><b>Malware with admin / SYSTEM rights</b></td><td>Can stop any normal program. Goal: <b>not silent</b> — signed audit chain, self-integrity check, service watch.</td><td><span class="pill tag-warn">detect</span></td></tr>
+  </table>
+  <div class="card r" style="margin-top:16px">
+    <p><b>What we deliberately do not have:</b> no <span class="t" data-g="kernel">kernel</span> driver and no <span class="t" data-g="ppl">PPL / ELAM</span> self-protection. Those need a Microsoft-signed driver and membership of Microsoft’s antivirus programme (<span class="t" data-g="mvi">MVI</span>). We say this openly instead of pretending.</p>
+  </div>
+</section>
+
+<!-- 19 STANDARDS -->
+<section class="slide">
+  <div class="kicker r">Standards</div>
+  <h2 class="r">Mapped to what auditors already use.</h2>
+  <p class="lead r" style="font-size:20px">Every check is tied to the frameworks below. A test fails the build if any check is missing its mapping. We say <b>“aligned with”</b> — never “proves compliance”.</p>
+  <div class="grid g4" style="margin-top:20px">
+    <div class="card r"><h3><span class="t" data-g="e8">ASD Essential Eight</span></h3><p>Strategy + maturity level per check; coverage per strategy.</p></div>
+    <div class="card r"><h3><span class="t" data-g="attack">MITRE ATT&amp;CK</span> v20</h3><p>Attack techniques each problem helps block.</p></div>
+    <div class="card r"><h3><span class="t" data-g="cis">CIS Controls</span> v8</h3><p>23 IG1 safeguards. Own wording, no copied CIS text.</p></div>
+    <div class="card r"><h3><span class="t" data-g="nist">NIST CSF</span> 2.0</h3><p>16 subcategories.</p></div>
+    <div class="card r"><h3>ISO/IEC 27001:2022</h3><p>19 Annex A controls.</p></div>
+    <div class="card r"><h3>UK Cyber Essentials</h3><p>5 themes.</p></div>
+    <div class="card r"><h3>Microsoft baselines</h3><p>Security settings for Windows 11 (Intune list).</p></div>
+    <div class="card r"><h3>DISA STIG · Ubuntu USG</h3><p>Baseline values for Linux and Windows.</p></div>
+  </div>
+</section>
+
+<!-- 20 REFERENCES -->
+<section class="slide">
+  <div class="kicker r">References</div>
+  <h2 class="r">What we built on.</h2>
+  <p class="r" style="font-size:16.5px">No books — Al-Khandaq rests on public standards, data feeds, papers and our own research. Each one below is used in the product or its design.</p>
+  <div class="shelf">
+    <div class="cover c1 r"><div class="pub">Australian Signals Directorate</div><div class="tt">Essential Eight Maturity Model</div><div class="use">Check mapping &amp; coverage</div></div>
+    <div class="cover c2 r"><div class="pub">MITRE</div><div class="tt">ATT&amp;CK v20.0</div><div class="use">Technique ids per check</div></div>
+    <div class="cover c3 r"><div class="pub">CISA</div><div class="tt">Known Exploited Vulnerabilities</div><div class="use">Daily feed · Fix-first rank</div></div>
+    <div class="cover c4 r"><div class="pub">FIRST</div><div class="tt">EPSS — Exploit Prediction Scoring</div><div class="use">In content bundle</div></div>
+    <div class="cover c5 r"><div class="pub">OpenSSF · Google</div><div class="tt">OSV.dev vulnerability database</div><div class="use">Ubuntu package checks (opt-in)</div></div>
+    <div class="cover c6 r"><div class="pub">NIST</div><div class="tt">Cybersecurity Framework 2.0</div><div class="use">Aligned mapping</div></div>
+    <div class="cover c7 r"><div class="pub">ISO / IEC</div><div class="tt">27001:2022 Annex A</div><div class="use">Aligned mapping</div></div>
+    <div class="cover c3 r"><div class="pub">Center for Internet Security</div><div class="tt">CIS Controls v8 (IG1)</div><div class="use">Aligned mapping</div></div>
+    <div class="cover c1 r"><div class="pub">Microsoft</div><div class="tt">Security Baselines &amp; KB5025885</div><div class="use">Settings · Secure Boot 2023 CA</div></div>
+    <div class="cover c5 r"><div class="pub">VirusTotal · YARA Forge</div><div class="tt">YARA-X engine &amp; Forge rules</div><div class="use">Malware scanning</div></div>
+    <div class="cover c2 r"><div class="pub">IETF</div><div class="tt">RFC 8032 Ed25519 · RFC 5424 Syslog</div><div class="use">Signing · SIEM output</div></div>
+    <div class="cover c4 r"><div class="pub">OWASP · OASIS</div><div class="tt">CycloneDX 1.5 · SARIF 2.1.0</div><div class="use">SBOM · exports</div></div>
+    <div class="cover c6 r"><div class="pub">arXiv 2505.13895</div><div class="tt">VulCPE — CPE naming study</div><div class="use">Why we match by version tables</div></div>
+    <div class="cover c7 r"><div class="pub">Akhund Baba · 2026</div><div class="tt">Endpoint Security Open-Source Landscape</div><div class="use">Our own research report</div></div>
+  </div>
+</section>
+
+<!-- 21 COMPARISON -->
+<section class="slide">
+  <div class="kicker r">Comparison</div>
+  <h2 class="r">Where Al-Khandaq fits.</h2>
+  <table class="cmp r" style="margin-top:10px">
+    <tr><th style="width:17%"></th><th>Al-Khandaq</th><th>osquery</th><th>Wazuh</th><th>Lynis</th><th>Microsoft Defender</th></tr>
+    <tr><td><b>Main job</b></td><td>Check security setup, explain, fix safely</td><td>Ask the OS questions with SQL</td><td>Central security monitoring on a server (<span class="t" data-g="siem">SIEM</span>)</td><td>Security audit from the terminal</td><td>Antivirus</td></tr>
+    <tr><td><b>Talks to the person at the PC</b></td><td class="y">Yes — plain words, alerts</td><td class="n">No</td><td class="n">No — server dashboard</td><td>Terminal report</td><td class="y">Yes, about threats</td></tr>
+    <tr><td><b>Fixes settings, with undo</b></td><td class="y">Yes — approved &amp; journalled</td><td class="n">No — read-only</td><td>Response scripts</td><td class="n">No — advice only</td><td>Removes threats</td></tr>
+    <tr><td><b>Needs a server</b></td><td class="y">No</td><td class="y">No</td><td class="n">Yes</td><td class="y">No</td><td class="y">No</td></tr>
+    <tr><td><b>Pashto &amp; Dari UI</b></td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td>—</td></tr>
+    <tr><td><b>Licence</b></td><td>Proprietary</td><td>Apache-2.0 / GPL-2.0</td><td>GPL-2.0</td><td>GPL-3.0</td><td>Proprietary, part of Windows</td></tr>
+    <tr><td><b>Platforms</b></td><td>Windows, Ubuntu · macOS experimental</td><td>Windows, macOS, Linux</td><td>Windows, macOS, Linux</td><td>Linux, macOS, Unix</td><td>Windows (business plans: more)</td></tr>
+  </table>
+  <p class="note r">Al-Khandaq <b>works with</b> Defender rather than replacing it. Comparison from public product information and our 2026 research report; other products change over time — check their own sites.</p>
+</section>
+
+<!-- 22 HONEST LIMITS -->
+<section class="slide">
+  <div class="kicker r">Honest limits</div>
+  <h2 class="r">What it does not do (yet).</h2>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card r"><h3 style="color:var(--warn)">By design</h3><ul>
+      <li>Not an <span class="t" data-g="edr">EDR</span>: on Windows it scans files after they are written; blocking before run is Defender’s job.</li>
+      <li>“Safe” is not a guarantee. It cannot see online accounts, MFA, or cloud backups.</li>
+      <li>Admin-level malware can stop it — that is detected, not prevented.</li>
+    </ul></div>
+    <div class="card r"><h3 style="color:var(--info)">Release status (1.0 RC)</h3><ul>
+      <li>Pilot release on clean installs; installers not yet code-signed, so Windows warns.</li>
+      <li>Fleet console is a preview, not connected to agents.</li>
+      <li>macOS is experimental: not supported in 1.0 until tested on real Macs.</li>
+      <li>Some Essential Eight areas not yet covered (e.g. Office trusted locations, PDF hardening).</li>
+    </ul></div>
+  </div>
+  <div class="quote r" style="font-size:20px">We would rather show a gap than hide one. That is the same rule the product follows.</div>
+</section>
+
+<!-- 23 NUMBERS -->
+<section class="slide">
+  <div class="kicker r">At a glance</div>
+  <h2 class="r">Al-Khandaq 1.0 in numbers.</h2>
+  <div class="grid g4" style="margin-top:28px;gap:22px">
+    <div class="card r"><div class="stat" data-count="4">4</div><div class="statlbl">layers checked</div></div>
+    <div class="card r"><div class="stat"><span data-count="120">120</span><small>+</small></div><div class="statlbl">security checks</div></div>
+    <div class="card r"><div class="stat" data-count="20">20</div><div class="statlbl">fix actions, all with preview</div></div>
+    <div class="card r"><div class="stat" data-count="6">6</div><div class="statlbl">live monitors</div></div>
+    <div class="card r"><div class="stat" data-count="29">29</div><div class="statlbl">hardening settings with undo</div></div>
+    <div class="card r"><div class="stat" data-count="433">433</div><div class="statlbl">remote-control apps known</div></div>
+    <div class="card r"><div class="stat" data-count="3">3</div><div class="statlbl">languages · RTL ready</div></div>
+    <div class="card r"><div class="stat" data-count="1193">1193</div><div class="statlbl">unit tests</div></div>
+  </div>
+  <div class="grid g3" style="margin-top:26px">
+    <div class="card r"><h3>Next</h3><p>Code-signed installers, native review of Pashto and Dari.</p></div>
+    <div class="card r"><h3>Then</h3><p>macOS after real-Mac testing; agents reporting to the fleet console.</p></div>
+    <div class="card r"><h3>Always</h3><p>More checks, mapped to standards, explained in plain words.</p></div>
+  </div>
+</section>
+
+<!-- 24 GLOSSARY -->
+<section class="slide" id="glossary-slide">
+  <div class="kicker r">Glossary</div>
+  <h2 class="r" style="font-size:34px">Every technical word, in one place.</h2>
+  <div class="gloss r" id="gloss"></div>
+</section>
+
+<!-- 25 THANKS -->
+<section class="slide">
+  <div class="title-wrap" style="align-items:center;text-align:center">
+    <svg class="strata r" width="110" height="110" viewBox="0 0 256 256">
+      <g class="l d1"><rect x="28" y="30" width="68" height="40" rx="8"/></g><g class="l rr d1"><rect x="160" y="30" width="68" height="40" rx="8"/></g>
+      <g class="l d2"><rect x="28" y="82" width="78" height="40" rx="8"/></g><g class="l rr d2"><rect x="150" y="82" width="78" height="40" rx="8"/></g>
+      <g class="l d3"><rect x="28" y="134" width="88" height="40" rx="8"/></g><g class="l rr d3"><rect x="140" y="134" width="88" height="40" rx="8"/></g>
+      <g class="l d4"><rect x="28" y="186" width="200" height="40" rx="8"/></g>
+    </svg>
+    <h1 class="r" style="margin-top:22px">Thank you.</h1>
+    <div class="r ar" dir="rtl" style="font-size:40px;color:var(--ink2);margin-top:6px">مننه — تشکر</div>
+    <p class="lead r" style="margin:16px auto 0">Questions are welcome — technical or not.</p>
+    <div class="meta r" style="justify-content:center"><span><b>info@akhundbaba.af</b></span><span><b>akhundbaba.af</b></span></div>
+  </div>
+</section>
+
+</div>
+<div id="help">← → · Space · Home/End · G glossary</div>
+<div id="ui"><button id="prev" aria-label="Previous slide">‹</button><span id="count">1 / 1</span><button id="next" aria-label="Next slide">›</button></div>
+
+<script>
+const G = {
+  endpoint:["Endpoint","A computer or server that people use — a laptop, desktop or server — as opposed to network equipment."],
+  agent:["Agent","A small program that runs in the background all the time (a Windows service or a Linux systemd service)."],
+  edr:["EDR","Endpoint Detection and Response: tools that record everything a computer does to catch and stop attacks as they happen, usually for a security team."],
+  ipc:["IPC","Inter-process communication: how two programs on the same computer talk. Here: a named pipe on Windows, a Unix socket on Linux."],
+  tpm:["TPM","Trusted Platform Module: a security chip that stores keys safely, used by BitLocker and Windows Hello."],
+  secureboot:["Secure Boot","A firmware feature that only lets trusted, signed software start the computer, blocking boot-level malware."],
+  bitlocker:["BitLocker / LUKS","Full-disk encryption on Windows / Linux. A stolen disk cannot be read without the key."],
+  hardening:["Hardening","Turning off risky features and tightening settings so there are fewer ways to attack the computer."],
+  kev:["KEV","CISA’s Known Exploited Vulnerabilities list: security holes that attackers are already using in real attacks."],
+  firewall:["Firewall","A filter that decides which network connections may reach the computer."],
+  yara:["YARA-X","A pattern-matching engine for finding malware by its features. Rules describe what bad files look like."],
+  fanotify:["fanotify","A Linux kernel feature that lets a program check a file before it runs, and block it."],
+  quarantine:["Quarantine","Moving a dangerous file to a locked place where it cannot run, but can be restored if it was a mistake."],
+  sandbox:["Sandbox","A locked-down process with almost no rights. If a bad file attacks the parser, it is trapped there."],
+  rollback:["Rollback","Putting the old values back exactly as they were before a change."],
+  e8:["Essential Eight","Eight key defences recommended by the Australian Signals Directorate (patching, MFA, backups, etc.), with maturity levels 1–3."],
+  attack:["MITRE ATT&CK","A public catalogue of the techniques real attackers use, each with an id like T1190."],
+  rmm:["RMM","Remote Monitoring and Management: remote-control tools such as AnyDesk. Useful for IT, often abused by scammers."],
+  sarif:["SARIF","Static Analysis Results Interchange Format: a standard JSON format for security findings that many tools can read."],
+  siem:["SIEM","Security Information and Event Management: a central system where a security team collects logs from many machines."],
+  syslog:["Syslog","The standard way to send log messages over the network (RFC 5424)."],
+  rtl:["Right-to-left (RTL)","Screen layout for scripts written from right to left, like Pashto and Dari."],
+  gpo:["Group Policy / Intune","Microsoft tools that let IT push the same settings to many Windows computers."],
+  sbom:["SBOM","Software Bill of Materials: a list of every component inside the software, so risks can be tracked (CycloneDX format)."],
+  audit:["Audit trail","A permanent record of who changed what, when, and why."],
+  rust:["Rust","A programming language that prevents whole classes of memory bugs — a common source of security holes — while staying fast."],
+  panic:["Panic isolation","If one check crashes, only that check fails; the rest of the agent keeps running."],
+  sha256:["SHA-256","A hash function: turns any data into a fixed fingerprint. Change one byte and the fingerprint changes completely (FIPS 180-4)."],
+  hashchain:["Hash chain","Each record includes the fingerprint of the one before, so deleting or editing an old record breaks the chain and is noticed."],
+  ed25519:["Ed25519","A modern digital-signature method (RFC 8032). Proves data came from the key owner and was not changed."],
+  fuzz:["Fuzzing","Feeding millions of random, broken inputs to code to find crashes before attackers do."],
+  repro:["Reproducible build","Building so the same source always gives the same output, so anyone can check nothing was slipped in."],
+  kernel:["Kernel","The core of the operating system. Drivers run here with full power over the machine."],
+  ppl:["PPL / ELAM","Protected Process Light and Early Launch Anti-Malware: Windows features that shield antivirus from being stopped — only for vendors Microsoft has approved."],
+  mvi:["MVI","Microsoft Virus Initiative: Microsoft’s programme for antivirus vendors; needed for deep Windows integration."],
+  cis:["CIS Controls","A prioritised list of security safeguards from the Center for Internet Security. IG1 is the basic group."],
+  nist:["NIST CSF","The US National Institute of Standards and Technology Cybersecurity Framework: a common language for security programmes."]
+};
+const slides=[...document.querySelectorAll('.slide')];
+// footnotes per slide + tooltip text
+slides.forEach(s=>{
+  const order=[];
+  s.querySelectorAll('.t[data-g]').forEach(t=>{
+    const k=t.dataset.g; if(!G[k]) return;
+    if(!order.includes(k)) order.push(k);
+    t.dataset.def=G[k][1];
+    t.insertAdjacentHTML('beforeend',`<sup>${order.indexOf(k)+1}</sup>`);
+  });
+  if(order.length){
+    const ol=document.createElement('ol'); ol.className='fn';
+    ol.innerHTML=order.map((k,i)=>`<li><span class="n">${i+1}</span><b>${G[k][0]}</b> — ${G[k][1]}</li>`).join('');
+    s.appendChild(ol);
+  }
+});
+// glossary slide
+document.getElementById('gloss').innerHTML=Object.values(G).sort((a,b)=>a[0].localeCompare(b[0])).map(([t,d])=>`<div><b>${t}</b> — ${d}</div>`).join('');
+// count-up numbers
+function countUp(s){
+  s.querySelectorAll('[data-count]').forEach(el=>{
+    const end=+el.dataset.count, t0=performance.now(), dur=1100;
+    const step=now=>{const p=Math.min(1,(now-t0)/dur); el.textContent=Math.round(end*(1-Math.pow(1-p,3))); if(p<1) requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+  });
+}
+let cur=0;
+function go(i){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,k)=>{s.classList.toggle('on',k===i);s.classList.toggle('back',k<i);});
+  if(i!==cur||!slides[i].dataset.seen){countUp(slides[i]);slides[i].dataset.seen=1;}
+  cur=i;
+  document.getElementById('count').textContent=`${i+1} / ${slides.length}`;
+  document.getElementById('bar').style.width=`${(i+1)/slides.length*100}%`;
+  history.replaceState(null,'',`#${i+1}`);
+  document.getElementById('help').style.opacity=i===0?1:0;
+}
+function fit(){
+  const sc=Math.min(innerWidth/1280,innerHeight/720)*0.97;
+  document.getElementById('stage').style.transform=`scale(${sc})`;
+}
+addEventListener('resize',fit);fit();
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();go(cur+1);}
+  else if(['ArrowLeft','PageUp','Backspace'].includes(e.key)){e.preventDefault();go(cur-1);}
+  else if(e.key==='Home')go(0); else if(e.key==='End')go(slides.length-1);
+  else if(e.key.toLowerCase()==='g')go(slides.indexOf(document.getElementById('glossary-slide')));
+  else if(e.key.toLowerCase()==='f'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();}
+});
+document.getElementById('next').onclick=()=>go(cur+1);
+document.getElementById('prev').onclick=()=>go(cur-1);
+let tx=null;
+addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>50)go(cur+(dx<0?1:-1));tx=null;});
+addEventListener('hashchange',()=>{const n=(parseInt(location.hash.slice(1))||1)-1;if(n!==cur)go(n);});
+document.getElementById('stage').classList.add('noanim');
+go((parseInt(location.hash.slice(1))||1)-1);
+setTimeout(()=>document.getElementById('stage').classList.remove('noanim'),60);
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+# Al-Khandaq's own behaviour rules, in Sigma format.
+# Licence: GPL-3.0-only, part of Al-Khandaq.
+title: Backup Catalog Or System State Backups Deleted Via Wbadmin
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1101
+status: experimental
+description: wbadmin deleting the system state backups or every backup, which ransomware does before encrypting so the files cannot be restored.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.impact
+    - attack.t1490
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        - Image|endswith: '\wbadmin.exe'
+        - OriginalFileName: 'WBADMIN.EXE'
+    selection_cli:
+        CommandLine|contains:
+            - 'delete systemstatebackup'
+            - 'delete backup'
+    condition: all of selection_*
+falsepositives:
+    - An administrator pruning old backups by hand
+level: high
+---
+title: Windows Event Log Cleared Via Wevtutil Or PowerShell
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1102
+status: experimental
+description: Clearing event logs hides what happened. Rarely done on a workstation except by an attacker cleaning up.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.defense-evasion
+    - attack.t1070.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_wevtutil:
+        Image|endswith: '\wevtutil.exe'
+        CommandLine|contains:
+            - ' cl '
+            - ' clear-log '
+    selection_ps:
+        Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        CommandLine|contains:
+            - 'Clear-EventLog'
+            - 'Remove-EventLog'
+    condition: 1 of selection_*
+falsepositives:
+    - Lab machines reset between tests
+level: high
+---
+title: Run Key Persistence Added Via Reg.exe From A User-Writable Path
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1103
+status: experimental
+description: reg.exe adding a Run or RunOnce value that starts a program from a temporary, AppData or Public folder.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.persistence
+    - attack.t1547.001
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\reg.exe'
+    selection_cli:
+        CommandLine|contains|all:
+            - ' add '
+            - '\CurrentVersion\Run'
+    selection_target:
+        CommandLine|contains:
+            - '\AppData\'
+            - '\Temp\'
+            - '\Users\Public\'
+            - '\ProgramData\'
+    condition: all of selection_*
+falsepositives:
+    - Installers that run reg.exe to register an updater in AppData
+level: medium
+---
+title: Scheduled Task Created For A Program In A User-Writable Path
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1104
+status: experimental
+description: schtasks.exe creating a task that runs a program from a temporary, AppData or Public folder.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.persistence
+    - attack.t1053.005
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_img:
+        Image|endswith: '\schtasks.exe'
+    selection_cli:
+        CommandLine|contains|windash: '-create'
+    selection_target:
+        CommandLine|contains:
+            - '\AppData\Local\Temp\'
+            - '\Users\Public\'
+            - '\Windows\Temp\'
+            - '%TEMP%'
+    condition: all of selection_*
+falsepositives:
+    - Software updaters that install to AppData
+level: medium
+---
+title: Program Started From A Shared-Memory Or Hidden Temporary Folder
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1105
+status: experimental
+description: A program run from /dev/shm or a hidden folder in /tmp, where downloaded malware is commonly dropped.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.defense-evasion
+    - attack.t1564.001
+logsource:
+    category: process_creation
+    product: linux
+detection:
+    selection:
+        Image|startswith:
+            - '/dev/shm/'
+            - '/tmp/.'
+            - '/var/tmp/.'
+    condition: selection
+falsepositives:
+    - Some build systems and JIT runtimes stage helpers in /dev/shm
+level: medium
+---
+title: Download Piped Straight Into A Shell
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1106
+status: experimental
+description: A shell running curl or wget output directly, without saving and checking it first.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.execution
+    - attack.t1059.004
+logsource:
+    category: process_creation
+detection:
+    selection_dl:
+        CommandLine|contains:
+            - 'curl '
+            - 'wget '
+    selection_pipe:
+        CommandLine|contains:
+            - '| sh'
+            - '|sh'
+            - '| bash'
+            - '|bash'
+    condition: all of selection_*
+falsepositives:
+    - Install scripts of developer tools (rustup, Homebrew) run this way on purpose
+level: low
+---
+title: Password Prompt Shown Through AppleScript
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1107
+status: experimental
+description: osascript showing a dialog that asks for a password, a common way for macOS stealers to collect the login password.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.credential-access
+    - attack.t1056.002
+logsource:
+    category: process_creation
+    product: macos
+detection:
+    selection:
+        Image|endswith: '/osascript'
+        CommandLine|contains|all:
+            - 'display dialog'
+            - 'password'
+    condition: selection
+falsepositives:
+    - Admin scripts that ask for a password this way
+level: high

@@ -1,0 +1,11 @@
+# Al-Khandaq RECOVERY public keys: one standard-base64 Ed25519 key per line.
+# They sign key-rotation statements only (KQK2): retiring a pinned key, or
+# resetting a role after a key was stolen. Never a manifest or a timestamp.
+# Keep the private key offline AND apart from the release key (another person,
+# another safe): its whole value is that a thief of the release key lacks it.
+#
+# Generate ON AN OFFLINE MACHINE:
+#   khandaq-publish keygen --kind recovery --out <offline path>\update-recovery.key
+
+# Key fb17543a, generated offline by the owner on 2026-11-17.
+vwxZeCzxccsRR4WDX38uuuCtAkmu0RRcGl4NJ/pd1hs=
