@@ -15,6 +15,8 @@ channels have been published for this version yet.
 - Windows: preserve Win32 directory-creation error kinds so the data-folder
   race protection retries when another process creates the name first.
 - Fix the Windows installer validation test to use the installed CLI in `bin/`.
+- Windows service removal waits for a pending stop instead of sending a second
+  rejected stop command, and reports a timeout before deleting a running service.
 - Remove the uninstalling user's Windows toast/protocol registrations and the
   product's Event Log registry key. Remove an empty systemd propagation directory
   left behind on Ubuntu 22.04; preserve non-empty directories.

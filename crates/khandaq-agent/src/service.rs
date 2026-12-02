@@ -64,10 +64,25 @@ pub fn install() -> Result<(), BoxError> {
 pub fn uninstall() -> Result<(), BoxError> {
     let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
     let service = manager.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE)?;
-    if service.query_status()?.current_state != ServiceState::Stopped {
-        service.stop()?;
+    let state = service.query_status()?.current_state;
+    if state != ServiceState::Stopped {
+        // `service stop` is asynchronous. A caller may already have sent it,
+        // and SCM rejects a second stop while the first one is pending.
+        if state != ServiceState::StopPending
+            && let Err(error) = service.stop()
+            && !matches!(service.query_status()?.current_state, ServiceState::Stopped | ServiceState::StopPending)
+        {
+            return Err(error.into());
+        }
         let deadline = Instant::now() + Duration::from_secs(30);
-        while service.query_status()?.current_state != ServiceState::Stopped && Instant::now() < deadline {
+        while service.query_status()?.current_state != ServiceState::Stopped {
+            if Instant::now() >= deadline {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    format!("service {SERVICE_NAME} did not stop within 30 seconds; not deleting it"),
+                )
+                .into());
+            }
             std::thread::sleep(Duration::from_millis(250));
         }
     }
