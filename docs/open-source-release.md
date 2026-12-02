@@ -102,3 +102,28 @@ Primary references:
 - https://signpath.org/terms
 - https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart
 - https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation
+
+## Free signing route requested by the founders
+
+Preference: pursue free signing first. No certificate purchase or signing-service
+application has been submitted during this preparation.
+
+Microsoft’s documented free signing is for MSIX packages distributed through
+the Microsoft Store. It is not a blanket signing benefit for open-source MSI/EXE
+installers. Store MSI/EXE submissions must already have publicly trusted
+Authenticode signatures.
+
+The current product installs a LocalSystem service. A Store MSIX would need
+packagedServices and localSystemServices restricted capabilities; Microsoft says
+these capabilities are rarely approved for Store submissions. Confirm eligibility
+with Microsoft before changing the service, update model, or installer format.
+Do not remove the service’s privileges merely to fit a packaging assumption.
+
+A SignPath Foundation eligibility enquiry must openly describe the product’s
+local security-posture and vulnerability checks, including listening-port and
+configuration findings. Its current security-diagnosis exclusion appears relevant;
+no acceptance has been obtained.
+
+Additional primary references:
+- https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options
+- https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations

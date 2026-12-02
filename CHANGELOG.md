@@ -8,6 +8,8 @@ Versions follow [semantic versioning](https://semver.org/).
 Preparing 1.0.3, the first open-source binary release. No installers or update
 channels have been published for this version yet.
 
+- Replace the newly yanked pin-project-lite 0.2.17 with 0.2.19 in both
+  locked workspaces; regenerate the third-party notices.
 - Ship GPLv3 and a source-availability notice with every endpoint installer,
   including agent-only macOS packages and Linux RPMs.
 - Windows: preserve Win32 directory-creation error kinds so the data-folder
