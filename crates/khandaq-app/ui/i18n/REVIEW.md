@@ -278,3 +278,9 @@ fleet tables. They are Latin again (the Digits setting converts them on screen),
 for 0. Only `settings.digits_eastern` and the brand's `about.copyright` keep ۰–۹;
 `tests-js/i18n-digits.test.mjs` enforces this. Pashto `nav.overview` stays لنډیز (the
 fleet e2e test now reads it from the table).
+
+## Open-source release copy — 2026-12-02
+
+The settings licence note and `licence.free_title` / `licence.free_body` now
+reflect GPLv3 personal and commercial-use rights for the endpoint. Pashto and
+Dari wording was updated with the English source; native review remains needed.

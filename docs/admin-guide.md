@@ -5,7 +5,7 @@ Windows, Ubuntu or macOS machines, often on slow or intermittent networks. It
 describes version 1.0. Where a feature is designed but not yet built, the
 guide says so.
 
-Al-Khandaq is free for personal and home use, with every fix included. No key
+The Al-Khandaq endpoint is GPL-3.0-only for personal and commercial use, with every fix included. No key
 and no account are needed. Organisations that want organisation features (for
 example signed compliance reports) can ask for an organisation key at
 [info@akhundbaba.af](mailto:info@akhundbaba.af). See section 11.
@@ -127,7 +127,7 @@ policy is registered, so nothing is applied without an administrator.
 
 ### 1.4 No licence gate on fixes
 
-Al-Khandaq is free for personal and home use. No action, profile, automatic
+The Al-Khandaq endpoint is GPL-3.0-only for personal and commercial use. No action, profile, automatic
 policy or rollback needs a licence: with no key at all the agent plans and
 runs every fix. What a fix needs is the administrator approval described
 above, and nothing else.

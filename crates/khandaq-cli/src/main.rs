@@ -1227,7 +1227,7 @@ fn licence(command: LicenceCommand, json: bool) -> Result<ExitCode, String> {
     } else {
         print_licence(&status);
     }
-    // No key is not a failure: personal use is free. Only an installed key
+    // No key is not a failure: the endpoint is free and open source. Only an installed key
     // that cannot be used (expired, damaged, wrong machine, clock) is.
     Ok(if matches!(status.state, LicenceState::Missing | LicenceState::Valid | LicenceState::Grace) {
         ExitCode::SUCCESS
@@ -1239,8 +1239,8 @@ fn licence(command: LicenceCommand, json: bool) -> Result<ExitCode, String> {
 /// One line for `khandaq status`.
 fn licence_line(l: &LicenceStatus) -> String {
     match l.state {
-        LicenceState::Missing => "free for personal use (no organisation key)".to_owned(),
-        _ if l.org_features.is_empty() => format!("free for personal use; organisation key: {}", licence_state(l.state)),
+        LicenceState::Missing => "free and open source (GPL-3.0-only; no organisation key)".to_owned(),
+        _ if l.org_features.is_empty() => format!("free and open source (GPL-3.0-only); organisation key: {}", licence_state(l.state)),
         _ => format!("organisation key {} ({})", licence_state(l.state), l.org_features.join(", ")),
     }
 }

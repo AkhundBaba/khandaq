@@ -4,7 +4,8 @@ Source and binary license scope is described in [LICENSING.md](../LICENSING.md).
 Organisation keys identify entitlements in official builds. They do not limit
 rights to modify or redistribute covered code under the applicable license.
 
-**Al-Khandaq is free for personal and home use.** With no licence key at all it
+**The Al-Khandaq endpoint is GPL-3.0-only for personal and commercial use.**
+With no organisation key at all it
 scans, monitors, reports and fixes: every action, hardening profile, automatic
 policy and rollback on a single computer works. It is paid for by donations
 (<https://akhundbaba.af/al-khandaq/donate>).
@@ -288,7 +289,7 @@ code need no transfer.
 
 ## In the app and the CLI
 
-Settings > Licence says "Free for personal use", has a **Donate** button, and
+Settings > Licence says "Free and open source", has a **Donate** button, and
 lists the organisation features as optional with **Enter organisation key**
 and **Contact Akhund Baba** (info@akhundbaba.af). Nothing in the app, the tray
 or the CLI says that fixes need a licence.

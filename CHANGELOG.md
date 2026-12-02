@@ -10,6 +10,8 @@ channels have been published for this version yet.
 
 - Replace the newly yanked pin-project-lite 0.2.17 with 0.2.19 in both
   locked workspaces; regenerate the third-party notices.
+- Update the app, CLI and guides to describe GPLv3 personal and commercial use
+  instead of the old personal-use wording. Existing guide anchors remain valid.
 - Ship GPLv3 and a source-availability notice with every endpoint installer,
   including agent-only macOS packages and Linux RPMs.
 - Windows: preserve Win32 directory-creation error kinds so the data-folder
