@@ -20,7 +20,16 @@ on:
         description: Check binaries, prepare unsigned offline-signing inputs, or diagnose Windows service removal
         type: choice
         default: check
-        options: [check, prepare-kits, windows-diagnostic]
+        options: [check, prepare-kits, windows-diagnostic, package-signed]
+      source_commit:
+        description: Frozen source SHA for package-signed
+        type: string
+      stage1_run:
+        description: Successful prepare-kits Actions run ID
+        type: string
+      signed_release:
+        description: Draft release tag holding stage1-signed.tar.gz
+        type: string
 
 permissions:
   contents: read
@@ -173,5 +182,138 @@ jobs:
         with:
           name: stage1-macos-${{ github.sha }}
           path: ${{ runner.temp }}/stage1-macos.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+  package-signed:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'package-signed'
+    name: Package signed inputs (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-2025
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      SOURCE_COMMIT: ${{ inputs.source_commit }}
+      STAGE1_RUN: ${{ inputs.stage1_run }}
+      SIGNED_RELEASE: ${{ inputs.signed_release }}
+      PLATFORM: ${{ matrix.platform }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      KHANDAQ_RELEASE_BUILD: '1'
+      KHANDAQ_SIGN_REQUIRED: '0'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: orchestration
+          persist-credentials: false
+      - name: Packaging validation tests
+        run: python3 -m unittest discover -s orchestration/packaging -p test_returned_inputs.py -v
+      - name: Validate frozen build provenance
+        run: |
+          [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ "$STAGE1_RUN" =~ ^[0-9]+$ ]] || exit 1
+          [[ "$SIGNED_RELEASE" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh api "repos/$GH_REPO/actions/runs/$STAGE1_RUN" > "$RUNNER_TEMP/build-run.json"
+          python3 - "$RUNNER_TEMP/build-run.json" <<'PY'
+          import json, os, sys
+          run = json.load(open(sys.argv[1]))
+          assert run['head_sha'] == os.environ['SOURCE_COMMIT'], 'source commit differs from Actions run'
+          assert run['status'] == 'completed' and run['conclusion'] == 'success', 'unsigned input build did not pass'
+          assert run['path'] == '.github/workflows/release-check.yml', 'unexpected build workflow'
+          PY
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_commit }}
+          path: source
+          persist-credentials: false
+      - name: Download original build and returned offline signatures
+        run: |
+          version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' source/Cargo.toml | head -n1 | tr -d '\r')
+          [ "$SIGNED_RELEASE" = "v$version" ] || { echo 'release version differs'; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          gh run download "$STAGE1_RUN" --name "stage1-$PLATFORM-$SOURCE_COMMIT" --dir "$RUNNER_TEMP/unsigned"
+          gh release download "$SIGNED_RELEASE" --pattern stage1-signed.tar.gz --dir "$RUNNER_TEMP/returned"
+          python3 orchestration/packaging/verify-returned-inputs.py \
+            --original "$RUNNER_TEMP/unsigned/stage1-$PLATFORM.tar.gz" \
+            --returned "$RUNNER_TEMP/returned/stage1-signed.tar.gz" \
+            --out "$RUNNER_TEMP/validated" --platform "$PLATFORM" --version "$version" --commit "$SOURCE_COMMIT"
+      - run: rustup show active-toolchain || rustup toolchain install
+        working-directory: source
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: source -> target
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev pkg-config dpkg-dev
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Release-file verifier and SBOM tool
+        working-directory: source
+        run: |
+          cargo build --release --locked -p khandaq-publish
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --version
+      - name: Verify Linux signature and package the exact built programs
+        if: runner.os == 'Linux'
+        working-directory: source
+        run: |
+          bin="$RUNNER_TEMP/validated/original/bin"
+          target/release/khandaq-publish verify-files --keys packaging/keys/release-files.pub "$bin/khandaq-binaries.sha256"
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          OUT="$RUNNER_TEMP/packages" bash packaging/build-linux.sh --bin-dir "$bin" --app --no-rpm
+          for deb in "$RUNNER_TEMP/packages/"*.deb; do
+            check=$(mktemp -d)
+            dpkg-deb -x "$deb" "$check"
+            if [ -e "$check/usr/lib/khandaq/khandaq-binaries.sha256" ]; then
+              target/release/khandaq-publish verify-files --keys packaging/keys/release-files.pub "$check/usr/lib/khandaq/khandaq-binaries.sha256"
+            fi
+            rm -rf "$check"
+          done
+          test -s "$RUNNER_TEMP/packages/khandaq-$VERSION-linux-x86_64.cdx.json"
+          tar -czf "$RUNNER_TEMP/stage2-linux.tar.gz" -C "$RUNNER_TEMP/packages" .
+      - name: Verify Windows signature and pinned publisher
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: source
+        run: |
+          $bin = "$env:RUNNER_TEMP\validated\returned\windows"
+          & target\release\khandaq-publish.exe verify-files --keys packaging\keys\release-files.pub "$bin\khandaq-binaries.sha256"
+          if ($LASTEXITCODE) { throw 'release-file signature failed' }
+          $pins = @(Get-Content crates\khandaq-update\keys\authenticode.sha256 | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -match '^[0-9a-f]{64}$' })
+          foreach ($exe in Get-ChildItem "$bin\*.exe") {
+            $sig = Get-AuthenticodeSignature $exe.FullName
+            if (-not $sig.SignerCertificate -or $sig.Status -notin 'Valid', 'UnknownError') { throw "$($exe.Name): invalid signature $($sig.Status)" }
+            $thumb = $sig.SignerCertificate.GetCertHashString('SHA256').ToLowerInvariant()
+            if ($pins -notcontains $thumb) { throw "$($exe.Name): certificate is not pinned" }
+          }
+      - name: WiX and MSI around the signed Windows programs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: source
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          if ($LASTEXITCODE) { throw 'WiX installation failed' }
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          wix extension add -g WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE) { throw 'WiX extensions failed' }
+          packaging\build-windows.ps1 -BinDir "$env:RUNNER_TEMP\validated\returned\windows" -PresignedBinaries -OutDir "$env:RUNNER_TEMP\packages"
+          if (-not (Test-Path "$env:RUNNER_TEMP\packages\AlKhandaq-$env:VERSION-x64.msi")) { throw 'MSI missing' }
+          if (-not (Test-Path "$env:RUNNER_TEMP\packages\AlKhandaq-$env:VERSION-windows-x64.cdx.json")) { throw 'SBOM missing' }
+          tar -czf "$env:RUNNER_TEMP\stage2-windows.tar.gz" -C "$env:RUNNER_TEMP\packages" .
+          if ($LASTEXITCODE) { throw 'installer archive failed' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: stage2-${{ matrix.platform }}-${{ inputs.source_commit }}
+          path: ${{ runner.temp }}/stage2-${{ matrix.platform }}.tar.gz
           if-no-files-found: error
           retention-days: 14
