@@ -20,7 +20,7 @@ on:
         description: Check binaries, prepare unsigned offline-signing inputs, or diagnose Windows service removal
         type: choice
         default: check
-        options: [check, prepare-kits, windows-diagnostic, package-signed]
+        options: [check, prepare-kits, windows-diagnostic, package-signed, validate-packaging]
       source_commit:
         description: Frozen source SHA for package-signed
         type: string
@@ -317,3 +317,13 @@ jobs:
           path: ${{ runner.temp }}/stage2-${{ matrix.platform }}.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  validate-packaging:
+    if: github.event_name == 'workflow_dispatch' && inputs.operation == 'validate-packaging'
+    strategy:
+      matrix:
+        os: [ubuntu-22.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: python3 -m unittest discover -s packaging -p test_returned_inputs.py -v
