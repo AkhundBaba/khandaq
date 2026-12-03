@@ -30,6 +30,9 @@ on:
       signed_release:
         description: Draft release tag holding stage1-signed.tar.gz
         type: string
+      returned_sha256:
+        description: SHA-256 of the owner-verified signed-input archive
+        type: string
 
 permissions:
   contents: read
@@ -202,6 +205,7 @@ jobs:
       SOURCE_COMMIT: ${{ inputs.source_commit }}
       STAGE1_RUN: ${{ inputs.stage1_run }}
       SIGNED_RELEASE: ${{ inputs.signed_release }}
+      RETURNED_SHA256: ${{ inputs.returned_sha256 }}
       PLATFORM: ${{ matrix.platform }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -236,12 +240,34 @@ jobs:
           path: source
           persist-credentials: false
       - name: Download original build and returned offline signatures
+        env:
+          RETURNED_INPUT_URL: ${{ secrets.KHANDAQ_1_0_3_PACKAGING_INPUT_URL }}
         run: |
           version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' source/Cargo.toml | head -n1 | tr -d '\r')
           [ "$SIGNED_RELEASE" = "v$version" ] || { echo 'release version differs'; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
           gh run download "$STAGE1_RUN" --name "stage1-$PLATFORM-$SOURCE_COMMIT" --dir "$RUNNER_TEMP/unsigned"
-          gh release download "$SIGNED_RELEASE" --pattern stage1-signed.tar.gz --dir "$RUNNER_TEMP/returned"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, urllib.error, urllib.parse, urllib.request
+          url = os.environ.get('RETURNED_INPUT_URL', '')
+          want = os.environ['RETURNED_SHA256']
+          assert re.fullmatch('[a-f0-9]{64}', want), 'missing verified archive hash'
+          parsed = urllib.parse.urlparse(url)
+          assert parsed.scheme == 'https' and parsed.hostname == 'release-assets.githubusercontent.com', 'missing or unexpected temporary asset URL'
+          dest = pathlib.Path(os.environ['RUNNER_TEMP']) / 'returned/stage1-signed.tar.gz'
+          dest.parent.mkdir(parents=True, exist_ok=True)
+          h = hashlib.sha256(); size = 0
+          try:
+              with urllib.request.urlopen(url, timeout=180) as response, dest.open('wb') as output:
+                  while chunk := response.read(1024 * 1024):
+                      size += len(chunk)
+                      if size > 128 * 1024 * 1024: raise ValueError('artifact exceeds transfer limit')
+                      h.update(chunk); output.write(chunk)
+          except urllib.error.URLError:
+              raise SystemExit('Temporary artifact download failed; refresh the single-file link. URL omitted.') from None
+          assert h.hexdigest() == want, 'returned artifact hash differs from the verified owner handoff'
+          print('Downloaded exact verified signed-input archive:', size, 'bytes')
+          PY
           python3 orchestration/packaging/verify-returned-inputs.py \
             --original "$RUNNER_TEMP/unsigned/stage1-$PLATFORM.tar.gz" \
             --returned "$RUNNER_TEMP/returned/stage1-signed.tar.gz" \
