@@ -9,8 +9,9 @@ decisions. Neither has a casting vote.
 
 | GitHub account | Role |
 |---|---|
-| [@mswr1995](https://github.com/mswr1995) | Co-founder, original developer and founding maintainer |
 | [@azizibahram](https://github.com/azizibahram) | Co-founder, original developer and founding maintainer |
+| [@mswr1995](https://github.com/mswr1995) | Co-founder, original developer and founding maintainer |
+
 
 Both accounts are designated in .github/CODEOWNERS. Hosted repository permissions
 must be configured separately. CODEOWNERS requests reviews; an approval from one
