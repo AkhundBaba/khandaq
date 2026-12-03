@@ -33,6 +33,14 @@ on:
       returned_sha256:
         description: SHA-256 of the owner-verified signed-input archive
         type: string
+      original_hashes:
+        description: JSON map of platform to original archive SHA-256 from the sealed owner handoff
+        type: string
+      package_platform:
+        description: Platform to package
+        type: choice
+        default: all
+        options: [all, linux, windows]
 
 permissions:
   contents: read
@@ -194,11 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux
-            os: ubuntu-22.04
-          - platform: windows
-            os: windows-2025
+        include: ${{ fromJSON(inputs.package_platform == 'linux' && '[{"platform":"linux","os":"ubuntu-22.04"}]' || inputs.package_platform == 'windows' && '[{"platform":"windows","os":"windows-2025"}]' || '[{"platform":"linux","os":"ubuntu-22.04"},{"platform":"windows","os":"windows-2025"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -206,6 +210,7 @@ jobs:
       STAGE1_RUN: ${{ inputs.stage1_run }}
       SIGNED_RELEASE: ${{ inputs.signed_release }}
       RETURNED_SHA256: ${{ inputs.returned_sha256 }}
+      ORIGINAL_HASHES: ${{ inputs.original_hashes }}
       PLATFORM: ${{ matrix.platform }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -268,8 +273,9 @@ jobs:
           assert h.hexdigest() == want, 'returned artifact hash differs from the verified owner handoff'
           print('Downloaded exact verified signed-input archive:', size, 'bytes')
           PY
+          original_sha=$(python3 -c 'import json,os; print(json.loads(os.environ["ORIGINAL_HASHES"])[os.environ["PLATFORM"]])')
           python3 orchestration/packaging/verify-returned-inputs.py \
-            --original "$RUNNER_TEMP/unsigned/stage1-$PLATFORM.tar.gz" \
+            --original "$RUNNER_TEMP/unsigned/stage1-$PLATFORM.tar.gz" --original-sha256 "$original_sha" \
             --returned "$RUNNER_TEMP/returned/stage1-signed.tar.gz" \
             --out "$RUNNER_TEMP/validated" --platform "$PLATFORM" --version "$version" --commit "$SOURCE_COMMIT"
       - run: rustup show active-toolchain || rustup toolchain install

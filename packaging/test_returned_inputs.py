@@ -57,7 +57,8 @@ class ReturnedInputsTests(unittest.TestCase):
             lines = []
             for name in m.PROGRAMS:
                 (binary / name).write_bytes(name.encode())
-                lines.append(hashlib.sha256(name.encode()).hexdigest() + '  ' + name + '\n')
+                if name != 'khandaq-app':
+                    lines.append(hashlib.sha256(name.encode()).hexdigest() + '  ' + name + '\n')
             manifest = ''.join(lines)
             (binary / 'khandaq-binaries.sha256').write_bytes(manifest.encode())
             kit = original / 'linux-1.0.3-stage1'; kit.mkdir()
@@ -75,14 +76,16 @@ class ReturnedInputsTests(unittest.TestCase):
                         if p.is_file(): t.add(p, arcname=p.relative_to(folder).as_posix())
                 return path
             o = pack(original, 'original.tar.gz'); r = pack(returned, 'returned.tar.gz')
-            m.prepare(o,r,root/'valid','linux','1.0.3','a'*40)
+            m.prepare(o,r,root/'valid','linux','1.0.3','a'*40,m.digest(o))
+            with self.assertRaisesRegex(ValueError, 'sealed owner handoff'):
+                m.prepare(o,r,root/'bad-archive','linux','1.0.3','a'*40,'0'*64)
             descriptor.write_text(json.dumps({'version':'1.0.3','commit':'b'*40}))
             with self.assertRaisesRegex(ValueError, 'revision'):
-                m.prepare(o,pack(returned,'wrong-revision.tar.gz'),root/'wrong','linux','1.0.3','a'*40)
+                m.prepare(o,pack(returned,'wrong-revision.tar.gz'),root/'wrong','linux','1.0.3','a'*40,m.digest(o))
             descriptor.write_text(json.dumps({'version':'1.0.3','commit':'a'*40}))
             (signed / 'khandaq-binaries.sha256').write_text(manifest.replace('khandaq-agent', 'changed-agent'))
             with self.assertRaisesRegex(ValueError, 'differs from the original'):
-                m.prepare(o,pack(returned,'changed.tar.gz'),root/'changed','linux','1.0.3','a'*40)
+                m.prepare(o,pack(returned,'changed.tar.gz'),root/'changed','linux','1.0.3','a'*40,m.digest(o))
 
 
 if __name__ == '__main__':

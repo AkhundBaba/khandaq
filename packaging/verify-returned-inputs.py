@@ -49,7 +49,9 @@ def checked_manifest(folder, names):
         raise ValueError('missing offline signature')
 
 
-def prepare(original, returned, output, platform, version, commit):
+def prepare(original, returned, output, platform, version, commit, original_sha256):
+    if digest(original) != original_sha256:
+        raise ValueError('original build archive differs from the sealed owner handoff')
     if output.exists():
         raise ValueError('use a new output directory')
     output.mkdir(parents=True)
@@ -76,7 +78,12 @@ def prepare(original, returned, output, platform, version, commit):
         if (signed / 'khandaq-binaries.sha256').read_bytes() != (binary / 'khandaq-binaries.sha256').read_bytes():
             raise ValueError('offline Linux manifest differs from the original build')
         shutil.copy2(signed / 'khandaq-binaries.sha256.sig', binary)
-        checked_manifest(binary, names)
+        # The root agent's self-integrity list excludes the separately
+        # installed user desktop app. The complete original archive hash above
+        # covers that app as well as all agent programs and signing-kit files.
+        checked_manifest(binary, [name for name in names if name != 'khandaq-app'])
+        if not (binary / 'khandaq-app').is_file():
+            raise ValueError('missing separately packaged Linux desktop app')
     else:
         if set(metadata['programs']) != set(names):
             raise ValueError('unexpected original Windows programs')
@@ -87,6 +94,7 @@ def prepare(original, returned, output, platform, version, commit):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--original', type=Path, required=True)
+    p.add_argument('--original-sha256', required=True)
     p.add_argument('--returned', type=Path, required=True)
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--platform', choices=['linux', 'windows'], required=True)
@@ -97,7 +105,9 @@ def main():
         p.error('commit must be a full Git SHA')
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', args.version):
         p.error('version must be a release version')
-    prepare(args.original, args.returned, args.out, args.platform, args.version, args.commit)
+    if not re.fullmatch(r'[0-9a-f]{64}', args.original_sha256):
+        p.error('original-sha256 must be the sealed build archive hash')
+    prepare(args.original, args.returned, args.out, args.platform, args.version, args.commit, args.original_sha256)
 
 
 if __name__ == '__main__':
