@@ -10,7 +10,8 @@ Versions follow [semantic versioning](https://semver.org/).
   apt removed the app because it needs the agent of its own version. Machines
   where an earlier version's update removed the app get it back at the first
   update check. Agent-only installations are unchanged; an update that has no
-  matching app package is held instead of removing the app.
+  matching app package is held instead of removing the app. The app comes back
+  about two minutes after the upgrade, not at the next regular update check.
 - Linux: an automatic update keeps an edited `/etc/khandaq/agent.toml` (the new
   default is saved as `agent.toml.dpkg-dist`) instead of failing at dpkg's
   prompt and leaving the packages half-installed. A failed apt run is repaired
