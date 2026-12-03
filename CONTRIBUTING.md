@@ -67,6 +67,23 @@ Test privileged fixes and platform integration on disposable VMs or dedicated te
 machines. Keep parser/decision tests deterministic and isolate live system calls.
 Use neutral host names, accounts and fixture paths.
 
+## CI for documentation changes
+
+Changes limited to the named root documents (README, CONTRIBUTING, GOVERNANCE,
+SECURITY, CODE_OF_CONDUCT, CHANGELOG, CONTRIBUTORS, AUTHORS and SUPPORT, all with
+`.md` extensions) and ordinary `.md` files under `docs/` use a lightweight CI path.
+CI checks document whitespace and UTF-8 text, tests its change classifier, and
+still requires the DCO sign-off. Build, detection, service and installer steps are
+skipped; matrix jobs use lightweight Ubuntu runners to preserve each required
+per-platform check name. Required checks remain configured.
+
+Any other path, mixed code/documentation changes, symlinks, executable documents,
+or an empty diff runs the full suite. In particular, packaging documents, licence
+files, dependency files, scripts and workflows are not on the documentation
+allowlist. Pull requests are classified using the policy from the base branch;
+a PR changing that policy cannot grant itself a skip. Classification failures
+block the required `fmt` check. Manual CI runs always run the full suite.
+
 ## Pull requests
 
 1. Work on a branch in your fork and keep the change focused.

@@ -25,19 +25,74 @@ env:
     libayatana-appindicator3-dev librsvg2-dev pkg-config
 
 jobs:
-  fmt:
+  # Keep the workflow running so required checks are reported. Job-level skips
+  # are successful checks; workflow-level path filters can leave checks pending.
+  scope:
+    name: CI scope
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      full_ci: ${{ steps.classify.outputs.full_ci }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: rustup show active-toolchain || rustup toolchain install
-      - run: cargo fmt --all --check
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify with the trusted base-branch policy
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          # Manual runs always exercise everything. The first run introducing
+          # this policy also runs everything, because its base lacks the script.
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo 'full_ci=true' >> "$GITHUB_OUTPUT"
+          elif git cat-file -e "$BASE_SHA:tools/ci-scope.py" 2>/dev/null; then
+            git show "$BASE_SHA:tools/ci-scope.py" > "$RUNNER_TEMP/ci-scope.py"
+            if [ "$EVENT_NAME" = pull_request ]; then
+              python3 "$RUNNER_TEMP/ci-scope.py" --base "$BASE_SHA" --head "$HEAD_SHA" --merge-base >> "$GITHUB_OUTPUT"
+            else
+              python3 "$RUNNER_TEMP/ci-scope.py" --base "$BASE_SHA" --head "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo 'full_ci=true' >> "$GITHUB_OUTPUT"
+          fi
+
+  # fmt remains required and always runs. It fails closed if classification
+  # fails, so a failed scope job cannot turn the required heavy jobs into skips
+  # and accidentally permit a merge. Prose-only changes need no Rust toolchain.
+  fmt:
+    needs: scope
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require successful classification
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          FULL_CI: ${{ needs.scope.outputs.full_ci }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          case "$FULL_CI" in true|false) ;; *) exit 1 ;; esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: CI classification regressions
+        run: python3 -m unittest discover -s tools -p 'test_ci_scope.py' -v
+      - if: needs.scope.outputs.full_ci == 'true'
+        run: rustup show active-toolchain || rustup toolchain install
+      - if: needs.scope.outputs.full_ci == 'true'
+        run: cargo fmt --all --check
       # The fuzz crate is a workspace of its own.
-      - run: cargo fmt --all --check
+      - if: needs.scope.outputs.full_ci == 'true'
+        run: cargo fmt --all --check
         working-directory: fuzz
 
   # The app UI's own tests (redraws keep focus and typed input): Node's
   # built-in test runner and a small DOM shim, no packages, no browser.
   ui-js:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -50,6 +105,8 @@ jobs:
 
   # The release pipeline's Python helpers (stdlib only) and shell scripts.
   publish-scripts:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -61,7 +118,11 @@ jobs:
       - run: python3 -m unittest discover -s tools -p 'test_check_dco.py' -v
       - run: bash -n packaging/build-linux.sh packaging/linux/repo/build-repos.sh packaging/linux/repo/sign-repos.sh
 
+  # Matrix jobs keep their per-platform check names even for docs-only PRs.
+  # They run no build/test steps and use Ubuntu instead of Windows/macOS when
+  # full CI is unnecessary. Skipping a whole matrix can omit required contexts.
   build-test:
+    needs: scope
     name: build + test (${{ matrix.os }})
     strategy:
       fail-fast: false
@@ -70,35 +131,45 @@ jobs:
         # clippy, including the user-level Seatbelt worker integration test.
         # Root launchd service and real fixes are checked on a Mac by hand.
         os: [windows-2025, ubuntu-24.04, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.scope.outputs.full_ci == 'true' && matrix.os || 'ubuntu-24.04' }}
     steps:
+      - name: Documentation-only change
+        if: needs.scope.outputs.full_ci == 'false'
+        run: echo 'Documentation only; no build, detection or installation tests needed.'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Install toolchain (rust-toolchain.toml)
+        if: needs.scope.outputs.full_ci == 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - name: Install Ubuntu build packages
-        if: runner.os == 'Linux'
+        if: needs.scope.outputs.full_ci == 'true' && (runner.os == 'Linux')
         run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
       - name: Free disk space (Ubuntu)
-        if: runner.os == 'Linux'
+        if: needs.scope.outputs.full_ci == 'true' && (runner.os == 'Linux')
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Build
+        if: needs.scope.outputs.full_ci == 'true'
         run: cargo build --workspace --all-targets --locked
       - name: Test
+        if: needs.scope.outputs.full_ci == 'true'
         # --no-fail-fast: report every failing crate in one run, not just the first.
         run: cargo test --workspace --locked --no-fail-fast
       - name: Production licence trust
+        if: needs.scope.outputs.full_ci == 'true'
         # A separate invocation avoids dev-dependency feature unification from
         # workspace tests. Ordinary release libraries must trust only release keys.
         run: cargo test --release --locked -p khandaq-licence --test release_trust
       - name: macOS packaging scripts
-        if: runner.os == 'macOS'
+        if: needs.scope.outputs.full_ci == 'true' && (runner.os == 'macOS')
         run: |
           python3 packaging/macos/test-scripts.py
           bash -n packaging/build-macos.sh packaging/macos/signing.sh
           sh -n packaging/macos/scripts/preinstall packaging/macos/scripts/postinstall packaging/macos/uninstall.sh
           plutil -lint packaging/macos/scanner-entitlements.plist
       - name: Clippy
+        if: needs.scope.outputs.full_ci == 'true'
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   # Detection and false-positive rates per category (crates/khandaq-av/tests/detect_eval.rs):
@@ -106,18 +177,26 @@ jobs:
   # scripts, and the runner's own files read in place as the benign corpus.
   # Own rules are asserted; the pinned YARA Forge pack is measured and reported.
   detection:
+    needs: scope
     name: detection eval (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2025, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.scope.outputs.full_ci == 'true' && matrix.os || 'ubuntu-24.04' }}
     steps:
+      - name: Documentation-only change
+        if: needs.scope.outputs.full_ci == 'false'
+        run: echo 'Documentation only; no build, detection or installation tests needed.'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Install toolchain (rust-toolchain.toml)
+        if: needs.scope.outputs.full_ci == 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Pinned YARA Forge pack
+        if: needs.scope.outputs.full_ci == 'true'
         shell: bash
         run: |
           src=crates/khandaq-av/src/updater.rs
@@ -133,7 +212,7 @@ jobs:
             echo "KQ_FORGE_RULES=$RUNNER_TEMP/forge/packages/core/yara-rules-core.yar" >> "$GITHUB_ENV"
           fi
       - name: Installers for the benign corpus (Ubuntu)
-        if: runner.os == 'Linux'
+        if: needs.scope.outputs.full_ci == 'true' && (runner.os == 'Linux')
         run: |
           mkdir -p "$RUNNER_TEMP/installers" && cd "$RUNNER_TEMP/installers"
           sudo apt-get update
@@ -143,6 +222,7 @@ jobs:
           ls -la
           echo "KQ_BENIGN_INSTALLERS=$RUNNER_TEMP/installers" >> "$GITHUB_ENV"
       - name: Detection eval
+        if: needs.scope.outputs.full_ci == 'true'
         shell: bash
         env:
           KQ_DETECT_FULL: "1"
@@ -153,13 +233,15 @@ jobs:
           [ -f "$KQ_DETECT_REPORT" ] && cat "$KQ_DETECT_REPORT" >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: needs.scope.outputs.full_ci == 'true' && (always())
         with:
           name: detection-eval-${{ runner.os }}
           path: ${{ runner.temp }}/detection-eval-*.md
           if-no-files-found: ignore
 
   deny:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -168,6 +250,8 @@ jobs:
           command: check
 
   audit:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -186,6 +270,8 @@ jobs:
   # Production public trust keys are present. A broken release build is a
   # failing check; public keys never require private signing credentials.
   release-build:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     env:
       KHANDAQ_RELEASE_BUILD: "1"
@@ -219,6 +305,8 @@ jobs:
   # accepted there, or when the committed files are stale (Cargo.lock changed:
   # rerun `python -I crates/khandaq-app/licenses/gen_licenses.py` and commit).
   notices:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -240,7 +328,8 @@ jobs:
   # data-folder ACL tests need (crates/khandaq-agent/src/paths.rs).
   elevated-windows:
     runs-on: windows-2025
-    needs: build-test
+    needs: [scope, build-test]
+    if: needs.scope.outputs.full_ci == 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup show active-toolchain || rustup toolchain install
@@ -274,7 +363,8 @@ jobs:
   # it, talk to it, and run the tests that need root.
   systemd-ubuntu:
     runs-on: ubuntu-24.04
-    needs: build-test
+    needs: [scope, build-test]
+    if: needs.scope.outputs.full_ci == 'true'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - run: rustup show active-toolchain || rustup toolchain install
@@ -313,7 +403,7 @@ jobs:
   # also builds and installs khandaq-desktop (polkit policy, .desktop file).
   linux-install:
     name: install + uninstall (${{ matrix.os }})
-    needs: build-test
+    needs: [scope, build-test]
     strategy:
       fail-fast: false
       matrix:
@@ -322,20 +412,29 @@ jobs:
             build: --no-app
           - os: ubuntu-24.04
             build: --app
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ needs.scope.outputs.full_ci == 'true' && matrix.os || 'ubuntu-24.04' }}
     timeout-minutes: 75
     steps:
+      - name: Documentation-only change
+        if: needs.scope.outputs.full_ci == 'false'
+        run: echo 'Documentation only; no build, detection or installation tests needed.'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: needs.scope.outputs.full_ci == 'true'
       - run: rustup show active-toolchain || rustup toolchain install
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Build packages
+        if: needs.scope.outputs.full_ci == 'true'
         run: sudo apt-get update && sudo apt-get install -y dpkg-dev pkg-config $APT_PACKAGES
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: needs.scope.outputs.full_ci == 'true'
       - name: Build the .debs
+        if: needs.scope.outputs.full_ci == 'true'
         # In ./target, which rust-cache keeps between runs.
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: OUT="$RUNNER_TEMP/debs" packaging/build-linux.sh ${{ matrix.build }}
       - name: Install, remove, purge
+        if: needs.scope.outputs.full_ci == 'true'
         run: sudo env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" SKIP_PATHS="$RUNNER_TEMP /home/runner/.cargo /home/runner/.rustup" packaging/linux/test-install.sh "$RUNNER_TEMP/debs"
 
   # The MSI as people install it, on a clean Windows runner: install, default
@@ -345,7 +444,8 @@ jobs:
   # (packaging/windows/test-uninstall.ps1, which refuses to run outside CI).
   windows-install:
     runs-on: windows-2025
-    needs: build-test
+    needs: [scope, build-test]
+    if: needs.scope.outputs.full_ci == 'true'
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -375,7 +475,8 @@ jobs:
   # until someone decides to ship Arm64.
   windows-arm64:
     runs-on: windows-2025
-    needs: build-test
+    needs: [scope, build-test]
+    if: needs.scope.outputs.full_ci == 'true'
     continue-on-error: true
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -388,6 +489,8 @@ jobs:
   # Every fuzz target for 60 s on the seed corpus (libFuzzer, nightly).
   # Crashes upload as artifacts; add fixed inputs to fuzz/corpus/<target>/.
   fuzz:
+    needs: scope
+    if: needs.scope.outputs.full_ci == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
