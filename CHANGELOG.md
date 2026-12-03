@@ -3,10 +3,22 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.0.4
 
-Preparing 1.0.3, the first open-source binary release. No installers or update
-channels have been published for this version yet.
+- Linux: automatic updates install the desktop app (`khandaq-desktop`) together
+  with the agent in one apt transaction and roll both back together. Before,
+  apt removed the app because it needs the agent of its own version. Machines
+  where an earlier version's update removed the app get it back at the first
+  update check. Agent-only installations are unchanged; an update that has no
+  matching app package is held instead of removing the app.
+- Linux: an automatic update keeps an edited `/etc/khandaq/agent.toml` (the new
+  default is saved as `agent.toml.dpkg-dist`) instead of failing at dpkg's
+  prompt and leaving the packages half-installed. A failed apt run is repaired
+  by reinstalling the previous version.
+
+## 1.0.3
+
+The first open-source binary release.
 
 - Replace the newly yanked pin-project-lite 0.2.17 with 0.2.19 in both
   locked workspaces; regenerate the third-party notices.
