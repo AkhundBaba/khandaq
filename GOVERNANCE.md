@@ -30,34 +30,51 @@ other reserved decisions.
 
 ## Decisions and review
 
-Both co-founders must approve:
+Effective 3 December 2026, one authorised maintainer may approve routine code
+changes and official releases. Either founding maintainer may approve their own
+work and execute a release; a second maintainer's vote is not required for these
+ordinary development and release decisions. Appointed maintainers act within
+the scope jointly delegated to them by the co-founders.
+
+Both co-founders must approve ownership and licensing decisions, including:
 
 - Source-license choices or changes, commercial licenses and exceptions, and
   contributor terms affecting licensing rights.
-- First public source publication, official release candidates and material
-  changes to production update trust.
-- Governance or brand-policy changes, maintainer/release-manager appointments
-  and removals, and material administrative or recovery-access changes.
-- Project asset sale, assignment or exclusive licensing, and material changes
-  to the boundary between open-source and proprietary components.
+- Company or project ownership changes, project asset sale or assignment,
+  exclusive licensing, and changes to the boundary between open-source and
+  proprietary components.
+- Changes to ownership/control rights or this reserved-decision policy,
+  maintainer/release-manager appointments and removals, material administrative
+  or recovery-access changes, and brand-policy changes affecting project rights.
 
 Approvals identify the exact terms, commit or release. One authorised person may
-execute a jointly approved action. Any required formal company approvals still
-apply. A disputed reserved decision waits until both agree; previously approved
-routine work may continue where safe. An adviser may help if selected jointly.
+execute a jointly approved reserved decision. Any required formal company
+approvals still apply. A disputed ownership or licensing decision waits until
+both agree; ordinary maintenance may continue under the one-maintainer rule.
+Neither co-founder has a casting vote.
 
-Routine changes use pull requests and required checks. An author cannot provide
-the required independent review of their own change. Security-sensitive changes
-need a reviewer familiar with the affected boundary: privileged operations, IPC,
-untrusted-file parsing, update verification, signing and release workflows.
+Routine changes use pull requests and all required checks. A maintainer's
+recorded instruction, approval or merge may approve their own changes. GitHub's
+mandatory PR review count is zero because GitHub cannot count an author's own
+review; this does not remove the maintainer approval requirement or grant
+contributors merge access. CODEOWNERS provides optional review requests.
+Security-sensitive changes must be assessed by a maintainer familiar with the
+affected boundary: privileged operations, IPC, untrusted-file parsing, update
+verification, signing and release workflows. That maintainer may be the author.
+
+Ownership and licensing approvals remain a two-vote project requirement even
+though ordinary branch protection does not count them automatically. Record both
+founders' assent for those reserved decisions; a one-person merge cannot replace
+the second vote.
 
 ## Accounts and official releases
 
 Use individual accounts, two-factor authentication, least privilege and documented
 company recovery arrangements. Equal authority does not require shared passwords
-or unrestricted copies of private signing keys. Official releases require both
-founders' approval; the initiator's recorded assent and the other founder's
-independent approval can satisfy that process in a two-person team.
+or unrestricted copies of private signing keys. One authorised maintainer's
+approval is sufficient for an official release, including a release they
+prepared. Record its exact source revision and release identity, keep the
+required validation and signing process, and retain the release evidence.
 
 Only designated people may sign or publish official packages. Forks use their own
 release identity, signing arrangements and distribution infrastructure, consistent
@@ -73,4 +90,7 @@ the security contact instead.
 
 The project does not promise to merge every contribution, implement every request
 or provide unpaid support on a deadline. Security-response targets are stated in
-SECURITY.md. Amendments to this governance require both co-founders' approval.
+SECURITY.md. Changes to ownership, licensing or the reserved-decision rules
+require both co-founders' approval. Ordinary process/documentation maintenance
+uses the one-maintainer rule above. Historical release archives may contain
+earlier governance wording; this current policy governs new project decisions.

@@ -1,5 +1,5 @@
 # Founding maintainers, with equal project authority.
-# Both accounts need repository write access for GitHub ownership review requests.
-# GitHub accepts approval from either listed owner for ordinary code-owner review.
-# Reserved decisions still require both founders' recorded approval (GOVERNANCE.md).
+# Optional code-review requests: either maintainer may approve ordinary work,
+# including their own code or release, under GOVERNANCE.md.
+# Ownership and licensing decisions require both founders' recorded votes.
 * @mswr1995 @azizibahram
