@@ -205,6 +205,20 @@ fn app_state(s: &Setup) -> App {
     }
 }
 
+/// When the first release check after the agent starts is due. A schedule
+/// saved by the previous run (possibly by the version before an upgrade) is
+/// kept, so restarts do not add checks. But when an older agent's upgrade
+/// removed the app, the check that puts it back runs soon: the saved
+/// schedule is up to `check_hours` away.
+fn first_check(saved: Option<UtcTimestamp>, now: UtcTimestamp, check_hours: u32, restore_app: bool) -> UtcTimestamp {
+    let soon = now + FIRST_CHECK;
+    match saved {
+        Some(next) if !restore_app => next.min(soon + TimeDelta::hours(i64::from(check_hours))),
+        Some(next) => next.min(soon),
+        None => soon,
+    }
+}
+
 /// The Debian version of a package built from `version` (`packaging/build-linux.sh`).
 fn deb_version(version: &str) -> String {
     format!("{}-1", version.replace('-', "~"))
@@ -366,8 +380,8 @@ impl Service {
         };
         let mut saved: Saved = read_json(&paths.state_dir().join(SAVED)).unwrap_or_default();
         let now = UtcTimestamp::now();
-        let soon = now + FIRST_CHECK;
-        saved.next_check = Some(saved.next_check.map_or(soon, |n| n.min(soon + TimeDelta::hours(i64::from(cfg.check_hours)))));
+        let restore_due = app_state(&setup) == App::Removed && saved.app_restored.as_deref() != Some(VERSION);
+        saved.next_check = Some(first_check(saved.next_check, now, cfg.check_hours, restore_due));
         // After a reinstall the system ledger still knows when a manifest last verified.
         let ledger_seen = trust::load(paths, &setup.ledger).channel(Kind::Release, &cfg.channel).and_then(|c| c.accepted_at);
         saved.last_valid_release = saved.last_valid_release.max(ledger_seen);
@@ -1541,6 +1555,26 @@ mod tests {
             assert_eq!(mac_package_kind(receipts.0, receipts.1, Some(&agent)), Some("pkg-agent"));
         }
         assert_eq!(mac_package_kind(true, true, Some(&format!("{hash}  unrelated\n"))), Some("pkg"));
+    }
+
+    #[test]
+    fn an_app_to_put_back_is_checked_for_soon_after_start() {
+        let now = UtcTimestamp::now();
+        let soon = now + FIRST_CHECK;
+        // First start: soon.
+        assert_eq!(first_check(None, now, 6, false), soon);
+        assert_eq!(first_check(None, now, 6, true), soon);
+        // A saved schedule is kept, so restarts add no checks...
+        let saved = now + TimeDelta::hours(6);
+        assert_eq!(first_check(Some(saved), now, 6, false), saved);
+        // ...but no further away than one interval.
+        assert_eq!(first_check(Some(now + TimeDelta::hours(100)), now, 6, false), soon + TimeDelta::hours(6));
+        // The saved schedule of the agent before the upgrade does not delay the app's return.
+        assert_eq!(first_check(Some(saved), now, 6, true), soon);
+        // An earlier check stays earlier.
+        let overdue = now - TimeDelta::hours(1);
+        assert_eq!(first_check(Some(overdue), now, 6, true), overdue);
+        assert_eq!(first_check(Some(overdue), now, 6, false), overdue);
     }
 
     #[test]
