@@ -18,6 +18,12 @@
 //!   detached upgrade helper ([`install`]), which re-hashes it, installs,
 //!   health-checks the new version and rolls back to N-1 if it does not
 //!   come up. `.kqrelease` files take the same path ([`Service::import_release`]).
+//!   On Debian-family Linux with the app installed (`khandaq-desktop`, which
+//!   needs the agent package of its own version), the manifest's
+//!   `deb-desktop` package is staged too and installed with the agent's in
+//!   one apt transaction; without one the agent is not updated alone (apt
+//!   would remove the app). Agents before 1.0.4 did exactly that; the first
+//!   check after such an upgrade puts the app back ([`removed_by_self_update`]).
 //! - **staleness**: online but no valid release manifest for 14 days is the
 //!   finding `agent.update.stale` ([`StalenessCheck`]).
 //! - **content** (`<base>/content/<channel>/manifest.json`): see [`feeds`].
@@ -77,6 +83,12 @@ struct Offer {
     version: String,
     artifact: Artifact,
     rollback: Option<Artifact>,
+    /// Debian: the app package (`deb-desktop`) of `version`, installed with `artifact`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app: Option<Artifact>,
+    /// The running version's app package, for rollback.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_rollback: Option<Artifact>,
 }
 
 /// A downloaded and verified package.
@@ -91,6 +103,15 @@ struct Staged {
     #[serde(default)]
     rollback_digest: Option<install::Digest>,
     signer: String,
+    /// Debian: the app package, staged and verified like `package`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_digest: Option<install::Digest>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_rollback: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    app_rollback_digest: Option<install::Digest>,
 }
 
 /// What survives a restart (`state/selfupdate.json`).
@@ -125,6 +146,9 @@ struct Saved {
     /// Self-update was first seen on, for staleness before any manifest verified.
     #[serde(default)]
     watch_since: Option<UtcTimestamp>,
+    /// The agent version the app was put back for (once per version).
+    #[serde(default)]
+    app_restored: Option<String>,
 }
 
 struct Setup {
@@ -137,6 +161,130 @@ struct Setup {
     ledger: trust::Ledger,
     package: Option<String>,
     install_id: Option<String>,
+    dpkg: Dpkg,
+}
+
+/// The Linux app's package kind in the manifest, and its Debian package.
+pub const APP_KIND: &str = "deb-desktop";
+const APP_DEB: &str = "khandaq-desktop";
+
+/// Where dpkg and apt record what is installed (tests use their own).
+#[derive(Debug, Clone)]
+struct Dpkg {
+    info: PathBuf,
+    history: PathBuf,
+}
+
+impl Default for Dpkg {
+    fn default() -> Self {
+        Self { info: PathBuf::from("/var/lib/dpkg/info"), history: PathBuf::from("/var/log/apt/history.log") }
+    }
+}
+
+/// The Linux app (`khandaq-desktop`) on this machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum App {
+    /// Not Debian, or not installed (an agent-only installation).
+    No,
+    Installed,
+    /// Removed when an agent before 1.0.4 upgraded itself to this version
+    /// alone: it goes back.
+    Removed,
+}
+
+fn app_state(s: &Setup) -> App {
+    if s.package.as_deref() != Some("deb") {
+        return App::No;
+    }
+    if s.dpkg.info.join(format!("{APP_DEB}.list")).is_file() {
+        return App::Installed;
+    }
+    match std::fs::read_to_string(&s.dpkg.history) {
+        Ok(h) if removed_by_self_update(&h, VERSION, &s.paths.cache().join("update")) => App::Removed,
+        _ => App::No,
+    }
+}
+
+/// The Debian version of a package built from `version` (`packaging/build-linux.sh`).
+fn deb_version(version: &str) -> String {
+    format!("{}-1", version.replace('-', "~"))
+}
+
+/// Did the last apt transaction in `history` (`/var/log/apt/history.log`)
+/// that touched the app remove it while upgrading the agent to `running`
+/// from the self-update folder `update_dir`? The updater of agents before
+/// 1.0.4 ran `apt-get install -y <agent .deb>` alone, and apt removed the
+/// app, which needs the agent of its own version. A removal by anyone else,
+/// or an app installed or removed since, is left alone.
+fn removed_by_self_update(history: &str, running: &str, update_dir: &Path) -> bool {
+    // "Upgrade: khandaq:amd64 (1.0.2-1, 1.0.4-1), libfoo:amd64 (1, 2)"
+    fn packages(value: &str) -> impl Iterator<Item = (&str, &str)> {
+        value.split("), ").filter_map(|item| {
+            let (name, versions) = item.split_once(" (")?;
+            Some((name.split(':').next().unwrap_or(name).trim(), versions.trim_end_matches(')')))
+        })
+    }
+    let target = deb_version(running);
+    let dir = update_dir.display().to_string();
+    let mut removed = false;
+    for entry in history.split(
+        "
+
+",
+    ) {
+        let field = |name: &str| entry.lines().find_map(|l| l.strip_prefix(name)).map(str::trim).unwrap_or("");
+        let touches = |name: &str| packages(field(name)).any(|(p, _)| p == APP_DEB);
+        if !["Install:", "Upgrade:", "Downgrade:", "Reinstall:", "Remove:", "Purge:"].iter().any(|f| touches(f)) {
+            continue;
+        }
+        let agent_to_running = packages(field("Upgrade:"))
+            .chain(packages(field("Downgrade:")))
+            .any(|(p, v)| p == "khandaq" && v.rsplit(", ").next() == Some(target.as_str()));
+        let ours = field("Commandline:").starts_with("/usr/bin/apt-get install -y --allow-downgrades")
+            && field("Commandline:").contains(&format!("{dir}/"));
+        removed = (touches("Remove:") || touches("Purge:")) && agent_to_running && ours;
+    }
+    removed
+}
+
+/// What the app needs from a verified release manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum AppPick {
+    /// Not installed (or not Debian): the agent's package alone.
+    None,
+    /// Install these with the agent's package.
+    With { artifact: Artifact, rollback: Option<Artifact> },
+    /// Installed, but the release has no app package.
+    Missing,
+    /// Removed by an older agent's upgrade to this very version: put the
+    /// app back (the agent's package of this version goes along, unchanged).
+    Restore { agent: Artifact, app: Artifact },
+}
+
+fn pick_app(app: App, m: &khandaq_update::Manifest, running: &Version, d: &Decision) -> AppPick {
+    let platform = khandaq_update::platform();
+    match (app, d) {
+        (App::No, _) => AppPick::None,
+        (_, Decision::Available { .. }) => match khandaq_update::select_package(m, running, &platform, APP_KIND) {
+            Ok((artifact, rollback)) => AppPick::With { artifact, rollback },
+            Err(_) => AppPick::Missing,
+        },
+        (App::Removed, Decision::UpToDate) => {
+            let get = |kind| khandaq_update::select_package(m, running, &platform, kind).map(|(a, _)| a);
+            match (get("deb"), get(APP_KIND)) {
+                (Ok(agent), Ok(app)) => AppPick::Restore { agent, app },
+                _ => AppPick::None,
+            }
+        }
+        _ => AppPick::None,
+    }
+}
+
+fn app_missing(version: &str) -> String {
+    format!(
+        "Al-Khandaq {version} has no package of the Linux app (khandaq-desktop) in this channel; the agent is not updated alone \
+         because apt would remove the app. Install both packages of {version} by hand, or wait for the next release"
+    )
 }
 
 #[derive(Default)]
@@ -214,6 +362,7 @@ impl Service {
             paths: paths.clone(),
             package: package_kind(),
             install_id,
+            dpkg: Dpkg::default(),
         };
         let mut saved: Saved = read_json(&paths.state_dir().join(SAVED)).unwrap_or_default();
         let now = UtcTimestamp::now();
@@ -312,7 +461,7 @@ impl Service {
         let _busy = lock(&self.busy);
         let now = UtcTimestamp::now();
         let mut reached = false;
-        let result = (|| -> Result<(Decision, khandaq_update::Manifest), String> {
+        let result = (|| -> Result<(Decision, khandaq_update::Manifest, AppPick), String> {
             let src = Source::new(s.cfg.base(), TIMEOUT);
             let files = fetch_signed(&src, &s.cfg.channel, &mut reached)?;
             let accepted = verify_channel(s, Kind::Release, &files, Freshness::Required, now)?;
@@ -321,10 +470,11 @@ impl Service {
             let d =
                 khandaq_update::decide_release(&accepted.manifest, &running, &khandaq_update::platform(), package, s.install_id.as_deref())
                     .map_err(|e| e.to_string())?;
-            Ok((d, accepted.manifest))
+            let app = pick_app(app_state(s), &accepted.manifest, &running, &d);
+            Ok((d, accepted.manifest, app))
         })();
         let disabled = Self::disabled(s);
-        let (decision, m) = match result {
+        let (decision, m, app) = match result {
             Ok(r) => r,
             Err(e) => {
                 tracing::warn!(error = %e, "release check failed");
@@ -339,13 +489,53 @@ impl Service {
                 return Err(e);
             }
         };
-        self.apply_decision(shared, s, decision, &m, now);
+        let restore = match &app {
+            AppPick::Restore { agent, app } => Some((agent.clone(), app.clone())),
+            _ => None,
+        };
+        self.apply_decision(shared, s, decision, app, &m, now);
+        if let Some((agent, app)) = restore {
+            self.restore_app(shared, s, &agent, &app);
+        }
         Ok(())
+    }
+
+    /// Puts the app back after an agent before 1.0.4 upgraded itself alone
+    /// and apt removed the app: the agent's and the app's packages of the
+    /// running version, from the verified manifest, in one apt transaction
+    /// (the agent's is already installed, so only the app changes). Once per
+    /// version; a failure is reported like an upgrade's.
+    fn restore_app(&self, shared: &Shared, s: &Setup, agent: &Artifact, app: &Artifact) {
+        if lock(&self.saved).app_restored.as_deref() == Some(VERSION) {
+            return;
+        }
+        tracing::warn!(version = VERSION, "the Al-Khandaq app was removed by the previous upgrade; reinstalling it");
+        let offer = Offer { version: VERSION.into(), artifact: agent.clone(), rollback: None, app: Some(app.clone()), app_rollback: None };
+        let staged = stage_online(s, &offer).map(|st| Staged { rollback: None, rollback_digest: None, ..st });
+        match staged {
+            Ok(st) => {
+                self.update(|v| v.app_restored = Some(VERSION.into()));
+                self.start_install(shared, s, &st, "policy:self-update");
+            }
+            // Tried again at the next check.
+            Err(e) => {
+                tracing::error!(error = %e, "the app package for the reinstall was refused");
+                audit(shared, "agent.update.install", &format!("Reinstall the Al-Khandaq app {VERSION}"), VERSION, false, &e, "agent");
+            }
+        }
     }
 
     /// Records what a verified release manifest means, schedules it when
     /// the install policy says so, and announces a new version once.
-    fn apply_decision(&self, shared: &Shared, s: &Setup, decision: Decision, m: &khandaq_update::Manifest, now: UtcTimestamp) {
+    fn apply_decision(
+        &self,
+        shared: &Shared,
+        s: &Setup,
+        decision: Decision,
+        app: AppPick,
+        m: &khandaq_update::Manifest,
+        now: UtcTimestamp,
+    ) {
         let disabled = Self::disabled(s);
         let available = |a: Option<&Artifact>, rollback: bool| AvailableRelease {
             version: m.version.clone(),
@@ -368,11 +558,23 @@ impl Service {
                     v.phase = UpdatePhase::UpToDate;
                     (v.available, v.offer, v.hold, v.scheduled_for) = (None, None, None, None);
                 }
+                Decision::Available { artifact, .. } if app == AppPick::Missing => {
+                    v.available = Some(available(Some(&artifact), false));
+                    (v.offer, v.scheduled_for) = (None, None);
+                    if v.phase != UpdatePhase::Installing {
+                        v.phase = UpdatePhase::Available;
+                    }
+                    v.hold = Some(app_missing(&m.version));
+                }
                 Decision::Available { artifact, rollback } => {
                     let rollback_ok = rollback.is_some() || has_kept_package(&s.paths);
                     v.available = Some(available(Some(&artifact), rollback_ok));
                     let same = v.offer.as_ref().is_some_and(|o| o.version == m.version);
-                    v.offer = Some(Offer { version: m.version.clone(), artifact, rollback });
+                    let (app, app_rollback) = match app {
+                        AppPick::With { artifact, rollback } => (Some(artifact), rollback),
+                        _ => (None, None),
+                    };
+                    v.offer = Some(Offer { version: m.version.clone(), artifact, rollback, app, app_rollback });
                     v.hold = None;
                     if !same || matches!(v.phase, UpdatePhase::Idle | UpdatePhase::UpToDate | UpdatePhase::Failed) {
                         v.phase = UpdatePhase::Available;
@@ -502,7 +704,12 @@ impl Service {
         };
         let settings = shared.updates.settings();
         let block = if now_mode { None } else { gate(&settings, &Zoned::now()) };
-        let staged = match staged.filter(|st| st.version == offer.version && st.package.is_file() && st.package_digest.sha256.len() == 64) {
+        let staged = match staged.filter(|st| {
+            st.version == offer.version
+                && st.package.is_file()
+                && st.package_digest.sha256.len() == 64
+                && st.app.is_some() == offer.app.is_some()
+        }) {
             Some(st) => st,
             None => {
                 // Download ahead of time, but not over a metered connection or on battery.
@@ -559,6 +766,23 @@ impl Service {
     }
 
     fn start_install(&self, shared: &Shared, s: &Setup, staged: &Staged, approver: &str) {
+        let restore = staged.version == VERSION;
+        let summary = if restore {
+            format!("Reinstall the Al-Khandaq app {}", staged.version)
+        } else {
+            format!("Install Al-Khandaq {}", staged.version)
+        };
+        if staged.app.is_none() && app_state(s) == App::Installed {
+            // Installed since the package was staged: the agent alone would remove it.
+            let e = app_missing(&staged.version);
+            audit(shared, "agent.update.install", &summary, &staged.version, false, &e, approver);
+            self.update(|v| {
+                v.staged = None;
+                v.phase = UpdatePhase::Failed;
+                v.last_error = Some(e);
+            });
+            return;
+        }
         let run_id = crate::actions::new_id();
         let state = s.paths.state_dir();
         let cache = s.paths.cache().join("update");
@@ -571,6 +795,10 @@ impl Service {
             package_digest: staged.package_digest.clone(),
             rollback: staged.rollback.clone(),
             rollback_digest: staged.rollback_digest.clone(),
+            companion: staged.app.clone(),
+            companion_digest: staged.app_digest.clone(),
+            rollback_companion: staged.app_rollback.clone(),
+            rollback_companion_digest: staged.app_rollback_digest.clone(),
             heartbeat: state.join(install::HEARTBEAT),
             result: state.join(install::RESULT),
             log_dir: s.paths.logs(),
@@ -582,25 +810,33 @@ impl Service {
         let started = write_json(&s.paths, install::PLAN, &plan)
             .map_err(|e| format!("writing the upgrade plan: {e}"))
             .and_then(|_| install::spawn_helper(&cache.join("helper"), &plan_path));
-        let summary = format!("Install Al-Khandaq {}", staged.version);
         match started {
             Ok(()) => {
                 let detail = format!(
-                    "package verified (SHA-256, signer {}), upgrade helper started{}",
+                    "package verified (SHA-256, signer {}){}, upgrade helper started{}",
                     staged.signer,
-                    if plan.rollback.is_some() { ", rollback package ready" } else { ", no rollback package" }
+                    if plan.companion.is_some() { ", with the app package (khandaq-desktop)" } else { "" },
+                    if restore {
+                        ""
+                    } else if plan.rollback.is_some() {
+                        ", rollback package ready"
+                    } else {
+                        ", no rollback package"
+                    }
                 );
                 tracing::info!(to = %staged.version, %detail, "self-update started");
                 audit(shared, "agent.update.install", &summary, &staged.version, true, &detail, approver);
-                event(
-                    shared,
-                    "agent.update",
-                    Severity::Low,
-                    Status::Pass,
-                    format!("Installing Al-Khandaq {}", staged.version),
-                    "The agent restarts during the upgrade.",
-                    false,
-                );
+                if !restore {
+                    event(
+                        shared,
+                        "agent.update",
+                        Severity::Low,
+                        Status::Pass,
+                        format!("Installing Al-Khandaq {}", staged.version),
+                        "The agent restarts during the upgrade.",
+                        false,
+                    );
+                }
                 self.update(|v| {
                     v.phase = UpdatePhase::Installing;
                     v.installing = Some(run_id);
@@ -696,7 +932,11 @@ impl Service {
         let r = w.result;
         tracing::info!(run_id = %w.run_id, ok = r.ok, rolled_back = r.rolled_back, detail = %r.detail, "upgrade result");
         audit(shared, "agent.update.result", &format!("Upgrade Al-Khandaq {} to {}", r.from, r.to), &r.to, r.ok, &r.detail, "agent");
-        let (sev, status, summary) = if r.ok {
+        let (sev, status, summary) = if r.ok && r.from == r.to {
+            (Severity::Low, Status::Pass, format!("The Al-Khandaq app {} was reinstalled", r.to))
+        } else if r.from == r.to {
+            (Severity::Medium, Status::Fail, format!("Reinstalling the Al-Khandaq app {} failed", r.to))
+        } else if r.ok {
             (Severity::Low, Status::Pass, format!("Al-Khandaq was updated to {}", r.to))
         } else if r.rolled_back {
             (Severity::Medium, Status::Warn, format!("Al-Khandaq {} did not start; went back to {}", r.to, r.from))
@@ -719,7 +959,7 @@ impl Service {
 }
 
 fn has_kept_package(paths: &Paths) -> bool {
-    std::fs::read_dir(paths.cache().join("update").join("installed")).is_ok_and(|mut rd| rd.next().is_some())
+    std::fs::read_dir(paths.cache().join("update").join("installed")).is_ok_and(|mut rd| rd.any(|e| e.is_ok_and(|e| e.path().is_file())))
 }
 
 /// The four signed files of the release channel (`dir` = the channel) or
@@ -796,19 +1036,49 @@ fn stage(s: &Setup, offer: &Offer, mut fetch: impl FnMut(&Artifact, &Path) -> Re
     };
     let digest = |a: &Artifact| install::Digest { size: a.size, sha256: a.sha256.clone() };
     let (package, signer) = get(&offer.artifact)?;
+    let kept_dir = s.paths.cache().join("update").join("installed");
+    // The package kept from the last self-update, if any, hashed now so the
+    // helper can tell if it changes before a rollback.
+    let kept = |dir: &Path| -> Result<(Option<PathBuf>, Option<install::Digest>), String> {
+        let kept = std::fs::read_dir(dir).ok().and_then(|mut rd| rd.find_map(|e| e.ok().map(|e| e.path()).filter(|p| p.is_file())));
+        let d = kept.as_deref().map(install::Digest::of).transpose()?;
+        Ok((kept, d))
+    };
     let (rollback, rollback_digest) = match &offer.rollback {
         Some(a) => (Some(get(a)?.0), Some(digest(a))),
-        // Not listed: the package kept from the last self-update, if any,
-        // hashed now so the helper can tell if it changes before a rollback.
-        None => {
-            let kept = std::fs::read_dir(s.paths.cache().join("update").join("installed"))
-                .ok()
-                .and_then(|mut rd| rd.find_map(|e| e.ok().map(|e| e.path()).filter(|p| p.is_file())));
-            let d = kept.as_deref().map(install::Digest::of).transpose()?;
-            (kept, d)
-        }
+        None => kept(&kept_dir)?,
     };
-    Ok(Staged { version: offer.version.clone(), package, package_digest: digest(&offer.artifact), rollback, rollback_digest, signer })
+    let (app, app_digest) = match &offer.app {
+        Some(a) => (Some(get(a)?.0), Some(digest(a))),
+        None => (None, None),
+    };
+    let (app_rollback, app_rollback_digest) = match (&offer.app, &offer.app_rollback) {
+        (None, _) => (None, None),
+        (Some(_), Some(a)) => (Some(get(a)?.0), Some(digest(a))),
+        // The kept app package, if it is of the same version as the agent's N-1.
+        (Some(_), None) => match kept(&kept_dir.join(install::KEPT_COMPANION))? {
+            (Some(p), d) if same_deb_version(&p, rollback.as_deref()) => (Some(p), d),
+            _ => (None, None),
+        },
+    };
+    Ok(Staged {
+        version: offer.version.clone(),
+        package,
+        package_digest: digest(&offer.artifact),
+        rollback,
+        rollback_digest,
+        signer,
+        app,
+        app_digest,
+        app_rollback,
+        app_rollback_digest,
+    })
+}
+
+/// `khandaq-desktop_1.0.4-1_amd64.deb` and `khandaq_1.0.4-1_amd64.deb`: the same version.
+fn same_deb_version(a: &Path, b: Option<&Path>) -> bool {
+    let version = |p: &Path| p.file_name().and_then(|n| n.to_str()).and_then(|n| n.split('_').nth(1)).map(str::to_owned);
+    b.is_some_and(|b| version(a).is_some() && version(a) == version(b))
 }
 
 /// Verifies a `.kqrelease` and stages its package for this platform.
@@ -830,7 +1100,14 @@ fn import_stage(s: &Setup, path: &Path, now: UtcTimestamp) -> Result<(Offer, Sta
     };
     // A bundle may leave out the N-1 package; the kept one is used then.
     let rollback = rollback.filter(|a| bundle.has(a));
-    let offer = Offer { version: m.version.clone(), artifact, rollback };
+    let (app, app_rollback) = match app_state(s) {
+        App::No => (None, None),
+        _ => match khandaq_update::select_package(&m, &running, &khandaq_update::platform(), APP_KIND) {
+            Ok((a, r)) if bundle.has(&a) => (Some(a), r.filter(|r| bundle.has(r))),
+            _ => return Err(app_missing(&m.version).replace("in this channel", "in this bundle")),
+        },
+    };
+    let offer = Offer { version: m.version.clone(), artifact, rollback, app, app_rollback };
     let staged = stage(s, &offer, |a, dest| bundle.extract(a, dest).map_err(|e| e.to_string()))?;
     Ok((offer, staged, m))
 }
@@ -1278,6 +1555,7 @@ mod tests {
             ledger: trust::Ledger::System,
             package: None,
             install_id: None,
+            dpkg: Dpkg::default(),
         };
         for kind in ["pkg", "pkg-agent"] {
             let artifact = Artifact {

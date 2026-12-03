@@ -107,6 +107,10 @@ rpm_flag=(--no-rpm)
 OUT=$PKGS bash packaging/build-linux.sh --bin-dir "$BIN" ${rpm_flag[@]+"${rpm_flag[@]}"}
 DEB=$PKGS/khandaq_${VERSION//-/\~}-1_amd64.deb
 [ -f "$DEB" ] || die "no $DEB"
+# The app package goes into the update manifest too (deb-desktop): agents
+# with the app installed update both in one apt transaction.
+DESKTOP_DEB=$PKGS/khandaq-desktop_${VERSION//-/\~}-1_amd64.deb
+[ -f "$DESKTOP_DEB" ] || die "no $DESKTOP_DEB"
 # The signature in the .deb must verify where the agent reads it.
 X=$(mktemp -d)
 dpkg-deb -x "$DEB" "$X"
@@ -152,10 +156,11 @@ RPMFILE=
 [ "$RPM" = 1 ] && RPMFILE=khandaq-$VERSION-1.x86_64.rpm
 extra=$(python3 -c '
 import json, sys
-pk = [{"platform": "linux-x86_64", "package": "deb", "file": sys.argv[3]}]
+pk = [{"platform": "linux-x86_64", "package": "deb", "file": sys.argv[3]},
+      {"platform": "linux-x86_64", "package": "deb-desktop", "file": sys.argv[5]}]
 if sys.argv[4]:
     pk.append({"platform": "linux-x86_64", "package": "rpm", "file": sys.argv[4]})
 print(json.dumps({"channel": sys.argv[1], "notes": sys.argv[2], "packages": pk}))' \
-    "$CHANNEL" "Al-Khandaq $VERSION for macOS and Linux: stable release." "$(basename "$DEB")" "$RPMFILE")
+    "$CHANNEL" "Al-Khandaq $VERSION for macOS and Linux: stable release." "$(basename "$DEB")" "$RPMFILE" "$(basename "$DESKTOP_DEB")")
 kit_json "$KIT" 2 "$VERSION" "$COMMIT" "$extra"
 printf '\nStage 2 kit: %s (%s)\n' "$KIT" "$(du -sh "$KIT" | cut -f1)"

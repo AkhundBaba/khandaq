@@ -182,7 +182,8 @@ pub struct Artifact {
     /// Releases: `windows-x86_64`, `linux-x86_64`, `linux-aarch64`, `macos-universal`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub platform: Option<String>,
-    /// Releases: `msi`, `exe`, `deb`, `rpm`, `pkg` (Mac desktop), `pkg-agent` (Mac agent-only).
+    /// Releases: `msi`, `exe`, `deb`, `rpm`, `pkg` (Mac desktop), `pkg-agent` (Mac agent-only),
+    /// `deb-desktop` (the Linux app, installed with `deb` where it is installed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package: Option<String>,
     /// Releases: the version this package installs when it is not the
@@ -876,6 +877,16 @@ pub fn decide_release_offline(m: &Manifest, running: &Version, platform: &str, p
 
 /// The package for this platform, and the running version's for rollback.
 fn select_release(m: &Manifest, running: &Version, platform: &str, package: &str) -> Result<Decision, Error> {
+    let (artifact, rollback) = select_package(m, running, platform, package)?;
+    Ok(Decision::Available { artifact, rollback })
+}
+
+/// The `package` artifact of the manifest's version for `platform`, and the
+/// running version's for rollback. For a package installed together with the
+/// one [`decide_release`] picked, from the same verified manifest (Linux:
+/// `deb-desktop`, the app, which needs the agent package of the same version).
+/// Agents that do not ask for a kind never see it.
+pub fn select_package(m: &Manifest, running: &Version, platform: &str, package: &str) -> Result<(Artifact, Option<Artifact>), Error> {
     let target = parse_version(&m.version)?;
     let fits = |a: &&Artifact| a.platform.as_deref() == Some(platform) && a.package.as_deref() == Some(package);
     let artifact = m
@@ -891,7 +902,7 @@ fn select_release(m: &Manifest, running: &Version, platform: &str, package: &str
         .filter(fits)
         .find(|a| a.version.as_deref().and_then(|v| Version::parse(v).ok()).is_some_and(|v| v == *running))
         .cloned();
-    Ok(Decision::Available { artifact, rollback })
+    Ok((artifact, rollback))
 }
 
 /// For a verified content manifest: may this agent apply it now?

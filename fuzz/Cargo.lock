@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-av"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "cab",
@@ -1475,7 +1475,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-core"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "khandaq-time",
  "libc",
@@ -1490,7 +1490,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-devices"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -1515,7 +1515,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-os"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -1528,7 +1528,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-software"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -1547,7 +1547,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-time"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "jiff",
  "serde",

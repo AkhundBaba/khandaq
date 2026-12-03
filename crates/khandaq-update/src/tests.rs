@@ -482,6 +482,37 @@ fn mac_variants_select_their_own_upgrade_and_rollback() {
 }
 
 #[test]
+fn the_linux_app_package_is_its_own_kind() {
+    let running = Version::parse("1.0.0").unwrap();
+    let mut manifest = release("1.1.0", 1);
+    manifest.artifacts.clear();
+    for (name, kind) in [("khandaq", "deb"), ("khandaq-desktop", "deb-desktop")] {
+        for version in ["1.1.0", "1.0.0"] {
+            let mut entry = artifact(&format!("{version}/{name}_{version}-1_amd64.deb"), format!("{name} {version}").as_bytes());
+            entry.platform = Some("linux-x86_64".into());
+            entry.package = Some(kind.into());
+            entry.version = (version == "1.0.0").then(|| version.into());
+            manifest.artifacts.push(entry);
+        }
+    }
+    // Agents before 1.0.4 ask for `deb` and never see the app package.
+    let Decision::Available { artifact, rollback: Some(rollback) } =
+        decide_release(&manifest, &running, "linux-x86_64", "deb", Some("id")).unwrap()
+    else {
+        panic!("no agent package");
+    };
+    assert_eq!((artifact.path.as_str(), rollback.path.as_str()), ("1.1.0/khandaq_1.1.0-1_amd64.deb", "1.0.0/khandaq_1.0.0-1_amd64.deb"));
+    let (app, app_rollback) = select_package(&manifest, &running, "linux-x86_64", "deb-desktop").unwrap();
+    assert_eq!(app.path, "1.1.0/khandaq-desktop_1.1.0-1_amd64.deb");
+    assert_eq!(app_rollback.unwrap().path, "1.0.0/khandaq-desktop_1.0.0-1_amd64.deb");
+    // The running version's own packages (a manifest of the running version).
+    let (agent, _) = select_package(&manifest, &Version::parse("1.1.0").unwrap(), "linux-x86_64", "deb").unwrap();
+    assert_eq!(agent.path, "1.1.0/khandaq_1.1.0-1_amd64.deb");
+    manifest.artifacts.retain(|entry| entry.package.as_deref() == Some("deb"));
+    assert_eq!(select_package(&manifest, &running, "linux-x86_64", "deb-desktop").unwrap_err(), Error::NoArtifact);
+}
+
+#[test]
 fn cohorts_are_stable_uniform_and_follow_the_percentage() {
     // Stable and in range.
     assert_eq!(cohort(Some("abc"), "stable"), cohort(Some("abc"), "stable"));
