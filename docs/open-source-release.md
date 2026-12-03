@@ -1,7 +1,8 @@
 # First open-source binary release: 1.0.3
 
 Status: preparation only. Version 1.0.2 downloads and their original terms stay
-available until the new release has passed validation and both founders approve it.
+available until the new release has passed validation and an authorised maintainer
+approves it. Ownership and licensing decisions still require both founders' votes.
 Do not replace 1.0.2 artifacts or silently change its licence terms.
 
 ## Source and build
@@ -9,7 +10,8 @@ Do not replace 1.0.2 artifacts or silently change its licence terms.
 1. Review the release branch, licence notices and dependency security checks.
    All required CI checks must pass, including Windows service/install/uninstall,
    Linux install/remove/purge, macOS tests and production licence-key isolation.
-2. Record both founders' approval of the final release commit and candidate.
+2. Record an authorised maintainer's approval of the final release commit and
+   candidate; the maintainer may approve their own work.
    Merge through the protected pull-request process. Create `v1.0.3` only when
    the approved source and packages are ready; do not tag a moving candidate.
 3. Use the pinned Rust toolchain, locked dependencies and documented platform
