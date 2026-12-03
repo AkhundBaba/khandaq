@@ -50,7 +50,8 @@ m = json.load(open(sys.argv[1], encoding="utf-8"))
 assert m["sequence"] == int(sys.argv[2]), f"sequence {m['sequence']}, expected {sys.argv[2]}"
 assert m["version"] == sys.argv[3], f"version {m['version']}"
 kinds = {(a["platform"], a["package"]) for a in m["artifacts"]}
-for want in [("macos-universal", "pkg"), ("macos-universal", "pkg-agent"), ("linux-x86_64", "deb")]:
+# deb-desktop: from 1.0.4 (agents with the Linux app update it with the agent).
+for want in [("macos-universal", "pkg"), ("macos-universal", "pkg-agent"), ("linux-x86_64", "deb"), ("linux-x86_64", "deb-desktop")]:
     assert want in kinds, f"no {want} artifact"
 print("artifacts: " + ", ".join(f"{p} {k}" for p, k in sorted(kinds)))
 PY
@@ -70,6 +71,8 @@ for line in pathlib.Path("SHA256SUMS-linux.txt").read_text(encoding="ascii").spl
 PY
 cmp -s "$D/$R/khandaq_${VERSION//-/\~}-1_amd64.deb" "$D/mirror/$CHANNEL/$VERSION/khandaq_${VERSION//-/\~}-1_amd64.deb" \
     || die "the channel's .deb differs from the download"
+cmp -s "$D/$R/khandaq-desktop_${VERSION//-/\~}-1_amd64.deb" "$D/mirror/$CHANNEL/$VERSION/khandaq-desktop_${VERSION//-/\~}-1_amd64.deb" \
+    || die "the channel's app .deb differs from the download"
 
 step "archive key and apt repository"
 get keys/khandaq-archive-keyring.gpg

@@ -333,6 +333,8 @@ On top of the signed manifest hash:
   variant, including during first installation before its receipt is committed.
   Receipts provide the fallback for installations without a usable manifest.
 - **Linux** (`deb`, `rpm`): the signed manifest is the signature.
+  `deb-desktop` is the app package (`khandaq-desktop`), published next to
+  `deb` for the current and the previous version (see "The Linux app" below).
 
 Get the thumbprint of the signing certificate with
 `(Get-PfxCertificate cert.cer).GetCertHashString('SHA256')` or
@@ -379,6 +381,32 @@ Audit actions: `agent.update.install`, `agent.update.import`,
 
 Self-update is off when `[update] enabled = false`, when no release key is
 pinned, or when the agent was not installed from a package.
+
+### The Linux app (`deb-desktop`)
+
+`khandaq-desktop` depends on `khandaq (= its own version)`, so
+`apt-get install -y` with the agent package alone removes it. From 1.0.4,
+an agent installed from a `.deb` with the app installed
+(`/var/lib/dpkg/info/khandaq-desktop.list`):
+
+- stages the manifest's `deb-desktop` package of the new version (and of
+  the running version, or the kept one, for rollback) along with `deb`;
+- has the helper install both in one transaction
+  (`apt-get install -y --allow-downgrades … khandaq_….deb khandaq-desktop_….deb`),
+  roll both back together, and keep both (the app's in
+  `installed/companion/`). Without a usable N-1 app package the agent
+  still goes back alone, and apt removes the app;
+- holds the update when the manifest has no `deb-desktop` package, rather
+  than remove the app. Agent-only installations are unchanged.
+
+Agents up to 1.0.3 install the agent package alone and do not know
+`deb-desktop` (they select `deb` and ignore it). Upgrading such an agent
+removes the app; the new agent sees that in `/var/log/apt/history.log` (the
+last transaction that touched `khandaq-desktop` removed it while upgrading
+`khandaq` to the running version with the updater's command, from
+`<cache>/update/`) and, at its first check, installs the running version's
+`deb` and `deb-desktop` packages from the verified manifest, once per
+version. Removing the app by hand is left alone.
 
 ### Install policy (`[update] mode`)
 

@@ -20,6 +20,12 @@
 //!    for the old version's heartbeat;
 //! 4. on success keeps the new package as the next N-1; writes the result
 //!    (`state/update-result.json`) for the agent to report.
+//!
+//! On Debian-family Linux with the app (`khandaq-desktop`, which depends on
+//! `khandaq (= same version)`) installed, the plan carries the app package
+//! too (`companion`): both go into one `apt-get install` transaction, both
+//! are rolled back together and both are kept. Upgrading the agent alone
+//! would make apt remove the app.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -68,6 +74,17 @@ pub struct Plan {
     /// Of `rollback`: from the manifest, or measured when the kept package was staged.
     #[serde(default)]
     pub rollback_digest: Option<Digest>,
+    /// Debian: the app package (`khandaq-desktop`) of `to`, installed in the
+    /// same transaction as `package`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub companion_digest: Option<Digest>,
+    /// The app package of `from`, reinstalled with `rollback`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollback_companion: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollback_companion_digest: Option<Digest>,
     pub heartbeat: PathBuf,
     pub result: PathBuf,
     pub log_dir: PathBuf,
@@ -88,7 +105,8 @@ pub struct Heartbeat {
 
 /// What the helper does to the machine; a fake in tests.
 pub trait Machine {
-    fn install(&self, kind: &str, package: &Path, log: &Path) -> Result<(), String>;
+    /// Installs `packages` in one transaction (more than one: `deb` only).
+    fn install(&self, kind: &str, packages: &[&Path], log: &Path) -> Result<(), String>;
     /// Before reinstalling N-1: MSI refuses a downgrade (MajorUpgrade), so
     /// the new product is removed first. Others install over it.
     fn remove(&self, kind: &str, package: &Path, log: &Path) -> Result<(), String>;
@@ -133,10 +151,25 @@ pub fn run(plan: &Plan, m: &dyn Machine) -> UpgradeResult {
             format!("the package changed after it was verified ({e}); nothing was installed, {} still runs", plan.from),
         );
     }
+    let mut packages = vec![plan.package.as_path()];
+    if let Some(app) = &plan.companion {
+        if let Err(e) = plan.companion_digest.as_ref().ok_or_else(|| "no verified hash".to_string()).and_then(|d| d.check(app)) {
+            return result(
+                false,
+                false,
+                format!("the app package changed after it was verified ({e}); nothing was installed, {} still runs", plan.from),
+            );
+        }
+        packages.push(app);
+    }
     let started = m.now();
-    let problem = match m.install(&plan.kind, &plan.package, &log(plan, "install")) {
+    let problem = match m.install(&plan.kind, &packages, &log(plan, "install")) {
+        // dpkg does not undo a failed transaction: packages can be left
+        // unpacked but not configured, with the new binaries on disk.
+        // Reinstalling N-1 (a no-op where nothing changed) repairs that.
+        Err(e) if plan.kind == "deb" && plan.rollback.is_some() => format!("the installer failed ({e})"),
         Err(e) => {
-            // A failed MSI or package transaction rolls itself back.
+            // A failed MSI, Installer or rpm transaction rolls itself back.
             return if healthy(m, &plan.from, started, timeout) {
                 result(false, false, format!("the installer failed ({e}); {} is still running", plan.from))
             } else {
@@ -145,7 +178,11 @@ pub fn run(plan: &Plan, m: &dyn Machine) -> UpgradeResult {
         }
         Ok(()) if healthy(m, &plan.to, started, timeout) => {
             keep(plan);
-            return result(true, false, format!("{} installed and running", plan.to));
+            return if plan.from == plan.to {
+                result(true, false, format!("the app package of {} installed; {} is running", plan.to, plan.to))
+            } else {
+                result(true, false, format!("{} installed and running", plan.to))
+            };
         }
         Ok(()) => format!("{} did not report healthy within {} s", plan.to, plan.health_timeout_secs),
     };
@@ -155,34 +192,61 @@ pub fn run(plan: &Plan, m: &dyn Machine) -> UpgradeResult {
     if let Err(e) = plan.rollback_digest.as_ref().ok_or_else(|| "no verified hash".to_string()).and_then(|d| d.check(previous)) {
         return result(false, false, format!("{problem}; the package of {} failed its check ({e}), so it was not reinstalled", plan.from));
     }
+    let mut previous_packages = vec![previous.as_path()];
+    // A working agent comes first: without the app's N-1 package (or if it
+    // changed), the agent goes back alone and apt removes the app.
+    let mut note = String::new();
+    if plan.companion.is_some() {
+        let app = plan.rollback_companion.as_deref().ok_or_else(|| "no package".to_string()).and_then(|p| {
+            plan.rollback_companion_digest.as_ref().ok_or_else(|| "no verified hash".to_string()).and_then(|d| d.check(p)).map(|()| p)
+        });
+        match app {
+            Ok(p) => previous_packages.push(p),
+            Err(e) => note = format!(" (without the app: its package of {} is unusable: {e})", plan.from),
+        }
+    }
     let back = m.now();
     if let Err(e) = m.remove(&plan.kind, &plan.package, &log(plan, "remove")) {
         return result(false, false, format!("{problem}; removing it for the rollback failed: {e}"));
     }
-    if let Err(e) = m.install(&plan.kind, previous, &log(plan, "rollback")) {
+    if let Err(e) = m.install(&plan.kind, &previous_packages, &log(plan, "rollback")) {
         return result(false, false, format!("{problem}; reinstalling {} failed: {e}", plan.from));
     }
     if healthy(m, &plan.from, back, timeout) {
-        result(false, true, format!("{problem}; rolled back to {}", plan.from))
+        result(false, true, format!("{problem}; rolled back to {}{note}", plan.from))
     } else {
-        result(false, true, format!("{problem}; reinstalled {} but it did not report back either", plan.from))
+        result(false, true, format!("{problem}; reinstalled {}{note} but it did not report back either", plan.from))
     }
 }
 
-/// The installed package becomes the only one kept (the next rollback target).
+/// The kept app package (Debian), in its own folder: agents before 1.0.4
+/// take any file in `keep_dir` as their N-1 package and skip folders.
+pub const KEPT_COMPANION: &str = "companion";
+
+/// The installed package becomes the only one kept (the next rollback
+/// target), and the app package, if any, the only one in [`KEPT_COMPANION`].
 fn keep(plan: &Plan) {
-    let Some(name) = plan.package.file_name() else { return };
-    if std::fs::create_dir_all(&plan.keep_dir).is_err() {
-        return;
-    }
-    if let Ok(rd) = std::fs::read_dir(&plan.keep_dir) {
-        for e in rd.flatten() {
-            if e.file_name() != name {
-                let _ = std::fs::remove_file(e.path());
+    fn keep_only(dir: &Path, package: Option<&Path>) {
+        let name = package.and_then(Path::file_name);
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            for e in rd.flatten() {
+                if Some(e.file_name().as_os_str()) != name && e.path().is_file() {
+                    let _ = std::fs::remove_file(e.path());
+                }
             }
         }
+        if let (Some(package), Some(name)) = (package, name) {
+            let _ = std::fs::copy(package, dir.join(name));
+        }
     }
-    let _ = std::fs::copy(&plan.package, plan.keep_dir.join(name));
+    if plan.package.file_name().is_none() {
+        return;
+    }
+    keep_only(&plan.keep_dir, Some(&plan.package));
+    keep_only(&plan.keep_dir.join(KEPT_COMPANION), plan.companion.as_deref());
 }
 
 /// The real machine.
@@ -202,7 +266,14 @@ fn run_command(program: &Path, args: &[String], ok_codes: &[i32]) -> Result<(), 
 }
 
 /// The installer command for `kind`, as (program, arguments, success codes).
-pub fn install_command(kind: &str, package: &Path, log: &Path) -> Result<(PathBuf, Vec<String>, Vec<i32>), String> {
+/// Several packages: `deb` only, as one apt transaction.
+pub fn install_command(kind: &str, packages: &[&Path], log: &Path) -> Result<(PathBuf, Vec<String>, Vec<i32>), String> {
+    let (package, more) = match packages {
+        [] => return Err("no package to install".into()),
+        [one] => (*one, &[][..]),
+        [first, rest @ ..] if kind == "deb" => (*first, rest),
+        _ => return Err(format!("a {kind} package installs alone")),
+    };
     let pkg = package.display().to_string();
     let log = log.display().to_string();
     Ok(match kind {
@@ -216,9 +287,29 @@ pub fn install_command(kind: &str, package: &Path, log: &Path) -> Result<(PathBu
             vec!["/VERYSILENT".into(), "/SUPPRESSMSGBOXES".into(), "/NORESTART".into(), "/SP-".into(), format!("/LOG={log}")],
             vec![0],
         ),
+        // apt-get takes local files by path and resolves them together, so
+        // the agent and the app (which needs this exact agent) move at once.
+        // No terminal: an administrator's edited conffile (agent.toml) is
+        // kept and the new default saved as .dpkg-dist, instead of dpkg
+        // failing at its prompt and leaving the packages unconfigured.
         "deb" => (
             PathBuf::from("/usr/bin/apt-get"),
-            vec!["install".into(), "-y".into(), "--allow-downgrades".into(), "-o".into(), "DPkg::Lock::Timeout=600".into(), pkg],
+            [
+                "install",
+                "-y",
+                "--allow-downgrades",
+                "-o",
+                "DPkg::Lock::Timeout=600",
+                "-o",
+                "Dpkg::Options::=--force-confdef",
+                "-o",
+                "Dpkg::Options::=--force-confold",
+            ]
+            .into_iter()
+            .map(String::from)
+            .chain(std::iter::once(pkg))
+            .chain(more.iter().map(|p| p.display().to_string()))
+            .collect(),
             vec![0],
         ),
         "rpm" => (PathBuf::from("/usr/bin/rpm"), vec!["-U".into(), "--oldpackage".into(), "--replacepkgs".into(), pkg], vec![0]),
@@ -234,8 +325,8 @@ fn msiexec() -> PathBuf {
 }
 
 impl Machine for System {
-    fn install(&self, kind: &str, package: &Path, log: &Path) -> Result<(), String> {
-        let (program, args, ok) = install_command(kind, package, log)?;
+    fn install(&self, kind: &str, packages: &[&Path], log: &Path) -> Result<(), String> {
+        let (program, args, ok) = install_command(kind, packages, log)?;
         if self.simulate {
             tracing::warn!(program = %program.display(), ?args, "SIMULATED install (update.dev_simulate_install): nothing runs");
             return Ok(());
@@ -391,8 +482,9 @@ mod tests {
     }
 
     impl Machine for Fake {
-        fn install(&self, kind: &str, package: &Path, _log: &Path) -> Result<(), String> {
-            self.log.borrow_mut().push(format!("install {kind} {}", package.display()));
+        fn install(&self, kind: &str, packages: &[&Path], _log: &Path) -> Result<(), String> {
+            let names: Vec<_> = packages.iter().map(|p| p.display().to_string()).collect();
+            self.log.borrow_mut().push(format!("install {kind} {}", names.join(" ")));
             if self.fail_install.get() {
                 return Err("exit 1603".into());
             }
@@ -430,6 +522,10 @@ mod tests {
             package_digest: Digest::of(&dir.join("new.msi")).unwrap(),
             rollback: rollback.then(|| dir.join("old.msi")),
             rollback_digest: rollback.then(|| Digest::of(&dir.join("old.msi")).unwrap()),
+            companion: None,
+            companion_digest: None,
+            rollback_companion: None,
+            rollback_companion_digest: None,
             heartbeat: dir.join(HEARTBEAT),
             result: dir.join(RESULT),
             log_dir: dir.clone(),
@@ -511,24 +607,201 @@ mod tests {
         }
     }
 
+    /// A Debian plan with the app: agent and app packages of 1.1.0 and 1.0.0.
+    fn deb_plan(tag: &str, app_rollback: bool) -> Plan {
+        let mut p = plan_in(tag, true);
+        let dir = p.log_dir.clone();
+        for (name, body) in [
+            ("khandaq_1.1.0-1_amd64.deb", "agent new"),
+            ("khandaq-desktop_1.1.0-1_amd64.deb", "app new"),
+            ("khandaq_1.0.0-1_amd64.deb", "agent old"),
+            ("khandaq-desktop_1.0.0-1_amd64.deb", "app old"),
+        ] {
+            std::fs::write(dir.join(name), body).unwrap();
+        }
+        let d = |n: &str| Some(Digest::of(&dir.join(n)).unwrap());
+        p.kind = "deb".into();
+        p.package = dir.join("khandaq_1.1.0-1_amd64.deb");
+        p.package_digest = d("khandaq_1.1.0-1_amd64.deb").unwrap();
+        p.rollback = Some(dir.join("khandaq_1.0.0-1_amd64.deb"));
+        p.rollback_digest = d("khandaq_1.0.0-1_amd64.deb");
+        p.companion = Some(dir.join("khandaq-desktop_1.1.0-1_amd64.deb"));
+        p.companion_digest = d("khandaq-desktop_1.1.0-1_amd64.deb");
+        if app_rollback {
+            p.rollback_companion = Some(dir.join("khandaq-desktop_1.0.0-1_amd64.deb"));
+            p.rollback_companion_digest = d("khandaq-desktop_1.0.0-1_amd64.deb");
+        }
+        p
+    }
+
+    #[test]
+    fn the_app_is_upgraded_with_the_agent_in_one_transaction_and_kept() {
+        let p = deb_plan("deb-healthy", true);
+        // Left from an agent-only upgrade and an older app.
+        std::fs::create_dir_all(p.keep_dir.join(KEPT_COMPANION)).unwrap();
+        std::fs::write(p.keep_dir.join("khandaq_0.9.0-1_amd64.deb"), b"x").unwrap();
+        std::fs::write(p.keep_dir.join(KEPT_COMPANION).join("khandaq-desktop_0.9.0-1_amd64.deb"), b"x").unwrap();
+        let m = Fake::new("1.0.0", &[Some("1.1.0")]);
+        let r = run(&p, &m);
+        assert!(r.ok, "{r:?}");
+        let log = m.log.borrow();
+        assert_eq!(log.len(), 1, "{log:?}");
+        assert!(log[0].contains("khandaq_1.1.0-1_amd64.deb ") && log[0].ends_with("khandaq-desktop_1.1.0-1_amd64.deb"), "{log:?}");
+        let names = |d: &Path| {
+            let mut v: Vec<_> = std::fs::read_dir(d).unwrap().flatten().filter(|e| e.path().is_file()).map(|e| e.file_name()).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&p.keep_dir), ["khandaq_1.1.0-1_amd64.deb"]);
+        assert_eq!(names(&p.keep_dir.join(KEPT_COMPANION)), ["khandaq-desktop_1.1.0-1_amd64.deb"]);
+        let _ = std::fs::remove_dir_all(&p.log_dir);
+    }
+
+    #[test]
+    fn an_agent_only_upgrade_drops_a_kept_app_package() {
+        let p = plan_in("agent-only-keep", true);
+        std::fs::create_dir_all(p.keep_dir.join(KEPT_COMPANION)).unwrap();
+        std::fs::write(p.keep_dir.join(KEPT_COMPANION).join("khandaq-desktop_0.9.0-1_amd64.deb"), b"x").unwrap();
+        assert!(run(&p, &Fake::new("1.0.0", &[Some("1.1.0")])).ok);
+        assert!(std::fs::read_dir(p.keep_dir.join(KEPT_COMPANION)).unwrap().next().is_none());
+        let _ = std::fs::remove_dir_all(&p.log_dir);
+    }
+
+    #[test]
+    fn agent_and_app_are_rolled_back_together() {
+        let p = deb_plan("deb-rollback", true);
+        let m = Fake::new("1.0.0", &[None, Some("1.0.0")]);
+        let r = run(&p, &m);
+        assert!(!r.ok && r.rolled_back && r.detail.ends_with("rolled back to 1.0.0"), "{r:?}");
+        let log = m.log.borrow();
+        // The fake logs the remove step; the real one is a no-op for deb.
+        assert_eq!(log.len(), 3, "{log:?}");
+        assert!(log[2].contains("khandaq_1.0.0-1_amd64.deb ") && log[2].ends_with("khandaq-desktop_1.0.0-1_amd64.deb"), "{log:?}");
+        let _ = std::fs::remove_dir_all(&p.log_dir);
+    }
+
+    #[test]
+    fn without_the_apps_n1_the_agent_is_rolled_back_alone() {
+        for (tag, swap) in [("deb-noapp", false), ("deb-badapp", true)] {
+            let p = deb_plan(tag, swap);
+            if swap {
+                std::fs::write(p.rollback_companion.as_ref().unwrap(), b"evil").unwrap();
+            }
+            let m = Fake::new("1.0.0", &[None, Some("1.0.0")]);
+            let r = run(&p, &m);
+            assert!(r.rolled_back && r.detail.contains("without the app"), "{r:?}");
+            assert!(m.log.borrow()[2].ends_with("khandaq_1.0.0-1_amd64.deb"), "{:?}", m.log.borrow());
+            let _ = std::fs::remove_dir_all(&p.log_dir);
+        }
+    }
+
+    #[test]
+    fn a_failed_apt_run_is_repaired_with_n1() {
+        // dpkg leaves a failed transaction half done; the helper reinstalls N-1.
+        let p = deb_plan("deb-apt-failed", true);
+        let m = Fake::new("1.0.0", &[Some("1.0.0")]);
+        m.fail_install.set(true);
+        /// Fails the first install only.
+        struct OnceFailing<'a>(&'a Fake);
+        impl Machine for OnceFailing<'_> {
+            fn install(&self, kind: &str, packages: &[&Path], log: &Path) -> Result<(), String> {
+                let r = self.0.install(kind, packages, log);
+                self.0.fail_install.set(false);
+                r
+            }
+            fn remove(&self, kind: &str, package: &Path, log: &Path) -> Result<(), String> {
+                self.0.remove(kind, package, log)
+            }
+            fn heartbeat(&self) -> Option<Heartbeat> {
+                self.0.heartbeat()
+            }
+            fn now(&self) -> UtcTimestamp {
+                self.0.now()
+            }
+            fn sleep(&self, d: Duration) {
+                self.0.sleep(d)
+            }
+        }
+        let r = run(&p, &OnceFailing(&m));
+        assert!(!r.ok && r.rolled_back && r.detail.starts_with("the installer failed (exit 1603); rolled back to 1.0.0"), "{r:?}");
+        assert!(m.log.borrow().last().unwrap().ends_with("khandaq-desktop_1.0.0-1_amd64.deb"), "{:?}", m.log.borrow());
+        // Other kinds roll themselves back: no second install.
+        let p = plan_in("msi-failed", true);
+        let m = Fake::new("1.0.0", &[]);
+        m.fail_install.set(true);
+        assert!(!run(&p, &m).rolled_back);
+        assert_eq!(m.log.borrow().len(), 1);
+        let _ = std::fs::remove_dir_all(&p.log_dir);
+    }
+
+    #[test]
+    fn a_changed_app_package_stops_the_whole_upgrade() {
+        let p = deb_plan("deb-swapped-app", true);
+        std::fs::write(p.companion.as_ref().unwrap(), b"evil").unwrap();
+        let m = Fake::new("1.0.0", &[Some("1.1.0")]);
+        let r = run(&p, &m);
+        assert!(!r.ok && !r.rolled_back && r.detail.contains("app package changed"), "{r:?}");
+        assert!(m.log.borrow().is_empty());
+        let mut p = deb_plan("deb-nodigest-app", true);
+        p.companion_digest = None;
+        assert!(!run(&p, &Fake::new("1.0.0", &[Some("1.1.0")])).ok);
+        for t in ["deb-swapped-app", "deb-nodigest-app"] {
+            let _ = std::fs::remove_dir_all(p.log_dir.parent().unwrap().join(format!("kq-helper-{}-{t}-true", std::process::id())));
+        }
+    }
+
+    #[test]
+    fn plans_from_older_agents_still_parse() {
+        let mut v = serde_json::to_value(plan_in("old-plan", true)).unwrap();
+        for k in ["companion", "companion_digest", "rollback_companion", "rollback_companion_digest"] {
+            assert!(v.as_object_mut().unwrap().remove(k).is_none(), "{k} is skipped when empty");
+        }
+        let p: Plan = serde_json::from_value(v).unwrap();
+        assert!(p.companion.is_none());
+        let _ = std::fs::remove_dir_all(&p.log_dir);
+    }
+
     #[test]
     fn installer_commands() {
-        let (prog, args, ok) = install_command("msi", Path::new(r"C:\s\a.msi"), Path::new(r"C:\l\x.log")).unwrap();
+        let one = |p: &str| vec![PathBuf::from(p)];
+        fn refs(v: &[PathBuf]) -> Vec<&Path> {
+            v.iter().map(PathBuf::as_path).collect()
+        }
+        let (prog, args, ok) = install_command("msi", &refs(&one(r"C:\s\a.msi")), Path::new(r"C:\l\x.log")).unwrap();
         assert!(prog.ends_with("msiexec.exe"));
         assert_eq!(args[0], "/i");
         assert!(args.contains(&"/qn".to_string()) && ok.contains(&3010));
-        let (prog, args, _) = install_command("deb", Path::new("/var/cache/khandaq/update/k.deb"), Path::new("/x")).unwrap();
+        let (prog, args, _) = install_command("deb", &refs(&one("/var/cache/khandaq/update/k.deb")), Path::new("/x")).unwrap();
         assert_eq!(prog, PathBuf::from("/usr/bin/apt-get"));
-        assert!(args.contains(&"--allow-downgrades".to_string()));
-        assert!(install_command("zip", Path::new("x"), Path::new("y")).is_err());
+        assert_eq!(
+            args,
+            [
+                "install",
+                "-y",
+                "--allow-downgrades",
+                "-o",
+                "DPkg::Lock::Timeout=600",
+                "-o",
+                "Dpkg::Options::=--force-confdef",
+                "-o",
+                "Dpkg::Options::=--force-confold",
+                "/var/cache/khandaq/update/k.deb"
+            ]
+        );
+        let both = [PathBuf::from("/c/u/1.1.0/khandaq_1.1.0-1_amd64.deb"), PathBuf::from("/c/u/1.1.0/khandaq-desktop_1.1.0-1_amd64.deb")];
+        let (_, args, _) = install_command("deb", &refs(&both), Path::new("/x")).unwrap();
+        assert_eq!(args[9..], ["/c/u/1.1.0/khandaq_1.1.0-1_amd64.deb", "/c/u/1.1.0/khandaq-desktop_1.1.0-1_amd64.deb"]);
+        assert!(install_command("msi", &refs(&both), Path::new("/x")).is_err(), "only apt takes several packages");
+        assert!(install_command("deb", &[], Path::new("/x")).is_err());
+        assert!(install_command("zip", &refs(&one("x")), Path::new("y")).is_err());
         let (prog, args, ok) =
-            install_command("pkg", Path::new("/Library/Caches/khandaq/update/Al-Khandaq-1.1.0.pkg"), Path::new("/x")).unwrap();
+            install_command("pkg", &refs(&one("/Library/Caches/khandaq/update/Al-Khandaq-1.1.0.pkg")), Path::new("/x")).unwrap();
         assert_eq!(prog, PathBuf::from("/usr/sbin/installer"));
         assert_eq!(args, ["-pkg", "/Library/Caches/khandaq/update/Al-Khandaq-1.1.0.pkg", "-target", "/"]);
         assert_eq!(ok, [0]);
         assert_eq!(
-            install_command("pkg-agent", Path::new("agent.pkg"), Path::new("/x")).unwrap(),
-            install_command("pkg", Path::new("agent.pkg"), Path::new("/x")).unwrap()
+            install_command("pkg-agent", &refs(&one("agent.pkg")), Path::new("/x")).unwrap(),
+            install_command("pkg", &refs(&one("agent.pkg")), Path::new("/x")).unwrap()
         );
     }
 }
