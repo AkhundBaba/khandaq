@@ -1,95 +1,91 @@
 # Al-Khandaq
 
-Al-Khandaq (الخندق, "the trench") is a continuous endpoint security agent for
-Windows 10/11, Windows Server and Ubuntu, written in Rust. It checks
-hardware/firmware, OS, software and network state, scores the machine, and
-tells the user whether it is safe. Brand and UX: `design/`.
+**Practical security posture checks for Windows, Linux, and macOS.**
 
-> **Fleet console: preview.** In 1.0 the fleet console (`khandaq-fleet`) is a
-> preview. The agent does not report to it yet; reporting will be wired in a
-> later release with privacy safeguards.
+Al-Khandaq (الخندق, “the trench”) is an open-source endpoint security application from **Akhund Baba Software Development Services**. It checks a computer’s hardware, operating system, installed software, and network configuration; explains what needs attention; and helps an administrator review and apply supported fixes.
 
-Source license: GPL-3.0-only for the endpoint and shared crates; AGPL-3.0-only
-for the fleet server. See [LICENSING.md](LICENSING.md) for scope and third-party
-exceptions. Published by Akhund Baba Software Development Services, Afghanistan.
-The two co-founders share equal project authority and jointly approve licensing.
+[![CI](https://github.com/AkhundBaba/khandaq/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AkhundBaba/khandaq/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/Rust-2024%20edition-orange?logo=rust)](https://www.rust-lang.org/)
 
-Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Project decisions:
-[GOVERNANCE.md](GOVERNANCE.md). Brand use: [TRADEMARKS.md](TRADEMARKS.md).
-Support: info@akhundbaba.af.
+**[Website](https://www.al-khandaq.com/)** · **[Downloads](https://www.al-khandaq.com/download/)** · **[User guide](docs/user-guide.md)** · **[Admin guide](docs/admin-guide.md)** · **[Report a vulnerability](SECURITY.md)**
 
-## Layout
+![Al-Khandaq desktop overview using demonstration data](docs/presentation/shots/overview.png)
 
-| Crate | Purpose |
+*The screenshot shows demonstration data; it is not a live system or a promise of any particular scan result.*
+
+## What it does
+
+- **Checks four areas:** hardware and firmware, operating-system security, installed software, and network exposure.
+- **Explains findings:** presents a score and verdict, prioritizes issues, and describes what a person can do about them.
+- **Supports reviewed fixes:** an administrator can inspect a proposed change before approving it. Changes are audited; the application does not silently apply fixes.
+- **Includes malware scanning:** scans files with YARA-X rules, can watch selected folders, and supports quarantine. Platform capabilities differ; see the [user guide](docs/user-guide.md).
+- **Provides more context:** maps selected findings to guidance such as ASD Essential Eight, Microsoft security baselines, CIS Ubuntu Benchmark, and MITRE ATT&CK.
+- **Keeps privacy visible:** Al-Khandaq sends no telemetry or crash reports. Some optional lookups can send computer-related data when enabled; the [connection and privacy reference](docs/privacy-connections.md) lists what connects, why, and what is sent.
+
+Al-Khandaq is **not a full endpoint detection and response (EDR) product**, and a safe result is not proof that a computer has never been compromised. Read [what it does and does not do](docs/user-guide.md#1-what-al-khandaq-does-and-doesnt-do) before relying on its findings.
+
+## Platforms
+
+| Platform | Project support |
 |---|---|
-| `khandaq-core` | `Check` trait, `Finding` model, runner (panic/error isolation), score and verdict |
-| `khandaq-hardware` | TPM, Secure Boot (incl. 2023 cert rollout), VBS/HVCI, CPU mitigations, DMA protection |
-| `khandaq-os` | Defender, BitLocker, Windows Update, accounts, hardening baselines, persistence |
-| `khandaq-software` | Installed software inventory, known-exploited vulnerabilities, browser extensions |
-| `khandaq-network` | Listening ports, firewall, Wi-Fi security, DNS, proxy, root certificates, remote access exposure |
-| `khandaq-cli` | `khandaq scan` / `khandaq list` one-off front end |
-| `khandaq-agent` | Background service (Windows service / systemd): scheduler, history, IPC, webhooks |
-| `khandaq-tray` | Per-user tray icon and desktop notifications |
-| `khandaq-fleet` | Fleet console (**preview** in 1.0): HTTPS server and admin web UI (`crates/khandaq-fleet/docs/DEPLOY.md`) |
-| `khandaq-fleet-client` | The agent's fleet reporter: enrollment, queued uploads, command polling |
-| `khandaq-fleet-proto` | Wire types shared by the fleet server and client |
+| Windows 10/11 and Windows Server 2019 or later | x64 |
+| Ubuntu 22.04, 24.04, and 26.04 | amd64 |
+| macOS 11 or later | Apple silicon and Intel; consult the [macOS notes](docs/macos.md) and [parity status](docs/macos-parity.md) for current coverage and release limitations |
 
-Checks live in the domain crates; `khandaq-core` also defines `Action` (plan →
-approve → apply fixes, audited) and `Monitor` (real-time watchers).
+Installer availability and signing status can vary by platform and release. Check the [Downloads page](https://www.al-khandaq.com/download/) and the platform notes before installing. The [fleet console](crates/khandaq-fleet/) is a preview; the endpoint agent does **not** currently report to it.
 
-Each domain crate exposes `pub fn checks() -> Vec<Box<dyn Check>>`; the CLI and
-agent collect them all.
+## Try the command-line scanner
 
-The public website lives in its own repository,
-[khandaq-website](https://github.com/AkhundBaba/khandaq-website). It builds
-from copies of this repository's docs, legal drafts, changelog and screenshots,
-taken at a release tag with its `tools/sync-content.mjs`, so keep the headings
-of `docs/user-guide.md`, `docs/admin-guide.md` and `docs/privacy-connections.md`
-stable.
+The CLI can run a one-off scan or list the available checks. Run it from the repository root with the pinned Rust toolchain:
 
-## Build and run
-
-Use the Rust toolchain pinned in `rust-toolchain.toml` (installed automatically
-by rustup). Windows builds need the MSVC C++ build tools and Windows SDK; macOS
-builds need Xcode command line tools. On Ubuntu, the desktop app also needs
-`libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libayatana-appindicator3-dev`,
-`librsvg2-dev` and `pkg-config`. See `.github/workflows/ci.yml` for platform checks.
-
-Ordinary builds and tests require no production signing keys, organisation keys
-or licensed fonts. Tests generate their own temporary licence signing key. Without
-separately supplied licensed fonts, the UI uses the bundled fallback fonts.
-Producing official signed installers is a separate release process.
-
-```
-cargo build
-cargo test
+```sh
 cargo run -p khandaq-cli -- list
-cargo run -p khandaq-cli -- scan            # problems only
-cargo run -p khandaq-cli -- scan -v         # everything
+cargo run -p khandaq-cli -- scan
+cargo run -p khandaq-cli -- scan -v
 cargo run -p khandaq-cli -- scan --domain os --json
 ```
 
-Run from an elevated terminal for checks marked `[admin]`. Exit code: 0 safe,
-1 at risk, 2 critical, 3 incomplete; 64 for a command-line usage error.
+Run from an elevated terminal for checks that require administrator privileges. The scan reports checks it cannot complete instead of treating unknown state as safe. See the [user guide](docs/user-guide.md) for the desktop app, installation, findings, and CLI details.
 
-## Writing a check
+## Build from source
 
-See `crates/khandaq-os/src/reboot.rs` for the reference example and the module
-docs in `crates/khandaq-core/src/lib.rs` for conventions. In short:
+Install [Rust and rustup](https://www.rust-lang.org/tools/install); the repository pins its toolchain in [`rust-toolchain.toml`](rust-toolchain.toml). Platform prerequisites:
 
-- Ids are `<domain>.<area>.<name>` (`hw.`, `os.`, `sw.`, `net.`), stable forever.
-- Checks are strictly read-only.
-- One finding per inspected item; return a `Pass` finding when all is well.
-- Unknown state is `Status::Error` / `NotApplicable`, never a guess.
-- Windows-only code sits behind `#[cfg(windows)]` with a non-Windows fallback
-  so the workspace still compiles elsewhere.
-- Unit-test parsing and decision logic with fixed inputs; keep live system
-  calls thin.
+- **Windows:** MSVC C++ Build Tools and the Windows SDK.
+- **Ubuntu/Linux:** for the desktop app, install `libwebkit2gtk-4.1-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, and `pkg-config`.
+- **macOS:** Xcode Command Line Tools.
 
-## Dependency and licensing policy
+Then build and test the workspace:
 
-Third-party dependencies require provenance and license review. The existing
-deny.toml allowlist remains conservative; do not broaden it without review.
-Downloaded rules and data feeds retain their own terms and must be checked before
-redistribution. The licenses of the first-party code do not override those terms.
-Preserve notices and release SBOMs. See [LICENSING.md](LICENSING.md).
+```sh
+cargo build --workspace --all-targets --locked
+cargo test --workspace --locked --no-fail-fast
+```
+
+Ordinary builds and tests do not require production signing keys, organisation keys, or licensed fonts. Tests that need signing keys generate temporary ones. Official release packaging and signing are separate processes; see [packaging/README.md](packaging/README.md) and the [release documentation](docs/release-runbook.md).
+
+## Project structure
+
+| Component | Purpose |
+|---|---|
+| [`khandaq-core`](crates/khandaq-core/) | Finding model, check runner, scoring, verdicts, and action interfaces |
+| [`khandaq-hardware`](crates/khandaq-hardware/), [`khandaq-os`](crates/khandaq-os/), [`khandaq-software`](crates/khandaq-software/), [`khandaq-network`](crates/khandaq-network/) | Hardware, operating-system, software, and network checks |
+| [`khandaq-av`](crates/khandaq-av/) | Malware scanning, rules, and quarantine |
+| [`khandaq-agent`](crates/khandaq-agent/) | Background service, scheduled checks, history, local IPC, and approved actions |
+| [`khandaq-app`](crates/khandaq-app/) and [`khandaq-tray`](crates/khandaq-tray/) | Desktop interface, notifications, and system tray |
+| [`khandaq-cli`](crates/khandaq-cli/) | `khandaq` command-line application |
+| [`khandaq-fleet`](crates/khandaq-fleet/) | Preview fleet server and administration interface |
+
+## Open source, licensing, and contributions
+
+Most first-party source is licensed under **GPL-3.0-only**. The first-party fleet server and its frontend are licensed under **AGPL-3.0-only**. Third-party components, data, and downloaded rules may have separate terms. See [LICENSING.md](LICENSING.md), the license files, and release notices for the applicable details. The Al-Khandaq name and marks are addressed separately in [TRADEMARKS.md](TRADEMARKS.md).
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and [GOVERNANCE.md](GOVERNANCE.md) before opening a pull request. Contributions use the Developer Certificate of Origin; new commits should include your sign-off (`git commit -s`). Report security issues privately as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## Documentation and links
+
+- [User guide](docs/user-guide.md) · [Administrator guide](docs/admin-guide.md) · [Feature overview](docs/features.md)
+- [Privacy and network connections](docs/privacy-connections.md) · [Accessibility](docs/accessibility.md) · [SIEM integration](docs/siem.md)
+- [Security policy](SECURITY.md) · [Contribution guide](CONTRIBUTING.md) · [Governance](GOVERNANCE.md)
+- [Licensing](LICENSING.md) · [Changelog](CHANGELOG.md) · [Release notes](docs/)
+- Questions: [info@akhundbaba.af](mailto:info@akhundbaba.af)
