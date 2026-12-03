@@ -85,6 +85,7 @@ Source: "{#BinDir}\khandaq-app.exe"; DestDir: "{app}"; Flags: ignoreversion; Com
 Source: "{#BinDir}\khandaq-tray.exe"; DestDir: "{app}"; Flags: ignoreversion; Components: tray
 Source: "{#BinDir}\khandaq.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\common\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\common\SOURCE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\common\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Kit}\al-khandaq-app.ico"; DestDir: "{app}"; DestName: "al-khandaq.ico"; Flags: ignoreversion
 ; Next to the agent, which reads it there. The data folder is the agent's own
@@ -118,6 +119,9 @@ Root: HKLM; Subkey: "SOFTWARE\Classes\AppUserModelId\org.alkhandaq.app"; ValueTy
 ; Event Log "Al-Khandaq" with source Al-Khandaq (see docs/siem.md); the agent
 ; repeats this at each start.
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq"; Flags: uninsdeletekey
+; The tray registers these per-user identities at startup as well.
+Root: HKCU; Subkey: "Software\Classes\alkhandaq"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\AppUserModelId\org.alkhandaq.app"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq\Al-Khandaq"; ValueType: expandsz; ValueName: "EventMessageFile"; ValueData: "%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll"
 Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq\Al-Khandaq"; ValueType: dword; ValueName: "TypesSupported"; ValueData: "7"
 

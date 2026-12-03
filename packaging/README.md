@@ -102,8 +102,7 @@ in the fields Windows Installer requires to be unique.
 What the scripts do:
 
 - `--locked` builds against the committed `Cargo.lock`. Use the same Rust
-  toolchain (1.99) on every builder; the repo has no `rust-toolchain.toml`
-  yet, and adding one would pin it.
+  toolchain pinned in `rust-toolchain.toml` on every builder.
 - `SOURCE_DATE_EPOCH` is the last commit's time. It fixes file mtimes in the
   `.deb` (`touch`, then `dpkg-deb`, which also uses it for the `ar` headers),
   the `.rpm` (`--source-date`), the Debian changelog date and the SBOM

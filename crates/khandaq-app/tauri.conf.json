@@ -1,6 +1,6 @@
 {
   "productName": "Al-Khandaq",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "identifier": "org.alkhandaq.app",
   "build": {
     "frontendDist": "ui"

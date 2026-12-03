@@ -127,6 +127,7 @@
       <ComponentRef Id="Cli" />
       <ComponentRef Id="Docs" />
       <ComponentRef Id="DocsNotices" />
+      <ComponentRef Id="DocsSource" />
       <ComponentRef Id="AgentConfig" />
       <ComponentRef Id="FleetUrl" />
       <ComponentRef Id="FleetToken" />
@@ -199,6 +200,7 @@
       <util:EventSource Log="Al-Khandaq" Name="Al-Khandaq"
                         EventMessageFile="[WindowsFolder]Microsoft.NET\Framework64\v4.0.30319\EventLogMessages.dll"
                         SupportsInformationals="yes" SupportsWarnings="yes" SupportsErrors="yes" KeyPath="yes" />
+      <RemoveRegistryKey Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\EventLog\Al-Khandaq" Action="removeOnUninstall" />
     </Component>
 
     <!-- Desktop app and its Start menu shortcut. The shortcut is not advertised:
@@ -252,6 +254,9 @@
       <File Id="LicenseTxt" Source="$(var.RepoRoot)\packaging\common\LICENSE.txt" KeyPath="yes" />
     </Component>
     <!-- One unversioned file per component: WiX can only auto-generate the GUID then. -->
+    <Component Id="DocsSource" Directory="INSTALLFOLDER" Bitness="always64">
+      <File Id="SourceNotice" Source="$(var.RepoRoot)\packaging\common\SOURCE.txt" KeyPath="yes" />
+    </Component>
     <Component Id="DocsNotices" Directory="INSTALLFOLDER" Bitness="always64">
       <File Id="ThirdPartyNotices" Source="$(var.RepoRoot)\packaging\common\THIRD-PARTY-NOTICES.txt" />
     </Component>
@@ -371,6 +376,16 @@
                  Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
     <CustomAction Id="PurgeUserData" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="yes" Return="ignore" />
 
+    <!-- The tray registers toast/protocol identities in HKCU at startup.
+         Remove the uninstalling user's registrations on an ordinary uninstall
+         too. Run as that user, never against SYSTEM's HKCU, and do not touch
+         them during a major upgrade. End this user's processes first so they
+         cannot recreate their registrations while files are removed. -->
+    <SetProperty Id="UnregisterUserShell" Value="&quot;[System64Folder]cmd.exe&quot; /d /c taskkill /f /im khandaq-tray.exe /im khandaq-app.exe &amp; ping -n 3 127.0.0.1 &gt;nul &amp; &quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Classes\alkhandaq&quot; /f &amp; &quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Classes\AppUserModelId\org.alkhandaq.app&quot; /f"
+                 Before="UnregisterUserShell" Sequence="execute"
+                 Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
+    <CustomAction Id="UnregisterUserShell" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="yes" Return="ignore" />
+
     <!-- The person's choice for quarantined files, on a real uninstall only
          (see QUARANTINE_ACTION), after the service stopped: it would quarantine
          restored files again. Before PurgeAgent, while the agent is on disk. -->
@@ -402,7 +417,8 @@
       <Custom Action="PrepareDataFolder" Before="StartServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="RestoreQuarantine" After="StopServices" Condition="QUARANTINE_ACTION = &quot;restore&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="DeleteQuarantine" After="RestoreQuarantine" Condition="QUARANTINE_ACTION = &quot;delete&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <Custom Action="PurgeAgent" After="DeleteQuarantine" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="UnregisterUserShell" After="DeleteQuarantine" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
+      <Custom Action="PurgeAgent" After="UnregisterUserShell" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="PurgeUserData" After="PurgeAgent" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
     </InstallExecuteSequence>
 

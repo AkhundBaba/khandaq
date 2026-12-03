@@ -11,7 +11,7 @@ Version 1.0. macOS 11 Big Sur or later, Windows 10 and 11, Windows Server 2019 a
 3. [Install on Windows](#3-install-on-windows)
 4. [Install on Ubuntu](#4-install-on-ubuntu)
 5. [The first run](#5-the-first-run)
-6. [Free for personal use](#6-free-for-personal-use)
+6. [Free and open source](#6-free-for-personal-use)
 7. [Read the Overview screen](#7-read-the-overview-screen)
 8. [Read a finding and fix it](#8-read-a-finding-and-fix-it)
 9. [Accept a risk you can't fix yet](#9-accept-a-risk-you-cant-fix-yet)
@@ -181,9 +181,11 @@ To see the welcome screen again, go to **Settings**, then **Welcome screen**, th
 
 ---
 
-## 6. Free for personal use
+<a id="6-free-for-personal-use"></a>
 
-**Al-Khandaq is free for personal and home use.** You don't need a key or an account. Everything on your own computer works: checks, the score, malware scans, one-click fixes, installing updates, hardening profiles and undo.
+## 6. Free and open source
+
+**The Al-Khandaq endpoint is free and open source under GPLv3 (version 3 only), for personal and commercial use.** You don't need a key or an account. Everything on your own computer works: checks, the score, malware scans, one-click fixes, installing updates, hardening profiles and undo.
 
 Making a change still needs an administrator to approve it (see [Read a finding and fix it](#8-read-a-finding-and-fix-it)). That protects the computer; it has nothing to do with payment.
 
@@ -680,7 +682,7 @@ khandaq list --frameworks
 
 These talk to the running agent:
 
-- `khandaq licence`: "free for personal use", the donation address, and the organisation key (if any) with its features, expiry and the machine code.
+- `khandaq licence`: "free and open source", the donation address, and the organisation key (if any) with its features, expiry and the machine code.
 - `khandaq licence install <file or key>`: install an organisation key (administrator).
 - `khandaq actions list`: the fixes the agent can run.
 - `khandaq actions plan <action> key=value ...`: show what a fix would change, without changing anything.
@@ -796,7 +798,7 @@ Nothing known is wrong, but Al-Khandaq couldn't confirm the computer is safe. Op
 
 ### Something says "This is an organisation feature"
 
-You asked for an organisation feature, such as a signed report, and this computer has no organisation key that includes it. Everything else is free and keeps working: for a report, clear **Sign it** and export again. To add a key, see [Free for personal use](#6-free-for-personal-use).
+You asked for an organisation feature, such as a signed report, and this computer has no organisation key that includes it. Everything else is free and keeps working: for a report, clear **Sign it** and export again. To add a key, see [Free and open source](#6-free-for-personal-use).
 
 ### The approval prompt didn't appear, or I cancelled it
 

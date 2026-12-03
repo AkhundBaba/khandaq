@@ -383,5 +383,46 @@ class SigningTests(unittest.TestCase):
         self.assertNotIn("<stapler>", calls)
 
 
+class UnsignedBinaryInputsTests(unittest.TestCase):
+    def test_binary_inputs_do_not_need_or_use_signing_credentials(self):
+        import platform
+        if platform.system() != "Darwin":
+            self.skipTest("macOS binary preparation")
+        repo = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory(prefix="khandaq-unsigned-inputs-") as folder:
+            root = Path(folder)
+            target, output, commands = root / "target", root / "out", root / "commands"
+            commands.mkdir()
+            for triple in ["aarch64-apple-darwin", "x86_64-apple-darwin"]:
+                for name in ["khandaq-agent", "khandaq-scan-worker", "khandaq", "khandaq-app"]:
+                    p = target / triple / "release" / name
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_bytes(b"synthetic unsigned staging fixture")
+                    p.chmod(0o755)
+            (commands / "lipo").write_text('#!/bin/sh\ncp "$2" "$5"\n')
+            (commands / "codesign").write_text('#!/bin/sh\necho unexpected-signing >&2\nexit 99\n')
+            for p in commands.iterdir():
+                p.chmod(0o755)
+            env = {k: v for k, v in os.environ.items() if not k.startswith("KHANDAQ_")}
+            env.update({"KHANDAQ_RELEASE_BUILD": "1", "CARGO_TARGET_DIR": str(target), "OUT": str(output),
+                        "PATH": str(commands) + os.pathsep + os.environ.get("PATH", "")})
+            result = subprocess.run(["bash", str(repo / "packaging/build-macos.sh"), "--binaries-only", "--skip-build"],
+                                    env=env, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            info = json.loads((output / "BUILDINFO.json").read_text())
+            self.assertFalse(info["signed"])
+            self.assertEqual(len(info["files"]), 11)
+            self.assertIn("LICENSE.txt", info["files"])
+            self.assertIn("SOURCE.txt", info["files"])
+            self.assertFalse(list(output.rglob("*.pkg")))
+            self.assertFalse(list(output.rglob("*.app")))
+
+    def test_binary_inputs_cannot_be_combined_with_signing_or_debug(self):
+        builder = Path(__file__).resolve().parents[1] / "build-macos.sh"
+        for extra in [["--prepare-signing"], ["--signing-kit", "unused"], ["--debug"]]:
+            result = subprocess.run(["bash", str(builder), "--binaries-only", *extra], capture_output=True)
+            self.assertEqual(result.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

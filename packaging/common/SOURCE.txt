@@ -1,0 +1,19 @@
+Al-Khandaq — source code and licensing
+Copyright (C) 2026 Akhund Baba Software Development Services.
+
+This endpoint package is licensed under GNU GPL version 3 only. See LICENSE.txt.
+The separately distributed fleet server is GNU AGPL version 3 only.
+Third-party components retain the terms in THIRD-PARTY-NOTICES.txt.
+
+Public source: https://github.com/AkhundBaba/khandaq
+License scope: https://github.com/AkhundBaba/khandaq/blob/main/LICENSING.md
+Release source: https://github.com/AkhundBaba/khandaq/releases
+
+Use the source release matching the version reported by `khandaq --version`.
+Each open-source binary release must publish its matching source archive,
+including dependency sources, build instructions and license notices, beside
+the installers. Release tags are named v<version>, for example v1.0.3.
+
+The license permits commercial use, modification and redistribution under its
+conditions. Organisation keys and separately agreed services do not remove
+those rights. Brand use is described in TRADEMARKS.md in the source repository.

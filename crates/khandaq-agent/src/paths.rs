@@ -727,7 +727,9 @@ mod imp {
             lpSecurityDescriptor: sd.0.0,
             bInheritHandle: false.into(),
         };
-        unsafe { CreateDirectoryW(&HSTRING::from(dir.as_os_str()), Some(&sa)) }.map_err(io::Error::from)
+        // Preserve the Win32 error kind: converting the HRESULT directly
+        // hides AlreadyExists, which settle_root needs when a planter wins.
+        unsafe { CreateDirectoryW(&HSTRING::from(dir.as_os_str()), Some(&sa)) }.map_err(win_err)
     }
 
     pub(super) fn set_sd(f: &File, sddl: PCWSTR) -> io::Result<()> {

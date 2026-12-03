@@ -32,6 +32,9 @@ case "$1" in
         if [ -d /run/systemd/system ]; then
             systemctl daemon-reload >/dev/null 2>&1 || true
         fi
+        # Older systemd versions can leave the stopped unit's empty mount-
+        # propagation directory behind. Remove only that empty directory.
+        rmdir /run/systemd/propagate/khandaq-agent.service 2>/dev/null || true
         items=$(quarantine_items)
         if [ "$items" -gt 0 ]; then
             echo "Al-Khandaq: $items quarantined file(s) stay in $QUARANTINE, where they cannot run."
@@ -47,6 +50,7 @@ case "$1" in
             rm -rf "$DATA"
         fi
         rm -rf /var/log/khandaq /var/cache/khandaq /run/khandaq
+        rmdir /run/systemd/propagate/khandaq-agent.service 2>/dev/null || true
         purge_user_files
         # dpkg removes the conffile itself. Organisation policy in policy.d is
         # the organisation's and stays; drop the directories if nothing is left.

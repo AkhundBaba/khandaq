@@ -21,8 +21,8 @@
 //! `.lic` file holds the same text; lines starting with `#` and all
 //! whitespace are ignored, so mail clients that wrap lines do no harm.
 //!
-//! Al-Khandaq is free for personal and home use: scanning, fixes, hardening
-//! profiles and rollback need no licence at all. A licence only unlocks the
+//! The endpoint is GPL-3.0-only for personal and commercial use. Scanning, fixes, hardening
+//! profiles and rollback need no organisation key. A key only unlocks the
 //! organisation features named in [`feature`] (fleet, signed compliance
 //! reports, central policy, the offline mirror tool).
 //!

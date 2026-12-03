@@ -2,7 +2,7 @@
 //! the service entry point (`khandaq-agent service run`, launched by the SCM).
 
 use std::ffi::OsString;
-use std::sync::mpsc;
+use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use windows_service::service::{
@@ -62,16 +62,42 @@ pub fn install() -> Result<(), BoxError> {
 }
 
 pub fn uninstall() -> Result<(), BoxError> {
-    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
-    let service = manager.open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE)?;
-    if service.query_status()?.current_state != ServiceState::Stopped {
-        service.stop()?;
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while service.query_status()?.current_state != ServiceState::Stopped && Instant::now() < deadline {
+    let manager = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)
+        .map_err(|error| format!("connect to service manager for uninstall: {error:?}"))?;
+    let service = manager
+        .open_service(SERVICE_NAME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE)
+        .map_err(|error| format!("open {SERVICE_NAME} for uninstall: {error:?}"))?;
+    let state = service.query_status().map_err(|error| format!("query {SERVICE_NAME} before uninstall: {error:?}"))?.current_state;
+    if state != ServiceState::Stopped {
+        // `service stop` is asynchronous. A caller may already have sent it,
+        // and SCM rejects a second stop while the first one is pending.
+        if state != ServiceState::StopPending
+            && let Err(error) = service.stop()
+        {
+            // SCM can still report Running briefly after accepting another
+            // caller's stop. 1061/1062 mean to wait, not to send more controls.
+            let stopping = matches!(&error, windows_service::Error::Winapi(io)
+                if matches!(io.raw_os_error(), Some(1061 | 1062)));
+            if !stopping && !matches!(service.query_status()?.current_state, ServiceState::Stopped | ServiceState::StopPending) {
+                return Err(format!("request {SERVICE_NAME} stop during uninstall: {error:?}").into());
+            }
+        }
+        // The initial scan has bounded per-check probes and shutdown also
+        // drains monitors/actions. Allow that work to finish without deleting
+        // a running service or forcing its process to exit.
+        let deadline = Instant::now() + Duration::from_secs(180);
+        while service.query_status()?.current_state != ServiceState::Stopped {
+            if Instant::now() >= deadline {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    format!("service {SERVICE_NAME} did not stop within 180 seconds; not deleting it"),
+                )
+                .into());
+            }
             std::thread::sleep(Duration::from_millis(250));
         }
     }
-    service.delete()?;
+    service.delete().map_err(|error| format!("delete stopped service {SERVICE_NAME}: {error:?}"))?;
     println!("uninstalled service {SERVICE_NAME}");
     Ok(())
 }
@@ -149,14 +175,30 @@ fn report_failure(message: &str) {
 fn run_service(paths: &Paths, loaded: &config::Loaded, policy: &khandaq_core::managed::ManagedPolicy) -> Result<(), BoxError> {
     let (tx, rx) = mpsc::channel();
     let stop_tx = tx.clone();
+    let control_status = Arc::new(OnceLock::<service_control_handler::ServiceStatusHandle>::new());
+    let control_status_in_handler = control_status.clone();
     let status_handle = service_control_handler::register(SERVICE_NAME, move |control| match control {
         ServiceControl::Stop | ServiceControl::Shutdown => {
+            // Acknowledge the control before waiting for scans/cleanup. Leaving
+            // SCM at Running makes subsequent stop/removal controls fail.
+            if let Some(handle) = control_status_in_handler.get() {
+                let _ = handle.set_service_status(ServiceStatus {
+                    service_type: ServiceType::OWN_PROCESS,
+                    current_state: ServiceState::StopPending,
+                    controls_accepted: ServiceControlAccept::empty(),
+                    exit_code: ServiceExitCode::Win32(0),
+                    checkpoint: 1,
+                    wait_hint: Duration::from_secs(180),
+                    process_id: None,
+                });
+            }
             let _ = stop_tx.send(Command::Stop);
             ServiceControlHandlerResult::NoError
         }
         ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
         _ => ServiceControlHandlerResult::NotImplemented,
     })?;
+    let _ = control_status.set(status_handle);
     let set_state = |state: ServiceState, code: u32| {
         status_handle.set_service_status(ServiceStatus {
             service_type: ServiceType::OWN_PROCESS,
@@ -180,7 +222,6 @@ fn run_service(paths: &Paths, loaded: &config::Loaded, policy: &khandaq_core::ma
     set_state(ServiceState::Running, 0)?;
     agent::run(paths, rx, &shared, hosted, &crate::options(paths, loaded, policy, false));
     crate::stop_siem();
-    set_state(ServiceState::StopPending, 0)?;
     set_state(ServiceState::Stopped, 0)?;
     Ok(())
 }

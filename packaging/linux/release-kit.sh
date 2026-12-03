@@ -77,6 +77,9 @@ if [ "$STAGE" = stage1 ]; then
     cp "$WORK/bin/khandaq-binaries.sha256" "$KIT/"
     tr -d '\r' <packaging/keys/release-files.pub >"$KIT/keys/release-files.pub"
     tr -d '\r' <packaging/linux/sign-release.sh >"$KIT/sign-release.sh"
+    for notice in LICENSE.txt SOURCE.txt THIRD-PARTY-NOTICES.txt; do
+        cp "packaging/common/$notice" "$KIT/$notice"
+    done
     kit_json "$KIT" 1 "$VERSION" "$COMMIT" '{}'
     printf '\nStage 1 kit: %s\n' "$KIT"
     exit 0

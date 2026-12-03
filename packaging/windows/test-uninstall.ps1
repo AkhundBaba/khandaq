@@ -101,7 +101,7 @@ function InstallAndCheck([string] $log) {
     $svc = Get-Service -Name Khandaq -ErrorAction SilentlyContinue
     if (-not $svc) { Fail 'the Khandaq service is missing after install'; return }
     if ($svc.StartType -ne 'Automatic') { Fail "the service starts $($svc.StartType), not Automatic" }
-    $cli = Join-Path $Install 'khandaq.exe'
+    $cli = Join-Path $Install 'bin\khandaq.exe'
     $deadline = (Get-Date).AddMinutes(3)
     do {
         Start-Sleep 5

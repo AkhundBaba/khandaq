@@ -5,6 +5,26 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+Preparing 1.0.3, the first open-source binary release. No installers or update
+channels have been published for this version yet.
+
+- Replace the newly yanked pin-project-lite 0.2.17 with 0.2.19 in both
+  locked workspaces; regenerate the third-party notices.
+- Update the app, CLI and guides to describe GPLv3 personal and commercial use
+  instead of the old personal-use wording. Existing guide anchors remain valid.
+- Ship GPLv3 and a source-availability notice with every endpoint installer,
+  including agent-only macOS packages and Linux RPMs.
+- Windows: preserve Win32 directory-creation error kinds so the data-folder
+  race protection retries when another process creates the name first.
+- Fix the Windows installer validation test to use the installed CLI in `bin/`.
+- Windows service removal waits for a pending stop instead of sending a second
+  rejected stop command, and reports a timeout before deleting a running service.
+- The Windows service acknowledges a stop as StopPending before its cleanup,
+  so SCM and subsequent uninstall commands can observe shutdown in progress.
+- Remove the uninstalling user's Windows toast/protocol registrations and the
+  product's Event Log registry key. Remove an empty systemd propagation directory
+  left behind on Ubuntu 22.04; preserve non-empty directories.
+
 - The endpoint and shared first-party code are now GPL-3.0-only; the fleet server
   is AGPL-3.0-only. Contributions use DCO sign-offs, with equal project authority
   for the two founding maintainers. Earlier packages retain their original terms.
