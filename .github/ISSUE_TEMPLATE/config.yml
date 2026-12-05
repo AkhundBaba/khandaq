@@ -3,3 +3,6 @@ contact_links:
   - name: Report a security vulnerability privately
     url: https://www.al-khandaq.com/security/
     about: Follow the private reporting instructions in SECURITY.md.
+  - name: Ask a question or share an idea
+    url: https://github.com/AkhundBaba/khandaq/discussions
+    about: Questions, usage help and open-ended ideas belong in Discussions, not issues.
