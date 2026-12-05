@@ -280,6 +280,10 @@ pub static MAPPINGS: &[Mapping] = &[
         &["Microsoft Edge security baseline: Prevent bypassing Microsoft Defender SmartScreen prompts for sites, Enabled"],
         &["T1189", "T1566.002"],
     ),
+    // Storage: a full system drive stops OS and definition updates.
+    m("os.storage.free_space", NO_E8, NONE, NONE),
+    m("os.storage.auto_cleanup", NO_E8, NONE, NONE),
+    m("os.storage.caches", NO_E8, NONE, NONE),
     // Backups
     m("os.backup.recent", &[e8(E8::RegularBackups, 1)], NONE, &["T1486", "T1490", "T1485"]),
     // Linux hardening

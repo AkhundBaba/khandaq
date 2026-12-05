@@ -561,6 +561,33 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .open("defender_app_browser")
             .cmd(r#"reg add "HKLM\SOFTWARE\Policies\Microsoft\Edge" /v SmartScreenEnabled /t REG_DWORD /d 1 /f"#, true)
             .done(),
+        // ----------------------------------------------------------- storage
+        // Only the operating system's own cleanup, run or switched on by a person; Al-Khandaq deletes nothing.
+        "os.storage.free_space" if family == OsFamily::Linux => {
+            r(Manual).sh("df -h / && sudo du -xh --max-depth=1 / 2>/dev/null | sort -h | tail -n 15", true).done()
+        }
+        "os.storage.free_space" | "os.storage.caches" if family != OsFamily::Linux => r(Manual).cmd("cleanmgr", false).done(),
+        "os.storage.caches" => {
+            let x = r(Manual).sh("sudo du -sh /tmp /var/tmp /var/cache /var/log/journal 2>/dev/null", true);
+            let x = if ev(f, "apt_cache").is_some() { x.sh("sudo apt-get clean", true) } else { x };
+            let x = if ev(f, "dnf_cache").is_some() { x.sh("sudo dnf clean packages", true) } else { x };
+            if ev(f, "journal").is_some() { x.sh("sudo journalctl --vacuum-size=500M", true) } else { x }.done()
+        }
+        "os.storage.auto_cleanup" if family == OsFamily::Linux => {
+            let x = R::from_summary(Manual, f)?;
+            match f.summary_key.as_ref().map(|m| m.key.as_str()) {
+                Some("sum.os.storage.auto_cleanup.journal_large") => x.sh("grep -rh SystemMaxUse /etc/systemd/journald.conf /etc/systemd/journald.conf.d/ 2>/dev/null", false),
+                _ => x.sh("sudo systemctl enable --now systemd-tmpfiles-clean.timer", true),
+            }
+            .done()
+        }
+        "os.storage.auto_cleanup" if ev(f, "policy") == Some("0") => r(Manual).variant("policy").open("group_policy").done(),
+        "os.storage.auto_cleanup" => {
+            let sids: Vec<&str> = ev(f, "user_sids").unwrap_or("").split(',').filter(|s| is_user_sid(s)).collect();
+            let x = r(if sids.is_empty() { Guided } else { Auto })
+                .ps(r"Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy' -Name 01", false);
+            sids.into_iter().fold(x, |x, sid| x.fix(setting_fix("win.storage_sense", Some(sid)))).done()
+        }
         "os.backup.recent" => {
             let x = if ev(f, "variant") == Some("sync_only") { r(Manual).variant("sync_only") } else { r(Manual) };
             x.open("backup").ps("Get-ComputerRestorePoint", true).done()

@@ -49,6 +49,9 @@ mod persistence;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod reboot;
 pub mod startup_items;
+// Each platform's probes use part of the shared helpers; tests use all of them.
+#[allow(dead_code)]
+mod storage;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod updates;
 pub mod users;
@@ -78,6 +81,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(office::checks());
     checks.extend(asr::checks());
     checks.extend(backup::checks());
+    checks.extend(storage::checks());
     checks.extend(consumer::checks());
     checks.extend(browser::checks());
     checks.extend(credentials::checks());
