@@ -42,6 +42,8 @@ certification, not a cryptographic signature.
 
 For your latest unshared commit, a missing sign-off can be added with
 `git commit --amend --signoff`. Coordinate history changes on shared branches.
+The DCO check exempts only commits authored by the exact Dependabot identity
+(`dependabot[bot]`, `49699333+dependabot[bot]@users.noreply.github.com`).
 Historical baseline commits are not retrospectively certified by this policy;
 maintainers review any imported history and its provenance separately.
 
