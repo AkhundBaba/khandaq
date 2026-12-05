@@ -42,16 +42,12 @@ class SignoffTests(unittest.TestCase):
         self.assertTrue(self.missing("Fix\n\nAn example is Signed-off-by: Example Developer <dev@example.com>.\n\nMore prose follows.\n"))
 
     def test_dependabot_identity_is_exempt(self):
-        self.assertFalse(DCO.missing_signoffs("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com", "Bump
-
-Signed-off-by: dependabot[bot] <support@github.com>
-"))
+        email = "49699333+dependabot[bot]@users.noreply.github.com"
+        self.assertFalse(DCO.missing_signoffs("dependabot[bot]", email, "Bump\n\nSigned-off-by: dependabot[bot] <support@github.com>\n"))
 
     def test_same_name_other_email_still_checked(self):
-        self.assertTrue(DCO.missing_signoffs("dependabot[bot]", "evil@example.com", "Bump
-"))
-        self.assertTrue(DCO.missing_signoffs("Someone", "49699333+dependabot[bot]@users.noreply.github.com", "Bump
-"))
+        self.assertTrue(DCO.missing_signoffs("dependabot[bot]", "evil@example.com", "Bump\n"))
+        self.assertTrue(DCO.missing_signoffs("Someone", "49699333+dependabot[bot]@users.noreply.github.com", "Bump\n"))
 
 
 class CommitRangeTests(unittest.TestCase):
