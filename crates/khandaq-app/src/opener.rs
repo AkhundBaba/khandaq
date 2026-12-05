@@ -356,6 +356,7 @@ mod tests {
             ("os.identity.password_policy", &[("variant", "length")]),
             ("os.identity.screen_lock", &[("lock_enabled", "true")]),
             ("os.backup.recent", &[("variant", "sync_only")]),
+            ("os.storage.auto_cleanup", &[("policy", "0")]),
         ];
         let plain = khandaq_core::frameworks::MAPPINGS.iter().map(|m| (m.check_id, &[][..]));
         let mut server = Finding::new(
