@@ -694,6 +694,7 @@ const INTERNET_SETTINGS: &str = r"Software\Microsoft\Windows\CurrentVersion\Inte
 const WINLOGON: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon";
 /// Group Policy "Require a password when a computer wakes".
 const WAKE_LOCK_POLICY: &str = r"SOFTWARE\Policies\Microsoft\Power\PowerSettings\0e796bdb-100d-47d6-a2d5-f7d2daa51f51";
+const STORAGE_POLICY: &str = r"Software\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy";
 const INSTALLER_POLICY: &str = r"SOFTWARE\Policies\Microsoft\Windows\Installer";
 const TS_POLICY: &str = r"SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services";
 const CREDENTIALS_DELEGATION: &str = r"SOFTWARE\Policies\Microsoft\Windows\CredentialsDelegation";
@@ -1369,6 +1370,17 @@ pub static SETTINGS: &[Setting] = &[
         "os.hardening.smartscreen",
         Target::RegistrySz { key: r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", name: "SmartScreenEnabled", value: "Warn" },
         0,
+    ),
+    // Windows' own cleanup, per user; Al-Khandaq itself deletes nothing.
+    compat(
+        single(fix(
+            "win.storage_sense",
+            "Turn on Storage Sense for this user",
+            "os.storage.auto_cleanup",
+            Target::UserRegistry { key: STORAGE_POLICY, name: "01" },
+            1,
+        )),
+        "Windows then deletes temporary files and Recycle Bin items older than 30 days by itself; Downloads are left alone unless you change that in Settings > System > Storage.",
     ),
     single(fix(
         "win.always_install_elevated_user",
