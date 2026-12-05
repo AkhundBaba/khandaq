@@ -230,6 +230,8 @@ pub fn layout(entries: &[Entry]) -> Layout {
 
 struct Shared {
     view: View,
+    /// The panel is dark (light ink on it), from `panel_is_dark`.
+    dark: bool,
     revision: u32,
     has_app: bool,
 }
@@ -261,7 +263,7 @@ impl Item {
         if self.shared.lock().expect("tray lock").view.attention { "NeedsAttention" } else { "Active" }.into()
     }
 
-    /// Left empty so hosts use the pixmap, which carries the verdict colour.
+    /// Left empty so hosts use the pixmaps, which carry the state badge.
     #[zbus(property)]
     fn icon_name(&self) -> String {
         String::new()
@@ -269,8 +271,11 @@ impl Item {
 
     #[zbus(property)]
     fn icon_pixmap(&self) -> Vec<Pixmap> {
-        let light = self.shared.lock().expect("tray lock").view.light;
-        vec![(icon::SIZE as i32, icon::SIZE as i32, argb(&icon::rgba(light)))]
+        let (light, dark) = {
+            let s = self.shared.lock().expect("tray lock");
+            (s.view.light, s.dark)
+        };
+        icon::SIZES.iter().map(|&n| (n as i32, n as i32, argb(&icon::rgba(light, n, dark)))).collect()
     }
 
     #[zbus(property)]
@@ -392,6 +397,26 @@ impl Menu {
     async fn layout_updated(emitter: &SignalEmitter<'_>, revision: u32, parent: i32) -> zbus::Result<()>;
 }
 
+/// Whether the panel is dark. GNOME's top bar is dark in both styles; elsewhere
+/// (KDE, Xfce, ...) the portal's colour scheme, 2 = prefer light, follows the
+/// panel. Unknown means dark, the common default.
+fn panel_is_dark(conn: &Connection) -> bool {
+    let gnome = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.split(':').any(|d| d.eq_ignore_ascii_case("GNOME")));
+    gnome
+        || conn
+            .call_method(
+                Some("org.freedesktop.portal.Desktop"),
+                "/org/freedesktop/portal/desktop",
+                Some("org.freedesktop.portal.Settings"),
+                "ReadOne",
+                &("org.freedesktop.appearance", "color-scheme"),
+            )
+            .ok()
+            .and_then(|m| m.body().deserialize::<OwnedValue>().ok())
+            .and_then(|v| u32::try_from(v).ok())
+            != Some(2)
+}
+
 /// The icon on the session bus.
 pub struct Tray {
     conn: Connection,
@@ -404,13 +429,15 @@ pub struct Tray {
 impl Tray {
     /// Publishes the item and menu; `actions` receives menu clicks.
     pub fn start(first: View, has_app: bool, actions: Sender<MenuAction>) -> zbus::Result<Tray> {
-        let shared = Arc::new(Mutex::new(Shared { view: first, revision: 1, has_app }));
+        let shared = Arc::new(Mutex::new(Shared { view: first, dark: true, revision: 1, has_app }));
         let name = format!("org.kde.StatusNotifierItem-{}-1", std::process::id());
         let conn = zbus::blocking::connection::Builder::session()?
             .name(name.as_str())?
             .serve_at(ITEM_PATH, Item { shared: Arc::clone(&shared), actions: actions.clone() })?
             .serve_at(MENU_PATH, Menu { shared: Arc::clone(&shared), actions })?
             .build()?;
+        let dark = panel_is_dark(&conn);
+        shared.lock().expect("tray lock").dark = dark;
         let mut tray = Tray { conn, name, shared, registered_with: None };
         tray.register();
         Ok(tray)
@@ -450,11 +477,12 @@ impl Tray {
 
     /// Shows `view`, telling the host only what changed.
     pub fn show(&mut self, view: View) {
+        let dark = panel_is_dark(&self.conn);
         let (icon, tip, status, menu, revision) = {
             let mut shared = self.shared.lock().expect("tray lock");
             let old = &shared.view;
             let changes = (
-                old.light != view.light,
+                old.light != view.light || shared.dark != dark,
                 old.tooltip != view.tooltip,
                 old.attention != view.attention,
                 old.entries != view.entries || old.rtl != view.rtl,
@@ -463,6 +491,7 @@ impl Tray {
                 shared.revision += 1;
             }
             shared.view = view;
+            shared.dark = dark;
             (changes.0, changes.1, changes.2, changes.3, shared.revision)
         };
         {
@@ -548,7 +577,7 @@ mod tests {
     #[test]
     fn pixmap_is_argb() {
         assert_eq!(argb(&[1, 2, 3, 4, 5, 6, 7, 8]), [4, 1, 2, 3, 8, 5, 6, 7]);
-        assert_eq!(argb(&icon::rgba(Light::Green)).len(), (icon::SIZE * icon::SIZE * 4) as usize);
+        assert_eq!(argb(&icon::rgba(Light::Green, 24, true)).len(), 24 * 24 * 4);
     }
 
     #[test]
