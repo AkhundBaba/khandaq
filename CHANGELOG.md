@@ -3,6 +3,18 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- New storage health checks on Windows, Linux and macOS: low free space on the
+  system drive (under 10 GB or 10%, when operating system and antivirus
+  definition updates start to fail), whether the operating system's own
+  automatic cleanup is on (Windows Storage Sense; on Linux the tmpfiles cleaner
+  timer and the journal's size limit), and how much space temporary files,
+  update downloads, crash dumps and package caches take. On Windows, one click
+  turns on Storage Sense for a user, and it can be undone. Al-Khandaq never
+  deletes files itself: everything else is advice to run the system's own
+  cleanup.
+
 ## 1.0.4
 
 - Linux: automatic updates install the desktop app (`khandaq-desktop`) together
