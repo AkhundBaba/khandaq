@@ -20,7 +20,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # Pwned Passwords k-anonymity: the password is hashed here, only a 5-character prefix is sent.
 sha1 = "0.11"
 # Driver file and Authenticode hashes for the LOLDrivers match.
-sha2 = "0.10"
+sha2 = "0.11"
 
 # Reads app bundles' Info.plist, which can be binary. Already in the lockfile through Tauri.
 [dev-dependencies]
