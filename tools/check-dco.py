@@ -24,7 +24,13 @@ def identity(value):
     return name.strip(), email.casefold()
 
 
+# Dependabot's commits carry a mismatched sign-off, so only this exact identity is exempt.
+DEPENDABOT = ("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com")
+
+
 def missing_signoffs(name, email, body):
+    if (name, email) == DEPENDABOT:
+        return False
     required = {(name.strip(), email.casefold())}
     signed = set()
     trailers = git("interpret-trailers", "--parse", input_text=body)
