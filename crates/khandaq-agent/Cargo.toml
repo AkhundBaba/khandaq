@@ -52,7 +52,7 @@ base64 = "0.22"
 [dev-dependencies]
 tempfile = "3"
 # Self-signed certificate for the syslog TLS test.
-rcgen = { version = "0.13", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 # Tests sign licences with the development key, also in --release test runs.
 khandaq-licence = { workspace = true, features = ["dev-key"] }
 
