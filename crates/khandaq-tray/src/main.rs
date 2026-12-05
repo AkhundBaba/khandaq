@@ -188,11 +188,14 @@ mod app {
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
     use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        DispatchMessageW, GetMessageW, MSG, PostQuitMessage, SW_SHOWNORMAL, SetTimer, TranslateMessage,
+        DispatchMessageW, GetMessageW, GetSystemMetrics, MSG, PostQuitMessage, SM_CXSMICON, SW_SHOWNORMAL, SetTimer, TranslateMessage,
     };
     use windows::core::{HSTRING, w};
+    use winreg::RegKey;
+    use winreg::enums::HKEY_CURRENT_USER;
 
     use crate::client;
     use crate::i18n::{Lang, t, tf};
@@ -216,6 +219,14 @@ mod app {
 
     type Poll = Result<client::Status, Unreachable>;
 
+    /// The taskbar's theme (not the apps' one); without the value (older Windows 10) it is dark.
+    fn dark_taskbar() -> bool {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+            .and_then(|k| k.get_value::<u32, _>("SystemUsesLightTheme"))
+            .map_or(true, |v| v == 0)
+    }
+
     pub fn run() -> ExitCode {
         // One tray per user session.
         let _mutex = match unsafe { CreateMutexW(None, true, w!("Local\\KhandaqTray")) } {
@@ -223,6 +234,8 @@ mod app {
             Ok(h) => h,
             Err(_) => return ExitCode::FAILURE,
         };
+        // So the icon size below is the real one at 125-300 % scaling, not a stretched 16 px.
+        let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
         let dir = super::user_dir();
         let _ = std::fs::create_dir_all(&dir);
         let _log_guard = super::init_logging(&dir);
@@ -241,8 +254,10 @@ mod app {
 
     struct Tray {
         icon: TrayIcon,
-        icons: [(Light, Icon); 4],
+        /// Small-icon size at the system DPI; shortcut: read once, so a DPI change shows a scaled icon until the next sign-in.
+        icon_size: u32,
         light: Light,
+        dark_taskbar: bool,
         status_item: MenuItem,
         counts_item: MenuItem,
         scan_item: MenuItem,
@@ -290,14 +305,14 @@ mod app {
             }
             menu.append(&quit_item)?;
 
-            let make = |l: Light| Icon::from_rgba(icon::rgba(l), icon::SIZE, icon::SIZE).map(|i| (l, i));
-            let icons = [make(Light::Green)?, make(Light::Amber)?, make(Light::Red)?, make(Light::Grey)?];
+            let icon_size = u32::try_from(unsafe { GetSystemMetrics(SM_CXSMICON) }).unwrap_or(16).clamp(16, 64);
+            let dark = dark_taskbar();
             let icon = TrayIconBuilder::new()
                 .with_menu(Box::new(menu))
                 // With the desktop app, left click opens its flyout; the menu stays on right click.
                 .with_menu_on_left_click(app.is_none())
                 .with_tooltip(t(lang, "tray.tooltip_connecting"))
-                .with_icon(icons[3].1.clone())
+                .with_icon(Icon::from_rgba(icon::rgba(Light::Grey, icon_size, dark), icon_size, icon_size)?)
                 .build()?;
 
             let notify_state = super::load_notify_state();
@@ -308,8 +323,9 @@ mod app {
 
             Ok(Self {
                 icon,
-                icons,
+                icon_size,
                 light: Light::Grey,
+                dark_taskbar: dark,
                 status_item,
                 counts_item,
                 scan_item,
@@ -373,13 +389,19 @@ mod app {
             ExitCode::SUCCESS
         }
 
+        /// Shows `light`; also follows a taskbar theme change, as this runs on every poll.
         fn set_light(&mut self, light: Light) {
-            if light != self.light {
-                let icon = self.icons.iter().find(|(l, _)| *l == light).map(|(_, i)| i.clone());
-                if let Err(e) = self.icon.set_icon(icon) {
+            let dark = dark_taskbar();
+            if (light, dark) != (self.light, self.dark_taskbar) {
+                let size = self.icon_size;
+                let set = Icon::from_rgba(icon::rgba(light, size, dark), size, size)
+                    .map_err(|e| e.to_string())
+                    .and_then(|i| self.icon.set_icon(Some(i)).map_err(|e| e.to_string()));
+                if let Err(e) = set {
                     tracing::warn!(error = %e, "could not update tray icon");
                 }
                 self.light = light;
+                self.dark_taskbar = dark;
             }
         }
 
