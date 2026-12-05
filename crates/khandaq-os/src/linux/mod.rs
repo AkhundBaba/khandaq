@@ -26,7 +26,7 @@ pub(crate) mod persistence;
 mod pro;
 mod ssh;
 #[cfg(target_os = "linux")]
-mod sys;
+pub(crate) mod sys;
 mod sysctl;
 mod updates;
 

@@ -84,6 +84,8 @@ pub(super) fn for_finding(f: &Finding) -> Option<Remediation> {
             .done(),
         "os.identity.password_policy" => r(Manual).open("users").sh("pwpolicy -getaccountpolicies", false).done(),
         "os.device.find_my_device" => r(Manual).open("find_my_device").sh("nvram -p | grep fmm-mobileme-token-FMM", false).done(),
+        "os.storage.free_space" => r(Manual).sh("df -h /", false).done(),
+        "os.storage.caches" => r(Manual).sh("du -sh ~/Library/Caches /Library/Caches 2>/dev/null", false).done(),
         "os.backup.recent" => r(Manual).open("backup").sh("tmutil destinationinfo; tmutil latestbackup", false).done(),
         "os.accounts.autologin" => r(Manual)
             .open("users")
