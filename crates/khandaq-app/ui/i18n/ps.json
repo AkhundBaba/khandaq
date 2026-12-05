@@ -3390,7 +3390,7 @@
   "sum.os.storage.auto_cleanup.linux_ok": "سیسټم لنډمهاله فایلونه پاکوي او د ژورنال اندازه محدوده ساتي",
   "rem.os.storage.free_space": "یو څه ځای خالي کړئ: ریسایکل بن یا Trash خالي کړئ، هغه اپونه لرې کړئ چې نور یې نه کاروئ او لوی فایلونه بل ډیسک ته یوسئ، بیا د عامل سیسټم خپل پاکول وچلوئ. الخندق پخپله هېڅ نه پاکوي.",
   "rem.os.storage.caches": "د عامل سیسټم خپل پاکول وکاروئ: په Windows کې Disk Cleanup یا Settings > System > Storage؛ په Linux کې apt-get clean، dnf clean packages یا journalctl --vacuum-size. الخندق پخپله دا فایلونه نه پاکوي.",
-  "rem.os.storage.auto_cleanup": "Storage Sense، چې د Windows خپل پاکول دي، چالان کړئ. په اصلي ډول لنډمهاله فایلونه او د ریسایکل بن هغه توکي پاکوي چې له ۳۰ ورځو زاړه وي، او Downloads ته لاس نه وړي.",
+  "rem.os.storage.auto_cleanup": "Storage Sense، چې د Windows خپل پاکول دي، چالان کړئ. په اصلي ډول لنډمهاله فایلونه او د ریسایکل بن هغه توکي پاکوي چې له 30 ورځو زاړه وي، او Downloads ته لاس نه وړي.",
   "rem.os.storage.auto_cleanup.policy": "Storage Sense د Group Policy له خوا بند شوی دی. له هغه چا وغواړئ چې د دې کمپیوټر پالیسۍ اداره کوي چې اجازه یې ورکړي (Administrative Templates > System > Storage Sense).",
   "rem.os.storage.auto_cleanup.tmpfiles_off": "د سیسټم خپل پاکوونکی بیا چالان کړئ: sudo systemctl enable --now systemd-tmpfiles-clean.timer",
   "rem.os.storage.auto_cleanup.journal_large": "په /etc/systemd/journald.conf کې SystemMaxUse کم کړئ (اوس {limit}؛ دلته د journald اصلي حد {default} دی)، د بېلګې په توګه SystemMaxUse=1G، بیا sudo systemctl restart systemd-journald وچلوئ.",
