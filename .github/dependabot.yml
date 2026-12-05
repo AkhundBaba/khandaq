@@ -1,8 +1,3 @@
-# DISABLED 2026-11-13: GitHub Actions minutes cost money on this private repo.
-# Dependabot update PRs each start CI. To turn weekly update PRs back on,
-# rename this file to .github/dependabot.yml and re-enable the workflows
-# (Actions tab, or: gh workflow enable CI).
-#
 # Weekly update pull requests. GitHub Actions are pinned to commit SHAs (the
 # tag is in a comment); Dependabot moves both together.
 #
