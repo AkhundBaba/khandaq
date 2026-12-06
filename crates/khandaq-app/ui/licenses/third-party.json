@@ -5317,7 +5317,25 @@
 },
 {
 "name": "windows",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows",
 "version": "0.62.2",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-collections",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
@@ -5335,7 +5353,25 @@
 },
 {
 "name": "windows-core",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-core",
 "version": "0.62.2",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-future",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
@@ -5353,7 +5389,25 @@
 },
 {
 "name": "windows-implement",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-implement",
 "version": "0.60.2",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-interface",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
@@ -5371,6 +5425,15 @@
 },
 {
 "name": "windows-link",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-link",
 "version": "0.2.1",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
@@ -5380,7 +5443,34 @@
 },
 {
 "name": "windows-numerics",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-numerics",
 "version": "0.3.1",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-reference",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-result",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
@@ -5403,6 +5493,15 @@
 "repository": "https://github.com/mullvad/windows-service-rs",
 "texts": [
 96
+]
+},
+{
+"name": "windows-strings",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
 ]
 },
 {
@@ -5443,7 +5542,25 @@
 },
 {
 "name": "windows-threading",
+"version": "0.101.0",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-threading",
 "version": "0.2.1",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-time",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [

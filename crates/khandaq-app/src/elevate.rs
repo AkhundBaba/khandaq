@@ -691,7 +691,7 @@ pub fn show_error(strings: &Strings, message: &str) {
 mod ui {
     use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
     use windows::Win32::UI::Controls::{
-        TASKDIALOG_BUTTON, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG, TASKDIALOGCONFIG_0, TASKDIALOGCONFIG_1,
+        TASKDIALOG_BUTTON, TASKDIALOGCONFIG, TASKDIALOGCONFIG_0, TASKDIALOGCONFIG_1,
         TDF_ALLOW_DIALOG_CANCELLATION, TDF_EXPAND_FOOTER_AREA, TDF_EXPANDED_BY_DEFAULT, TDF_RTL_LAYOUT, TDF_SIZE_TO_CONTENT,
         TDF_USE_HICON_MAIN, TDN_DIALOG_CONSTRUCTED, TaskDialogIndirect,
     };
@@ -712,8 +712,8 @@ mod ui {
     }
 
     /// Comes to the front once built: a helper started by UAC can open behind other windows.
-    unsafe extern "system" fn on_event(hwnd: HWND, msg: TASKDIALOG_NOTIFICATIONS, _: WPARAM, _: LPARAM, _: isize) -> HRESULT {
-        if msg == TDN_DIALOG_CONSTRUCTED {
+    unsafe extern "system" fn on_event(hwnd: HWND, msg: u32, _: WPARAM, _: LPARAM, _: isize) -> HRESULT {
+        if msg == TDN_DIALOG_CONSTRUCTED.0 as u32 {
             unsafe {
                 let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
                 let _ = SetForegroundWindow(hwnd);

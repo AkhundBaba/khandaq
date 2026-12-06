@@ -197,7 +197,7 @@ impl Conn {
         match unsafe { GetOverlappedResultEx(self.raw(), &ov, &mut n, timeout, false) } {
             Ok(()) => Ok(n as usize),
             Err(e) if e.code() == ERROR_BROKEN_PIPE.to_hresult() => Ok(0),
-            Err(e) if e.code() == windows::core::HRESULT::from_win32(WAIT_TIMEOUT.0) => {
+            Err(e) if e.code() == windows::Win32::Foundation::WIN32_ERROR(WAIT_TIMEOUT.0).to_hresult() => {
                 // The OVERLAPPED must outlive the operation: cancel, then wait for it.
                 let _ = unsafe { CancelIoEx(self.raw(), Some(&ov)) };
                 let _ = unsafe { GetOverlappedResult(self.raw(), &ov, &mut n, true) };
