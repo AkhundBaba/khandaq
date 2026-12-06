@@ -630,6 +630,15 @@
 ]
 },
 {
+"name": "cfb",
+"version": "0.16.0",
+"license": "MIT",
+"repository": "https://github.com/mdsteele/rust-cfb",
+"texts": [
+190
+]
+},
+{
 "name": "cfg-expr",
 "version": "0.15.8",
 "license": "MIT OR Apache-2.0",
