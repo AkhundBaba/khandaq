@@ -69,7 +69,7 @@ libc = "0.2"
 # `default-features = false` leaves out; without them it does not compile.
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
-notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "9.0", default-features = false, features = ["macos_fsevent"] }
 
 [dev-dependencies]
 tempfile = "3"
