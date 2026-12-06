@@ -22,7 +22,7 @@ clap = { workspace = true, features = ["env"] }
 thiserror.workspace = true
 
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "tokio", "json", "form", "query", "matched-path"] }
-axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
