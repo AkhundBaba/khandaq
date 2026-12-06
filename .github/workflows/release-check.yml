@@ -42,7 +42,7 @@ jobs:
             exe: ""
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup show active-toolchain || rustup toolchain install
       - name: Install Ubuntu build packages
         if: runner.os == 'Linux'
@@ -72,7 +72,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && (inputs.operation == 'windows-diagnostic' || inputs.operation == 'prepare-kits')
     runs-on: windows-2025
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - run: cargo build --locked -p khandaq-agent -p khandaq-cli
@@ -107,7 +107,7 @@ jobs:
       KHANDAQ_RELEASE_BUILD: '1'
       CARGO_INCREMENTAL: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Build unsigned Windows programs and signing kit
@@ -118,7 +118,7 @@ jobs:
           $kit = Get-ChildItem "$env:RUNNER_TEMP\stage1-windows\windows-*-stage1" -Directory | Select-Object -First 1
           tar -czf "$env:RUNNER_TEMP\stage1-windows.tar.gz" -C $kit.FullName .
           if ($LASTEXITCODE -ne 0) { throw 'Windows kit archive failed' }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: stage1-windows-${{ github.sha }}
           path: ${{ runner.temp }}/stage1-windows.tar.gz
@@ -132,7 +132,7 @@ jobs:
       KHANDAQ_RELEASE_BUILD: '1'
       CARGO_INCREMENTAL: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup show active-toolchain || rustup toolchain install
       - name: Install build libraries and make runner space
         run: |
@@ -146,7 +146,7 @@ jobs:
           export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
           bash packaging/linux/release-kit.sh stage1 --work "$RUNNER_TEMP/stage1-linux"
           tar -czf "$RUNNER_TEMP/stage1-linux.tar.gz" -C "$RUNNER_TEMP/stage1-linux" .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: stage1-linux-${{ github.sha }}
           path: ${{ runner.temp }}/stage1-linux.tar.gz
@@ -161,7 +161,7 @@ jobs:
       YRX_REGENERATE_MODULES_RS: 'false'
       CARGO_INCREMENTAL: '0'
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - run: rustup show active-toolchain || rustup toolchain install
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
@@ -169,7 +169,7 @@ jobs:
         run: |
           OUT="$RUNNER_TEMP/stage1-macos" bash packaging/build-macos.sh --binaries-only
           tar -czf "$RUNNER_TEMP/stage1-macos.tar.gz" -C "$RUNNER_TEMP/stage1-macos" .
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: stage1-macos-${{ github.sha }}
           path: ${{ runner.temp }}/stage1-macos.tar.gz
