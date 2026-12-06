@@ -19,7 +19,7 @@ serde_json.workspace = true
 khandaq-time.workspace = true
 # Ed25519, SHA-256 and the OS random source; already in the tree through rustls.
 ring = "0.17"
-base64 = "0.22"
+base64 = "0.23"
 clap = { workspace = true, optional = true }
 
 [features]

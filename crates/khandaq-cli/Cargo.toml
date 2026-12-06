@@ -24,7 +24,7 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 khandaq-time.workspace = true
-base64 = "0.22"
+base64 = "0.23"
 khandaq-report.workspace = true
 tracing-subscriber.workspace = true
 

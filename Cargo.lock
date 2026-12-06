@@ -3029,7 +3029,7 @@ dependencies = [
 name = "khandaq-agent"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "embed-resource",
  "getrandom 0.4.3",
@@ -3071,7 +3071,7 @@ dependencies = [
 name = "khandaq-app"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "block2",
  "khandaq-core",
  "khandaq-licence",
@@ -3098,7 +3098,7 @@ dependencies = [
 name = "khandaq-av"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "cab",
  "cfb",
  "embed-resource",
@@ -3131,7 +3131,7 @@ dependencies = [
 name = "khandaq-cli"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "embed-resource",
  "khandaq-av",
@@ -3251,7 +3251,7 @@ dependencies = [
 name = "khandaq-licence"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "khandaq-time",
  "ring",
@@ -3332,7 +3332,7 @@ dependencies = [
 name = "khandaq-report"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "khandaq-core",
  "khandaq-time",
  "pdf-writer",
@@ -3395,7 +3395,7 @@ dependencies = [
 name = "khandaq-update"
 version = "1.0.4"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "khandaq-licence",
  "khandaq-time",
  "ring",
