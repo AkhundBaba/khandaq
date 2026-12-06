@@ -14,7 +14,7 @@ serde_json.workspace = true
 tracing.workspace = true
 # YARA-X (BSD-3-Clause), pure Rust. Default modules: YARA Forge rules use pe, dotnet, hash.
 yara-x = "1.25.0"
-sha2 = "0.10"
+sha2 = "0.11"
 # SHA-1 of certificates found in files, for the SSL Blacklist (fingerprints are SHA-1).
 sha1 = "0.11"
 walkdir = "2.5"
