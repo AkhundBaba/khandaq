@@ -19,7 +19,7 @@ sha2 = "0.11"
 sha1 = "0.11"
 walkdir = "2.5"
 # ReadDirectoryChangesW on Windows, inotify on Linux. CC0-1.0.
-notify = { version = "8.2", default-features = false }
+notify = { version = "9.0", default-features = false }
 # Rule pack download: same TLS setup as khandaq-software (rustls + ring, OS trust store).
 ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
@@ -28,14 +28,14 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 # cab MIT (with lzxd MIT/Apache-2.0), cfb MIT, sevenz-rust2 Apache-2.0
 # (with lzma-rust2 Apache-2.0). ISO 9660 and OneNote are parsed in unpack.rs.
 cab = { version = "0.6.0", default-features = false }
-cfb = { version = "0.14", default-features = false }
-sevenz-rust2 = { version = "0.24.2", default-features = false }
+cfb = { version = "0.16", default-features = false }
+sevenz-rust2 = { version = "0.27.0", default-features = false }
 # Processes running a flagged file, to stop them before quarantine. MIT.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 # Behaviour layer: Sigma rule files (YAML; yaml-rust2 MIT/Apache-2.0, does
 # not expand aliases), the `re` modifier (regex MIT/Apache-2.0, linear time),
 # `cidr` (ipnet MIT/Apache-2.0), `base64offset` (base64 MIT/Apache-2.0).
-yaml-rust2 = { version = "0.10", default-features = false }
+yaml-rust2 = { version = "0.13", default-features = false }
 regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 ipnet = "2"
 base64 = "0.23"
@@ -74,7 +74,7 @@ notify = { version = "8.2", default-features = false, features = ["macos_fsevent
 [dev-dependencies]
 tempfile = "3"
 # Builds 7z fixtures in the unpacker tests.
-sevenz-rust2 = { version = "0.24.2", default-features = false, features = ["compress", "util"] }
+sevenz-rust2 = { version = "0.27.0", default-features = false, features = ["compress", "util"] }
 
 [lints]
 workspace = true
