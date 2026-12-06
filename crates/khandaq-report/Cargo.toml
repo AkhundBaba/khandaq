@@ -15,7 +15,7 @@ khandaq-time.workspace = true
 pdf-writer = "0.15"
 # SHA-256 and Ed25519 verification; already in the tree through rustls.
 ring = "0.17"
-base64 = "0.22"
+base64 = "0.23"
 
 [lints]
 workspace = true

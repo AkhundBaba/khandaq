@@ -13,7 +13,7 @@ serde_json.workspace = true
 khandaq-time.workspace = true
 # SHA-256 of artifacts; Ed25519 itself goes through khandaq-licence (ring).
 ring = "0.17"
-base64 = "0.22"
+base64 = "0.23"
 # Version ordering for releases (MIT OR Apache-2.0).
 semver = "1"
 # Offline bundles are zip files (stored or deflate).
