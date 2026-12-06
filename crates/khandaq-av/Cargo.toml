@@ -38,7 +38,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 yaml-rust2 = { version = "0.10", default-features = false }
 regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
 ipnet = "2"
-base64 = "0.22"
+base64 = "0.23"
 
 [target.'cfg(windows)'.dependencies]
 wmi.workspace = true
