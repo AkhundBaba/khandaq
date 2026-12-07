@@ -131,11 +131,21 @@ fn ext_of(p: &Path) -> Option<String> {
 const QUIET_DIRS: &[&str] =
     &[".git", ".svn", ".hg", "node_modules", "__pycache__", ".cargo", ".rustup", ".npm", ".gradle", ".m2", ".nuget"];
 
+/// Compiler, linker and packer output: compressed by design, rewritten in
+/// bulk by every build.
+const BUILD_OUTPUT_EXT: &[&str] = &["rlib", "rmeta", "o", "obj", "pdb", "a", "lib", "ilk", "zip", "gz", "tgz", "whl", "jar"];
+
 fn in_quiet_dir(p: &Path) -> bool {
-    p.components().any(|c| {
-        let s = c.as_os_str().to_string_lossy();
-        QUIET_DIRS.iter().any(|q| s.eq_ignore_ascii_case(q))
-    })
+    let parts: Vec<String> = p.components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect();
+    parts.iter().any(|s| QUIET_DIRS.contains(&s.as_str()))
+        // Cargo's build folder: target/debug, target/release, target/<triple>/...
+        || parts.windows(2).any(|w| w[0] == "target" && (w[1] == "debug" || w[1] == "release" || w[1].matches('-').count() >= 2))
+}
+
+/// A build output written in place. A rename *to* such a name is still
+/// counted: `report.docx` -> `report.docx.zip` is how some ransomware hides.
+fn is_build_output(op: &FileOp, p: &Path) -> bool {
+    !matches!(op, FileOp::Rename { .. }) && ext_of(p).is_some_and(|e| BUILD_OUTPUT_EXT.contains(&e.as_str()))
 }
 
 /// Whether `new` (created by the process) replaces a file it removed:
@@ -208,7 +218,7 @@ impl Tracker {
     /// (then not again until [`Tracker::forget`]), and whether the file
     /// should be sampled (`want_sample`).
     pub fn on_file(&mut self, pid: u32, op: FileOp, path: &Path, now: Instant) -> (Option<Verdict>, bool) {
-        if in_quiet_dir(path) && !self.is_canary(path) {
+        if (in_quiet_dir(path) || is_build_output(&op, path)) && !self.is_canary(path) {
             return (None, false);
         }
         if self.is_canary(path) || matches!(&op, FileOp::Rename { from } if self.is_canary(from)) {
@@ -555,6 +565,40 @@ mod tests {
             t.on_file(5, FileOp::Write, &enc, t0);
             t.on_file(5, FileOp::Delete, &orig, t0);
             verdict = verdict.or(t.on_sample(5, &enc, true, false, t0));
+        }
+        assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
+    }
+
+    #[test]
+    fn build_output_is_not_ransomware() {
+        let mut t = Tracker::new(Thresholds::default());
+        let t0 = Instant::now();
+        let outputs = [
+            "/home/a/src/app/target/debug/deps/libfoo-1a2b.rlib",
+            "/home/a/src/app/target/debug/deps/libfoo-1a2b.rmeta",
+            "/home/a/src/app/target/release/build/x/out/y.o",
+            "/home/a/src/app/target/x86_64-pc-windows-msvc/release/incremental/q/dep-graph.bin",
+            "/home/a/src/app/target/debug/deps/app.pdb",
+            "/home/a/src/c/build/main.obj",
+            "/home/a/src/web/node_modules/.cache/x.bin",
+            "/home/a/dist/release.zip",
+            "/home/a/dist/release.tar.gz",
+        ];
+        // rustc overwriting existing outputs (Write, not Create) many times.
+        for round in 0..10 {
+            for f in outputs {
+                let now = t0 + Duration::from_millis(round * 100);
+                let (v, sample) = t.on_file(11, FileOp::Write, Path::new(f), now);
+                assert!(v.is_none() && !sample, "{f} counted");
+            }
+        }
+        assert!(!is_build_output(&FileOp::Rename { from: p(1, "docx") }, Path::new("/home/a/Documents/file1.docx.zip")));
+        // The same names outside a build folder still count: documents encrypted in place.
+        let mut verdict = None;
+        for i in 0..20 {
+            let f = PathBuf::from(format!("/home/a/Documents/target/report{i}.docx"));
+            verdict = verdict.or(t.on_file(12, FileOp::Write, &f, t0).0);
+            verdict = verdict.or(t.on_sample(12, &f, true, false, t0));
         }
         assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
     }
