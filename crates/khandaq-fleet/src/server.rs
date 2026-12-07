@@ -122,7 +122,7 @@ pub struct Running {
     pub addr: SocketAddr,
     /// SHA-256 of the server certificate, for agents that pin it.
     pub fingerprint: String,
-    pub handle: axum_server::Handle,
+    pub handle: axum_server::Handle<SocketAddr>,
     pub state: AppState,
     pub task: tokio::task::JoinHandle<std::io::Result<()>>,
 }
