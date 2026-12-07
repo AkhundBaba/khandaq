@@ -229,7 +229,8 @@ fn read(u: &IUpdate) -> windows::core::Result<WuUpdate> {
         let kbs = u.KBArticleIDs()?;
         let kb_ids = (0..kbs.Count()?).map(|i| kbs.get_Item(i).map(|b| b.display().to_string())).collect::<Result<_, _>>()?;
         let cats = u.Categories()?;
-        let category_ids = (0..cats.Count()?).map(|i| cats.get_Item(i)?.CategoryID().map(|b| b.display().to_string())).collect::<Result<_, _>>()?;
+        let category_ids =
+            (0..cats.Count()?).map(|i| cats.get_Item(i)?.CategoryID().map(|b| b.display().to_string())).collect::<Result<_, _>>()?;
         let size = u.MaxDownloadSize()?;
         // DECIMAL with scale 0 and no sign: the low 64 bits are the value.
         let max_download_size = if size.Hi32 == 0 { size.Anonymous2.Lo64 } else { u64::MAX };
