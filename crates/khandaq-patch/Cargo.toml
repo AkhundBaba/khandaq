@@ -36,7 +36,7 @@ windows = { workspace = true, features = [
 libc = "0.2"
 
 [dev-dependencies]
-toml = "0.8"
+toml = "1.1"
 
 [lints]
 workspace = true
