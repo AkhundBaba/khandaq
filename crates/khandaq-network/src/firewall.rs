@@ -407,14 +407,14 @@ mod sys {
             if !wanted {
                 continue;
             }
-            let group_ref = unsafe { rule.Grouping() }.map(|g| g.to_string()).unwrap_or_default();
+            let group_ref = unsafe { rule.Grouping() }.map(|g| g.display().to_string()).unwrap_or_default();
             out.push(Rule {
-                name: unsafe { rule.Name() }.map(|n| n.to_string()).unwrap_or_default(),
+                name: unsafe { rule.Name() }.map(|n| n.display().to_string()).unwrap_or_default(),
                 group: resolve(&group_ref, &mut cache),
                 group_ref,
                 profiles: unsafe { rule.Profiles() }.unwrap_or(0),
                 protocol: unsafe { rule.Protocol() }.unwrap_or(0),
-                local_ports: unsafe { rule.LocalPorts() }.map(|p| p.to_string()).unwrap_or_default(),
+                local_ports: unsafe { rule.LocalPorts() }.map(|p| p.display().to_string()).unwrap_or_default(),
             });
         }
         Ok(out)

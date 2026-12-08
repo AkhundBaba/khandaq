@@ -187,7 +187,7 @@ mod live {
                 }
             }
             let mut info: *mut AUDIT_POLICY_INFORMATION = std::ptr::null_mut();
-            let read = AuditQuerySystemPolicy(&[PROCESS_CREATION], &mut info) && !info.is_null();
+            let read = AuditQuerySystemPolicy(&[PROCESS_CREATION], &mut info) != 0 && !info.is_null();
             if adjusted && previous.PrivilegeCount > 0 {
                 let _ = AdjustTokenPrivileges(token, false, Some(&previous), 0, None, None);
             }

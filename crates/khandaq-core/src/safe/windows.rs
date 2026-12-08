@@ -500,7 +500,7 @@ pub fn delete_by_handle(f: &File) -> io::Result<()> {
         return Ok(());
     }
     // Before Windows 10 1809, or on file systems without the extended class.
-    let info = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let info = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     unsafe {
         SetFileInformationByHandle(
             handle(f),
