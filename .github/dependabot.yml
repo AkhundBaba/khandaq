@@ -29,6 +29,11 @@ updates:
     directory: /fuzz
     schedule:
       interval: weekly
+    # Only the fuzz crate's own deps: the path crates are covered by the root entry,
+    # and updating them from here bumps root manifests without the root Cargo.lock.
+    allow:
+      - dependency-name: libfuzzer-sys
+      - dependency-name: serde_json
     groups:
       fuzz:
         patterns: ["*"]
