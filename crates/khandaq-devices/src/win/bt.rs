@@ -47,7 +47,7 @@ fn winrt_radios() -> Option<Vec<(String, bool)>> {
     for i in 0..radios.Size().ok()? {
         let Ok(r) = radios.GetAt(i) else { continue };
         if r.Kind().ok() == Some(RadioKind::Bluetooth) {
-            let name = r.Name().map(|n| n.to_string()).unwrap_or_default();
+            let name = r.Name().map(|n| n.to_string_lossy()).unwrap_or_default();
             out.push((name, r.State().ok() == Some(RadioState::On)));
         }
     }

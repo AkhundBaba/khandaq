@@ -430,7 +430,7 @@ pub(crate) mod live {
 
         unsafe fn walk(folder: &ITaskFolder, out: &mut Vec<Entry>) -> windows::core::Result<()> {
             unsafe {
-                let folder_path = folder.Path()?.to_string();
+                let folder_path = folder.Path()?.display().to_string();
                 if folder_path.to_ascii_lowercase().starts_with("\\microsoft") {
                     return Ok(());
                 }
@@ -440,7 +440,7 @@ pub(crate) mod live {
                     if !task.Enabled().map(|b| b.as_bool()).unwrap_or(false) {
                         continue;
                     }
-                    let name = task.Path()?.to_string();
+                    let name = task.Path()?.display().to_string();
                     let command = task_command(&task).unwrap_or_else(|_| "(unreadable)".into());
                     out.push(Entry { location: folder_path.clone(), name, command, user: None });
                 }
@@ -472,7 +472,7 @@ pub(crate) mod live {
                     let (mut path, mut args) = (BSTR::new(), BSTR::new());
                     exec.Path(&mut path)?;
                     exec.Arguments(&mut args)?;
-                    parts.push(format!("{path} {args}").trim().to_string());
+                    parts.push(format!("{} {}", path.display(), args.display()).trim().to_string());
                 }
                 Ok(parts.join(" ; "))
             }

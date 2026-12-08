@@ -598,7 +598,7 @@ mod live {
     fn standby_lock() -> Option<u32> {
         use windows::Win32::System::Power::{GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES};
         let mut caps = SYSTEM_POWER_CAPABILITIES::default();
-        if !unsafe { GetPwrCapabilities(&mut caps) } || !caps.AoAc {
+        if unsafe { GetPwrCapabilities(&mut caps) } == 0 || caps.AoAc == 0 {
             return None;
         }
         let (lp, ls) = power_setting(NO_SUBGROUP, CONSOLE_LOCK);
