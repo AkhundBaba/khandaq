@@ -35,7 +35,7 @@ impl TlsMaterial {
             names.push(h);
         }
         let ck = rcgen::generate_simple_self_signed(names).map_err(|e| format!("generating dev certificate: {e}"))?;
-        let m = Self { cert_pem: ck.cert.pem().into_bytes(), key_pem: ck.key_pair.serialize_pem().into_bytes() };
+        let m = Self { cert_pem: ck.cert.pem().into_bytes(), key_pem: ck.signing_key.serialize_pem().into_bytes() };
         write_private(&key, &m.key_pem).map_err(|e| format!("writing {}: {e}", key.display()))?;
         fs::write(&cert, &m.cert_pem).map_err(|e| format!("writing {}: {e}", cert.display()))?;
         Ok(m)

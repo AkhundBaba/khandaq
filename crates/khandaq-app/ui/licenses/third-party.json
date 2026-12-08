@@ -12,7 +12,7 @@
 "license": "0BSD OR MIT OR Apache-2.0",
 "repository": "https://github.com/oyvindln/adler2",
 "texts": [
-231
+232
 ]
 },
 {
@@ -21,7 +21,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/aho-corasick",
 "texts": [
-242
+243
 ]
 },
 {
@@ -48,7 +48,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/zakarumych/allocator-api2",
 "texts": [
-231
+232
 ]
 },
 {
@@ -57,7 +57,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/annotate-snippets-rs",
 "texts": [
-170
+171
 ]
 },
 {
@@ -66,7 +66,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -75,7 +75,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -84,7 +84,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -93,7 +93,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -102,7 +102,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -111,7 +111,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/anyhow",
 "texts": [
-231
+232
 ]
 },
 {
@@ -120,7 +120,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-fuzz/arbitrary/",
 "texts": [
-200
+201
 ]
 },
 {
@@ -129,7 +129,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/vorner/arc-swap",
 "texts": [
-109
+110
 ]
 },
 {
@@ -138,7 +138,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/password-hashes/tree/master/argon2",
 "texts": [
-151
+152
 ]
 },
 {
@@ -147,7 +147,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/andylokandy/arraydeque",
 "texts": [
-256
+257
 ]
 },
 {
@@ -156,7 +156,7 @@
 "license": "MIT",
 "repository": "https://github.com/bpressure/ascii_tree",
 "texts": [
-224
+225
 ]
 },
 {
@@ -165,7 +165,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/asn1-rs.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -174,7 +174,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/asn1-rs.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -183,7 +183,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/asn1-rs.git",
 "texts": [
-224
+225
 ]
 },
 {
@@ -192,7 +192,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/smol-rs/async-broadcast",
 "texts": [
-262
+263
 ]
 },
 {
@@ -201,7 +201,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-channel",
 "texts": [
-231
+232
 ]
 },
 {
@@ -210,7 +210,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-executor",
 "texts": [
-231
+232
 ]
 },
 {
@@ -219,7 +219,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-io",
 "texts": [
-231
+232
 ]
 },
 {
@@ -228,7 +228,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-lock",
 "texts": [
-231
+232
 ]
 },
 {
@@ -237,7 +237,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-process",
 "texts": [
-231
+232
 ]
 },
 {
@@ -246,7 +246,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dcchut/async-recursion",
 "texts": [
-231
+232
 ]
 },
 {
@@ -255,7 +255,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-signal",
 "texts": [
-231
+232
 ]
 },
 {
@@ -264,7 +264,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/async-task",
 "texts": [
-231
+232
 ]
 },
 {
@@ -273,7 +273,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/async-trait",
 "texts": [
-231
+232
 ]
 },
 {
@@ -282,7 +282,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -291,7 +291,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -301,7 +301,7 @@
 "repository": "https://github.com/smol-rs/atomic-waker",
 "texts": [
 44,
-231
+232
 ]
 },
 {
@@ -310,7 +310,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/cuviper/autocfg",
 "texts": [
-117
+118
 ]
 },
 {
@@ -319,7 +319,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/axum",
 "texts": [
-140
+141
 ]
 },
 {
@@ -328,7 +328,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/axum",
 "texts": [
-207
+208
 ]
 },
 {
@@ -337,7 +337,7 @@
 "license": "MIT",
 "repository": "https://github.com/programatik29/axum-server",
 "texts": [
-178
+179
 ]
 },
 {
@@ -355,16 +355,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/marshallpierce/rust-base64",
 "texts": [
-241
-]
-},
-{
-"name": "base64",
-"version": "0.22.1",
-"license": "MIT OR Apache-2.0",
-"repository": "https://github.com/marshallpierce/rust-base64",
-"texts": [
-241
+242
 ]
 },
 {
@@ -373,7 +364,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/marshallpierce/rust-base64",
 "texts": [
-264
+265
 ]
 },
 {
@@ -391,7 +382,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/contain-rs/bit-set",
 "texts": [
-159
+160
 ]
 },
 {
@@ -400,7 +391,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/contain-rs/bit-vec",
 "texts": [
-159
+160
 ]
 },
 {
@@ -427,7 +418,7 @@
 "license": "MIT",
 "repository": "https://github.com/bitvecto-rs/bitvec",
 "texts": [
-196
+197
 ]
 },
 {
@@ -445,7 +436,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-121
+122
 ]
 },
 {
@@ -454,7 +445,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-124
+125
 ]
 },
 {
@@ -463,7 +454,7 @@
 "license": "MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -472,7 +463,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/blocking",
 "texts": [
-231
+232
 ]
 },
 {
@@ -491,7 +482,7 @@
 "license": "BSD-3-Clause OR MIT",
 "repository": "https://github.com/dropbox/rust-brotli-decompressor",
 "texts": [
-224
+225
 ]
 },
 {
@@ -500,7 +491,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/BurntSushi/bstr",
 "texts": [
-258
+259
 ]
 },
 {
@@ -509,7 +500,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/fitzgen/bumpalo",
 "texts": [
-135
+136
 ]
 },
 {
@@ -518,7 +509,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/Lokathor/bytemuck",
 "texts": [
-198
+199
 ]
 },
 {
@@ -527,7 +518,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/byteorder",
 "texts": [
-242
+243
 ]
 },
 {
@@ -536,7 +527,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/image-rs/byteorder-lite",
 "texts": [
-242
+243
 ]
 },
 {
@@ -545,7 +536,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/bytes",
 "texts": [
-116
+117
 ]
 },
 {
@@ -554,7 +545,7 @@
 "license": "MIT",
 "repository": "https://github.com/mdsteele/rust-cab",
 "texts": [
-191
+192
 ]
 },
 {
@@ -563,7 +554,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -572,7 +563,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -581,7 +572,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/camino-rs/camino",
 "texts": [
-231
+232
 ]
 },
 {
@@ -590,7 +581,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/cargo",
 "texts": [
-231
+232
 ]
 },
 {
@@ -599,7 +590,7 @@
 "license": "MIT",
 "repository": "https://github.com/oli-obk/cargo_metadata",
 "texts": [
-231
+232
 ]
 },
 {
@@ -608,7 +599,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://gitlab.com/lib.rs/cargo_toml",
 "texts": [
-224
+225
 ]
 },
 {
@@ -626,7 +617,7 @@
 "license": "MIT",
 "repository": "https://github.com/mdsteele/rust-cfb",
 "texts": [
-191
+192
 ]
 },
 {
@@ -635,7 +626,7 @@
 "license": "MIT",
 "repository": "https://github.com/mdsteele/rust-cfb",
 "texts": [
-191
+192
 ]
 },
 {
@@ -644,7 +635,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/EmbarkStudios/cfg-expr",
 "texts": [
-134
+135
 ]
 },
 {
@@ -663,7 +654,7 @@
 "repository": "https://github.com/katharostech/cfg_aliases",
 "texts": [
 40,
-208
+209
 ]
 },
 {
@@ -672,7 +663,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/chronotope/chrono",
 "texts": [
-224
+225
 ]
 },
 {
@@ -681,7 +672,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/clap-rs/clap",
 "texts": [
-170
+171
 ]
 },
 {
@@ -690,7 +681,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/clap-rs/clap",
 "texts": [
-170
+171
 ]
 },
 {
@@ -699,7 +690,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/clap-rs/clap",
 "texts": [
-170
+171
 ]
 },
 {
@@ -708,7 +699,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/clap-rs/clap",
 "texts": [
-170
+171
 ]
 },
 {
@@ -717,7 +708,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-155
+156
 ]
 },
 {
@@ -735,7 +726,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-cli/anstyle.git",
 "texts": [
-170
+171
 ]
 },
 {
@@ -744,7 +735,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/concurrent-queue",
 "texts": [
-231
+232
 ]
 },
 {
@@ -753,7 +744,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-149
+150
 ]
 },
 {
@@ -771,7 +762,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/SergioBenitez/cookie-rs",
 "texts": [
-106
+107
 ]
 },
 {
@@ -816,7 +807,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/matklad/countme",
 "texts": [
-231
+232
 ]
 },
 {
@@ -825,7 +816,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-162
+163
 ]
 },
 {
@@ -834,7 +825,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-147
+148
 ]
 },
 {
@@ -843,7 +834,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-149
+150
 ]
 },
 {
@@ -969,7 +960,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/srijs/rust-crc32fast",
 "texts": [
-195
+196
 ]
 },
 {
@@ -978,7 +969,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/crossbeam-rs/crossbeam",
 "texts": [
-259
+260
 ]
 },
 {
@@ -987,7 +978,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/crossbeam-rs/crossbeam",
 "texts": [
-259
+260
 ]
 },
 {
@@ -996,7 +987,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/crossbeam-rs/crossbeam",
 "texts": [
-259
+260
 ]
 },
 {
@@ -1005,7 +996,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/crossbeam-rs/crossbeam",
 "texts": [
-259
+260
 ]
 },
 {
@@ -1014,7 +1005,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/crypto-bigint",
 "texts": [
-154
+155
 ]
 },
 {
@@ -1023,7 +1014,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-150
+151
 ]
 },
 {
@@ -1032,7 +1023,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-153
+154
 ]
 },
 {
@@ -1041,7 +1032,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/entropyxyz/crypto-primes",
 "texts": [
-181
+182
 ]
 },
 {
@@ -1050,7 +1041,7 @@
 "license": "MPL-2.0",
 "repository": "https://github.com/servo/rust-cssparser",
 "texts": [
-272
+273
 ]
 },
 {
@@ -1059,7 +1050,7 @@
 "license": "MPL-2.0",
 "repository": "https://github.com/servo/rust-cssparser",
 "texts": [
-272
+273
 ]
 },
 {
@@ -1068,7 +1059,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/mmastrac/linktime",
 "texts": [
-235
+236
 ]
 },
 {
@@ -1077,7 +1068,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-166
+167
 ]
 },
 {
@@ -1086,7 +1077,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/daac-tools/daachorse",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1095,7 +1086,7 @@
 "license": "MIT",
 "repository": "https://github.com/TedDriggs/darling",
 "texts": [
-192
+193
 ]
 },
 {
@@ -1104,7 +1095,7 @@
 "license": "MIT",
 "repository": "https://github.com/TedDriggs/darling",
 "texts": [
-192
+193
 ]
 },
 {
@@ -1113,7 +1104,7 @@
 "license": "MIT",
 "repository": "https://github.com/TedDriggs/darling",
 "texts": [
-192
+193
 ]
 },
 {
@@ -1122,7 +1113,7 @@
 "license": "MIT",
 "repository": "https://github.com/ia0/data-encoding",
 "texts": [
-249
+250
 ]
 },
 {
@@ -1140,7 +1131,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-149
+150
 ]
 },
 {
@@ -1149,7 +1140,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/der-parser.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -1158,7 +1149,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/jhpratt/deranged",
 "texts": [
-163
+164
 ]
 },
 {
@@ -1167,7 +1158,7 @@
 "license": "MIT",
 "repository": "https://github.com/JelteF/derive_more",
 "texts": [
-250
+251
 ]
 },
 {
@@ -1176,7 +1167,7 @@
 "license": "MIT",
 "repository": "https://github.com/JelteF/derive_more",
 "texts": [
-250
+251
 ]
 },
 {
@@ -1185,7 +1176,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-98
+99
 ]
 },
 {
@@ -1194,7 +1185,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-115
+116
 ]
 },
 {
@@ -1203,7 +1194,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://codeberg.org/dirs/dirs-rs",
 "texts": [
-122
+123
 ]
 },
 {
@@ -1212,7 +1203,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dirs-dev/dirs-sys-rs",
 "texts": [
-122
+123
 ]
 },
 {
@@ -1221,7 +1212,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -1230,7 +1221,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/yaahc/displaydoc",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1239,7 +1230,7 @@
 "license": "MIT",
 "repository": "https://github.com/OpenByteDev/dlopen2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -1248,7 +1239,7 @@
 "license": "MIT",
 "repository": "https://github.com/OpenByteDev/dlopen2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -1257,7 +1248,7 @@
 "license": "MIT",
 "repository": "https://github.com/niklak/dom_query",
 "texts": [
-222
+223
 ]
 },
 {
@@ -1267,7 +1258,7 @@
 "repository": "https://github.com/rust-windowing/winit",
 "texts": [
 6,
-224
+225
 ]
 },
 {
@@ -1276,7 +1267,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/signatures",
 "texts": [
-126
+127
 ]
 },
 {
@@ -1285,7 +1276,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/dtoa",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1294,7 +1285,7 @@
 "license": "MPL-2.0",
 "repository": "https://github.com/upsuper/dtoa-short",
 "texts": [
-271
+272
 ]
 },
 {
@@ -1312,7 +1303,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/dyn-clone",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1321,7 +1312,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/signatures",
 "texts": [
-126
+127
 ]
 },
 {
@@ -1339,7 +1330,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-148
+149
 ]
 },
 {
@@ -1348,7 +1339,7 @@
 "license": "MIT",
 "repository": "https://github.com/nabijaczleweli/rust-embed-resource",
 "texts": [
-255
+256
 ]
 },
 {
@@ -1357,7 +1348,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/nvzqz/embed-plist-rs",
 "texts": [
-210
+211
 ]
 },
 {
@@ -1366,7 +1357,7 @@
 "license": "MIT",
 "repository": "https://github.com/zeenix/endi",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1375,7 +1366,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/meithecatte/enumflags2",
 "texts": [
-114
+115
 ]
 },
 {
@@ -1384,7 +1375,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/meithecatte/enumflags2",
 "texts": [
-102
+103
 ]
 },
 {
@@ -1393,7 +1384,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/indexmap-rs/equivalent",
 "texts": [
-93
+94
 ]
 },
 {
@@ -1402,7 +1393,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/erased-serde",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1420,7 +1411,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/event-listener",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1429,7 +1420,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/event-listener-strategy",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1447,7 +1438,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/sfackler/fallible-streaming-iterator",
 "texts": [
-91
+92
 ]
 },
 {
@@ -1456,7 +1447,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/fastrand",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1465,7 +1456,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/image-rs/fdeflate",
 "texts": [
-229
+230
 ]
 },
 {
@@ -1474,7 +1465,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/zkcrypto/ff",
 "texts": [
-254
+255
 ]
 },
 {
@@ -1483,7 +1474,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Diggsey/rust-field-offset",
 "texts": [
-185
+186
 ]
 },
 {
@@ -1510,7 +1501,7 @@
 "license": "Apache-2.0  OR  MIT",
 "repository": "https://github.com/servo/rust-fnv",
 "texts": [
-99
+100
 ]
 },
 {
@@ -1519,7 +1510,7 @@
 "license": "Zlib",
 "repository": "https://github.com/orlp/foldhash",
 "texts": [
-277
+278
 ]
 },
 {
@@ -1528,7 +1519,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/sfackler/foreign-types",
 "texts": [
-107
+108
 ]
 },
 {
@@ -1537,7 +1528,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/sfackler/foreign-types",
 "texts": [
-107
+108
 ]
 },
 {
@@ -1546,7 +1537,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/sfackler/foreign-types",
 "texts": [
-107
+108
 ]
 },
 {
@@ -1564,7 +1555,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/andrewhickman/fs-err",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1573,7 +1564,7 @@
 "license": "MIT",
 "repository": "https://github.com/myrrlyn/funty",
 "texts": [
-211
+212
 ]
 },
 {
@@ -1628,7 +1619,7 @@
 "repository": "https://github.com/smol-rs/futures-lite",
 "texts": [
 44,
-231
+232
 ]
 },
 {
@@ -1673,7 +1664,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1682,7 +1673,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1691,7 +1682,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1700,7 +1691,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1709,7 +1700,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1718,7 +1709,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1727,7 +1718,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1736,7 +1727,7 @@
 "license": "MIT",
 "repository": "https://github.com/fizyk20/generic-array.git",
 "texts": [
-269
+270
 ]
 },
 {
@@ -1745,7 +1736,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-random/getrandom",
 "texts": [
-123
+124
 ]
 },
 {
@@ -1754,7 +1745,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-random/getrandom",
 "texts": [
-125
+126
 ]
 },
 {
@@ -1763,7 +1754,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-random/getrandom",
 "texts": [
-129
+130
 ]
 },
 {
@@ -1790,7 +1781,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1799,7 +1790,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1808,7 +1799,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1817,7 +1808,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1826,7 +1817,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1844,7 +1835,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/globset",
 "texts": [
-242
+243
 ]
 },
 {
@@ -1854,7 +1845,7 @@
 "repository": "https://github.com/gilnaa/globwalk",
 "texts": [
 43,
-100
+101
 ]
 },
 {
@@ -1863,7 +1854,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1872,7 +1863,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/zkcrypto/group",
 "texts": [
-231
+232
 ]
 },
 {
@@ -1881,7 +1872,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1890,7 +1881,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1899,7 +1890,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk3-rs",
 "texts": [
-233
+234
 ]
 },
 {
@@ -1908,7 +1899,7 @@
 "license": "MIT",
 "repository": "https://github.com/hyperium/h2",
 "texts": [
-110
+111
 ]
 },
 {
@@ -1953,7 +1944,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/djc/hashlink",
 "texts": [
-270
+271
 ]
 },
 {
@@ -1989,7 +1980,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/MACs",
 "texts": [
-98
+99
 ]
 },
 {
@@ -1998,7 +1989,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/cargo",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2016,7 +2007,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/hyperium/http",
 "texts": [
-111
+112
 ]
 },
 {
@@ -2025,7 +2016,7 @@
 "license": "MIT",
 "repository": "https://github.com/hyperium/http-body",
 "texts": [
-141
+142
 ]
 },
 {
@@ -2034,7 +2025,7 @@
 "license": "MIT",
 "repository": "https://github.com/hyperium/http-body",
 "texts": [
-141
+142
 ]
 },
 {
@@ -2052,7 +2043,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/pyfisch/httpdate",
 "texts": [
-89
+90
 ]
 },
 {
@@ -2061,7 +2052,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/hybrid-array",
 "texts": [
-155
+156
 ]
 },
 {
@@ -2079,7 +2070,7 @@
 "license": "MIT",
 "repository": "https://github.com/hyperium/hyper-util",
 "texts": [
-161
+162
 ]
 },
 {
@@ -2088,7 +2079,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/strawlab/iana-time-zone",
 "texts": [
-143
+144
 ]
 },
 {
@@ -2097,7 +2088,7 @@
 "license": "MIT",
 "repository": "https://github.com/mdsteele/rust-ico",
 "texts": [
-194
+195
 ]
 },
 {
@@ -2106,7 +2097,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2115,7 +2106,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2124,7 +2115,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2133,7 +2124,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2142,7 +2133,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2151,7 +2142,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2160,7 +2151,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2178,7 +2169,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/TedDriggs/ident_case",
 "texts": [
-230
+231
 ]
 },
 {
@@ -2196,7 +2187,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/hsivonen/idna_adapter",
 "texts": [
-174
+175
 ]
 },
 {
@@ -2205,7 +2196,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/ripgrep/tree/master/crates/ignore",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2214,7 +2205,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/image-rs/image",
 "texts": [
-229
+230
 ]
 },
 {
@@ -2223,7 +2214,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/bluss/indexmap",
 "texts": [
-92
+93
 ]
 },
 {
@@ -2232,7 +2223,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/indexmap-rs/indexmap",
 "texts": [
-92
+93
 ]
 },
 {
@@ -2241,7 +2232,7 @@
 "license": "MIT",
 "repository": "https://github.com/bojand/infer",
 "texts": [
-197
+198
 ]
 },
 {
@@ -2268,7 +2259,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/artichoke/intaglio",
 "texts": [
-261
+262
 ]
 },
 {
@@ -2277,7 +2268,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/inventory",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2286,7 +2277,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/krisprice/ipnet",
 "texts": [
-176
+177
 ]
 },
 {
@@ -2295,7 +2286,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/polyfill-rs/is_terminal_polyfill",
 "texts": [
-170
+171
 ]
 },
 {
@@ -2322,7 +2313,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/itoa",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2331,7 +2322,7 @@
 "license": "MIT",
 "repository": "https://github.com/tauri-apps/javascriptcore-rs",
 "texts": [
-237
+238
 ]
 },
 {
@@ -2340,7 +2331,7 @@
 "license": "MIT",
 "repository": "https://github.com/tauri-apps/javascriptcore-rs",
 "texts": [
-236
+237
 ]
 },
 {
@@ -2349,7 +2340,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2358,7 +2349,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2367,7 +2358,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2376,7 +2367,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2385,7 +2376,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/idubrov/json-patch",
 "texts": [
-190
+191
 ]
 },
 {
@@ -2394,7 +2385,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/chanced/jsonptr",
 "texts": [
-219
+220
 ]
 },
 {
@@ -2403,7 +2394,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-windowing/keyboard-types",
 "texts": [
-104
+105
 ]
 },
 {
@@ -2412,7 +2403,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang-nursery/lazy-static.rs",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2421,7 +2412,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/bluk/leb128fmt",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2430,7 +2421,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "",
 "texts": [
-193
+194
 ]
 },
 {
@@ -2439,7 +2430,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2448,7 +2439,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/libc",
 "texts": [
-173
+174
 ]
 },
 {
@@ -2476,7 +2467,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-lang/compiler-builtins",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2494,7 +2485,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/sunfishcode/linux-raw-sys",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2503,7 +2494,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/sunfishcode/linux-raw-sys",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2512,7 +2503,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -2521,7 +2512,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Amanieu/parking_lot",
 "texts": [
-90
+91
 ]
 },
 {
@@ -2539,7 +2530,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/maciejhirsz/logos",
 "texts": [
-118
+119
 ]
 },
 {
@@ -2548,7 +2539,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/maciejhirsz/logos",
 "texts": [
-118
+119
 ]
 },
 {
@@ -2557,7 +2548,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/maciejhirsz/logos",
 "texts": [
-118
+119
 ]
 },
 {
@@ -2575,7 +2566,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Lonami/lzxd",
 "texts": [
-209
+210
 ]
 },
 {
@@ -2584,7 +2575,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/h4llow3En/mac-notification-sys",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2593,7 +2584,7 @@
 "license": "BSD-2-Clause OR MIT OR Apache-2.0",
 "repository": "https://github.com/JohnTitor/mach2",
 "texts": [
-136
+137
 ]
 },
 {
@@ -2611,7 +2602,7 @@
 "license": "MIT",
 "repository": "https://github.com/hawkw/matchers",
 "texts": [
-133
+134
 ]
 },
 {
@@ -2621,7 +2612,7 @@
 "repository": "https://github.com/ibraheemdev/matchit",
 "texts": [
 8,
-220
+221
 ]
 },
 {
@@ -2630,7 +2621,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/lambda-fairy/maud",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2639,7 +2630,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/lambda-fairy/maud",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2648,7 +2639,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/hashes",
 "texts": [
-95
+96
 ]
 },
 {
@@ -2657,7 +2648,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/hashes",
 "texts": [
-96
+97
 ]
 },
 {
@@ -2666,7 +2657,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/memchr",
 "texts": [
-242
+243
 ]
 },
 {
@@ -2675,7 +2666,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/lucab/memfd-rs",
 "texts": [
-182
+183
 ]
 },
 {
@@ -2684,7 +2675,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RazrFalcon/memmap2-rs",
 "texts": [
-144
+145
 ]
 },
 {
@@ -2693,7 +2684,7 @@
 "license": "MIT",
 "repository": "https://github.com/Gilnaa/memoffset",
 "texts": [
-100
+101
 ]
 },
 {
@@ -2711,7 +2702,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Alexhuszagh/minimal-lexical",
 "texts": [
-231
+232
 ]
 },
 {
@@ -2720,8 +2711,8 @@
 "license": "MIT OR Zlib OR Apache-2.0",
 "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
 "texts": [
-227,
-228
+228,
+229
 ]
 },
 {
@@ -2730,8 +2721,8 @@
 "license": "MIT OR Zlib OR Apache-2.0",
 "repository": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
 "texts": [
-227,
-228
+228,
+229
 ]
 },
 {
@@ -2758,7 +2749,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/muda",
 "texts": [
-221
+222
 ]
 },
 {
@@ -2767,7 +2758,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/muda",
 "texts": [
-221
+222
 ]
 },
 {
@@ -2785,7 +2776,7 @@
 "license": "MIT",
 "repository": "https://github.com/nix-rust/nix",
 "texts": [
-243
+244
 ]
 },
 {
@@ -2821,7 +2812,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/hoodie/notify-rust",
 "texts": [
-189
+190
 ]
 },
 {
@@ -2830,7 +2821,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/notify-rs/notify.git",
 "texts": [
-158
+159
 ]
 },
 {
@@ -2839,7 +2830,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/MSxDOS/ntapi",
 "texts": [
-234
+235
 ]
 },
 {
@@ -2848,7 +2839,7 @@
 "license": "MIT",
 "repository": "https://github.com/nushell/nu-ansi-term",
 "texts": [
-268
+269
 ]
 },
 {
@@ -2866,7 +2857,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/jhpratt/num-conv",
 "texts": [
-171
+172
 ]
 },
 {
@@ -2902,7 +2893,7 @@
 "license": "MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2911,7 +2902,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2920,7 +2911,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2929,7 +2920,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2938,7 +2929,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2947,7 +2938,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2956,7 +2947,7 @@
 "license": "MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2965,7 +2956,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2974,7 +2965,7 @@
 "license": "MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2983,7 +2974,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -2992,7 +2983,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -3001,7 +2992,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -3010,7 +3001,7 @@
 "license": "Zlib OR Apache-2.0 OR MIT",
 "repository": "https://github.com/madsmtm/objc2",
 "texts": [
-224
+225
 ]
 },
 {
@@ -3028,7 +3019,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/oid-registry.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -3037,7 +3028,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/matklad/once_cell",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3046,7 +3037,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/polyfill-rs/once_cell_polyfill",
 "texts": [
-170
+171
 ]
 },
 {
@@ -3064,7 +3055,7 @@
 "license": "MPL-2.0",
 "repository": "https://github.com/soc/option-ext.git",
 "texts": [
-273
+274
 ]
 },
 {
@@ -3073,7 +3064,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/danieldg/ordered-stream",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3082,7 +3073,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/elliptic-curves",
 "texts": [
-148
+149
 ]
 },
 {
@@ -3091,7 +3082,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/elliptic-curves",
 "texts": [
-145
+146
 ]
 },
 {
@@ -3100,7 +3091,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -3109,7 +3100,7 @@
 "license": "MIT",
 "repository": "https://github.com/gtk-rs/gtk-rs-core",
 "texts": [
-233
+234
 ]
 },
 {
@@ -3118,7 +3109,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/parking",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3127,7 +3118,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Amanieu/parking_lot",
 "texts": [
-90
+91
 ]
 },
 {
@@ -3136,7 +3127,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Amanieu/parking_lot",
 "texts": [
-90
+91
 ]
 },
 {
@@ -3145,7 +3136,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/traits/tree/master/password-hash",
 "texts": [
-146
+147
 ]
 },
 {
@@ -3154,16 +3145,16 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/typst/pdf-writer",
 "texts": [
-230
+231
 ]
 },
 {
 "name": "pem",
-"version": "3.0.6",
+"version": "4.0.0",
 "license": "MIT",
 "repository": "https://github.com/jcreekmore/pem-rs.git",
 "texts": [
-252
+253
 ]
 },
 {
@@ -3172,7 +3163,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-152
+153
 ]
 },
 {
@@ -3190,7 +3181,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-phf/rust-phf",
 "texts": [
-240
+241
 ]
 },
 {
@@ -3199,7 +3190,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-phf/rust-phf",
 "texts": [
-240
+241
 ]
 },
 {
@@ -3208,7 +3199,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-phf/rust-phf",
 "texts": [
-240
+241
 ]
 },
 {
@@ -3217,7 +3208,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-phf/rust-phf",
 "texts": [
-240
+241
 ]
 },
 {
@@ -3226,7 +3217,7 @@
 "license": "MIT",
 "repository": "https://github.com/rust-phf/rust-phf",
 "texts": [
-240
+241
 ]
 },
 {
@@ -3235,7 +3226,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/taiki-e/pin-project-lite",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3244,7 +3235,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/smol-rs/piper",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3253,7 +3244,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-154
+155
 ]
 },
 {
@@ -3262,7 +3253,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-149
+150
 ]
 },
 {
@@ -3298,7 +3289,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/polling",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3307,7 +3298,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/jamesmunns/postcard",
 "texts": [
-130
+131
 ]
 },
 {
@@ -3316,7 +3307,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -3325,7 +3316,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/jhpratt/powerfmt",
 "texts": [
-157
+158
 ]
 },
 {
@@ -3334,7 +3325,7 @@
 "license": "MIT",
 "repository": "https://github.com/emilio/precomputed-hash",
 "texts": [
-188
+189
 ]
 },
 {
@@ -3343,7 +3334,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/elliptic-curves",
 "texts": [
-165
+166
 ]
 },
 {
@@ -3352,7 +3343,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/elliptic-curves",
 "texts": [
-146
+147
 ]
 },
 {
@@ -3361,7 +3352,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/bkchr/proc-macro-crate",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3370,7 +3361,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/bkchr/proc-macro-crate",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3379,7 +3370,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/bkchr/proc-macro-crate",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3388,7 +3379,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://gitlab.com/CreepySkeleton/proc-macro-error",
 "texts": [
-206
+207
 ]
 },
 {
@@ -3397,7 +3388,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://gitlab.com/CreepySkeleton/proc-macro-error",
 "texts": [
-206
+207
 ]
 },
 {
@@ -3406,7 +3397,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/proc-macro2",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3415,7 +3406,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/SergioBenitez/proc-macro2-diagnostics",
 "texts": [
-265
+266
 ]
 },
 {
@@ -3424,7 +3415,7 @@
 "license": "MIT",
 "repository": "https://github.com/stepancheg/rust-protobuf/",
 "texts": [
-137
+138
 ]
 },
 {
@@ -3433,7 +3424,7 @@
 "license": "MIT",
 "repository": "https://github.com/stepancheg/rust-protobuf/",
 "texts": [
-137
+138
 ]
 },
 {
@@ -3442,7 +3433,7 @@
 "license": "MIT",
 "repository": "https://github.com/stepancheg/rust-protobuf/tree/master/protobuf-parse/",
 "texts": [
-224
+225
 ]
 },
 {
@@ -3451,7 +3442,7 @@
 "license": "MIT",
 "repository": "https://github.com/stepancheg/rust-protobuf/",
 "texts": [
-137
+138
 ]
 },
 {
@@ -3460,7 +3451,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/addr-rs/psl",
 "texts": [
-184
+185
 ]
 },
 {
@@ -3469,7 +3460,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/addr-rs/psl-types",
 "texts": [
-216
+217
 ]
 },
 {
@@ -3505,7 +3496,7 @@
 "license": "MIT",
 "repository": "https://github.com/tafia/quick-xml",
 "texts": [
-251
+252
 ]
 },
 {
@@ -3514,7 +3505,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/quote",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3523,7 +3514,7 @@
 "license": "MIT",
 "repository": "https://github.com/bitvecto-rs/radium",
 "texts": [
-205
+206
 ]
 },
 {
@@ -3532,7 +3523,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-random/rand_core",
 "texts": [
-127
+128
 ]
 },
 {
@@ -3541,7 +3532,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-random/rand",
 "texts": [
-177
+178
 ]
 },
 {
@@ -3550,16 +3541,16 @@
 "license": "MIT OR Apache-2.0 OR Zlib",
 "repository": "https://github.com/rust-windowing/raw-window-handle",
 "texts": [
-202
+203
 ]
 },
 {
 "name": "rcgen",
-"version": "0.13.2",
+"version": "0.14.12",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustls/rcgen",
 "texts": [
-224
+225
 ]
 },
 {
@@ -3604,7 +3595,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/signatures",
 "texts": [
-126
+127
 ]
 },
 {
@@ -3644,7 +3635,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-analyzer/rowan",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3653,7 +3644,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RazrFalcon/roxmltree",
 "texts": [
-257
+258
 ]
 },
 {
@@ -3671,7 +3662,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/RSA",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3707,7 +3698,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/rust-lang-nursery/rustc-hash",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3716,7 +3707,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/rust-lang/rustc-hash",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3725,7 +3716,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/djc/rustc-version-rs",
 "texts": [
-90
+91
 ]
 },
 {
@@ -3734,7 +3725,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/rusticata-macros.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -3743,7 +3734,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/rustix",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3752,7 +3743,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/rustix",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3779,7 +3770,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustls/pki-types",
 "texts": [
-156
+157
 ]
 },
 {
@@ -3788,7 +3779,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustls/rustls-platform-verifier",
 "texts": [
-218
+219
 ]
 },
 {
@@ -3806,7 +3797,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/rustversion",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3824,7 +3815,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/same-file",
 "texts": [
-253
+254
 ]
 },
 {
@@ -3842,7 +3833,7 @@
 "license": "MIT",
 "repository": "https://github.com/GREsau/schemars",
 "texts": [
-199
+200
 ]
 },
 {
@@ -3852,7 +3843,7 @@
 "repository": "https://github.com/GREsau/schemars",
 "texts": [
 41,
-199
+200
 ]
 },
 {
@@ -3861,7 +3852,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/bluss/scopeguard",
 "texts": [
-94
+95
 ]
 },
 {
@@ -3870,7 +3861,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-154
+155
 ]
 },
 {
@@ -3879,7 +3870,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/kornelski/rust-security-framework",
 "texts": [
-248
+249
 ]
 },
 {
@@ -3888,7 +3879,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/kornelski/rust-security-framework",
 "texts": [
-248
+249
 ]
 },
 {
@@ -3897,7 +3888,7 @@
 "license": "MPL-2.0",
 "repository": "https://github.com/servo/stylo",
 "texts": [
-273
+274
 ]
 },
 {
@@ -3906,7 +3897,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/semver",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3915,7 +3906,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/serde",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3924,7 +3915,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/serde-untagged",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3933,7 +3924,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/serde",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3942,7 +3933,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/serde",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3951,7 +3942,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/serde",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3960,7 +3951,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/json",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3969,7 +3960,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/path-to-error",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3978,7 +3969,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/serde-repr",
 "texts": [
-231
+232
 ]
 },
 {
@@ -3987,7 +3978,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -3996,7 +3987,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4032,7 +4023,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/chippers/serialize-to-javascript",
 "texts": [
-214
+215
 ]
 },
 {
@@ -4041,7 +4032,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/chippers/serialize-to-javascript",
 "texts": [
-214
+215
 ]
 },
 {
@@ -4050,7 +4041,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/servo/stylo",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4068,7 +4059,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/hashes",
 "texts": [
-95
+96
 ]
 },
 {
@@ -4086,7 +4077,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/RustCrypto/hashes",
 "texts": [
-95
+96
 ]
 },
 {
@@ -4095,7 +4086,7 @@
 "license": "MIT",
 "repository": "https://github.com/hawkw/sharded-slab",
 "texts": [
-132
+133
 ]
 },
 {
@@ -4104,7 +4095,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/comex/rust-shlex",
 "texts": [
-247
+248
 ]
 },
 {
@@ -4113,7 +4104,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/vorner/signal-hook",
 "texts": [
-113
+114
 ]
 },
 {
@@ -4122,7 +4113,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/traits",
 "texts": [
-126
+127
 ]
 },
 {
@@ -4131,7 +4122,7 @@
 "license": "MIT",
 "repository": "https://github.com/mcountryman/simd-adler32",
 "texts": [
-226
+227
 ]
 },
 {
@@ -4140,7 +4131,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/seancroach/simd_cesu8",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4149,7 +4140,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticstuff/simdutf8",
 "texts": [
-230
+231
 ]
 },
 {
@@ -4158,7 +4149,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/jedisct1/rust-siphash",
 "texts": [
-233
+234
 ]
 },
 {
@@ -4167,7 +4158,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/slab",
 "texts": [
-131
+132
 ]
 },
 {
@@ -4176,7 +4167,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/servo/rust-smallvec",
 "texts": [
-120
+121
 ]
 },
 {
@@ -4194,7 +4185,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-windowing/softbuffer",
 "texts": [
-179
+180
 ]
 },
 {
@@ -4203,7 +4194,7 @@
 "license": "MIT",
 "repository": "https://gitlab.gnome.org/World/Rust/soup3-rs",
 "texts": [
-236
+237
 ]
 },
 {
@@ -4212,7 +4203,7 @@
 "license": "MIT",
 "repository": "https://gitlab.gnome.org/World/Rust/soup3-rs",
 "texts": [
-236
+237
 ]
 },
 {
@@ -4221,7 +4212,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/formats",
 "texts": [
-154
+155
 ]
 },
 {
@@ -4230,7 +4221,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/storyyeller/stable_deref_trait",
 "texts": [
-105
+106
 ]
 },
 {
@@ -4239,7 +4230,7 @@
 "license": "MIT OR Apache-2.0 OR Zlib",
 "repository": "https://github.com/ChrisDenton/static_vcruntime",
 "texts": [
-215
+216
 ]
 },
 {
@@ -4266,7 +4257,7 @@
 "license": "MIT",
 "repository": "https://github.com/rapidfuzz/strsim-rs",
 "texts": [
-245
+246
 ]
 },
 {
@@ -4275,7 +4266,7 @@
 "license": "MIT",
 "repository": "https://github.com/Peternator7/strum",
 "texts": [
-203
+204
 ]
 },
 {
@@ -4293,7 +4284,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Brendonovich/swift-rs",
 "texts": [
-160
+161
 ]
 },
 {
@@ -4311,7 +4302,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/syn",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4320,7 +4311,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/syn",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4329,7 +4320,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/syn",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4347,7 +4338,7 @@
 "license": "MIT",
 "repository": "https://github.com/mystor/synstructure",
 "texts": [
-175
+176
 ]
 },
 {
@@ -4356,7 +4347,7 @@
 "license": "MIT",
 "repository": "https://github.com/mystor/synstructure",
 "texts": [
-175
+176
 ]
 },
 {
@@ -4365,7 +4356,7 @@
 "license": "MIT",
 "repository": "https://github.com/GuillaumeGomez/sysinfo",
 "texts": [
-246
+247
 ]
 },
 {
@@ -4374,7 +4365,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/gdesmott/system-deps",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4392,7 +4383,7 @@
 "license": "MIT",
 "repository": "https://github.com/myrrlyn/tap",
 "texts": [
-187
+188
 ]
 },
 {
@@ -4419,7 +4410,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4428,7 +4419,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4437,7 +4428,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4446,7 +4437,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4455,7 +4446,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4464,7 +4455,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4473,7 +4464,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri",
 "texts": [
-186
+187
 ]
 },
 {
@@ -4482,7 +4473,7 @@
 "license": "MIT",
 "repository": "https://github.com/tauri-apps/winres",
 "texts": [
-263
+264
 ]
 },
 {
@@ -4491,7 +4482,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/tauri-apps/winrt-notification",
 "texts": [
-224
+225
 ]
 },
 {
@@ -4518,7 +4509,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/termcolor",
 "texts": [
-242
+243
 ]
 },
 {
@@ -4527,7 +4518,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-analyzer/text-size",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4536,7 +4527,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4545,7 +4536,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4554,7 +4545,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4563,7 +4554,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4572,7 +4563,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Amanieu/thread_local-rs",
 "texts": [
-90
+91
 ]
 },
 {
@@ -4581,7 +4572,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/time-rs/time",
 "texts": [
-172
+173
 ]
 },
 {
@@ -4590,7 +4581,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/time-rs/time",
 "texts": [
-172
+173
 ]
 },
 {
@@ -4599,7 +4590,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/time-rs/time",
 "texts": [
-172
+173
 ]
 },
 {
@@ -4608,7 +4599,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -4617,7 +4608,7 @@
 "license": "MIT",
 "repository": "https://github.com/lovasoa/tinyzip",
 "texts": [
-224
+225
 ]
 },
 {
@@ -4626,7 +4617,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tokio",
 "texts": [
-225
+226
 ]
 },
 {
@@ -4635,7 +4626,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tokio",
 "texts": [
-204
+205
 ]
 },
 {
@@ -4644,7 +4635,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustls/tokio-rustls",
 "texts": [
-112
+113
 ]
 },
 {
@@ -4653,7 +4644,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tokio",
 "texts": [
-225
+226
 ]
 },
 {
@@ -4662,7 +4653,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4671,7 +4662,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4689,7 +4680,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4698,7 +4689,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4707,7 +4698,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4716,7 +4707,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4725,7 +4716,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4734,7 +4725,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
-170
+171
 ]
 },
 {
@@ -4743,7 +4734,7 @@
 "license": "MIT",
 "repository": "https://github.com/tower-rs/tower",
 "texts": [
-139
+140
 ]
 },
 {
@@ -4752,7 +4743,7 @@
 "license": "MIT",
 "repository": "https://github.com/tower-rs/tower",
 "texts": [
-139
+140
 ]
 },
 {
@@ -4761,7 +4752,7 @@
 "license": "MIT",
 "repository": "https://github.com/tower-rs/tower",
 "texts": [
-139
+140
 ]
 },
 {
@@ -4770,7 +4761,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138
+139
 ]
 },
 {
@@ -4779,7 +4770,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138
+139
 ]
 },
 {
@@ -4788,7 +4779,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138
+139
 ]
 },
 {
@@ -4797,8 +4788,8 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138,
-238
+139,
+239
 ]
 },
 {
@@ -4807,7 +4798,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138
+139
 ]
 },
 {
@@ -4816,7 +4807,7 @@
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
-138
+139
 ]
 },
 {
@@ -4825,7 +4816,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/tauri-apps/tray-icon",
 "texts": [
-221
+222
 ]
 },
 {
@@ -4834,7 +4825,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/tauri-apps/tray-icon",
 "texts": [
-221
+222
 ]
 },
 {
@@ -4843,7 +4834,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/chipsenkbeil/typed-path",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4852,7 +4843,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/typeid",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4861,7 +4852,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/paholg/typenum",
 "texts": [
-239
+240
 ]
 },
 {
@@ -4879,8 +4870,8 @@
 "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
 "repository": "https://github.com/dtolnay/unicode-ident",
 "texts": [
-231,
-274
+232,
+275
 ]
 },
 {
@@ -4916,7 +4907,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/algesten/ureq",
 "texts": [
-201
+202
 ]
 },
 {
@@ -4925,7 +4916,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/algesten/ureq-proto",
 "texts": [
-180
+181
 ]
 },
 {
@@ -4943,7 +4934,7 @@
 "license": "MIT",
 "repository": "https://github.com/denoland/rust-urlpattern",
 "texts": [
-217
+218
 ]
 },
 {
@@ -4952,7 +4943,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/algesten/utf8-zero",
 "texts": [
-231
+232
 ]
 },
 {
@@ -4961,7 +4952,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/hsivonen/utf8_iter",
 "texts": [
-183
+184
 ]
 },
 {
@@ -4979,7 +4970,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/hsivonen/utf_types",
 "texts": [
-183
+184
 ]
 },
 {
@@ -4997,7 +4988,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/mcgoo/vcpkg-rs",
 "texts": [
-101
+102
 ]
 },
 {
@@ -5006,7 +4997,7 @@
 "license": "MIT",
 "repository": "https://gitlab.com/timvisee/version-compare",
 "texts": [
-108
+109
 ]
 },
 {
@@ -5015,7 +5006,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/SergioBenitez/version_check",
 "texts": [
-267
+268
 ]
 },
 {
@@ -5024,7 +5015,7 @@
 "license": "MIT",
 "repository": "https://github.com/nabijaczleweli/vswhom.rs",
 "texts": [
-260
+261
 ]
 },
 {
@@ -5033,7 +5024,7 @@
 "license": "MIT",
 "repository": "https://github.com/nabijaczleweli/vswhom-sys.rs",
 "texts": [
-260
+261
 ]
 },
 {
@@ -5042,7 +5033,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/walkdir",
 "texts": [
-242
+243
 ]
 },
 {
@@ -5051,7 +5042,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustwasm/walrus",
 "texts": [
-119
+120
 ]
 },
 {
@@ -5060,7 +5051,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rustwasm/walrus/tree/crates/macro",
 "texts": [
-119
+120
 ]
 },
 {
@@ -5069,7 +5060,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasm-encoder",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5078,7 +5069,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasm-encoder",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5087,7 +5078,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasmparser",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5096,7 +5087,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasmparser",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5105,7 +5096,7 @@
 "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
 "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasmprinter",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5186,7 +5177,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/daxpedda/web-time",
 "texts": [
-223
+224
 ]
 },
 {
@@ -5222,7 +5213,7 @@
 "license": "MIT",
 "repository": "https://github.com/wravery/webview2-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5231,7 +5222,7 @@
 "license": "MIT",
 "repository": "https://github.com/wravery/webview2-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5240,7 +5231,7 @@
 "license": "MIT",
 "repository": "https://github.com/wravery/webview2-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5258,7 +5249,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/VoidStarKat/widestring-rs",
 "texts": [
-230
+231
 ]
 },
 {
@@ -5276,7 +5267,7 @@
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/winapi-util",
 "texts": [
-253
+254
 ]
 },
 {
@@ -5285,7 +5276,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/tauri-plugin-vibrancy",
 "texts": [
-212
+213
 ]
 },
 {
@@ -5294,7 +5285,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5303,7 +5294,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5312,7 +5303,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5321,7 +5312,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5330,7 +5321,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5339,7 +5330,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5348,7 +5339,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5357,7 +5348,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5366,7 +5357,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5375,7 +5366,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/mullvad/windows-service-rs",
 "texts": [
-97
+98
 ]
 },
 {
@@ -5384,7 +5375,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5393,7 +5384,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5402,7 +5393,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5411,7 +5402,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5420,7 +5411,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5429,7 +5420,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5438,7 +5429,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5447,7 +5438,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [
-224
+225
 ]
 },
 {
@@ -5456,7 +5447,7 @@
 "license": "MIT",
 "repository": "https://github.com/winnow-rs/winnow",
 "texts": [
-232
+233
 ]
 },
 {
@@ -5465,7 +5456,7 @@
 "license": "MIT",
 "repository": "https://github.com/winnow-rs/winnow",
 "texts": [
-232
+233
 ]
 },
 {
@@ -5483,7 +5474,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/ohadravid/wmi-rs",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5492,7 +5483,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/elliptic-curves",
 "texts": [
-167
+168
 ]
 },
 {
@@ -5501,7 +5492,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5510,7 +5501,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/tauri-apps/wry",
 "texts": [
-213
+214
 ]
 },
 {
@@ -5519,7 +5510,7 @@
 "license": "MIT",
 "repository": "https://github.com/myrrlyn/wyz",
 "texts": [
-196
+197
 ]
 },
 {
@@ -5528,7 +5519,7 @@
 "license": "MIT",
 "repository": "https://github.com/AltF02/x11-rs.git",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5537,7 +5528,7 @@
 "license": "MIT",
 "repository": "https://github.com/AltF02/x11-rs.git",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5546,7 +5537,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rusticata/x509-parser.git",
 "texts": [
-103
+104
 ]
 },
 {
@@ -5564,7 +5555,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Ethiraric/yaml-rust2",
 "texts": [
-244
+245
 ]
 },
 {
@@ -5573,7 +5564,7 @@
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/SergioBenitez/yansi",
 "texts": [
-266
+267
 ]
 },
 {
@@ -5614,11 +5605,11 @@
 },
 {
 "name": "yasna",
-"version": "0.5.2",
+"version": "0.6.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/qnighy/yasna.rs",
 "texts": [
-224
+89
 ]
 },
 {
@@ -5627,7 +5618,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5636,7 +5627,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5645,7 +5636,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5654,7 +5645,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5663,7 +5654,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5672,7 +5663,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5681,7 +5672,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5690,7 +5681,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5699,7 +5690,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zcheapstr/",
 "texts": [
-168
+169
 ]
 },
 {
@@ -5708,7 +5699,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5717,7 +5708,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5726,7 +5717,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-128
+129
 ]
 },
 {
@@ -5735,7 +5726,7 @@
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/RustCrypto/utils",
 "texts": [
-142
+143
 ]
 },
 {
@@ -5744,7 +5735,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5753,7 +5744,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5762,7 +5753,7 @@
 "license": "Unicode-3.0",
 "repository": "https://github.com/unicode-org/icu4x",
 "texts": [
-275
+276
 ]
 },
 {
@@ -5771,7 +5762,7 @@
 "license": "MIT",
 "repository": "https://github.com/zip-rs/zip2",
 "texts": [
-238
+239
 ]
 },
 {
@@ -5780,7 +5771,7 @@
 "license": "Zlib",
 "repository": "https://github.com/trifectatechfoundation/zlib-rs",
 "texts": [
-276
+277
 ]
 },
 {
@@ -5789,7 +5780,7 @@
 "license": "MIT",
 "repository": "https://github.com/dtolnay/zmij",
 "texts": [
-231
+232
 ]
 },
 {
@@ -5807,7 +5798,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zruntime",
 "texts": [
-169
+170
 ]
 },
 {
@@ -5816,7 +5807,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5825,7 +5816,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-164
+165
 ]
 },
 {
@@ -5834,7 +5825,7 @@
 "license": "MIT",
 "repository": "https://github.com/z-galaxy/zbus/",
 "texts": [
-231
+232
 ]
 }
 ],
@@ -6194,6 +6185,10 @@
 {
 "file": "MIT",
 "text": "Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE."
+},
+{
+"file": "MIT",
+"text": "Copyright (c) 2016 Masaki Hara\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
 },
 {
 "file": "MIT",
