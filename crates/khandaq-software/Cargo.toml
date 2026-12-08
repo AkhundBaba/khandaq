@@ -25,7 +25,7 @@ sha2 = "0.11"
 # Reads app bundles' Info.plist, which can be binary. Already in the lockfile through Tauri.
 [dev-dependencies]
 # A local HTTPS server for the redirect tests (already a dev-dependency of the agent).
-rcgen = { version = "0.13", default-features = false, features = ["ring"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 plist = "1"
