@@ -131,9 +131,9 @@ fn ext_of(p: &Path) -> Option<String> {
 const QUIET_DIRS: &[&str] =
     &[".git", ".svn", ".hg", "node_modules", "__pycache__", ".cargo", ".rustup", ".npm", ".gradle", ".m2", ".nuget"];
 
-/// Compiler, linker and packer output: compressed by design, rewritten in
-/// bulk by every build.
-const BUILD_OUTPUT_EXT: &[&str] = &["rlib", "rmeta", "o", "obj", "pdb", "a", "lib", "ilk", "zip", "gz", "tgz", "whl", "jar"];
+/// Compiler and linker output: rewritten in bulk by every build. Archives
+/// (zip, gz, jar...) are left out: encrypting a user's backups in place must still count.
+const BUILD_OUTPUT_EXT: &[&str] = &["rlib", "rmeta", "o", "obj", "pdb", "a", "lib", "ilk"];
 
 fn in_quiet_dir(p: &Path) -> bool {
     let parts: Vec<String> = p.components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect();
@@ -581,8 +581,6 @@ mod tests {
             "/home/a/src/app/target/debug/deps/app.pdb",
             "/home/a/src/c/build/main.obj",
             "/home/a/src/web/node_modules/.cache/x.bin",
-            "/home/a/dist/release.zip",
-            "/home/a/dist/release.tar.gz",
         ];
         // rustc overwriting existing outputs (Write, not Create) many times.
         for round in 0..10 {
@@ -599,6 +597,14 @@ mod tests {
             let f = PathBuf::from(format!("/home/a/Documents/target/report{i}.docx"));
             verdict = verdict.or(t.on_file(12, FileOp::Write, &f, t0).0);
             verdict = verdict.or(t.on_sample(12, &f, true, false, t0));
+        }
+        assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
+        // Archives outside a build folder still count: backups encrypted in place.
+        let mut verdict = None;
+        for i in 0..20 {
+            let f = PathBuf::from(format!("/home/a/Backups/photos{i}.zip"));
+            verdict = verdict.or(t.on_file(13, FileOp::Write, &f, t0).0);
+            verdict = verdict.or(t.on_sample(13, &f, true, false, t0));
         }
         assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
     }
