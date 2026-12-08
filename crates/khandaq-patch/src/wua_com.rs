@@ -227,20 +227,21 @@ fn search(s: &IUpdateSession, criteria: &str, online: bool) -> windows::core::Re
 fn read(u: &IUpdate) -> windows::core::Result<WuUpdate> {
     unsafe {
         let kbs = u.KBArticleIDs()?;
-        let kb_ids = (0..kbs.Count()?).map(|i| kbs.get_Item(i).map(|b| b.to_string())).collect::<Result<_, _>>()?;
+        let kb_ids = (0..kbs.Count()?).map(|i| kbs.get_Item(i).map(|b| b.display().to_string())).collect::<Result<_, _>>()?;
         let cats = u.Categories()?;
-        let category_ids = (0..cats.Count()?).map(|i| cats.get_Item(i)?.CategoryID().map(|b| b.to_string())).collect::<Result<_, _>>()?;
+        let category_ids =
+            (0..cats.Count()?).map(|i| cats.get_Item(i)?.CategoryID().map(|b| b.display().to_string())).collect::<Result<_, _>>()?;
         let size = u.MaxDownloadSize()?;
         // DECIMAL with scale 0 and no sign: the low 64 bits are the value.
         let max_download_size = if size.Hi32 == 0 { size.Anonymous2.Lo64 } else { u64::MAX };
         Ok(WuUpdate {
-            update_id: u.Identity()?.UpdateID()?.to_string(),
-            title: u.Title()?.to_string(),
+            update_id: u.Identity()?.UpdateID()?.display().to_string(),
+            title: u.Title()?.display().to_string(),
             kb_ids,
             max_download_size,
             reboot_behavior: u.InstallationBehavior()?.RebootBehavior()?.0,
             category_ids,
-            msrc_severity: u.MsrcSeverity().map(|b| b.to_string()).unwrap_or_default(),
+            msrc_severity: u.MsrcSeverity().map(|b| b.display().to_string()).unwrap_or_default(),
             needs_eula: u.EulaAccepted().is_ok_and(|a| a != VARIANT_TRUE),
         })
     }
@@ -404,7 +405,7 @@ unsafe fn run_batch(ids: &[String], events: &mpsc::Sender<BatchEvent>, stop: &At
         let mut offered: Vec<(String, IUpdate)> = Vec::new();
         for i in 0..found.Count()? {
             let u = found.get_Item(i)?;
-            offered.push((u.Identity()?.UpdateID()?.to_string(), u));
+            offered.push((u.Identity()?.UpdateID()?.display().to_string(), u));
         }
         // Ids no longer offered were installed or replaced since planning.
         let mut results: Vec<WuInstallResult> = ids.iter().map(|_| result(Stage::NotNeeded, ORC_SUCCEEDED, 0, false)).collect();
