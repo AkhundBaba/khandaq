@@ -1515,15 +1515,6 @@
 },
 {
 "name": "foldhash",
-"version": "0.1.5",
-"license": "Zlib",
-"repository": "https://github.com/orlp/foldhash",
-"texts": [
-277
-]
-},
-{
-"name": "foldhash",
 "version": "0.2.0",
 "license": "Zlib",
 "repository": "https://github.com/orlp/foldhash",
@@ -1940,15 +1931,6 @@
 },
 {
 "name": "hashbrown",
-"version": "0.15.5",
-"license": "MIT OR Apache-2.0",
-"repository": "https://github.com/rust-lang/hashbrown",
-"texts": [
-83
-]
-},
-{
-"name": "hashbrown",
 "version": "0.16.1",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/hashbrown",
@@ -1963,15 +1945,6 @@
 "repository": "https://github.com/rust-lang/hashbrown",
 "texts": [
 83
-]
-},
-{
-"name": "hashlink",
-"version": "0.10.0",
-"license": "MIT OR Apache-2.0",
-"repository": "https://github.com/kyren/hashlink",
-"texts": [
-270
 ]
 },
 {
@@ -3983,7 +3956,7 @@
 },
 {
 "name": "serde_json",
-"version": "1.0.154",
+"version": "1.0.157",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/serde-rs/json",
 "texts": [
@@ -5587,7 +5560,7 @@
 },
 {
 "name": "yaml-rust2",
-"version": "0.10.4",
+"version": "0.13.2",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/Ethiraric/yaml-rust2",
 "texts": [
