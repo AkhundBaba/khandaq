@@ -188,13 +188,28 @@ impl Action for Contain {
         let started = UtcTimestamp::now();
         let id = arg(&plan.args, "id")?;
         let d = store::get(id).ok_or_else(|| CheckError::Other(format!("no behaviour detection {id}")))?;
+        // The exception may have been added after the detection: honour it
+        // here too, so neither the stop nor the quarantine happens.
+        if excepted(&d.image) {
+            contain::resume_pids(&d.suspended);
+            let _ = store::update(id, |r| r.state = State::Allowed);
+            let item = ItemOutcome {
+                name: d.image.clone(),
+                succeeded: true,
+                detail: Some("left alone: the user made an exception for it".into()),
+            };
+            return Ok(finish(&self.meta, started, approved_by, vec![item]));
+        }
         progress(Progress { current: d.image.clone(), done: 0, total: 2 });
         let mut items = Vec::new();
         let targets = stop_targets(&d);
         let snap = crate::procs::snapshot();
         for pid in &targets {
             let name = snap.iter().find(|p| p.pid == *pid).map(|p| p.name.clone()).unwrap_or_default();
-            let ok = contain::kill_tree(*pid).iter().any(|t| t.pid == *pid && t.ok) || !snap.iter().any(|p| p.pid == *pid);
+            // A short-lived process (a compiler) often exits between the
+            // snapshot and the kill: gone counts as stopped.
+            let ok =
+                contain::kill_tree(*pid).iter().any(|t| t.pid == *pid && t.ok) || !crate::procs::snapshot().iter().any(|p| p.pid == *pid);
             items.push(ItemOutcome {
                 name: format!("{name} (process {pid})"),
                 succeeded: ok,
@@ -239,6 +254,11 @@ impl Action for Contain {
         progress(Progress { current: d.image.clone(), done: 2, total: 2 });
         Ok(finish(&self.meta, started, approved_by, items))
     }
+}
+
+/// Whether the user excepted `image`: behaviour allowlist or scanner exclusion.
+fn excepted(image: &str) -> bool {
+    super::on_allow_list(image, &crate::config::AvConfig::load().behaviour.allow_programs) || super::excluded_by_settings(image)
 }
 
 /// `av.behaviour.release`: resumes frozen processes; `allow=1` also adds the
@@ -504,7 +524,7 @@ impl Action for NetBlock {
 /// `tried` holds detection ids already attempted.
 pub fn auto_candidates(records: &[Detection], cfg: &crate::config::Behaviour, tried: &HashSet<String>) -> Vec<FixRef> {
     let mut out = Vec::new();
-    for d in records.iter().filter(|d| !tried.contains(&d.id)) {
+    for d in records.iter().filter(|d| !tried.contains(&d.id) && !super::on_allow_list(&d.image, &cfg.allow_programs)) {
         // Failed: the process could not be frozen (often: it had already
         // exited). Its program is still quarantined when that is safe.
         let ransom = matches!(d.kind, Kind::Ransomware | Kind::Canary | Kind::Recovery);
@@ -549,6 +569,19 @@ mod tests {
         assert_eq!(c[1].args.get("ip").map(String::as_str), Some("192.0.2.7"));
         let tried: HashSet<String> = ["s1".to_string()].into();
         assert_eq!(auto_candidates(&recs, &cfg, &tried).len(), 1);
+    }
+
+    #[test]
+    fn excepted_programs_get_no_automatic_response() {
+        let mut d = store::sample("r1", State::Failed);
+        d.image = r"C:\Users\a\.rustup\toolchains\stable\bin\rustc.exe".into();
+        let mut cfg = crate::config::Behaviour::default();
+        assert_eq!(auto_candidates(std::slice::from_ref(&d), &cfg, &HashSet::new()).len(), 1);
+        cfg.allow_programs = vec!["rustc.exe".into()];
+        assert!(auto_candidates(std::slice::from_ref(&d), &cfg, &HashSet::new()).is_empty(), "by name");
+        d.state = State::Suspended;
+        cfg.allow_programs = vec![d.image.to_uppercase()];
+        assert!(auto_candidates(&[d], &cfg, &HashSet::new()).is_empty(), "by full path");
     }
 
     #[test]

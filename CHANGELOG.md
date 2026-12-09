@@ -5,6 +5,13 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Ransomware protection no longer mistakes builds for encryption: compiler and
+  packer output (`.rlib`, `.rmeta`, `.o`, `.obj`, `.pdb`, `.zip`, `.gz` and
+  similar) and Cargo's `target/` build folders are not counted, so `rustc.exe`
+  is no longer frozen and quarantined out of the toolchain. A program you
+  allowed, or excluded by path or SHA-256, is now left alone by every response
+  (freeze, stop and quarantine), including one already detected.
+
 - New storage health checks on Windows, Linux and macOS: low free space on the
   system drive (under 10 GB or 10%, when operating system and antivirus
   definition updates start to fail), whether the operating system's own
