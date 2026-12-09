@@ -119,6 +119,10 @@ pub trait Effects {
     fn matches_rule(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether a user exclusion (path or SHA-256, from the scanner settings) covers the program.
+    fn excluded(&mut self, _image: &str) -> bool {
+        false
+    }
 }
 
 /// The real side effects.
@@ -146,15 +150,38 @@ impl Effects for System {
     fn matches_rule(&mut self, image: &str) -> bool {
         image_matches_rule(image)
     }
+
+    fn excluded(&mut self, image: &str) -> bool {
+        excluded_by_settings(image)
+    }
+}
+
+/// Whether the scanner's path or hash exclusions cover `image`.
+pub(crate) fn excluded_by_settings(image: &str) -> bool {
+    let ex = config::AvConfig::load().exclusion_set();
+    let p = Path::new(image);
+    !image.is_empty() && (ex.path(p) || (!ex.hashes.is_empty() && crate::quarantine::fingerprint(p).is_ok_and(|(sha, _)| ex.hash(&sha))))
+}
+
+/// Whether `image` is on the behaviour allowlist (full path or bare file name).
+pub fn on_allow_list(image: &str, allow_list: &[String]) -> bool {
+    let name = event::file_name(image).unwrap_or_default().to_ascii_lowercase();
+    let norm = |s: &str| s.replace('/', "\\").to_ascii_lowercase();
+    !image.is_empty() && allow_list.iter().any(|a| norm(a) == norm(image) || (!a.contains(['\\', '/']) && a.eq_ignore_ascii_case(&name)))
+}
+
+/// Whether the user told Al-Khandaq to leave `image` alone: the behaviour
+/// allowlist or a scanner exclusion.
+pub fn user_excepted(image: &str, allow_list: &[String], fx: &mut dyn Effects) -> bool {
+    on_allow_list(image, allow_list) || (!image.is_empty() && fx.excluded(image))
 }
 
 /// Whether the ransomware heuristics should leave `image` alone.
 pub fn allowed(image: &str, allow_list: &[String], fx: &mut dyn Effects) -> bool {
-    let name = event::file_name(image).unwrap_or_default().to_ascii_lowercase();
-    let norm = |s: &str| s.replace('/', "\\").to_ascii_lowercase();
-    if allow_list.iter().any(|a| norm(a) == norm(image) || (!a.contains(['\\', '/']) && a.eq_ignore_ascii_case(&name))) {
+    if user_excepted(image, allow_list, fx) {
         return true;
     }
+    let name = event::file_name(image).unwrap_or_default().to_ascii_lowercase();
     match ALLOWED_TOOLS.iter().find(|(n, _)| *n == name) {
         Some((_, None)) => !cfg!(windows),
         Some((_, Some(publisher))) => fx.signer(image).is_some_and(|s| s.to_ascii_lowercase().contains(&publisher.to_ascii_lowercase())),
@@ -329,7 +356,9 @@ impl Engine {
             }
             // Recovery tampering acts from day one; other rules only when settings ask.
             let stop = if recovery { self.cfg.stop_ransomware } else { serious && self.cfg.stop_on_rules && !self.learning() };
-            if stop {
+            if stop && user_excepted(&d.image, &self.cfg.allow_programs, fx) {
+                d.state = State::Allowed;
+            } else if stop {
                 let root = self.containment_root(e.pid);
                 d.suspended = fx.suspend(root);
                 d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };

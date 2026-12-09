@@ -21,25 +21,18 @@ tells you what needs attention, and only changes something after an administrato
 
 <br>
 
+**181 checks** · **Windows, macOS, Linux** · **English, Dari, Pashto** · **0 telemetry** · **1,700+ tests, 11 fuzz targets** · **signed releases with SBOMs**
+
+<br>
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/overview-dark.webp">
-  <img src="docs/presentation/readme/overview-light.webp" alt="The Al-Khandaq Overview: at risk, 16 problems, a score of 71 out of 100, results for the network, software, operating system and hardware layers, and the checks that could not run." width="920">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/tour-dark.webp">
+  <img src="docs/presentation/readme/tour-light.webp" alt="An animated tour of the app with demonstration data: the Overview, the Problems list, Protection, Expert view's Fix first list, the incident first-steps page, the 90-day History chart and Updates." width="920">
 </picture>
 
 <sub><em>Demonstration data only: these screens come from the app’s built-in demo, not from a live system or a real scan.</em></sub>
 
 </div>
-
-<details>
-<summary><strong>Take a 20-second tour of the app</strong></summary>
-<br>
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/tour-dark.webp">
-  <img src="docs/presentation/readme/tour-light.webp" alt="An animated tour of the app with demonstration data: the Overview, the Problems list, Protection, Expert view's Fix first list, the incident first-steps page, the 90-day History chart and Updates." width="920">
-</picture>
-</p>
-</details>
 
 ## Why Al-Khandaq
 
@@ -52,6 +45,20 @@ Most people cannot tell whether their computer is set up safely, and most securi
 | **You stay in charge** | Fixes are planned first, need administrator approval, are audited, and can be undone where the platform allows. Nothing is changed silently. |
 | **Private by default** | No telemetry and no crash reports. Every network connection is [documented](docs/privacy-connections.md), and optional lookups can be turned off. |
 | **Honest results** | Checks that could not run are shown as such, not counted as passed. A good score is not proof that a computer was never compromised. |
+
+### How it compares
+
+| | Al-Khandaq | [Lynis](https://github.com/CISOfy/lynis) | [osquery](https://github.com/osquery/osquery) | Windows Security |
+|---|---|---|---|---|
+| Platforms | Windows, macOS, Linux | Linux, macOS, Unix | Windows, macOS, Linux | Windows |
+| Made for | Anyone, plus administrators | Auditors and administrators | Security teams writing SQL | Anyone |
+| Result | Score, verdict and plain-language findings | Hardening index and suggestions | Raw query results | Status per protection area |
+| Fixes | Planned, approved, audited, undoable | Advice only | None | Some one-click fixes |
+| Desktop app | Yes | No (command line) | No (command line) | Yes |
+| Languages | English, Dari, Pashto | Several (not Dari or Pashto) | English | Many |
+| Open source | Yes (GPL-3.0) | Yes (GPL-3.0) | Yes (Apache-2.0 / GPL-2.0) | No |
+
+They work well together: on Windows, Al-Khandaq checks that Microsoft Defender is on and current rather than replacing it.
 
 > [!NOTE]
 > Al-Khandaq is not a full antivirus or endpoint detection and response (EDR) product. Read the [scope and limitations](docs/user-guide.md#1-what-al-khandaq-does-and-doesnt-do) before relying on its findings.

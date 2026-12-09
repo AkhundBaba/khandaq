@@ -15,6 +15,8 @@ struct Fake {
     samples: HashMap<String, (bool, bool)>,
     signers: HashMap<String, String>,
     replanted: Vec<PathBuf>,
+    /// Programs a user exclusion covers.
+    excluded: Vec<String>,
 }
 
 impl Effects for Fake {
@@ -31,6 +33,9 @@ impl Effects for Fake {
     }
     fn replant(&mut self, path: &Path) {
         self.replanted.push(path.to_path_buf());
+    }
+    fn excluded(&mut self, image: &str) -> bool {
+        self.excluded.iter().any(|x| x == image)
     }
 }
 
@@ -117,6 +122,26 @@ impl Effects for RuleMatch {
     fn matches_rule(&mut self, _image: &str) -> bool {
         true
     }
+}
+
+#[test]
+fn user_exclusions_and_allowlist_prevent_the_freeze() {
+    let rustc = r"C:\Users\a\.rustup\toolchains\stable\bin\rustc.exe";
+    let mut e = engine(false);
+    let mut fx = Fake { excluded: vec![rustc.into()], ..Default::default() };
+    start(&mut e, &mut fx, 700, 100, rustc, "rustc.exe");
+    let out = encrypt_burst(&mut e, &mut fx, 700, 20);
+    let d = out.detections.iter().find(|d| d.kind == Kind::Ransomware).expect("still reported");
+    assert_eq!(d.state, State::Allowed);
+    assert!(fx.suspended.is_empty(), "a scanner exclusion must stop the freeze");
+
+    let mut e = Engine::new(config::Behaviour { allow_programs: vec!["rustc.exe".into()], ..cfg(false) }, RuleSet::bundled("windows"));
+    e.set_own_pid(1);
+    let mut fx = Fake::default();
+    start(&mut e, &mut fx, 701, 100, rustc, "rustc.exe");
+    let out = encrypt_burst(&mut e, &mut fx, 701, 20);
+    assert!(out.detections.iter().all(|d| d.state == State::Allowed));
+    assert!(fx.suspended.is_empty());
 }
 
 #[test]
