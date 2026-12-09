@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel main: its runs are the only ones that save the Rust caches.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -198,7 +199,8 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: release  # on Linux, release-build saves it
+          # Linux restores release-build's cache; Windows keeps its own.
+          shared-key: ${{ runner.os == 'Windows' && 'detection' || 'release' }}
           save-if: ${{ github.ref == 'refs/heads/main' && runner.os == 'Windows' }}
         if: needs.scope.outputs.full_ci == 'true'
       - name: Pinned YARA Forge pack
