@@ -148,6 +148,9 @@ jobs:
         if: needs.scope.outputs.full_ci == 'true' && (runner.os == 'Linux')
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: debug  # also restored by elevated-windows and systemd-ubuntu
+          save-if: ${{ github.ref == 'refs/heads/main' }}
         if: needs.scope.outputs.full_ci == 'true'
       - name: Build
         if: needs.scope.outputs.full_ci == 'true'
@@ -194,6 +197,9 @@ jobs:
         if: needs.scope.outputs.full_ci == 'true'
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release  # on Linux, release-build saves it
+          save-if: ${{ github.ref == 'refs/heads/main' && runner.os == 'Windows' }}
         if: needs.scope.outputs.full_ci == 'true'
       - name: Pinned YARA Forge pack
         if: needs.scope.outputs.full_ci == 'true'
@@ -292,6 +298,9 @@ jobs:
       - name: Install Ubuntu build packages
         run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: cargo build --release
         run: cargo build --release --locked -p khandaq-agent -p khandaq-cli -p khandaq-tray -p khandaq-app
       - name: No development licence key in release binaries
@@ -334,6 +343,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: debug
+          save-if: false  # build-test (windows) saves this cache
       - name: Ignored agent tests (elevated)
         # These tests share the installation-id registry key and adjust the
         # process token's privileges; parallel tests interfere with each other.
@@ -370,6 +382,9 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: sudo apt-get update && sudo apt-get install -y $APT_PACKAGES
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: debug
+          save-if: false  # build-test (ubuntu) saves this cache
       - name: Ignored tests as root
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
@@ -426,6 +441,9 @@ jobs:
         if: needs.scope.outputs.full_ci == 'true'
         run: sudo apt-get update && sudo apt-get install -y dpkg-dev pkg-config $APT_PACKAGES
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.os }}  # 22.04 and 24.04 differ in glibc and --app
+          save-if: ${{ github.ref == 'refs/heads/main' }}
         if: needs.scope.outputs.full_ci == 'true'
       - name: Build the .debs
         if: needs.scope.outputs.full_ci == 'true'
@@ -451,6 +469,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: WiX 5
         shell: pwsh
         run: |
@@ -483,6 +503,8 @@ jobs:
       - run: rustup show active-toolchain || rustup toolchain install
       - run: rustup target add aarch64-pc-windows-msvc
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: cargo build (aarch64-pc-windows-msvc)
         run: cargo build --locked --target aarch64-pc-windows-msvc -p khandaq-agent -p khandaq-av -p khandaq-cli -p khandaq-tray
 
@@ -506,6 +528,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: fuzz
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Run each target briefly
         working-directory: fuzz
         run: |
