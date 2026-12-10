@@ -61,6 +61,16 @@ pub fn checks() -> Vec<Box<dyn Check>> {
             wsl_skip: None,
         }
         .build(probe!(live::x11_forwarding)),
+        Spec {
+            id: "os.ssh.crypto",
+            title: "SSH server algorithms",
+            severity: Severity::Medium,
+            description: "sshd should not offer broken or SHA-1 based ciphers, key exchanges, MACs or host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, ssh-dss, ssh-rsa).",
+            requires_admin: false,
+            interval_mins: 6 * 60,
+            wsl_skip: None,
+        }
+        .build(probe!(live::crypto)),
     ]
 }
 
@@ -406,6 +416,114 @@ pub fn evaluate_contexts(meta: &CheckMeta, setting: Setting, contexts: &[Context
     }
 }
 
+/// How bad an offered algorithm is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Weakness {
+    /// SHA-1 based: deprecated, not practically broken in SSH (HMAC-SHA1, ssh-rsa, group14-sha1).
+    Legacy,
+    /// Practical attacks or far too small: CBC, 3DES, RC4, Blowfish, CAST, 1024-bit DH, DSA, MD5.
+    Broken,
+}
+
+/// The algorithm-list keywords sshd prints with `-T`.
+const ALGORITHM_KEYWORDS: &[&str] = &["ciphers", "kexalgorithms", "macs", "hostkeyalgorithms", "pubkeyacceptedalgorithms"];
+
+pub fn classify_algorithm(keyword: &str, name: &str) -> Option<Weakness> {
+    let has = |part: &str| name.contains(part);
+    match keyword {
+        "ciphers" if has("cbc") || has("3des") || has("arcfour") || has("blowfish") || has("cast128") => Some(Weakness::Broken),
+        "kexalgorithms" if has("group1-") => Some(Weakness::Broken),
+        "kexalgorithms" if name.ends_with("-sha1") || has("-sha1-") => Some(Weakness::Legacy),
+        "macs" if has("md5") || has("ripemd") => Some(Weakness::Broken),
+        "macs" if has("sha1") => Some(Weakness::Legacy),
+        "hostkeyalgorithms" | "pubkeyacceptedalgorithms" if name.starts_with("ssh-dss") => Some(Weakness::Broken),
+        "hostkeyalgorithms" | "pubkeyacceptedalgorithms" if name == "ssh-rsa" || name.starts_with("ssh-rsa-cert-") => {
+            Some(Weakness::Legacy)
+        }
+        _ => None,
+    }
+}
+
+/// Weak algorithms the config offers, deduplicated, in config order. In a
+/// config file a list may start with `+` (append), `^` (prepend) or `-`
+/// (remove from the defaults); a missing keyword means OpenSSH's defaults,
+/// which have no broken algorithms since OpenSSH 7.4.
+pub fn weak_algorithms(cfg: &SshdConfig) -> Vec<(String, Weakness)> {
+    let mut out: Vec<(String, Weakness)> = Vec::new();
+    for keyword in ALGORITHM_KEYWORDS {
+        let Some(list) = cfg.get(keyword) else { continue };
+        if list.starts_with('-') {
+            continue;
+        }
+        for name in list.trim_start_matches(['+', '^']).split(',').map(str::trim) {
+            if let Some(w) = classify_algorithm(keyword, name)
+                && !out.iter().any(|(n, _)| n == name)
+            {
+                out.push((name.to_string(), w));
+            }
+        }
+    }
+    out
+}
+
+/// Whether the key exchange list offers a post-quantum hybrid; `None` when it
+/// is left at the default, whose contents depend on the OpenSSH version.
+pub fn offers_pq_kex(cfg: &SshdConfig) -> Option<bool> {
+    let list = cfg.get("kexalgorithms").filter(|l| !l.starts_with(['+', '^', '-']))?;
+    Some(list.split(',').any(|k| k.contains("sntrup761x25519") || k.contains("mlkem768x25519")))
+}
+
+pub fn evaluate_crypto(meta: &CheckMeta, cfg: &SshdConfig, source: &str) -> Finding {
+    let weak = weak_algorithms(cfg);
+    let list = |w: Option<Weakness>| {
+        weak.iter().filter(|(_, x)| w.is_none_or(|w| *x == w)).map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", ")
+    };
+    let (broken, legacy, all) = (list(Some(Weakness::Broken)), list(Some(Weakness::Legacy)), list(None));
+    let pq = offers_pq_kex(cfg);
+    let f = if !broken.is_empty() {
+        meta.fail(format!("SSH offers weak algorithms: {broken}"))
+            .key("sum.os.ssh.crypto.weak", &[("list", &broken)])
+            .remediation("Remove these from Ciphers, KexAlgorithms, MACs and HostKeyAlgorithms in /etc/ssh/sshd_config (or a file in sshd_config.d), or delete those lines to use OpenSSH's defaults, then `sudo systemctl reload ssh`.")
+    } else if !legacy.is_empty() {
+        with_severity(
+            meta.warn(format!("SSH still offers SHA-1 based algorithms: {legacy}"))
+                .key("sum.os.ssh.crypto.legacy", &[("list", &legacy)])
+                .remediation("Remove the SHA-1 based entries from KexAlgorithms, MACs and HostKeyAlgorithms in /etc/ssh/sshd_config, then `sudo systemctl reload ssh`. Very old clients may then fail to connect."),
+            Severity::Low,
+        )
+    } else if pq == Some(true) {
+        meta.pass("SSH offers only strong algorithms, including post-quantum key exchange").key("sum.os.ssh.crypto.ok_pq", &[])
+    } else {
+        meta.pass("SSH offers only strong algorithms").key("sum.os.ssh.crypto.ok", &[])
+    };
+    let pq = match pq {
+        Some(true) => "yes",
+        Some(false) => "no",
+        None => "OpenSSH default",
+    };
+    f.evidence("weak_algorithms", if all.is_empty() { "(none)".to_string() } else { all })
+        .evidence("post_quantum_kex", pq)
+        .evidence("source", source)
+        .reference("https://man.openbsd.org/sshd_config")
+}
+
+/// Algorithm keywords are not allowed in `Match` blocks, so the first context
+/// (root, or the global file settings) holds them all.
+pub fn evaluate_crypto_reading(meta: &CheckMeta, reading: &Reading) -> Finding {
+    match reading {
+        Reading::NotInstalled => meta.not_applicable("OpenSSH server is not installed").key("sum.os.ssh.not_installed", &[]),
+        Reading::Config(contexts, source) => match contexts.first() {
+            Some(c) => evaluate_crypto(meta, &c.cfg, source),
+            None => meta.error("No sshd configuration was evaluated").key("sum.os.ssh.none_evaluated", &[]),
+        },
+        Reading::Unreadable(detail) => meta
+            .error("Could not read the SSH server configuration to check Ciphers")
+            .key("sum.os.ssh.unreadable", &[("setting", "Ciphers")])
+            .evidence("detail", detail)
+            .remediation("Run the scan as root (sudo), or let the Al-Khandaq service run it, to read sshd's configuration."),
+    }
+}
+
 /// An ordinary login account to evaluate `Match` blocks for: the first
 /// `/etc/passwd` entry with a uid of 1000 or more and a login shell.
 pub fn pick_login_user(passwd: &str) -> Option<String> {
@@ -448,7 +566,9 @@ mod live {
 
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 
-    use super::{Reading, Setting, SshdConfig, contexts, evaluate_reading, parse_sshd_config, parse_sshd_t, pick_login_user};
+    use super::{
+        Reading, Setting, SshdConfig, contexts, evaluate_crypto_reading, evaluate_reading, parse_sshd_config, parse_sshd_t, pick_login_user,
+    };
     use crate::linux::{sys, wildcard_match};
 
     const MAIN: &str = "/etc/ssh/sshd_config";
@@ -542,6 +662,10 @@ mod live {
 
     pub fn x11_forwarding(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         run(meta, Setting::X11Forwarding)
+    }
+
+    pub fn crypto(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        Ok(vec![evaluate_crypto_reading(meta, &reading())])
     }
 }
 
@@ -756,6 +880,51 @@ Match User anoncvs
             assert!(f.evidence["detail"].contains("Permission denied"));
         }
         assert_eq!(evaluate_reading(&m, Setting::PermitRootLogin, &Reading::NotInstalled).status, Status::NotApplicable);
+    }
+
+    /// `sshd -T` on Ubuntu 24.04 (OpenSSH 9.6), trimmed to the algorithm lines.
+    const UBUNTU_2404_T: &str = "\
+ciphers chacha20-poly1305@openssh.com,aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com
+macs umac-64-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512-etm@openssh.com,hmac-sha1-etm@openssh.com,umac-64@openssh.com,umac-128@openssh.com,hmac-sha2-256,hmac-sha2-512,hmac-sha1
+kexalgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group-exchange-sha256,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group14-sha256
+hostkeyalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,rsa-sha2-512,rsa-sha2-256
+";
+
+    #[test]
+    fn ssh_crypto_decisions() {
+        let m = meta(Severity::Medium);
+        // Stock Ubuntu: only the SHA-1 MACs OpenSSH still ships by default; PQ kex offered.
+        let f = evaluate_crypto(&m, &parse_sshd_t(UBUNTU_2404_T), "sshd -T -C");
+        assert_eq!((f.status, f.severity), (Status::Warn, Severity::Low));
+        assert_eq!(f.evidence["weak_algorithms"], "hmac-sha1-etm@openssh.com, hmac-sha1");
+        assert_eq!(f.evidence["post_quantum_kex"], "yes");
+
+        let strong = UBUNTU_2404_T.replace(",hmac-sha1-etm@openssh.com", "").replace(",hmac-sha1\n", "\n");
+        let f = evaluate_crypto(&m, &parse_sshd_t(&strong), "sshd -T -C");
+        assert_eq!(f.status, Status::Pass);
+        assert_eq!(f.summary_key.unwrap().key, "sum.os.ssh.crypto.ok_pq");
+
+        // An old hardening guide's lists.
+        let old = parse_sshd_t(
+            "ciphers aes256-cbc,aes128-ctr,3des-cbc\nkexalgorithms diffie-hellman-group1-sha1,diffie-hellman-group14-sha1\n\
+             macs hmac-md5,hmac-sha2-256\nhostkeyalgorithms ssh-dss,ssh-rsa,ssh-ed25519\n",
+        );
+        let f = evaluate_crypto(&m, &old, "sshd -T -C");
+        assert_eq!((f.status, f.severity), (Status::Fail, Severity::Medium));
+        assert_eq!(f.summary, "SSH offers weak algorithms: aes256-cbc, 3des-cbc, diffie-hellman-group1-sha1, hmac-md5, ssh-dss");
+        assert!(f.evidence["weak_algorithms"].contains("diffie-hellman-group14-sha1"));
+        assert_eq!(f.evidence["post_quantum_kex"], "no");
+
+        // Config file: unset lists are OpenSSH's defaults; `+` appends, `-` removes.
+        let p = parse_sshd_config("PermitRootLogin no\n", &|_| vec![]);
+        let f = evaluate_crypto(&m, &p.global, "file");
+        assert_eq!((f.status, f.evidence["post_quantum_kex"].as_str()), (Status::Pass, "OpenSSH default"));
+        let p = parse_sshd_config("HostKeyAlgorithms +ssh-rsa\nMACs -hmac-sha1\n", &|_| vec![]);
+        let f = evaluate_crypto(&m, &p.global, "file");
+        assert_eq!((f.status, f.evidence["weak_algorithms"].as_str()), (Status::Warn, "ssh-rsa"));
+
+        assert_eq!(evaluate_crypto_reading(&m, &Reading::NotInstalled).status, Status::NotApplicable);
+        assert_eq!(evaluate_crypto_reading(&m, &Reading::Unreadable("denied".into())).status, Status::Error);
     }
 
     #[test]
