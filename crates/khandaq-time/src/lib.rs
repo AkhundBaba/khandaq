@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub use jiff::civil::{Date, DateTime as CivilDateTime, Time};
 pub use jiff::tz::AmbiguousOffset;
 pub use jiff::tz::{Offset, TimeZone};
-pub use jiff::{Error, Zoned};
+pub use jiff::{Error, ZonedDateTime as Zoned};
 
 pub fn date(year: i32, month: u32, day: u32) -> Option<Date> {
     Date::new(year.try_into().ok()?, month.try_into().ok()?, day.try_into().ok()?).ok()
@@ -22,7 +22,7 @@ pub fn time(hour: u32, minute: u32, second: u32) -> Option<Time> {
 
 /// Preserves the existing fold choice and rejects nonexistent wall-clock times.
 pub fn resolve_local(date: CivilDateTime, zone: TimeZone) -> Option<Zoned> {
-    let local = zone.to_ambiguous_zoned(date);
+    let local = zone.to_ambiguous_zoned_datetime(date);
     if matches!(local.offset(), AmbiguousOffset::Gap { .. }) {
         return None;
     }
@@ -162,7 +162,7 @@ impl UtcTimestamp {
     }
 
     pub fn checked_to_zoned(self, zone: TimeZone) -> Option<Zoned> {
-        jiff::Timestamp::new(self.timestamp(), self.inner.nanosecond() as i32).ok().map(|timestamp| timestamp.to_zoned(zone))
+        jiff::Timestamp::new(self.timestamp(), self.inner.nanosecond() as i32).ok().map(|timestamp| timestamp.to_zoned_datetime(zone))
     }
 
     pub fn strftime(&self, pattern: &str) -> String {

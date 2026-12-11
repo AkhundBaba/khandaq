@@ -32,7 +32,8 @@ fn xml_escape(text: &str) -> String {
 /// from the installing shell leaks in, a crash loop is slowed
 /// (`ThrottleInterval`), and a stop gets 30 s before SIGKILL (`ExitTimeOut`).
 /// Its children (the scan workers) stay in its process group, so launchd
-/// ends them with it.
+/// ends them with it. `AssociatedBundleIdentifiers` lets System Settings >
+/// Login Items show it as Al-Khandaq, with the app's icon (macOS 13+).
 pub fn plist_file(exe: &Path) -> Result<String, BoxError> {
     let exe = exe.to_str().ok_or("the binary's path is not valid UTF-8")?;
     Ok(format!(
@@ -69,6 +70,8 @@ pub fn plist_file(exe: &Path) -> Result<String, BoxError> {
 	<integer>30</integer>
 	<key>AbandonProcessGroup</key>
 	<false/>
+	<key>AssociatedBundleIdentifiers</key>
+	<string>org.alkhandaq.app</string>
 </dict>
 </plist>
 "#,
@@ -220,6 +223,10 @@ mod tests {
         assert!(plist.contains("<key>Umask</key>\n\t<integer>23</integer>"), "027, as the systemd unit");
         assert!(plist.contains("<string>/usr/bin:/bin:/usr/sbin:/sbin</string>"));
         assert!(plist.contains("<key>AbandonProcessGroup</key>\n\t<false/>"));
+        assert!(
+            plist.contains("<key>AssociatedBundleIdentifiers</key>\n\t<string>org.alkhandaq.app</string>"),
+            "Login Items name and icon"
+        );
     }
 
     #[test]
