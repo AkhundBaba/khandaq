@@ -95,7 +95,7 @@ impl AiConfig {
         }
     }
 
-    fn findings(&self, cat: &Catalogue, docs: &[Doc], unreadable: &[(String, String, std::path::PathBuf)]) -> Vec<Finding> {
+    fn findings(&self, cat: &Catalogue, docs: &[Doc], unreadable: &[scan::Unreadable]) -> Vec<Finding> {
         let mut out = Vec::new();
         let mut problems = 0;
         for doc in docs {
@@ -185,7 +185,7 @@ impl AiConfig {
                 self.meta.pass(format!("{n} AI agent config file(s) could not be read")).key("sum.sw.ai.config.unreadable", &[("n", &n)]);
             f.severity = Severity::Info;
             for (i, (tool, user, path)) in unreadable.iter().enumerate() {
-                f = f.evidence(format!("{tool} ({user}) #{}", i + 1), path.display());
+                f = f.evidence(format!("{tool} ({user}) #{}", i + 1), path);
             }
             out.push(f);
         }
@@ -295,7 +295,7 @@ pub(crate) mod tests {
         let v = json!({"permissions": {"defaultMode": "default", "allow": ["Bash(npm test)"]}, "env": {"ANTHROPIC_BASE_URL": "https://api.anthropic.com"}});
         assert_eq!(keys(&AiConfig::new().findings(&cat, &[doc("claude-code", v)], &[])), ["sum.sw.ai.config.ok"]);
         assert_eq!(keys(&AiConfig::new().findings(&cat, &[], &[])), ["sum.sw.ai.config.none"]);
-        let bad = [("Aider".to_string(), "alice".to_string(), PathBuf::from("/x"))];
+        let bad = [("Aider".to_string(), "alice".to_string(), "/x".to_string())];
         assert_eq!(keys(&AiConfig::new().findings(&cat, &[], &bad)), ["sum.sw.ai.config.unreadable"]);
     }
 }

@@ -40,9 +40,10 @@ use windows::Win32::Storage::FileSystem::{
     FILE_DISPOSITION_INFO_EX, FILE_DISPOSITION_INFO_EX_FLAGS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_FLAGS_AND_ATTRIBUTES, FILE_ID_BOTH_DIR_INFO, FILE_LIST_DIRECTORY, FILE_NAME_NORMALIZED, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO,
     FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_NONE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO, FILE_TRAVERSE,
-    FILE_WRITE_DATA, FILE_WRITE_EA, FileAttributeTagInfo, FileDispositionInfo, FileDispositionInfoEx, FileIdBothDirectoryInfo,
-    FileIdBothDirectoryRestartInfo, FileRenameInfo, FileRenameInfoEx, FileStandardInfo, GetFileInformationByHandleEx,
-    GetFinalPathNameByHandleW, OPEN_EXISTING, READ_CONTROL, ReOpenFile, SetFileInformationByHandle, WRITE_DAC, WRITE_OWNER,
+    FILE_TYPE_DISK, FILE_WRITE_DATA, FILE_WRITE_EA, FileAttributeTagInfo, FileDispositionInfo, FileDispositionInfoEx,
+    FileIdBothDirectoryInfo, FileIdBothDirectoryRestartInfo, FileRenameInfo, FileRenameInfoEx, FileStandardInfo,
+    GetFileInformationByHandleEx, GetFileType, GetFinalPathNameByHandleW, OPEN_EXISTING, READ_CONTROL, ReOpenFile, SECURITY_IDENTIFICATION,
+    SECURITY_SQOS_PRESENT, SetFileInformationByHandle, WRITE_DAC, WRITE_OWNER,
 };
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::IO::{DeviceIoControl, IO_STATUS_BLOCK};
@@ -77,6 +78,35 @@ pub fn is_admin_sid(sid: &str) -> bool {
     matches!(sid, SYSTEM_SID | ADMINISTRATORS_SID | TRUSTED_INSTALLER_SID)
 }
 
+/// The SID of the local or domain account whose profile folder is `home`,
+/// from `ProfileList` (`ProfileImagePath`). Only an account SID ([`account_sid`])
+/// counts, so a profile can never stand for SYSTEM or a built-in group.
+pub fn profile_sid(home: &Path) -> Option<String> {
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
+    const PROFILE_LIST: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+    let list = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(PROFILE_LIST, KEY_READ).ok()?;
+    let want = profile_path_key(&home.to_string_lossy());
+    list.enum_keys().filter_map(Result::ok).find(|sid| {
+        account_sid(sid)
+            && list
+                .open_subkey_with_flags(sid, KEY_READ)
+                .and_then(|k| k.get_value::<String, _>("ProfileImagePath"))
+                .is_ok_and(|p| profile_path_key(&p) == want)
+    })
+}
+
+/// A local or domain account (`S-1-5-21-<domain>-<rid>`) or a Microsoft Entra
+/// account (`S-1-12-1-…`), not a well-known or admin SID.
+pub fn account_sid(sid: &str) -> bool {
+    (sid.starts_with("S-1-5-21-") || sid.starts_with("S-1-12-1-")) && sid.split('-').count() == 8 && !is_admin_sid(sid)
+}
+
+/// A profile path compared without case, separator style or trailing separator.
+fn profile_path_key(p: &str) -> String {
+    p.trim().replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
 fn win_err(e: windows::core::Error) -> io::Error {
     // HRESULT_FROM_WIN32 keeps the Win32 code in the low 16 bits.
     io::Error::from_raw_os_error(e.code().0 & 0xFFFF)
@@ -87,6 +117,8 @@ fn handle(f: &File) -> HANDLE {
 }
 
 /// Opens `path` itself: a junction or symbolic link is opened as the link, not followed.
+/// Impersonation is limited to identification, so if the path still reaches a
+/// named pipe its server cannot act as this (SYSTEM) process.
 fn open(path: &Path, access: u32, share: FILE_SHARE_MODE, disposition: FILE_CREATION_DISPOSITION) -> io::Result<File> {
     let h = unsafe {
         CreateFileW(
@@ -95,7 +127,7 @@ fn open(path: &Path, access: u32, share: FILE_SHARE_MODE, disposition: FILE_CREA
             share,
             None,
             disposition,
-            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
             None,
         )
     }
@@ -238,6 +270,10 @@ fn require_plain_absolute(path: &Path) -> io::Result<()> {
 /// Checks that an opened handle is the object at `path`: not a link itself,
 /// and no junction or link anywhere above it (the final path would differ).
 fn verify_real(f: &File, path: &Path, want_dir: bool) -> io::Result<()> {
+    // A pipe, console or device is never a file or folder on a disk.
+    if unsafe { GetFileType(handle(f)) } != FILE_TYPE_DISK {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{} is not a file on a disk", path.display())));
+    }
     let (attrs, tag) = attributes_tag(f)?;
     refuse_redirect(path, tag)?;
     if (attrs & FILE_ATTRIBUTE_DIRECTORY.0 != 0) != want_dir {

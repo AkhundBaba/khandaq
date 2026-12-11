@@ -193,89 +193,143 @@ fn wanted<'a>(tool: &'a Tool, file: &'a ConfigFile) -> Vec<&'a str> {
     keys
 }
 
-/// Opens a config file without crossing a privilege boundary. The agent runs
-/// as root or SYSTEM, and project folders come from a user's own config, so a
-/// user could point it at (or link to) someone else's file.
+/// Who must own a config file for the agent to read it.
 ///
-/// A user's file is read only when the file actually opened (after any links,
-/// so dotfile managers keep working) is a regular file owned by that user: a
-/// link or hard link to another user's or root's file has the wrong owner.
-/// Machine-wide files must be reached without any link and belong to root or
-/// an administrator.
-#[cfg(windows)]
-fn open_checked(path: &Path, home: Option<&Path>) -> Option<fs::File> {
-    use khandaq_core::safe::windows as w;
-    // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL, and the last two alone.
-    const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
-    const META: u32 = 0x0080 | 0x0002_0000;
-    let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
-    let Some(home) = home else {
-        let f = w::open_no_follow(&path, READ).ok()?;
-        w::verify_file(&f, &path).ok()?;
-        return w::owner_sid(&f).is_ok_and(|o| w::is_admin_sid(&o)).then_some(f);
-    };
-    let f = fs::File::open(&path).ok()?;
-    if !f.metadata().ok()?.is_file() {
-        return None;
-    }
-    // The profile folder belongs to SYSTEM; NTUSER.DAT is created owned by the user.
-    let user = w::open_no_follow(&home.join("NTUSER.DAT"), META).and_then(|n| w::owner_sid(&n)).ok()?;
-    w::owner_sid(&f).is_ok_and(|o| o == user).then_some(f)
+/// The agent runs as root or SYSTEM, and project folders come from a user's
+/// own config, so a user could point it at (or link to) someone else's file.
+/// A file is read only when it is reached without a link in its last name
+/// (anywhere on the path on Windows), is a regular file on a disk, and the
+/// open handle says it belongs to the user whose home listed it, or to root
+/// or an administrator for machine-wide files. All checks run on the handle.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Owner {
+    /// The account whose home this is: its SID (Windows) or uid (Unix).
+    #[cfg(windows)]
+    User(String),
+    #[cfg(unix)]
+    User(u32),
+    /// Machine-wide files: root, SYSTEM, Administrators or TrustedInstaller.
+    Machine,
+    /// The account could not be determined: nothing of it is read.
+    Unknown,
 }
 
-/// Unix: as on Windows. Opened non-blocking so a link to a FIFO cannot hang
-/// the scan; the checks run on the open file, so nothing can be swapped in
-/// between check and read.
+/// The owner a user's files must have. Windows takes the account SID from
+/// `ProfileList` (the profile folder itself belongs to SYSTEM, and the owner
+/// of NTUSER.DAT is not reliable); Unix takes the owner of the home folder.
+pub fn owner_of(user: &User) -> Owner {
+    let Some(home) = &user.home else { return Owner::Machine };
+    #[cfg(windows)]
+    let id = khandaq_core::safe::windows::profile_sid(home);
+    #[cfg(unix)]
+    let id = {
+        use std::os::unix::fs::MetadataExt;
+        fs::metadata(home).ok().map(|m| m.uid())
+    };
+    id.map_or(Owner::Unknown, Owner::User)
+}
+
+/// What reading one config file found.
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    Text(String),
+    /// There, allowed, but not readable as text.
+    Unreadable,
+    /// A link or a special file where a config file should be: not read.
+    Link,
+    /// Missing, too big, or belonging to someone else: skipped silently.
+    Skip,
+}
+
+#[cfg(windows)]
+fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
+    use khandaq_core::safe::windows as w;
+    // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
+    const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
+    if *owner == Owner::Unknown {
+        return Err(Outcome::Skip);
+    }
+    let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
+    // Opens the name itself (never a link's target), with identification-only
+    // impersonation in case the path still reaches a pipe.
+    let f = w::open_no_follow(&path, READ).map_err(|_| Outcome::Skip)?;
+    // A regular file on a disk whose real path is the one asked for: no
+    // junction, symlink or object-manager link anywhere on the way.
+    w::verify_file(&f, &path).map_err(|_| Outcome::Link)?;
+    let sid = w::owner_sid(&f).map_err(|_| Outcome::Skip)?;
+    let allowed = match owner {
+        Owner::User(user) => *user == sid,
+        _ => w::is_admin_sid(&sid),
+    };
+    if allowed { Ok(f) } else { Err(Outcome::Skip) }
+}
+
+/// Unix: `O_NOFOLLOW` refuses a link as the last name, `O_NOCTTY` keeps a pty
+/// from becoming the agent's terminal, `O_NONBLOCK` keeps a FIFO from hanging
+/// the scan. Links higher up are followed: the last names are fixed, users
+/// cannot make device nodes, and the owner check stops other users' files.
 #[cfg(unix)]
-fn open_checked(path: &Path, home: Option<&Path>) -> Option<fs::File> {
+fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     #[cfg(target_os = "linux")]
-    const O_NONBLOCK: i32 = 0o4000;
+    const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
+    // macOS and the BSDs: O_NONBLOCK, O_NOCTTY, O_NOFOLLOW, ELOOP.
     #[cfg(not(target_os = "linux"))]
-    const O_NONBLOCK: i32 = 0x0004;
-    let owner = match home {
-        Some(h) => fs::metadata(h).ok()?.uid(),
-        None => {
-            let m = fs::symlink_metadata(path).ok()?;
-            let links = path.ancestors().any(|a| fs::symlink_metadata(a).is_ok_and(|m| m.file_type().is_symlink() && m.uid() != 0));
-            if !m.file_type().is_file() || links {
-                return None;
-            }
-            0
-        }
+    const FLAGS: (i32, i32, i32, i32) = (0x0004, 0x20000, 0x0100, 62);
+    let (nonblock, noctty, nofollow, eloop) = FLAGS;
+    let uid = match owner {
+        Owner::User(uid) => *uid,
+        Owner::Machine => 0,
+        Owner::Unknown => return Err(Outcome::Skip),
     };
-    let f = fs::OpenOptions::new().read(true).custom_flags(O_NONBLOCK).open(path).ok()?;
-    let m = f.metadata().ok()?;
-    (m.is_file() && m.uid() == owner).then_some(f)
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(nonblock | noctty | nofollow)
+        .open(path)
+        .map_err(|e| if e.raw_os_error() == Some(eloop) { Outcome::Link } else { Outcome::Skip })?;
+    let m = f.metadata().map_err(|_| Outcome::Skip)?;
+    if !m.is_file() {
+        return Err(Outcome::Link);
+    }
+    if m.uid() == uid { Ok(f) } else { Err(Outcome::Skip) }
 }
 
-/// Text of a config file that [`open_checked`] allows: `None` when it is
-/// missing, not allowed or too big, `Some(None)` when it could not be read.
-fn read_checked(path: &Path, home: Option<&Path>) -> Option<Option<String>> {
-    let mut f = open_checked(path, home)?;
-    if f.metadata().ok()?.len() > MAX_CONFIG {
-        return None;
+/// Reads a config file that [`open_checked`] allows, up to [`MAX_CONFIG`].
+fn read_checked(path: &Path, owner: &Owner) -> Outcome {
+    let mut f = match open_checked(path, owner) {
+        Ok(f) => f,
+        Err(r) => return r,
+    };
+    if f.metadata().map_or(true, |m| m.len() > MAX_CONFIG) {
+        return Outcome::Skip;
     }
     let mut text = String::new();
-    Some(f.read_to_string(&mut text).ok().map(|_| text))
+    match f.read_to_string(&mut text) {
+        Ok(_) => Outcome::Text(text),
+        Err(_) => Outcome::Unreadable,
+    }
 }
 
+/// A config file that exists but was not read: (tool, user, path and why).
+pub type Unreadable = (String, String, String);
+
 /// Every config file of every tool that exists, parsed, and the paths that did not parse.
-pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<(String, String, PathBuf)>) {
+pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<Unreadable>) {
     let mut docs = Vec::new();
     let mut unreadable = Vec::new();
     for user in users {
         let env = env_for(user);
+        let owner = owner_of(user);
         for tool in &cat.tools {
             for file in tool.config.iter().filter(|f| applies(&f.os, env.os) && mine(&f.path, user)) {
                 if let Some(path) = expand(&file.path, &env) {
-                    read_doc(tool, user, file, path, None, &mut docs, &mut unreadable);
+                    read_doc(tool, user, &owner, file, path, None, &mut docs, &mut unreadable);
                 }
             }
             let Some(projects) = &tool.projects else { continue };
             let Some(index) = expand(&projects.index, &env).filter(|_| mine(&projects.index, user)) else { continue };
             let Some(v) = docs.iter().find(|d| d.path == index && d.project.is_none()).map(|d| d.value.clone()).or_else(|| {
-                let text = read_checked(&index, user.home.as_deref())??;
+                let Outcome::Text(text) = read_checked(&index, &owner) else { return None };
                 parse(if projects.index.ends_with(".toml") { Format::Toml } else { Format::Json }, &text)
             }) else {
                 continue;
@@ -292,7 +346,7 @@ pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<(String, String, 
             for dir in dirs.iter().filter(|d| d.is_absolute()) {
                 for file in projects.files.iter().filter(|f| applies(&f.os, env.os)) {
                     let path = file.path.split('/').fold(dir.clone(), |p, s| p.join(s));
-                    read_doc(tool, user, file, path, Some(dir.clone()), &mut docs, &mut unreadable);
+                    read_doc(tool, user, &owner, file, path, Some(dir.clone()), &mut docs, &mut unreadable);
                 }
             }
         }
@@ -300,19 +354,30 @@ pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<(String, String, 
     (docs, unreadable)
 }
 
+#[allow(clippy::too_many_arguments)] // one call site per kind of file; a struct would only rename them
 fn read_doc(
     tool: &Tool,
     user: &User,
+    owner: &Owner,
     file: &ConfigFile,
     path: PathBuf,
     project: Option<PathBuf>,
     docs: &mut Vec<Doc>,
-    unreadable: &mut Vec<(String, String, PathBuf)>,
+    unreadable: &mut Vec<Unreadable>,
 ) {
     if docs.iter().any(|d| d.path == path && d.tool == tool.id) {
         return;
     }
-    let Some(text) = read_checked(&path, user.home.as_deref()) else { return };
+    let text = match read_checked(&path, owner) {
+        Outcome::Text(t) => Some(t),
+        Outcome::Unreadable => None,
+        Outcome::Link => {
+            let shown = format!("{} (not read: a link or special file)", path.display());
+            unreadable.push((tool.name.clone(), user.name.clone(), shown));
+            return;
+        }
+        Outcome::Skip => return,
+    };
     match text.and_then(|t| parse(file.format, &t)).map(|v| keep(&v, &wanted(tool, file))) {
         Some(value) => docs.push(Doc {
             tool: tool.id.clone(),
@@ -323,7 +388,7 @@ fn read_doc(
             mcp_keys: file.mcp.clone(),
             value,
         }),
-        None => unreadable.push((tool.name.clone(), user.name.clone(), path)),
+        None => unreadable.push((tool.name.clone(), user.name.clone(), path.display().to_string())),
     }
 }
 
@@ -684,49 +749,110 @@ mod tests {
         std::os::unix::fs::symlink(target, link).unwrap();
     }
 
-    #[test]
-    fn reads_only_files_the_listing_user_owns() {
-        let home = Scratch::new("home");
-        // Windows takes the user from NTUSER.DAT's owner: here, whoever runs the test.
-        fs::write(home.0.join("NTUSER.DAT"), b"").unwrap();
-        let real = home.0.join("project");
-        fs::create_dir(&real).unwrap();
-        let body = r#"{"mcpServers": {}}"#;
-        fs::write(real.join(".mcp.json"), body).unwrap();
-        assert_eq!(read_checked(&real.join(".mcp.json"), Some(&home.0)), Some(Some(body.to_string())));
-        assert_eq!(read_checked(&real.join("missing.json"), Some(&home.0)), None);
-        // The user's own file through a link (a dotfile manager) is still theirs.
-        let link = home.0.join("link");
-        link_dir(&real, &link);
-        assert_eq!(read_checked(&link.join(".mcp.json"), Some(&home.0)), Some(Some(body.to_string())));
-        // A link to a system file the user can name but does not own is refused.
-        let sys = home.0.join("sys");
-        if !khandaq_core::platform::is_elevated() {
-            #[cfg(windows)]
-            {
-                link_dir(Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())), &sys);
-                assert!(sys.join("win.ini").exists());
-                assert_eq!(read_checked(&sys.join("win.ini"), Some(&home.0)), None);
-            }
-            #[cfg(unix)]
-            {
-                link_dir(Path::new("/etc"), &sys);
-                assert_eq!(read_checked(&sys.join("passwd"), Some(&home.0)), None);
-            }
-            // Machine-wide files must belong to root or an administrator, not to this user.
-            assert_eq!(read_checked(&real.join(".mcp.json"), None), None);
+    /// The owner the test's own files have (the account running the tests).
+    fn me(file: &Path) -> Owner {
+        #[cfg(windows)]
+        {
+            let f = khandaq_core::safe::windows::open_no_follow(file, 0x0002_0000).unwrap();
+            Owner::User(khandaq_core::safe::windows::owner_sid(&f).unwrap())
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            Owner::User(fs::metadata(file).unwrap().uid())
         }
     }
 
+    #[test]
+    fn reads_only_the_owners_plain_files() {
+        let home = Scratch::new("home");
+        let real = home.0.join("project");
+        fs::create_dir(&real).unwrap();
+        let body = r#"{"mcpServers": {}}"#;
+        let file = real.join(".mcp.json");
+        fs::write(&file, body).unwrap();
+        let owner = me(&file);
+        assert_eq!(read_checked(&file, &owner), Outcome::Text(body.to_string()));
+        assert_eq!(read_checked(&real.join("missing.json"), &owner), Outcome::Skip);
+        // Someone else's account: the same file is not read.
+        #[cfg(windows)]
+        let other = Owner::User("S-1-5-21-1111111111-2222222222-3333333333-1001".into());
+        #[cfg(unix)]
+        let other = Owner::User(match owner {
+            Owner::User(u) => u + 1,
+            _ => unreachable!(),
+        });
+        assert_eq!(read_checked(&file, &other), Outcome::Skip);
+        assert_eq!(read_checked(&file, &Owner::Unknown), Outcome::Skip);
+        // Machine-wide files must belong to root or an administrator, not to this user.
+        if !khandaq_core::platform::is_elevated() {
+            assert_eq!(read_checked(&file, &Owner::Machine), Outcome::Skip);
+        }
+    }
+
+    /// Windows: a junction anywhere on the path is refused, even to the user's own file.
+    #[cfg(windows)]
+    #[test]
+    fn refuses_a_junction_on_the_path() {
+        let home = Scratch::new("junction");
+        let real = home.0.join("project");
+        fs::create_dir(&real).unwrap();
+        let file = real.join(".mcp.json");
+        fs::write(&file, b"{}").unwrap();
+        let owner = me(&file);
+        let link = home.0.join("link");
+        link_dir(&real, &link);
+        assert!(link.join(".mcp.json").exists());
+        assert_eq!(read_checked(&link.join(".mcp.json"), &owner), Outcome::Link);
+        // And a junction to a system folder the user can name.
+        let sys = home.0.join("sys");
+        link_dir(Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())), &sys);
+        assert_eq!(read_checked(&sys.join("win.ini"), &owner), Outcome::Link);
+    }
+
+    /// Windows: the account comes from ProfileList, never from who owns
+    /// NTUSER.DAT, and only account SIDs count.
+    #[cfg(windows)]
+    #[test]
+    fn profile_accounts_are_real_accounts() {
+        use khandaq_core::safe::windows::account_sid;
+        assert!(account_sid("S-1-5-21-1111111111-2222222222-3333333333-1001"));
+        assert!(account_sid("S-1-12-1-1111111111-2222222222-3333333333-4444444444"));
+        for sid in ["S-1-5-18", "S-1-5-32-544", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464", "S-1-5-21-1-2"] {
+            assert!(!account_sid(sid), "{sid}");
+        }
+        // A folder that is no profile, even with an Administrators-owned NTUSER.DAT
+        // in it (as after a profile migration), stands for nobody.
+        let home = Scratch::new("noprofile");
+        fs::write(home.0.join("NTUSER.DAT"), b"").unwrap();
+        assert_eq!(owner_of(&User { name: "x".into(), home: Some(home.0.clone()) }), Owner::Unknown);
+        assert_eq!(owner_of(&User { name: SYSTEM.into(), home: None }), Owner::Machine);
+    }
+
+    /// Unix: a link as the last name is refused and reported, even to the
+    /// user's own file, and a FIFO does not hang the scan.
     #[cfg(unix)]
     #[test]
-    fn refuses_a_file_owned_by_another_user() {
-        // `/` belongs to root: as a home it stands for a user who is not the tester.
-        let dir = Scratch::new("other");
-        fs::write(dir.0.join(".mcp.json"), b"{}").unwrap();
-        if !khandaq_core::platform::is_elevated() {
-            assert_eq!(read_checked(&dir.0.join(".mcp.json"), Some(Path::new("/"))), None);
+    fn refuses_links_and_special_files() {
+        let home = Scratch::new("links");
+        let real = home.0.join("real.json");
+        fs::write(&real, b"{}").unwrap();
+        let owner = me(&real);
+        std::os::unix::fs::symlink(&real, home.0.join(".mcp.json")).unwrap();
+        assert_eq!(read_checked(&home.0.join(".mcp.json"), &owner), Outcome::Link);
+        std::os::unix::fs::symlink("/etc/passwd", home.0.join("settings.json")).unwrap();
+        assert_eq!(read_checked(&home.0.join("settings.json"), &owner), Outcome::Link);
+        let fifo = home.0.join("config.toml");
+        let made = std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success());
+        if made {
+            assert_eq!(read_checked(&fifo, &owner), Outcome::Link);
         }
+        // A folder link higher up is followed; the owner check still applies.
+        let dir = home.0.join("project");
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join(".mcp.json"), b"{}").unwrap();
+        link_dir(&dir, &home.0.join("linked"));
+        assert_eq!(read_checked(&home.0.join("linked").join(".mcp.json"), &owner), Outcome::Text("{}".into()));
     }
 
     #[test]
