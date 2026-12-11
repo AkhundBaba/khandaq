@@ -87,10 +87,13 @@ pub struct Found {
     pub path: PathBuf,
 }
 
-/// Version string from a catalogue `version` spec.
-fn read_version(spec: &str, path: &Path, glob: Option<&str>) -> Option<String> {
+/// Version string from a catalogue `version` spec. A `json:` file is read
+/// like a config file ([`read_checked`]): one that is a link or belongs to
+/// someone else gives no version, and the tool is still listed.
+fn read_version(spec: &str, path: &Path, glob: Option<&str>, owner: &Owner) -> Option<String> {
     if let Some(key) = spec.strip_prefix("json:") {
-        let v: Value = serde_json::from_str(fs::read_to_string(path).ok()?.trim_start_matches('\u{feff}')).ok()?;
+        let Outcome::Text(text) = read_checked(path, owner) else { return None };
+        let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
         return v.get(key)?.as_str().map(str::to_string);
     }
     match spec {
@@ -115,12 +118,13 @@ pub fn tools(cat: &Catalogue, users: &[User]) -> Vec<Found> {
     let mut out = Vec::new();
     for user in users {
         let env = env_for(user);
+        let owner = owner_of(user);
         for tool in &cat.tools {
             let mut found: Option<Found> = None;
             for loc in tool.install.iter().filter(|l| applies(&l.os, env.os) && mine(&l.path, user)) {
                 let Some(p) = expand(&loc.path, &env) else { continue };
                 for (path, glob) in existing(&p) {
-                    let version = loc.version.as_deref().and_then(|s| read_version(s, &path, glob.as_deref()));
+                    let version = loc.version.as_deref().and_then(|s| read_version(s, &path, glob.as_deref(), &owner));
                     match &mut found {
                         None => {
                             found = Some(Found { tool: tool.id.clone(), name: tool.name.clone(), user: user.name.clone(), version, path })
@@ -788,6 +792,37 @@ mod tests {
         if !khandaq_core::platform::is_elevated() {
             assert_eq!(read_checked(&file, &Owner::Machine), Outcome::Skip);
         }
+    }
+
+    /// A version file read through a link gives no version, but the tool is still found.
+    #[test]
+    fn version_files_follow_the_same_rule() {
+        let home = Scratch::new("version");
+        let real = home.0.join("real");
+        fs::create_dir(&real).unwrap();
+        let pkg = real.join("package.json");
+        fs::write(&pkg, r#"{"version": "1.2.3"}"#).unwrap();
+        let owner = me(&pkg);
+        assert_eq!(read_version("json:version", &pkg, None, &owner).as_deref(), Some("1.2.3"));
+        let link = home.0.join("link");
+        link_dir(&real, &link);
+        assert_eq!(read_version("json:version", &link.join("package.json"), None, &owner), None);
+        // On Unix also a link as the file itself.
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&pkg, home.0.join("package.json")).unwrap();
+            assert_eq!(read_version("json:version", &home.0.join("package.json"), None, &owner), None);
+        }
+
+        let cat = Catalogue::parse(
+            "schema = 1\n[patterns]\ntemp=[]\nfetch=[]\nsecret_names=[]\nrunners=[]\nloopback=[]\nscript_ext=[]\nkey_prefixes=[]\n\
+             [patterns.mcp]\ncommand=[]\nurl=[]\nnamed_values=[]\nauto_approve=[]\ndisabled=[]\nenabled=[]\n\
+             [[tool]]\nid=\"t\"\nname=\"T\"\nkind=\"agent\"\ninstall=[{ path = \"~/link/package.json\", version = \"json:version\" }]\n",
+        )
+        .unwrap();
+        let found = tools(&cat, &[User { name: "alice".into(), home: Some(home.0.clone()) }]);
+        assert_eq!(found.len(), 1, "the tool is found from the path alone");
+        assert_eq!(found[0].version, None);
     }
 
     /// Windows: a junction anywhere on the path is refused, even to the user's own file.

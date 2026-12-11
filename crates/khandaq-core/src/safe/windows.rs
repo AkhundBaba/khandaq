@@ -92,7 +92,8 @@ pub fn profile_sid(home: &Path) -> Option<String> {
             && list
                 .open_subkey_with_flags(sid, KEY_READ)
                 .and_then(|k| k.get_value::<String, _>("ProfileImagePath"))
-                .is_ok_and(|p| profile_path_key(&p) == want)
+                // REG_EXPAND_SZ values may say `%SystemDrive%\Users\x`.
+                .is_ok_and(|p| profile_path_key(&expand_machine_vars(&p).unwrap_or(p)) == want)
     })
 }
 
