@@ -150,7 +150,7 @@ Rust crates (656):
   dtoa-short 0.3.5  (MPL-2.0)
   dunce 1.0.5  (CC0-1.0 OR MIT-0 OR Apache-2.0)
   dyn-clone 1.0.20  (MIT OR Apache-2.0)
-  ecdsa 0.17.0  (Apache-2.0 OR MIT)
+  ecdsa 0.17.1  (Apache-2.0 OR MIT)
   either 1.19.0  (MIT OR Apache-2.0)
   elliptic-curve 0.14.3  (Apache-2.0 OR MIT)
   embed-resource 3.0.12  (MIT)
@@ -5964,7 +5964,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: dsa 0.7.0, ecdsa 0.17.0, rfc6979 0.6.0, signature 3.0.0
+Used by: dsa 0.7.0, ecdsa 0.17.1, rfc6979 0.6.0, signature 3.0.0
 ==============================================================================
 
 Copyright (c) 2018-2026 RustCrypto Developers
