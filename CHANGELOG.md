@@ -3,7 +3,7 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## 1.0.5 — 2026-12-10
+## 1.0.5
 
 - Fix for developers: ransomware protection no longer mistakes a build for
   encryption. In 1.0.4, compiling Rust (and other compiled languages) could
@@ -28,8 +28,16 @@ Versions follow [semantic versioning](https://semver.org/).
   turns on Storage Sense for a user, and it can be undone. Al-Khandaq never
   deletes files itself: everything else is advice to run the system's own
   cleanup.
-- Dependency updates, including serde_json for RUSTSEC-2026-0649 and
-  RUSTSEC-2026-0650.
+- The tray icon is now the Al-Khandaq symbol with a small state badge (at
+  risk ▲, critical ●, offline ○), so the state no longer rests on colour
+  alone.
+- Security fixes in libraries: Wasmtime 48.0.11 (used by the YARA-X scanner)
+  for 14 RustSec advisories (RUSTSEC-2026-0633 to -0643 and -0646 to -0648),
+  and serde_json 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+- Library upgrades: windows 0.101, notify 9, toml 1.1, yaml-rust2 0.13,
+  cfb 0.16, rcgen 0.14, axum-server 0.9, base64 0.23, sha2 0.11, and minor
+  updates to Tauri, rustls, ureq, clap, sysinfo and others. serde moves off
+  the yanked 1.0.229.
 
 ## 1.0.4
 

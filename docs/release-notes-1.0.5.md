@@ -12,11 +12,16 @@ A program you allowed, or excluded by path or SHA-256, is now left alone by
 every ransomware response (freeze, stop and quarantine), including one that
 was already detected.
 
+Security fixes in libraries: Wasmtime 48.0.11, which the YARA-X scanner
+uses, fixes 14 RustSec advisories (RUSTSEC-2026-0633 to -0643 and -0646 to
+-0648), and serde_json 1.0.157 fixes RUSTSEC-2026-0649 and -0650.
+
 Also in this release: storage health checks (low free space, the operating
 system's own automatic cleanup, space taken by temporary files and caches;
-Al-Khandaq never deletes files itself) and dependency updates, including
-serde_json for RUSTSEC-2026-0649 and RUSTSEC-2026-0650. The full list is in
-[CHANGELOG.md](../CHANGELOG.md).
+Al-Khandaq never deletes files itself), a tray icon that shows the state with
+a badge shape as well as colour, and library upgrades (windows 0.101,
+notify 9, toml 1.1, yaml-rust2 0.13, axum-server 0.9 and others). The full
+list is in [CHANGELOG.md](../CHANGELOG.md).
 
 **Who should update:** everyone on 1.0.4, and soonest anyone who builds
 software on a protected machine. If 1.0.4 quarantined `rustc.exe` or another
