@@ -3017,7 +3017,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-agent"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3059,7 +3059,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-app"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -3086,7 +3086,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-av"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "cab",
@@ -3119,7 +3119,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-cli"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3142,7 +3142,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-core"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-time",
  "libc",
@@ -3157,7 +3157,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-devices"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3169,13 +3169,13 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "argon2",
  "axum",
  "axum-server",
  "clap",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "khandaq-core",
  "khandaq-fleet-client",
  "khandaq-fleet-proto",
@@ -3199,9 +3199,9 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet-client"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "khandaq-core",
  "khandaq-fleet-proto",
  "khandaq-time",
@@ -3217,7 +3217,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet-proto"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3227,7 +3227,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-hardware"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "serde",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-licence"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3251,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-network"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-os",
@@ -3262,7 +3262,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-os"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3275,7 +3275,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-patch"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3291,7 +3291,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-publish"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "clap",
  "khandaq-av",
@@ -3306,7 +3306,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-remote"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3320,7 +3320,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-report"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "khandaq-core",
@@ -3333,7 +3333,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-software"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3353,7 +3353,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-time"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "jiff",
  "serde",
@@ -3363,7 +3363,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-tray"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "embed-resource",
  "khandaq-core",
@@ -3383,7 +3383,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-update"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.23.1",
  "khandaq-licence",
@@ -3493,9 +3493,9 @@ dependencies = [
 
 [[package]]
 name = "libsqlite3-sys"
-version = "0.39.1"
+version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a5f01b87b92705d07b433c06f96cbc764637d81a0bffb5734ce17cf0f9a2b3"
+checksum = "b06e69070b7e12262b0cd90832f0a7396f142a2b330181255562decf9f0c6215"
 dependencies = [
  "cc",
  "pkg-config",
@@ -5067,9 +5067,9 @@ dependencies = [
 
 [[package]]
 name = "rusqlite"
-version = "0.41.1"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da9bba6f3506135e120a6586df05be18b48d18896600646a4bec8f993d91a594"
+checksum = "f172c4812a19b26d1c23cdb0070e69db335503dfa378b910eb857386e5b8beba"
 dependencies = [
  "bitflags 2.13.2",
  "fallible-iterator",
@@ -5756,9 +5756,9 @@ dependencies = [
 
 [[package]]
 name = "sqlite-wasm-rs"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36bd8e29bf08189a005b2df1df99823aa0861cabe9044e5f31ed54ca292ee618"
+checksum = "a6cd504cecbfe7eef649988840f9a6cb768d11085efec138f8e99f160632d867"
 dependencies = [
  "cc",
  "rsqlite-vfs",
