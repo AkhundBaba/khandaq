@@ -2553,7 +2553,7 @@
 },
 {
 "name": "lzma-rust2",
-"version": "0.23.0",
+"version": "0.26.0",
 "license": "Apache-2.0",
 "repository": "https://github.com/hasenbanck/lzma-rust2/",
 "texts": [
@@ -4046,7 +4046,7 @@
 },
 {
 "name": "sevenz-rust2",
-"version": "0.24.2",
+"version": "0.27.0",
 "license": "Apache-2.0",
 "repository": "https://github.com/hasenbanck/sevenz-rust",
 "texts": [
