@@ -28,9 +28,9 @@ Versions follow [semantic versioning](https://semver.org/).
   turns on Storage Sense for a user, and it can be undone. Al-Khandaq never
   deletes files itself: everything else is advice to run the system's own
   cleanup.
-- Windows and Linux: the tray icon is now the Al-Khandaq symbol with a small state badge (at
-  risk ▲, critical ●, offline ○), so the state no longer rests on colour
-  alone.
+- Windows and Linux: the tray icon is now the Al-Khandaq symbol with a
+  small state badge (at risk ▲, critical ●, offline ○), so the state no
+  longer rests on colour alone.
 - Security fixes in libraries: Wasmtime 48.0.11 (used by the YARA-X scanner)
   for 14 RustSec advisories (RUSTSEC-2026-0633 to -0643 and -0646 to -0648),
   and serde_json 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
