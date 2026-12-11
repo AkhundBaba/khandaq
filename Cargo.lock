@@ -3176,7 +3176,7 @@ dependencies = [
  "axum",
  "axum-server",
  "clap",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "khandaq-core",
  "khandaq-fleet-client",
  "khandaq-fleet-proto",
@@ -3202,7 +3202,7 @@ dependencies = [
 name = "khandaq-fleet-client"
 version = "1.0.5"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "khandaq-core",
  "khandaq-fleet-proto",
  "khandaq-time",
