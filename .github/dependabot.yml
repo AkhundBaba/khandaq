@@ -21,9 +21,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     groups:
-      # Patch and minor bumps in one PR; majors one at a time.
+      # At most two PRs a week (each one a full CI run): patch and minor bumps
+      # together, majors together. If one major breaks the build, fix it in that
+      # PR or comment `@dependabot ignore <dependency> major version` on it.
       cargo-minor:
         update-types: [minor, patch]
+      cargo-major:
+        update-types: [major]
 
   - package-ecosystem: cargo
     directory: /fuzz
