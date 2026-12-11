@@ -205,7 +205,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/forge" && cd "$RUNNER_TEMP/forge"
           curl -fsSL -o core.zip "https://github.com/YARAHQ/yara-forge/releases/download/$tag/yara-forge-rules-core.zip"
           echo "$sha  core.zip" | sha256sum -c -
-          unzip -q core.zip
+          # The windows-2025 image no longer ships unzip; 7-Zip is on every hosted image.
+          if command -v unzip > /dev/null; then unzip -q core.zip; else 7z x -y -bd core.zip > /dev/null; fi
           echo "KQ_FORGE_TAG=$tag" >> "$GITHUB_ENV"
           # A scanner on the runner may remove the rule text; then only the own rules are measured.
           if [ -f packages/core/yara-rules-core.yar ]; then
