@@ -379,6 +379,11 @@ pub static MAPPINGS: &[Mapping] = &[
         &["Microsoft Edge security baseline: Configure Microsoft Defender SmartScreen, Enabled"],
         &["T1189", "T1566.002"],
     ),
+    // AI agents (OWASP Agentic/LLM Top 10 not modelled yet: no framework field for them).
+    m("sw.ai.tools", NO_E8, NONE, NONE),
+    m("sw.ai.config", NO_E8, NONE, &["T1059", "T1546"]),
+    m("sw.ai.mcp", NO_E8, NONE, &["T1195.002", "T1552.001"]),
+    m("sw.ai.skills", NO_E8, NONE, &["T1195.002"]),
     m("sw.remote.installed", NO_E8, NONE, &["T1219.002"]),
     m("sw.remote.sessions", NO_E8, NONE, &["T1219.002", "T1021"]),
     // Network

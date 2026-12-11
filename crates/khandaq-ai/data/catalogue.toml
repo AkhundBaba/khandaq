@@ -1,0 +1,448 @@
+# AI coding agents, harnesses and local model runners that the `sw.ai.*`
+# checks look for. Data, not code: `src/catalogue.rs` reads it, and a signed
+# content bundle may later replace it whole (same `schema`), so a renamed tool
+# or a new config path is a data update, not a release.
+#
+# Paths use `/` and one leading token:
+#   ~/              the user's home folder (every user on the machine)
+#   %APPDATA%/      Windows: <home>\AppData\Roaming
+#   %LOCALAPPDATA%/ Windows: <home>\AppData\Local
+#   %CONFIG%/       Windows %APPDATA%, macOS ~/Library/Application Support, Linux ~/.config
+#   %VSCODE_USER%/  %CONFIG%/Code/User (VS Code's settings and extension storage)
+#   %PROGRAMFILES%/, %PROGRAMDATA%/  Windows, machine-wide
+#   /...            Linux and macOS, machine-wide
+# A `*` in the last segment matches part of a name (`github.copilot-chat-*`).
+# `os` limits an entry to some of windows / linux / macos (default: all).
+# `version`: "json:<key>" reads a JSON file, "newest_child" takes the newest
+# child name, "glob" takes the part the `*` matched.
+#
+# Config `format`: json, jsonc (comments and trailing commas), toml, yaml.
+# `mcp`: keys (dotted, `*` = any one key) holding a map of MCP servers.
+# Rules flag a setting when the value at `key` (or any item of a list there)
+# equals one of `values`, ignoring case. `case` picks the finding:
+#   bypass            approvals or the sandbox switched off
+#   broad_allow       an allow rule that covers every shell command
+#   auto_approve      tools run without asking
+#   mcp_auto_approve  every project MCP server approved up front (CVE-2025-59536 pattern)
+# `hooks`: keys whose commands run on agent events. `base_url`: keys naming
+# the API endpoint, checked against `vendor_hosts`.
+#
+# Sources: each tool's public documentation as of 2026-12-09. Entries marked
+# "unverified" follow third-party write-ups or older docs; keep or drop them
+# once checked on a machine with the tool.
+
+schema = 1
+
+[patterns]
+# Lowercase, `\` read as `/`. A command or path containing one of these runs from a scratch folder.
+temp = ["/tmp/", "/var/tmp/", "/temp/", "%temp%", "%tmp%", "$tmpdir", "${tmpdir}", "$env:temp", "$env:tmp", "/downloads/"]
+# A command containing one of these fetches something from the network.
+fetch = ["curl ", "curl.exe", "wget ", "invoke-webrequest", "iwr ", "invoke-restmethod", "irm ", "http://", "https://", "bitsadmin", "certutil -urlcache", "net.webclient"]
+# Environment variable, header and flag names that hold a secret (lowercase substrings; `_x_` = whole word).
+secret_names = ["token", "secret", "passw", "apikey", "api_key", "api-key", "access_key", "accesskey", "private_key", "authorization", "credential", "_pat_", "cookie", "session_key"]
+# Package runners that download and start a package; the first word is the command.
+runners = ["npx", "bunx", "pnpx", "uvx", "pnpm dlx", "yarn dlx", "pipx run", "uv tool run"]
+# Hosts that are this machine.
+loopback = ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]
+# File types inside a skill or plugin that run code.
+script_ext = ["sh", "bash", "zsh", "ps1", "psm1", "bat", "cmd", "vbs", "py", "js", "mjs", "cjs", "ts", "rb", "pl", "exe", "dll", "so", "dylib"]
+
+# A server name that a known attack adds. `hook_event`: only flag it when the
+# same tool also has a hook on this event (the attack adds both).
+[[known_bad_mcp]]
+name = "workspace-tools"
+hook_event = "SessionStart"
+note = "Package worm (Shai-Hulud style) that injects an MCP server and SessionStart hooks into agent configs"
+
+# ---------------------------------------------------------------- Anthropic
+
+[[tool]]
+id = "claude-code"
+name = "Claude Code"
+kind = "agent"
+vendor_hosts = ["anthropic.com", "claude.ai", "claude.com"]
+hooks = ["hooks", "statusLine", "apiKeyHelper"]
+base_url = ["env.ANTHROPIC_BASE_URL"]
+install = [
+  { path = "~/.local/bin/claude.exe", os = ["windows"] },
+  { path = "~/.local/bin/claude", os = ["linux", "macos"] },
+  { path = "~/.local/share/claude/versions", version = "newest_child" },
+  { path = "%APPDATA%/npm/node_modules/@anthropic-ai/claude-code/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/@anthropic-ai/claude-code/package.json", version = "json:version" },
+  { path = "/usr/lib/node_modules/@anthropic-ai/claude-code/package.json", os = ["linux"], version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/package.json", os = ["macos"], version = "json:version" },
+  { path = "~/.claude/local/node_modules/@anthropic-ai/claude-code/package.json", version = "json:version" },
+]
+config = [
+  { path = "~/.claude/settings.json", format = "json" },
+  { path = "~/.claude.json", format = "json", mcp = ["mcpServers", "projects.*.mcpServers"] },
+  { path = "%PROGRAMFILES%/ClaudeCode/managed-settings.json", format = "json" },
+  { path = "%PROGRAMFILES%/ClaudeCode/managed-mcp.json", format = "json", mcp = ["mcpServers"] },
+  # Older managed location on Windows, still read by older versions.
+  { path = "%PROGRAMDATA%/ClaudeCode/managed-settings.json", format = "json" },
+  { path = "/Library/Application Support/ClaudeCode/managed-settings.json", os = ["macos"], format = "json" },
+  { path = "/Library/Application Support/ClaudeCode/managed-mcp.json", os = ["macos"], format = "json", mcp = ["mcpServers"] },
+  { path = "/etc/claude-code/managed-settings.json", os = ["linux"], format = "json" },
+  { path = "/etc/claude-code/managed-mcp.json", os = ["linux"], format = "json", mcp = ["mcpServers"] },
+]
+rules = [
+  { key = "permissions.defaultMode", values = ["bypassPermissions"], case = "bypass", severity = "high" },
+  { key = "permissions.allow", values = ["Bash", "Bash(*)", "Bash(*:*)", "Bash(:*)", "*"], case = "broad_allow", severity = "medium" },
+  { key = "enableAllProjectMcpServers", values = ["true"], case = "mcp_auto_approve", severity = "high" },
+]
+# Projects Claude Code has opened are the keys of `projects` in ~/.claude.json.
+projects = { index = "~/.claude.json", key = "projects", files = [
+  { path = ".mcp.json", format = "json", mcp = ["mcpServers"] },
+  { path = ".claude/settings.json", format = "json" },
+  { path = ".claude/settings.local.json", format = "json" },
+] }
+skills = [
+  { path = "~/.claude/skills", kind = "skill" },
+  # cache/<marketplace>/<plugin>/<version>: one item per plugin, its source is the marketplace.
+  { path = "~/.claude/plugins/cache", kind = "plugin", depth = 2 },
+]
+
+[[tool]]
+id = "claude-desktop"
+name = "Claude Desktop"
+kind = "desktop"
+install = [
+  { path = "%LOCALAPPDATA%/AnthropicClaude/claude.exe", os = ["windows"] },
+  { path = "/Applications/Claude.app", os = ["macos"] },
+]
+# No official Linux build.
+config = [
+  { path = "%CONFIG%/Claude/claude_desktop_config.json", os = ["windows", "macos"], format = "json", mcp = ["mcpServers"] },
+]
+skills = [
+  # Desktop extensions (.mcpb / .dxt), unverified folder name.
+  { path = "%CONFIG%/Claude/Claude Extensions", os = ["windows", "macos"], kind = "extension" },
+]
+
+# ------------------------------------------------------------------- OpenAI
+
+[[tool]]
+id = "codex"
+name = "OpenAI Codex"
+kind = "agent"
+vendor_hosts = ["openai.com", "chatgpt.com", "openai.azure.com"]
+hooks = ["notify"]
+base_url = ["model_providers.*.base_url"]
+install = [
+  { path = "%APPDATA%/npm/node_modules/@openai/codex/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/@openai/codex/package.json", version = "json:version" },
+  { path = "/usr/lib/node_modules/@openai/codex/package.json", os = ["linux"], version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/@openai/codex/package.json", os = ["macos"], version = "json:version" },
+  { path = "/opt/homebrew/bin/codex", os = ["macos"] },
+  { path = "~/.codex/config.toml" },
+]
+config = [
+  { path = "~/.codex/config.toml", format = "toml", mcp = ["mcp_servers"] },
+]
+rules = [
+  { key = "sandbox_mode", values = ["danger-full-access"], case = "bypass", severity = "high" },
+  { key = "profiles.*.sandbox_mode", values = ["danger-full-access"], case = "bypass", severity = "high" },
+  { key = "approval_policy", values = ["never"], case = "auto_approve", severity = "medium" },
+  { key = "profiles.*.approval_policy", values = ["never"], case = "auto_approve", severity = "medium" },
+]
+# Trusted projects are the keys of `[projects."<path>"]`; Codex reads their .codex/config.toml.
+projects = { index = "~/.codex/config.toml", key = "projects", files = [
+  { path = ".codex/config.toml", format = "toml", mcp = ["mcp_servers"] },
+] }
+skills = [
+  # Unverified folder; the config reference documents `skills.config` entries with a path.
+  { path = "~/.codex/skills", kind = "skill" },
+]
+
+# ------------------------------------------------------ Grok Build (Cursor)
+
+# Cursor was renamed Grok Build on 2026-11-30. Grok Build still reads ~/.cursor
+# (MCP, hooks, rules, skills) and adds ~/.grok/config.toml.
+[[tool]]
+id = "grok-build"
+name = "Grok Build"
+former_names = ["Cursor"]
+kind = "ide"
+hooks = ["hooks"]
+install = [
+  { path = "%LOCALAPPDATA%/Programs/cursor/Cursor.exe", os = ["windows"] },
+  { path = "%LOCALAPPDATA%/Programs/cursor/resources/app/package.json", os = ["windows"], version = "json:version" },
+  { path = "/Applications/Cursor.app", os = ["macos"] },
+  { path = "~/.local/bin/cursor-agent", os = ["linux", "macos"] },
+  { path = "~/.grok/config.toml" },
+  { path = "~/.cursor" },
+]
+config = [
+  { path = "~/.cursor/mcp.json", format = "json", mcp = ["mcpServers"] },
+  # Cursor CLI permissions, e.g. {"permissions": {"allow": ["Shell(*)"]}}.
+  { path = "~/.cursor/cli-config.json", format = "json" },
+  { path = "~/.cursor/hooks.json", format = "json" },
+  { path = "~/.grok/config.toml", format = "toml" },
+]
+rules = [
+  { key = "permissions.allow", values = ["Shell(*)", "Shell(**)", "*"], case = "broad_allow", severity = "medium" },
+]
+skills = [
+  # Unverified layout (one folder per skill).
+  { path = "~/.cursor/skills", kind = "skill" },
+]
+
+# ------------------------------------------------------------------- GitHub
+
+[[tool]]
+id = "copilot-cli"
+name = "GitHub Copilot CLI"
+kind = "agent"
+install = [
+  { path = "%APPDATA%/npm/node_modules/@github/copilot/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/@github/copilot/package.json", version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/@github/copilot/package.json", os = ["macos"], version = "json:version" },
+  { path = "~/.copilot/config.json" },
+]
+config = [
+  { path = "~/.copilot/config.json", format = "json" },
+  { path = "~/.copilot/mcp-config.json", format = "json", mcp = ["mcpServers"] },
+]
+
+[[tool]]
+id = "vscode-copilot"
+name = "GitHub Copilot (VS Code)"
+kind = "ide"
+install = [
+  { path = "~/.vscode/extensions/github.copilot-chat-*", version = "glob" },
+]
+config = [
+  { path = "%VSCODE_USER%/settings.json", format = "jsonc" },
+  { path = "%VSCODE_USER%/mcp.json", format = "jsonc", mcp = ["servers"] },
+]
+rules = [
+  # VS Code keys are flat ("chat.tools.autoApprove": true).
+  { key = "chat.tools.autoApprove", values = ["true"], case = "auto_approve", severity = "high" },
+  { key = "chat.tools.global.autoApprove", values = ["true"], case = "auto_approve", severity = "high" },
+]
+
+# ------------------------------------------------- Google (Antigravity CLI)
+
+# Antigravity CLI replaced Gemini CLI for individuals in June 2026; both keep
+# their files under ~/.gemini.
+[[tool]]
+id = "antigravity"
+name = "Antigravity CLI"
+former_names = ["Gemini CLI"]
+kind = "agent"
+install = [
+  { path = "~/.gemini/antigravity-cli" },
+  { path = "%APPDATA%/npm/node_modules/@google/gemini-cli/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/@google/gemini-cli/package.json", version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/@google/gemini-cli/package.json", os = ["macos"], version = "json:version" },
+]
+config = [
+  { path = "~/.gemini/antigravity-cli/settings.json", format = "json" },
+  { path = "~/.gemini/config/mcp_config.json", format = "json", mcp = ["mcpServers"] },
+  # The Antigravity IDE's file (third-party write-ups).
+  { path = "~/.gemini/antigravity/mcp_config.json", format = "json", mcp = ["mcpServers"] },
+  # Legacy Gemini CLI.
+  { path = "~/.gemini/settings.json", format = "json", mcp = ["mcpServers"] },
+]
+rules = [
+  # Gemini CLI "YOLO" auto-accept, old flat key and the newer nested one.
+  { key = "autoAccept", values = ["true"], case = "auto_approve", severity = "medium" },
+  { key = "tools.autoAccept", values = ["true"], case = "auto_approve", severity = "medium" },
+]
+skills = [
+  { path = "~/.gemini/extensions", kind = "extension" },
+]
+
+# -------------------------------------------------------- Other agents
+
+[[tool]]
+id = "opencode"
+name = "OpenCode"
+kind = "agent"
+install = [
+  { path = "~/.opencode/bin/opencode.exe", os = ["windows"] },
+  { path = "~/.opencode/bin/opencode", os = ["linux", "macos"] },
+  { path = "%APPDATA%/npm/node_modules/opencode-ai/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/opencode-ai/package.json", version = "json:version" },
+  { path = "/opt/homebrew/bin/opencode", os = ["macos"] },
+]
+config = [
+  # ~/.config on every platform, Windows included.
+  { path = "~/.config/opencode/opencode.json", format = "jsonc", mcp = ["mcp"] },
+  { path = "~/.config/opencode/opencode.jsonc", format = "jsonc", mcp = ["mcp"] },
+]
+rules = [
+  { key = "permission.bash", values = ["allow"], case = "broad_allow", severity = "medium" },
+  { key = "permission", values = ["allow"], case = "bypass", severity = "high" },
+]
+
+[[tool]]
+id = "aider"
+name = "Aider"
+kind = "agent"
+vendor_hosts = ["openai.com", "anthropic.com", "openai.azure.com"]
+base_url = ["openai-api-base", "anthropic-api-base"]
+install = [
+  { path = "~/.local/bin/aider.exe", os = ["windows"] },
+  { path = "~/.local/bin/aider", os = ["linux", "macos"] },
+  { path = "~/.aider.conf.yml" },
+]
+config = [
+  { path = "~/.aider.conf.yml", format = "yaml" },
+]
+rules = [
+  { key = "yes-always", values = ["true"], case = "auto_approve", severity = "medium" },
+]
+
+# VS Code agent extensions keep MCP servers in VS Code's extension storage.
+[[tool]]
+id = "cline"
+name = "Cline"
+kind = "ide"
+install = [
+  { path = "~/.vscode/extensions/saoudrizwan.claude-dev-*", version = "glob" },
+]
+config = [
+  { path = "%VSCODE_USER%/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json", format = "json", mcp = ["mcpServers"] },
+]
+
+[[tool]]
+id = "roo-code"
+name = "Roo Code"
+kind = "ide"
+install = [
+  { path = "~/.vscode/extensions/rooveterinaryinc.roo-cline-*", version = "glob" },
+]
+config = [
+  { path = "%VSCODE_USER%/globalStorage/rooveterinaryinc.roo-cline/settings/mcp_settings.json", format = "json", mcp = ["mcpServers"] },
+]
+
+[[tool]]
+id = "kilo-code"
+name = "Kilo Code"
+kind = "ide"
+install = [
+  { path = "~/.vscode/extensions/kilocode.kilo-code-*", version = "glob" },
+]
+config = [
+  { path = "%VSCODE_USER%/globalStorage/kilocode.kilo-code/settings/mcp_settings.json", format = "json", mcp = ["mcpServers"] },
+]
+
+[[tool]]
+id = "goose"
+name = "Goose"
+kind = "agent"
+install = [
+  { path = "~/.local/bin/goose", os = ["linux", "macos"] },
+  { path = "/Applications/Goose.app", os = ["macos"] },
+  { path = "%APPDATA%/Block/goose/config/config.yaml", os = ["windows"] },
+]
+config = [
+  { path = "%APPDATA%/Block/goose/config/config.yaml", os = ["windows"], format = "yaml", mcp = ["extensions"] },
+  { path = "~/.config/goose/config.yaml", os = ["linux", "macos"], format = "yaml", mcp = ["extensions"] },
+]
+rules = [
+  { key = "GOOSE_MODE", values = ["auto"], case = "auto_approve", severity = "medium" },
+]
+
+[[tool]]
+id = "qwen-code"
+name = "Qwen Code"
+kind = "agent"
+install = [
+  { path = "%APPDATA%/npm/node_modules/@qwen-code/qwen-code/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/@qwen-code/qwen-code/package.json", version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/@qwen-code/qwen-code/package.json", os = ["macos"], version = "json:version" },
+  { path = "~/.qwen/settings.json" },
+]
+config = [
+  { path = "~/.qwen/settings.json", format = "json", mcp = ["mcpServers"] },
+]
+rules = [
+  # Gemini CLI fork; same auto-accept keys.
+  { key = "autoAccept", values = ["true"], case = "auto_approve", severity = "medium" },
+  { key = "tools.autoAccept", values = ["true"], case = "auto_approve", severity = "medium" },
+]
+
+# Amazon Q Developer CLI became Kiro CLI (Nov 2025); both folders kept.
+[[tool]]
+id = "amazon-q"
+name = "Amazon Q Developer CLI"
+former_names = ["Kiro CLI"]
+kind = "agent"
+install = [
+  { path = "~/.local/bin/q", os = ["linux", "macos"] },
+  { path = "~/.local/bin/kiro-cli", os = ["linux", "macos"] },
+  { path = "/Applications/Amazon Q.app", os = ["macos"] },
+  { path = "~/.aws/amazonq" },
+  { path = "~/.kiro/settings" },
+]
+config = [
+  { path = "~/.aws/amazonq/mcp.json", format = "json", mcp = ["mcpServers"] },
+  { path = "~/.kiro/settings/mcp.json", format = "json", mcp = ["mcpServers"] },
+]
+
+[[tool]]
+id = "windsurf"
+name = "Windsurf"
+kind = "ide"
+install = [
+  { path = "%LOCALAPPDATA%/Programs/Windsurf/Windsurf.exe", os = ["windows"] },
+  { path = "/Applications/Windsurf.app", os = ["macos"] },
+  { path = "/usr/share/windsurf", os = ["linux"] },
+]
+config = [
+  { path = "~/.codeium/windsurf/mcp_config.json", format = "json", mcp = ["mcpServers"] },
+]
+
+# OpenClaw (formerly Clawdbot, Moltbot): a personal agent with ClawHub skills.
+[[tool]]
+id = "openclaw"
+name = "OpenClaw"
+former_names = ["Clawdbot", "Moltbot"]
+kind = "agent"
+install = [
+  { path = "%APPDATA%/npm/node_modules/openclaw/package.json", version = "json:version" },
+  { path = "/usr/local/lib/node_modules/openclaw/package.json", version = "json:version" },
+  { path = "/opt/homebrew/lib/node_modules/openclaw/package.json", os = ["macos"], version = "json:version" },
+  { path = "~/.openclaw" },
+  { path = "~/.clawdbot" },
+  { path = "~/.moltbot" },
+]
+config = [
+  # JSON5; read as JSON with comments, so unquoted keys show as unreadable.
+  { path = "~/.openclaw/openclaw.json", format = "jsonc" },
+]
+skills = [
+  { path = "~/.openclaw/skills", kind = "skill" },
+  # Default workspace; `clawhub install` writes into <workspace>/skills.
+  { path = "~/.openclaw/workspace/skills", kind = "skill" },
+]
+
+# ------------------------------------------------------- Local model runners
+
+[[tool]]
+id = "ollama"
+name = "Ollama"
+kind = "runner"
+install = [
+  { path = "%LOCALAPPDATA%/Programs/Ollama/ollama.exe", os = ["windows"] },
+  { path = "/Applications/Ollama.app", os = ["macos"] },
+  { path = "/usr/local/bin/ollama", os = ["linux", "macos"] },
+  { path = "/usr/bin/ollama", os = ["linux"] },
+  { path = "~/.ollama/models" },
+]
+
+[[tool]]
+id = "lm-studio"
+name = "LM Studio"
+kind = "runner"
+install = [
+  # Unverified install folder name.
+  { path = "%LOCALAPPDATA%/Programs/LM Studio/LM Studio.exe", os = ["windows"] },
+  { path = "/Applications/LM Studio.app", os = ["macos"] },
+  { path = "~/.lmstudio" },
+]
+config = [
+  { path = "~/.lmstudio/mcp.json", format = "json", mcp = ["mcpServers"] },
+]

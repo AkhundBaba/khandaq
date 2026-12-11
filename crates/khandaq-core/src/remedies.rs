@@ -132,6 +132,10 @@ pub const LINUX_ADVICE: &[&str] = &[
     "net.remote.ssh",
 ];
 
+/// AI agent checks (`khandaq-ai`): one sentence per finding case, `rem.<summary>`,
+/// on every platform.
+pub const AI_PREFIX: &str = "sw.ai.";
+
 /// The firmware group: settings only the firmware setup screen changes.
 const FIRMWARE_CHECKS: &[&str] =
     &["hw.tpm.present", "hw.tpm.ready", "hw.boot.secure_boot", "hw.boot.uefi", "hw.dma.kernel_protection", "hw.vbs.enabled"];
@@ -347,6 +351,12 @@ pub fn for_finding(f: &Finding) -> Option<Remediation> {
 /// with Windows and Linux ones, so macOS has a table of its own; Windows and
 /// Linux share one and tell their findings apart by evidence.
 pub fn for_finding_on(f: &Finding, family: OsFamily) -> Option<Remediation> {
+    if f.check_id.starts_with(AI_PREFIX) {
+        // The sentence names the tool, server or setting; the installed apps page is where a tool is removed or updated.
+        let r = R::from_summary(Tier::Manual, f).map_or_else(|| Remediation::new(Tier::Manual), |r| r.r);
+        // macOS has no installed-apps settings pane: Finder's Applications folder is where an app is removed.
+        return Some(if family == OsFamily::MacOS { r.command("sh", "open /Applications", false) } else { r.open("apps") });
+    }
     match family {
         OsFamily::MacOS => macos::for_finding(f),
         _ => windows_linux(f, family),
@@ -1572,5 +1582,15 @@ mod tests {
             let r = for_finding_on(&finding(check, ev), OsFamily::MacOS).unwrap_or_else(|| panic!("{check}"));
             assert!(fixes(&r).iter().any(|f| f.args.get("setting").map(String::as_str) == Some(s.id)), "{} not offered on {check}", s.id);
         }
+    }
+
+    #[test]
+    fn ai_checks_take_their_sentence_from_the_summary() {
+        let f = finding("sw.ai.mcp", &[]).key("sum.sw.ai.mcp.unpinned", &[("server", "fs"), ("tool", "Claude Code"), ("user", "alice")]);
+        for family in [OsFamily::Windows, OsFamily::Linux, OsFamily::MacOS] {
+            let r = for_finding_on(&f, family).unwrap();
+            assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.sw.ai.mcp.unpinned"]);
+        }
+        assert!(covers_on("sw.ai.mcp", OsFamily::MacOS), "every AI finding offers the installed apps page");
     }
 }

@@ -3024,6 +3024,7 @@ dependencies = [
  "clap",
  "embed-resource",
  "getrandom 0.4.3",
+ "khandaq-ai",
  "khandaq-av",
  "khandaq-core",
  "khandaq-devices",
@@ -3056,6 +3057,17 @@ dependencies = [
  "windows-service",
  "winreg",
  "zip",
+]
+
+[[package]]
+name = "khandaq-ai"
+version = "1.0.4"
+dependencies = [
+ "khandaq-core",
+ "serde",
+ "serde_json",
+ "toml 1.1.8+spec-1.1.0",
+ "yaml-rust2",
 ]
 
 [[package]]
@@ -3125,6 +3137,7 @@ dependencies = [
  "base64 0.23.1",
  "clap",
  "embed-resource",
+ "khandaq-ai",
  "khandaq-av",
  "khandaq-core",
  "khandaq-devices",

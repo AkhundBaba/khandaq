@@ -216,6 +216,7 @@ static RULES: &[(&str, &[&str])] = &[
     ("sw.eol", &["cis:2.2", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.updates", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.winget.", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
+    ("sw.ai.", &["nist:PR.PS-05", "iso:A.8.19", "ce:CE.SC"]),
     ("sw.remote.", &["cis:2.3", "nist:PR.AA-05", "iso:A.5.15", "iso:A.8.19", "ce:CE.SC"]),
     // Network
     ("net.firewall.", &["cis:4.4", "cis:4.5", "nist:PR.IR-01", "iso:A.8.20", "ce:CE.FW"]),

@@ -5,6 +5,20 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- New checks for AI coding agents on Windows, Linux and macOS (`sw.ai.tools`,
+  `sw.ai.config`, `sw.ai.mcp`, `sw.ai.skills`): which agents, harnesses and
+  local model runners are installed for each user (Claude Code, Codex, Grok
+  Build and old Cursor folders, Copilot, Antigravity and old Gemini CLI
+  folders, OpenCode, Aider, Cline, Roo, Kilo, Goose, Qwen Code, Amazon Q,
+  Windsurf, OpenClaw, Ollama, LM Studio); settings that switch off approvals or
+  the sandbox or allow every shell command; hooks that run from temporary
+  folders or download things; API addresses that point away from the vendor;
+  MCP servers that download an unpinned package each start, run from a
+  temporary folder, use plain http, run tools without asking or carry a secret
+  in the settings file (named, never shown); and skills or plugins that carry
+  scripts. The list of tools and paths is a data file, so it can be updated
+  without new code. Everything is read-only.
+
 - Ransomware protection no longer mistakes builds for encryption: compiler and
   packer output (`.rlib`, `.rmeta`, `.o`, `.obj`, `.pdb`, `.zip`, `.gz` and
   similar) and Cargo's `target/` build folders are not counted, so `rustc.exe`

@@ -707,7 +707,7 @@ Columns:
 
 ## Software
 
-12 checks (crates `khandaq-software`, `khandaq-remote`).
+16 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -723,6 +723,10 @@ Columns:
 | `sw.updates` | Available package updates (apt) | Ubuntu | Info | no | `apt-get -s -q dist-upgrade` dry run against the lists on disk | Patch apps ML1; Patch OS ML1 | - |
 | `sw.remote.installed` | Remote access and monitoring apps | Win WS, Win Srv, Ubuntu | Medium | no | Catalogue (LOLRMM, Echap, curated) matched against installed programs/packages, services/units, running processes, autostart entries, non-browser connections to known domains | - | T1219.002 |
 | `sw.remote.sessions` | Recent incoming remote sessions | Win WS, Win Srv, Ubuntu | Medium | no | Last 1 MB of TeamViewer `Connections_incoming.txt`, AnyDesk `connection_trace.txt`, RustDesk server logs; last 30 days | - | T1219.002, T1021 |
+| `sw.ai.tools` | AI agents and model runners | Win WS, Win Srv, Ubuntu, macOS | Info | no | Install folders, npm global packages and config folders from the AI tool catalogue (`crates/khandaq-ai/data/catalogue.toml`): Claude Code and Claude Desktop, OpenAI Codex, Grok Build (and legacy Cursor paths), GitHub Copilot CLI and Copilot in VS Code, Antigravity CLI (and legacy Gemini CLI), OpenCode, Aider, Cline, Roo Code, Kilo Code, Goose, Qwen Code, Amazon Q Developer CLI / Kiro CLI, Windsurf, OpenClaw, Ollama, LM Studio; version where a file states it [per user] | - | - |
+| `sw.ai.config` | AI agent settings | Win WS, Win Srv, Ubuntu, macOS | High | no | The tools' settings files (JSON, JSON with comments, TOML, YAML): permission bypass and auto-approve modes (Claude Code `bypassPermissions`, Codex `danger-full-access` / `approval_policy = never`, VS Code `chat.tools.autoApprove`, Gemini/Qwen `autoAccept`, Goose `auto`, Aider `yes-always`), allow rules covering every shell command (`Bash(*)`, `Shell(*)`), hook commands (listed, redacted; flagged when run from a temporary or Downloads folder or fetching from the network), API base URLs to a non-vendor host (Medium) or over plain http (High) [per user] | - | T1059, T1546 |
+| `sw.ai.mcp` | AI agent MCP servers | Win WS, Win Srv, Ubuntu, macOS | High | no | MCP servers in every user-level config the catalogue lists, plus `.mcp.json` and project settings of the projects Claude Code lists in `~/.claude.json` and Codex's trusted projects (other folders are not searched). Flags unpinned `npx`/`uvx`/`@latest` packages, servers run from temporary or Downloads folders, plain-http remote servers, auto-approved tools, `enableAllProjectMcpServers` (CVE-2025-59536 pattern), secrets written inline (variable or header name only, never the value), and known-bad servers from the catalogue (the `workspace-tools` server injected together with SessionStart hooks) [per user] | - | T1195.002, T1552.001 |
+| `sw.ai.skills` | AI agent skills and plugins | Win WS, Win Srv, Ubuntu, macOS | Low | no | Claude Code skills and plugins, Claude Desktop extensions, OpenClaw/ClawHub skills, Codex skills, Antigravity/Gemini extensions, Grok Build skills: count, plugin marketplace, and the ones containing scripts or programs (by file type, 4 folders deep) [per user] | - | T1195.002 |
 
 ## Network
 

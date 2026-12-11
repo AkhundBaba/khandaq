@@ -1,0 +1,20 @@
+[package]
+name = "khandaq-ai"
+description = "AI coding agents and harnesses: installed tools, risky settings, MCP servers, skills"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+include = ["src/**", "data/**", "Cargo.toml"]
+
+[dependencies]
+khandaq-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The tool catalogue (data/catalogue.toml) and Codex's config.toml. Already in the lockfile.
+toml = { version = "1.1", default-features = false, features = ["parse", "serde"] }
+# Goose and Aider write YAML. Already in the lockfile through khandaq-av.
+yaml-rust2 = { version = "0.13", default-features = false }
+
+[lints]
+workspace = true
