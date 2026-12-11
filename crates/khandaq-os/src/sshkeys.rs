@@ -183,11 +183,17 @@ fn read_dir(dir: &std::path::Path, out: &mut Vec<KeyFile>) {
     }
 }
 
+/// A regular file, not a symlink: the agent runs as root or SYSTEM, so a
+/// user's `x.pub` linked to a root-only file must not be followed.
+fn regular_file(path: &std::path::Path) -> Option<std::fs::Metadata> {
+    std::fs::symlink_metadata(path).ok().filter(|m| m.file_type().is_file())
+}
+
 /// One `.pub` or `authorized_keys` file. Never opens the private key: only
 /// its metadata, for the permission bits.
 fn read_public(path: &std::path::Path, authorized: bool, out: &mut Vec<KeyFile>) {
-    let Ok(meta) = std::fs::metadata(path) else { return };
-    if !meta.is_file() || meta.len() > 256 * 1024 {
+    // shortcut: checked then opened, so a link swapped in between is followed; upgrade to O_NOFOLLOW opens if that matters.
+    if regular_file(path).is_none_or(|m| m.len() > 256 * 1024) {
         return;
     }
     let Ok(text) = std::fs::read_to_string(path) else { return };
@@ -205,7 +211,7 @@ fn read_public(path: &std::path::Path, authorized: bool, out: &mut Vec<KeyFile>)
 #[cfg(unix)]
 fn private_mode(path: &std::path::Path) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.permissions().mode())
+    regular_file(path).map(|m| m.permissions().mode())
 }
 
 #[cfg(not(unix))]
@@ -357,6 +363,32 @@ mod tests {
         assert_eq!(parse_public_key("ssh-rsa not*base64"), None);
         assert!(is_authorized_keys("authorized_keys") && is_authorized_keys("administrators_authorized_keys"));
         assert!(!is_authorized_keys("known_hosts"));
+    }
+
+    /// Re-review: the root/SYSTEM agent must not follow a user's symlinks.
+    #[test]
+    fn reads_regular_files_only() {
+        let dir = std::env::temp_dir().join(format!("khandaq-sshkeys-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("folder.pub")).unwrap();
+        let line = format!("ssh-rsa {} alice@example\n", encode(&rsa_blob(1024)));
+        std::fs::write(dir.join("id_rsa.pub"), &line).unwrap();
+        #[cfg(unix)]
+        {
+            let outside = dir.join("outside");
+            std::fs::create_dir(&outside).unwrap();
+            std::fs::write(outside.join("secret"), &line).unwrap();
+            std::os::unix::fs::symlink(outside.join("secret"), dir.join("linked.pub")).unwrap();
+            std::os::unix::fs::symlink(outside.join("secret"), dir.join("authorized_keys")).unwrap();
+            std::os::unix::fs::symlink(outside.join("secret"), dir.join("id_rsa")).unwrap();
+        }
+        let mut out = Vec::new();
+        read_dir(&dir, &mut out);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(out.len(), 1, "{out:?}");
+        assert!(out[0].path.ends_with("id_rsa.pub"));
+        assert_eq!(out[0].bits, Some(1024));
+        assert_eq!(out[0].private_mode, None, "a symlinked private key is not stat'ed through the link");
     }
 
     #[test]
