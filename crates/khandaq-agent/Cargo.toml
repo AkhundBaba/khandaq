@@ -32,7 +32,7 @@ tracing-subscriber.workspace = true
 # CPU use of `simulate idle`. MIT; already used by khandaq-av.
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 tracing-appender = "0.2"
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 toml = { version = "1.1", default-features = false, features = ["parse", "serde"] }
 # Webhook alerts. Same TLS stack as the KEV download in khandaq-software:
 # rustls + ring, trusting the OS certificate store.
