@@ -223,6 +223,10 @@ mod tests {
         assert!(plist.contains("<key>Umask</key>\n\t<integer>23</integer>"), "027, as the systemd unit");
         assert!(plist.contains("<string>/usr/bin:/bin:/usr/sbin:/sbin</string>"));
         assert!(plist.contains("<key>AbandonProcessGroup</key>\n\t<false/>"));
+        assert!(
+            plist.contains("<key>AssociatedBundleIdentifiers</key>\n\t<string>org.alkhandaq.app</string>"),
+            "Login Items name and icon"
+        );
     }
 
     #[test]
