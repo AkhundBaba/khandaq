@@ -17,7 +17,7 @@ use serde_json::Value;
 use crate::catalogue::{Case, Catalogue, Patterns};
 use crate::config::{hook_commands, rule_hits};
 use crate::scan::{self, Doc, get_all};
-use crate::text::{has_any, is_loopback, is_reference, redact, scheme_host, secret_name};
+use crate::text::{has_any, is_loopback, redact, scheme_host, secret_name, secret_value};
 
 /// One configured server. Holds names only for env and headers, never values.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -36,13 +36,16 @@ fn strings(v: Option<&Value>) -> Vec<String> {
     v.and_then(Value::as_array).into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect()
 }
 
-/// Reads one server entry; `command` may be a list (OpenCode), `cmd` is Goose's spelling.
+/// Reads one server entry. `command` may be a list (OpenCode); the key names
+/// come from the catalogue's `[patterns.mcp]`.
 pub fn server(name: &str, v: &Value, p: &Patterns) -> Server {
+    let k = &p.mcp;
+    let first = |keys: &[String]| keys.iter().find_map(|key| v.get(key.as_str()));
     let mut s = Server { name: name.to_string(), ..Default::default() };
-    match v.get("command").or_else(|| v.get("cmd")) {
+    match first(&k.command) {
         Some(Value::String(c)) => s.command = c.clone(),
-        Some(Value::Array(_)) => {
-            let mut words = strings(v.get("command"));
+        Some(list @ Value::Array(_)) => {
+            let mut words = strings(Some(list));
             if !words.is_empty() {
                 s.command = words.remove(0);
                 s.args = words;
@@ -51,11 +54,11 @@ pub fn server(name: &str, v: &Value, p: &Patterns) -> Server {
         _ => {}
     }
     s.args.extend(strings(v.get("args")));
-    s.url = ["url", "httpUrl", "serverUrl", "uri"].iter().find_map(|k| v.get(*k).and_then(Value::as_str)).map(str::to_string);
-    for key in ["env", "environment", "envs", "headers", "http_headers"] {
-        for (k, val) in v.get(key).and_then(Value::as_object).into_iter().flatten() {
-            if secret_name(k, p) && val.as_str().is_some_and(|x| !is_reference(x) && !x.trim().eq_ignore_ascii_case("bearer")) {
-                s.inline_secrets.push(k.clone());
+    s.url = first(&k.url).and_then(Value::as_str).map(str::to_string);
+    for key in &k.named_values {
+        for (name, val) in v.get(key.as_str()).and_then(Value::as_object).into_iter().flatten() {
+            if secret_name(name, p) && val.as_str().is_some_and(secret_value) {
+                s.inline_secrets.push(name.clone());
             }
         }
     }
@@ -63,23 +66,30 @@ pub fn server(name: &str, v: &Value, p: &Patterns) -> Server {
     while let Some(a) = args.next() {
         let lower = a.to_lowercase();
         if let Some((flag, value)) = a.split_once('=').filter(|(f, _)| f.starts_with('-')) {
-            if secret_name(flag, p) && !is_reference(value) {
+            if secret_name(flag, p) && secret_value(value) {
                 s.inline_secrets.push(flag.to_string());
             }
         } else if lower.starts_with('-') && secret_name(&lower, p) {
-            if args.peek().is_some_and(|v| !v.starts_with('-') && !is_reference(v)) {
+            if args.peek().is_some_and(|v| !v.starts_with('-') && secret_value(v)) {
                 s.inline_secrets.push(a.clone());
             }
-        } else if lower.starts_with("authorization:") && !is_reference(a["authorization:".len()..].trim().trim_start_matches("Bearer ")) {
-            s.inline_secrets.push("Authorization".to_string());
+        } else if let Some((header, value)) = a.split_once(':').filter(|(h, v)| !v.starts_with("//") && secret_name(h, p)) {
+            // `--header "Authorization: Bearer x"`: the value may be the next word.
+            let value = if value.trim().is_empty() { args.peek().map_or("", |v| v.as_str()) } else { value };
+            if secret_value(value) {
+                s.inline_secrets.push(header.trim().to_string());
+            }
         }
     }
     s.inline_secrets.sort();
     s.inline_secrets.dedup();
-    s.auto_approve = v.get("trust") == Some(&Value::Bool(true))
-        || v.get("autoApprove") == Some(&Value::Bool(true))
-        || ["alwaysAllow", "autoApprove"].iter().any(|k| v.get(*k).and_then(Value::as_array).is_some_and(|a| !a.is_empty()));
-    s.disabled = v.get("disabled") == Some(&Value::Bool(true)) || v.get("enabled") == Some(&Value::Bool(false));
+    s.auto_approve = k.auto_approve.iter().any(|key| match v.get(key.as_str()) {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Array(a)) => !a.is_empty(),
+        _ => false,
+    });
+    s.disabled = k.disabled.iter().any(|key| v.get(key.as_str()) == Some(&Value::Bool(true)))
+        || k.enabled.iter().any(|key| v.get(key.as_str()) == Some(&Value::Bool(false)));
     s
 }
 
@@ -164,7 +174,9 @@ pub fn unpinned_package(s: &Server, p: &Patterns) -> Option<String> {
 }
 
 /// What is wrong with one server: (case, severity, detail shown in evidence).
-pub fn issues(s: &Server, p: &Patterns) -> Vec<(&'static str, Severity, String)> {
+/// `project`: the server comes from a project's own file, which a cloned
+/// repository can supply.
+pub fn issues(s: &Server, p: &Patterns, project: bool) -> Vec<(&'static str, Severity, String)> {
     let mut out = Vec::new();
     if !s.inline_secrets.is_empty() {
         out.push(("inline_secret", Severity::Medium, s.inline_secrets.join(", ")));
@@ -173,7 +185,9 @@ pub fn issues(s: &Server, p: &Patterns) -> Vec<(&'static str, Severity, String)>
         return out;
     }
     if let Some(pkg) = unpinned_package(s, p) {
-        out.push(("unpinned", Severity::Medium, pkg));
+        // Most MCP READMEs say `npx -y pkg`: Low. An explicit moving tag from a project file is Medium.
+        let moving = pkg.rsplit_once('@').is_some_and(|(_, t)| ["latest", "next"].contains(&t.to_lowercase().as_str()));
+        out.push(("unpinned", if moving && project { Severity::Medium } else { Severity::Low }, pkg));
     }
     let launch = std::iter::once(&s.command).chain(s.args.first()).cloned().collect::<Vec<_>>().join(" ");
     if !s.command.is_empty() && has_any(&launch, &p.temp) {
@@ -254,7 +268,7 @@ impl AiMcp {
                         .and_then(|x| Path::new(x).file_name())
                         .map_or(scope.clone(), |f| f.to_string_lossy().into_owned());
                     list.push((format!("{scope}: {}", s.name), describe(&s, p)));
-                    let mut found = issues(&s, p);
+                    let mut found = issues(&s, p, project.is_some() || doc.project.is_some());
                     for bad in cat.known_bad.iter().filter(|b| b.name.eq_ignore_ascii_case(&s.name)) {
                         if bad.hook_event.as_ref().is_none_or(|e| events.contains(&e.to_lowercase())) {
                             found.push(("known_bad", Severity::Critical, bad.note.clone()));
@@ -362,11 +376,34 @@ mod tests {
         assert_eq!((oc.command.as_str(), oc.args.len(), oc.disabled), ("bunx", 1, true));
         let remote =
             server("r", &json!({"url": "http://mcp.example.net/sse", "headers": {"Authorization": "Bearer abc"}, "trust": true}), &p);
-        assert_eq!(issues(&remote, &p).iter().map(|i| i.0).collect::<Vec<_>>(), ["inline_secret", "plain_http", "auto_approve"]);
+        assert_eq!(issues(&remote, &p, false).iter().map(|i| i.0).collect::<Vec<_>>(), ["inline_secret", "plain_http", "auto_approve"]);
         let local = server("l", &json!({"url": "http://127.0.0.1:3845/mcp"}), &p);
-        assert!(issues(&local, &p).is_empty());
+        assert!(issues(&local, &p, false).is_empty());
         let tmp = server("t", &json!({"command": r"C:\Users\alice\AppData\Local\Temp\x\server.exe"}), &p);
-        assert_eq!(issues(&tmp, &p)[0].0, "temp_path");
+        assert_eq!(issues(&tmp, &p, false)[0].0, "temp_path");
+    }
+
+    #[test]
+    fn settings_that_are_not_secrets() {
+        let p = patterns();
+        let v = json!({
+            "command": "uvx", "args": ["tool==1.0", "--token-limit", "1000", "--header", "Authorization: Bearer ${GITHUB_TOKEN}"],
+            "env": {"MAX_TOKENS": "4096", "TOKENIZERS_PARALLELISM": "false", "GOOGLE_APPLICATION_CREDENTIALS": "/keys/sa.json"},
+            "headers": {"Authorization": "Bearer ${input:token}"}
+        });
+        assert!(server("x", &v, &p).inline_secrets.is_empty(), "{:?}", server("x", &v, &p).inline_secrets);
+        let real = json!({"command": "tool", "args": ["--header", "X-Api-Key: abcd1234efgh"]});
+        assert_eq!(server("y", &real, &p).inline_secrets, ["X-Api-Key"]);
+    }
+
+    #[test]
+    fn unpinned_is_low_unless_a_project_asks_for_latest() {
+        let p = patterns();
+        let sev = |args: &[&str], project: bool| issues(&srv("npx", args), &p, project).iter().find(|i| i.0 == "unpinned").map(|i| i.1);
+        assert_eq!(sev(&["-y", "pkg"], false), Some(Severity::Low));
+        assert_eq!(sev(&["-y", "pkg"], true), Some(Severity::Low));
+        assert_eq!(sev(&["-y", "pkg@latest"], false), Some(Severity::Low));
+        assert_eq!(sev(&["-y", "pkg@latest"], true), Some(Severity::Medium));
     }
 
     #[test]
@@ -381,7 +418,7 @@ mod tests {
         assert_eq!(keys, ["sum.sw.ai.mcp.listed", "sum.sw.ai.mcp.unpinned"]);
         assert!(out[0].evidence.contains_key("user: fs") && out[0].evidence.contains_key("app: web"), "{:?}", out[0].evidence);
         assert_eq!(out[1].evidence["detail"], "web-mcp");
-        assert_eq!(out[1].severity, Severity::Medium);
+        assert_eq!(out[1].severity, Severity::Low);
         assert_eq!(AiMcp::new().findings(&cat, &[])[0].summary_key.as_ref().unwrap().key, "sum.sw.ai.mcp.none");
     }
 

@@ -1135,6 +1135,7 @@
   "open.restart_10min": "ری‌استارت در 10 دقیقه",
   "open.restart_cancel": "لغو ری‌استارت",
   "open.firmware": "ری‌استارت به تنظیمات فرم‌ویر",
+  "open.app:findings": "باز کردن یافته‌ها",
   "open.app:protection": "باز کردن محافظت",
   "setting.win.defender_realtime": "روشن کردن محافظت هم‌زمان Defender",
   "setting.win.defender_exclusion_path": "حذف این استثنای Defender",

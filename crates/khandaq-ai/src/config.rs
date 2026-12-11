@@ -144,7 +144,7 @@ impl AiConfig {
                 let (case, sev) = if has_any(cmd, &cat.patterns.temp) {
                     ("hook_temp", Severity::High)
                 } else if has_any(cmd, &cat.patterns.fetch) {
-                    ("hook_fetch", Severity::Medium)
+                    ("hook_fetch", Severity::Low)
                 } else {
                     continue;
                 };

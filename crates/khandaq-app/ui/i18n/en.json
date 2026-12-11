@@ -1135,6 +1135,7 @@
   "open.restart_10min": "Restart in 10 minutes",
   "open.restart_cancel": "Cancel the restart",
   "open.firmware": "Restart into firmware setup",
+  "open.app:findings": "Open Findings",
   "open.app:protection": "Open Protection",
   "setting.win.defender_realtime": "Turn on Defender real-time protection",
   "setting.win.defender_exclusion_path": "Remove this Defender exclusion",

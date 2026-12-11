@@ -16,7 +16,7 @@
 # `version`: "json:<key>" reads a JSON file, "newest_child" takes the newest
 # child name, "glob" takes the part the `*` matched.
 #
-# Config `format`: json, jsonc (comments and trailing commas), toml, yaml.
+# Config `format`: json, jsonc (comments and trailing commas), json5, toml, yaml.
 # `mcp`: keys (dotted, `*` = any one key) holding a map of MCP servers.
 # Rules flag a setting when the value at `key` (or any item of a list there)
 # equals one of `values`, ignoring case. `case` picks the finding:
@@ -46,6 +46,17 @@ runners = ["npx", "bunx", "pnpx", "uvx", "pnpm dlx", "yarn dlx", "pipx run", "uv
 loopback = ["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]
 # File types inside a skill or plugin that run code.
 script_ext = ["sh", "bash", "zsh", "ps1", "psm1", "bat", "cmd", "vbs", "py", "js", "mjs", "cjs", "ts", "rb", "pl", "exe", "dll", "so", "dylib"]
+# Known key prefixes; a word starting with one is hidden in evidence (lowercase).
+key_prefixes = ["sk-", "sk_", "ghp_", "gho_", "ghs_", "ghu_", "github_pat_", "xoxb-", "xoxp-", "glpat-", "akia", "aiza", "hf_", "npm_", "eyj"]
+
+# Keys inside one MCP server entry (Claude, Codex, VS Code, OpenCode, Goose, Cline and others).
+[patterns.mcp]
+command = ["command", "cmd"]
+url = ["url", "httpUrl", "serverUrl", "uri"]
+named_values = ["env", "environment", "envs", "headers", "http_headers"]
+auto_approve = ["trust", "autoApprove", "alwaysAllow"]
+disabled = ["disabled"]
+enabled = ["enabled"]
 
 # A server name that a known attack adds. `hook_event`: only flag it when the
 # same tool also has a hook on this event (the attack adds both).
@@ -134,6 +145,7 @@ install = [
   { path = "/usr/lib/node_modules/@openai/codex/package.json", os = ["linux"], version = "json:version" },
   { path = "/opt/homebrew/lib/node_modules/@openai/codex/package.json", os = ["macos"], version = "json:version" },
   { path = "/opt/homebrew/bin/codex", os = ["macos"] },
+  { path = "/Applications/Codex.app", os = ["macos"] },
   { path = "~/.codex/config.toml" },
 ]
 config = [
@@ -164,7 +176,18 @@ name = "Grok Build"
 former_names = ["Cursor"]
 kind = "ide"
 hooks = ["hooks"]
+# The vendor's install page (docs.grok.com/build) says to drag the Agents
+# Window app to Applications on macOS and run the installer on Windows, but
+# names no folder; the Grok Build names below are unverified. The Cursor ones
+# are the documented legacy installs. No documented Windows path for the
+# Cursor CLI (cursor-agent), so it is not listed.
 install = [
+  { path = "%LOCALAPPDATA%/Programs/Grok Build/Grok Build.exe", os = ["windows"] },
+  { path = "%LOCALAPPDATA%/Programs/grok-build/Grok Build.exe", os = ["windows"] },
+  { path = "/Applications/Grok Build.app", os = ["macos"] },
+  # The `grok` TUI; unverified install folder.
+  { path = "~/.grok/bin/grok", os = ["linux", "macos"] },
+  { path = "~/.local/bin/grok", os = ["linux", "macos"] },
   { path = "%LOCALAPPDATA%/Programs/cursor/Cursor.exe", os = ["windows"] },
   { path = "%LOCALAPPDATA%/Programs/cursor/resources/app/package.json", os = ["windows"], version = "json:version" },
   { path = "/Applications/Cursor.app", os = ["macos"] },
@@ -227,10 +250,16 @@ rules = [
 # their files under ~/.gemini.
 [[tool]]
 id = "antigravity"
-name = "Antigravity CLI"
+name = "Antigravity"
 former_names = ["Gemini CLI"]
 kind = "agent"
 install = [
+  # The Antigravity app and the Antigravity IDE install side by side. Folder
+  # names from Google's developer forum and support threads, not a docs page.
+  { path = "%LOCALAPPDATA%/Programs/Antigravity/Antigravity.exe", os = ["windows"] },
+  { path = "%LOCALAPPDATA%/Programs/Antigravity IDE/Antigravity IDE.exe", os = ["windows"] },
+  { path = "/Applications/Antigravity.app", os = ["macos"] },
+  { path = "/Applications/Antigravity IDE.app", os = ["macos"] },
   { path = "~/.gemini/antigravity-cli" },
   { path = "%APPDATA%/npm/node_modules/@google/gemini-cli/package.json", version = "json:version" },
   { path = "/usr/local/lib/node_modules/@google/gemini-cli/package.json", version = "json:version" },
@@ -364,22 +393,26 @@ rules = [
   { key = "tools.autoAccept", values = ["true"], case = "auto_approve", severity = "medium" },
 ]
 
-# Amazon Q Developer CLI became Kiro CLI (Nov 2025); both folders kept.
+# Amazon Q Developer CLI became Kiro CLI (Nov 2025). kiro.dev documents
+# ~/.kiro/settings/mcp.json (MCP) and ~/.kiro/settings/cli.json (settings);
+# the Kiro IDE shares ~/.kiro, so that folder alone counts as Kiro.
 [[tool]]
-id = "amazon-q"
-name = "Amazon Q Developer CLI"
-former_names = ["Kiro CLI"]
+id = "kiro"
+name = "Kiro"
+former_names = ["Amazon Q Developer CLI"]
 kind = "agent"
 install = [
-  { path = "~/.local/bin/q", os = ["linux", "macos"] },
   { path = "~/.local/bin/kiro-cli", os = ["linux", "macos"] },
+  { path = "/opt/homebrew/bin/kiro-cli", os = ["macos"] },
+  { path = "~/.local/bin/q", os = ["linux", "macos"] },
   { path = "/Applications/Amazon Q.app", os = ["macos"] },
   { path = "~/.aws/amazonq" },
   { path = "~/.kiro/settings" },
 ]
 config = [
-  { path = "~/.aws/amazonq/mcp.json", format = "json", mcp = ["mcpServers"] },
   { path = "~/.kiro/settings/mcp.json", format = "json", mcp = ["mcpServers"] },
+  { path = "~/.kiro/settings/cli.json", format = "json" },
+  { path = "~/.aws/amazonq/mcp.json", format = "json", mcp = ["mcpServers"] },
 ]
 
 [[tool]]
@@ -410,8 +443,9 @@ install = [
   { path = "~/.moltbot" },
 ]
 config = [
-  # JSON5; read as JSON with comments, so unquoted keys show as unreadable.
-  { path = "~/.openclaw/openclaw.json", format = "jsonc" },
+  # JSON5 (docs.openclaw.ai/gateway/configuration). Exposed-gateway settings
+  # (CVE-2026-25253) belong to the later network wave, not this catalogue.
+  { path = "~/.openclaw/openclaw.json", format = "json5" },
 ]
 skills = [
   { path = "~/.openclaw/skills", kind = "skill" },

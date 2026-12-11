@@ -37,6 +37,24 @@ pub struct Patterns {
     pub runners: Vec<String>,
     pub loopback: Vec<String>,
     pub script_ext: Vec<String>,
+    pub key_prefixes: Vec<String>,
+    pub mcp: McpKeys,
+}
+
+/// Key names inside one MCP server entry, across the tools' formats.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct McpKeys {
+    pub command: Vec<String>,
+    pub url: Vec<String>,
+    /// Maps whose keys are env variable or header names.
+    pub named_values: Vec<String>,
+    /// `true` or a non-empty list: tools run without asking.
+    pub auto_approve: Vec<String>,
+    /// `true`: the server is off.
+    pub disabled: Vec<String>,
+    /// `false`: the server is off.
+    pub enabled: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -104,6 +122,8 @@ pub struct Location {
 pub enum Format {
     Json,
     Jsonc,
+    /// OpenClaw's JSON5: unquoted keys and single quotes as well.
+    Json5,
     Toml,
     Yaml,
 }
@@ -334,7 +354,7 @@ mod tests {
             "kilo-code",
             "goose",
             "qwen-code",
-            "amazon-q",
+            "kiro",
             "windsurf",
             "openclaw",
             "ollama",
@@ -352,7 +372,8 @@ mod tests {
         let other = BUNDLED.replacen("schema = 1", "schema = 2", 1);
         assert_eq!(choose(Some(&other)).tools.len(), bundled_tools);
         assert_eq!(choose(Some("not toml [")).tools.len(), bundled_tools);
-        let small = "schema = 1\n[patterns]\ntemp=[]\nfetch=[]\nsecret_names=[]\nrunners=[]\nloopback=[]\nscript_ext=[]\n\
+        let small = "schema = 1\n[patterns]\ntemp=[]\nfetch=[]\nsecret_names=[]\nrunners=[]\nloopback=[]\nscript_ext=[]\nkey_prefixes=[]\n\
+                     [patterns.mcp]\ncommand=[]\nurl=[]\nnamed_values=[]\nauto_approve=[]\ndisabled=[]\nenabled=[]\n\
                      [[tool]]\nid=\"x\"\nname=\"X\"\nkind=\"agent\"\n";
         assert_eq!(choose(Some(small)).tools.len(), 1);
     }

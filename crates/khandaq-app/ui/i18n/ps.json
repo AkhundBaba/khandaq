@@ -1135,6 +1135,7 @@
   "open.restart_10min": "په 10 دقیقو کې بیا پیل",
   "open.restart_cancel": "بیا پیل لغوه کړئ",
   "open.firmware": "د فرم‌ویر تنظیماتو ته بیا پیل",
+  "open.app:findings": "موندنې پرانیزئ",
   "open.app:protection": "ساتنه پرانیزئ",
   "setting.win.defender_realtime": "د Defender ریښتیني وخت ساتنه فعاله کړئ",
   "setting.win.defender_exclusion_path": "دا د Defender استثنا لرې کړئ",

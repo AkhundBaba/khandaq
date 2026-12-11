@@ -58,11 +58,13 @@ impl AiSkills {
                 if !s.scripts.is_empty() {
                     label = format!("{label}, {} script(s)", s.scripts.len());
                 }
-                f = f.evidence(&s.name, label);
+                f = f.evidence(format!("skill: {}", s.name), label);
             }
             out.push(f);
 
-            let with_code: Vec<&&Skill> = mine.iter().filter(|s| !s.scripts.is_empty()).collect();
+            // Plugins and extensions ship hook scripts by design; a loose skill
+            // folder (Claude, OpenClaw/ClawHub) with code is the documented attack path.
+            let with_code: Vec<&&Skill> = mine.iter().filter(|s| s.kind == "skill" && !s.scripts.is_empty()).collect();
             if !with_code.is_empty() {
                 let n = with_code.len().to_string();
                 let mut f = self
@@ -78,7 +80,7 @@ impl AiSkills {
                     if more > 0 {
                         shown.push(&extra);
                     }
-                    f = f.evidence(&s.name, shown.join(", "));
+                    f = f.evidence(format!("skill: {}", s.name), shown.join(", "));
                 }
                 out.push(f);
             }
@@ -128,9 +130,16 @@ mod tests {
         let out = c.findings(&[skill("notes", &[], None), skill("deploy", &["a.sh", "b.sh", "c.py", "d.js"], Some("market"))]);
         assert_eq!(out.len(), 2);
         assert_eq!((out[0].status, out[0].severity), (Status::Pass, Severity::Info));
-        assert_eq!(out[0].evidence["deploy"], "skill from market, 4 script(s)");
+        assert_eq!(out[0].evidence["skill: deploy"], "skill from market, 4 script(s)");
         assert_eq!((out[1].status, out[1].severity), (Status::Warn, Severity::Low));
-        assert_eq!(out[1].evidence["deploy"], "a.sh, b.sh, c.py, +1");
+        assert_eq!(out[1].evidence["skill: deploy"], "a.sh, b.sh, c.py, +1");
+        // A skill called "folder" does not replace the folder evidence.
+        let named = c.findings(&[skill("folder", &[], None)]);
+        assert_eq!(named[0].evidence["folder"], "/home/alice/.claude/skills");
+        // Plugins with scripts are listed, not warned about.
+        let mut plugin = skill("fmt", &["hooks/run.sh"], Some("market"));
+        plugin.kind = "plugin".into();
+        assert_eq!(c.findings(&[plugin]).len(), 1);
         assert_eq!(c.findings(&[])[0].summary_key.as_ref().unwrap().key, "sum.sw.ai.skills.none");
     }
 }

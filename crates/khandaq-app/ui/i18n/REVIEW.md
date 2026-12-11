@@ -284,3 +284,12 @@ fleet e2e test now reads it from the table).
 The settings licence note and `licence.free_title` / `licence.free_body` now
 reflect GPLv3 personal and commercial-use rights for the endpoint. Pashto and
 Dari wording was updated with the English source; native review remains needed.
+
+## Added 2026-12-11 (AI agent checks, `sw.ai.*`): machine-translated, unreviewed
+
+51 keys: `check.sw.ai.*`, `sum.sw.ai.*` (with `_one` forms) and `rem.sw.ai.*`.
+First "AI" term in the tables; please confirm:
+- artificial intelligence → Dari هوش مصنوعی ⚠, Pashto مصنوعي ځیرکتیا ⚠
+- agent (an AI coding agent) → Dari ایجنت ⚠, Pashto اجنټ ⚠
+- "MCP", "hook", product names (Claude Code, Codex, Grok Build, Kiro…) are left in English.
+- `open.app:findings` "Open Findings" → باز کردن یافته‌ها / موندنې پرانیزئ (same pattern as `open.app:protection`)
