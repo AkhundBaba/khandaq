@@ -225,6 +225,8 @@ impl Sink for SyslogSink {
 }
 
 fn tls_config(pin: Option<[u8; 32]>) -> Result<Arc<rustls::ClientConfig>, String> {
+    // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+    #[allow(deprecated)]
     let provider = Arc::new(rustls::crypto::ring::default_provider());
     let platform = rustls_platform_verifier::Verifier::new(provider.clone()).map_err(|e| e.to_string())?;
     let verifier = Arc::new(PinnedOrPlatform { pin, platform, provider: provider.clone() });
@@ -387,11 +389,15 @@ mod tests {
 
     #[test]
     fn tls_with_a_pinned_self_signed_certificate() {
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
         let der = cert.cert.der().clone();
         let key = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.signing_key.serialize_der().into());
         let fp: String = ring::digest::digest(&ring::digest::SHA256, der.as_ref()).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let server_cfg = Arc::new(
             rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
