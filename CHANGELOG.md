@@ -3,15 +3,22 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.0.5 — 2026-12-10
 
-- Ransomware protection no longer mistakes builds for encryption: compiler and
-  packer output (`.rlib`, `.rmeta`, `.o`, `.obj`, `.pdb`, `.zip`, `.gz` and
-  similar) and Cargo's `target/` build folders are not counted, so `rustc.exe`
-  is no longer frozen and quarantined out of the toolchain. A program you
-  allowed, or excluded by path or SHA-256, is now left alone by every response
-  (freeze, stop and quarantine), including one already detected.
-
+- Fix for developers: ransomware protection no longer mistakes a build for
+  encryption. In 1.0.4, compiling Rust (and other compiled languages) could
+  freeze the build and quarantine `rustc.exe` out of the toolchain. Compiler
+  and linker output written in place (`.rlib`, `.rmeta`, `.o`, `.obj`, `.pdb`,
+  `.a`, `.lib`, `.ilk`) and Cargo's `target/` build folders are no longer
+  counted. Archives such as `.zip` and `.gz` still count, so ransomware that
+  packs your files in place is still caught. If 1.0.4 quarantined `rustc.exe`
+  or another toolchain file, update first, then restore it from quarantine
+  (Protection, "Quarantine and detections", Restore) or reinstall the
+  toolchain (`rustup toolchain uninstall <version>`, then
+  `rustup toolchain install <version>`).
+- A program you allowed, or excluded by path or SHA-256, is now left alone by
+  every ransomware response (freeze, stop and quarantine), including one that
+  was already detected.
 - New storage health checks on Windows, Linux and macOS: low free space on the
   system drive (under 10 GB or 10%, when operating system and antivirus
   definition updates start to fail), whether the operating system's own
@@ -21,6 +28,8 @@ Versions follow [semantic versioning](https://semver.org/).
   turns on Storage Sense for a user, and it can be undone. Al-Khandaq never
   deletes files itself: everything else is advice to run the system's own
   cleanup.
+- Dependency updates, including serde_json for RUSTSEC-2026-0649 and
+  RUSTSEC-2026-0650.
 
 ## 1.0.4
 
