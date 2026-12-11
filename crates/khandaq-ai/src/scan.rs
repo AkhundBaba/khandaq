@@ -98,7 +98,7 @@ fn read_version(spec: &str, path: &Path, glob: Option<&str>, owner: &Owner) -> O
     }
     match spec {
         "glob" => glob.map(str::to_string),
-        "newest_child" => {
+        "newest_child" if dir_checked(path, owner) => {
             fs::read_dir(path).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).max_by(|a, b| version_cmp(a, b))
         }
         _ => None,
@@ -123,6 +123,10 @@ pub fn tools(cat: &Catalogue, users: &[User]) -> Vec<Found> {
             let mut found: Option<Found> = None;
             for loc in tool.install.iter().filter(|l| applies(&l.os, env.os) && mine(&l.path, user)) {
                 let Some(p) = expand(&loc.path, &env) else { continue };
+                // A `*` lists the parent folder's names.
+                if p.file_name().is_some_and(|n| n.to_string_lossy().contains('*')) && !p.parent().is_some_and(|d| dir_checked(d, &owner)) {
+                    continue;
+                }
                 for (path, glob) in existing(&p) {
                     let version = loc.version.as_deref().and_then(|s| read_version(s, &path, glob.as_deref(), &owner));
                     match &mut found {
@@ -296,6 +300,38 @@ fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
         return Err(Outcome::Link);
     }
     if m.uid() == uid { Ok(f) } else { Err(Outcome::Skip) }
+}
+
+/// Whether a folder from a user-controlled path may be listed: a real folder
+/// (not itself a link or junction; on Windows no link anywhere on the path)
+/// owned by `owner`, or by root or an administrator for machine-wide folders.
+/// Only names are read below it, and entries are never followed
+/// (`DirEntry::file_type` does not follow links), so only the top needs this.
+#[cfg(windows)]
+fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+    use khandaq_core::safe::windows as w;
+    let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\"));
+    let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
+    match owner {
+        Owner::User(user) => *user == sid,
+        Owner::Machine => w::is_admin_sid(&sid),
+        Owner::Unknown => false,
+    }
+}
+
+/// Unix: as on Windows, but a link higher up the path is followed (as for
+/// config files). shortcut: checked by path, then listed by path; a swap in
+/// between could only show another folder's names, never contents. Use an
+/// fd-based listing (openat + fdopendir) if names ever become sensitive.
+#[cfg(unix)]
+fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let uid = match owner {
+        Owner::User(uid) => *uid,
+        Owner::Machine => 0,
+        Owner::Unknown => return false,
+    };
+    fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_dir() && m.uid() == uid)
 }
 
 /// Reads a config file that [`open_checked`] allows, up to [`MAX_CONFIG`].
@@ -611,9 +647,10 @@ pub fn skills(cat: &Catalogue, users: &[User]) -> Vec<Skill> {
     let mut out = Vec::new();
     for user in users {
         let env = env_for(user);
+        let owner = owner_of(user);
         for tool in &cat.tools {
             for dir in tool.skills.iter().filter(|s| applies(&s.os, env.os) && mine(&s.path, user)) {
-                let Some(root) = expand(&dir.path, &env) else { continue };
+                let Some(root) = expand(&dir.path, &env).filter(|r| dir_checked(r, &owner)) else { continue };
                 let mut items: Vec<(PathBuf, Option<String>)> = subdirs(&root).into_iter().map(|p| (p, None)).collect();
                 for _ in 1..dir.depth {
                     items = items
@@ -792,6 +829,52 @@ mod tests {
         if !khandaq_core::platform::is_elevated() {
             assert_eq!(read_checked(&file, &Owner::Machine), Outcome::Skip);
         }
+    }
+
+    /// Folders whose names are listed (skills, `newest_child`, globs) must be
+    /// real folders of the owner, not links to someone else's.
+    #[test]
+    fn listed_folders_follow_the_same_rule() {
+        let home = Scratch::new("dirs");
+        let real = home.0.join("skills");
+        fs::create_dir_all(real.join("2.0.1")).unwrap();
+        fs::create_dir_all(real.join("10.0.0")).unwrap();
+        let owner = me(&real);
+        assert!(dir_checked(&real, &owner));
+        assert_eq!(read_version("newest_child", &real, None, &owner).as_deref(), Some("10.0.0"));
+        let link = home.0.join("linked");
+        link_dir(&real, &link);
+        assert!(!dir_checked(&link, &owner), "a linked folder is not listed");
+        assert_eq!(read_version("newest_child", &link, None, &owner), None);
+        assert!(!dir_checked(&real, &Owner::Unknown));
+        #[cfg(windows)]
+        let other = Owner::User("S-1-5-21-1111111111-2222222222-3333333333-1001".into());
+        #[cfg(unix)]
+        let other = Owner::User(match owner {
+            Owner::User(u) => u + 1,
+            _ => unreachable!(),
+        });
+        assert!(!dir_checked(&real, &other), "someone else's folder is not listed");
+        if !khandaq_core::platform::is_elevated() {
+            assert!(!dir_checked(&real, &Owner::Machine));
+        }
+    }
+
+    /// Unix end to end: a skills folder that is a link to another folder lists nothing.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_skills_folder_lists_nothing() {
+        let home = Scratch::new("skilllink");
+        let elsewhere = home.0.join("elsewhere");
+        fs::create_dir_all(elsewhere.join("victim-skill")).unwrap();
+        fs::create_dir_all(home.0.join(".claude")).unwrap();
+        let cat = crate::catalogue::choose(None);
+        let user = User { name: "alice".into(), home: Some(home.0.clone()) };
+        link_dir(&elsewhere, &home.0.join(".claude/skills"));
+        assert!(skills(&cat, std::slice::from_ref(&user)).iter().all(|s| s.name != "victim-skill"));
+        fs::remove_file(home.0.join(".claude/skills")).unwrap();
+        fs::create_dir_all(home.0.join(".claude/skills/mine")).unwrap();
+        assert!(skills(&cat, std::slice::from_ref(&user)).iter().any(|s| s.name == "mine"));
     }
 
     /// A version file read through a link gives no version, but the tool is still found.
