@@ -28,7 +28,7 @@ Versions follow [semantic versioning](https://semver.org/).
   turns on Storage Sense for a user, and it can be undone. Al-Khandaq never
   deletes files itself: everything else is advice to run the system's own
   cleanup.
-- The tray icon is now the Al-Khandaq symbol with a small state badge (at
+- Windows and Linux: the tray icon is now the Al-Khandaq symbol with a small state badge (at
   risk ▲, critical ●, offline ○), so the state no longer rests on colour
   alone.
 - Security fixes in libraries: Wasmtime 48.0.11 (used by the YARA-X scanner)
@@ -37,7 +37,7 @@ Versions follow [semantic versioning](https://semver.org/).
 - Library upgrades: windows 0.101, notify 9, toml 1.1, yaml-rust2 0.13,
   cfb 0.16, rcgen 0.14, axum-server 0.9, base64 0.23, sha2 0.11, and minor
   updates to Tauri, rustls, ureq, clap, sysinfo and others. serde moves off
-  the yanked 1.0.229.
+  the yanked 1.0.229 and ecdsa off the yanked 0.17.0.
 
 ## 1.0.4
 

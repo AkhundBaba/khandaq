@@ -18,9 +18,10 @@ uses, fixes 14 RustSec advisories (RUSTSEC-2026-0633 to -0643 and -0646 to
 
 Also in this release: storage health checks (low free space, the operating
 system's own automatic cleanup, space taken by temporary files and caches;
-Al-Khandaq never deletes files itself), a tray icon that shows the state with
-a badge shape as well as colour, and library upgrades (windows 0.101,
-notify 9, toml 1.1, yaml-rust2 0.13, axum-server 0.9 and others). The full
+Al-Khandaq never deletes files itself), a tray icon on Windows and Linux that
+shows the state with a badge shape as well as colour, and library upgrades (windows 0.101,
+notify 9, toml 1.1, yaml-rust2 0.13, axum-server 0.9 and others; serde and
+ecdsa move off yanked versions). The full
 list is in [CHANGELOG.md](../CHANGELOG.md).
 
 **Who should update:** everyone on 1.0.4, and soonest anyone who builds
