@@ -65,7 +65,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
             id: "os.ssh.crypto",
             title: "SSH server algorithms",
             severity: Severity::Medium,
-            description: "sshd should not offer broken or SHA-1 based ciphers, key exchanges, MACs or host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, ssh-dss, ssh-rsa).",
+            description: "sshd should not offer broken ciphers, key exchanges, MACs or host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, MD5, ssh-dss), nor SHA-1 based key exchange and ssh-rsa signatures.",
             requires_admin: false,
             interval_mins: 6 * 60,
             wsl_skip: None,
@@ -419,7 +419,9 @@ pub fn evaluate_contexts(meta: &CheckMeta, setting: Setting, contexts: &[Context
 /// How bad an offered algorithm is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Weakness {
-    /// SHA-1 based: deprecated, not practically broken in SSH (HMAC-SHA1, ssh-rsa, group14-sha1).
+    /// SHA-1 based key exchange and signatures (ssh-rsa, group14-sha1): deprecated, not
+    /// practically broken. HMAC-SHA1 is not counted: HMAC does not rely on collision
+    /// resistance, and OpenSSH still offers it by default.
     Legacy,
     /// Practical attacks or far too small: CBC, 3DES, RC4, Blowfish, CAST, 1024-bit DH, DSA, MD5.
     Broken,
@@ -435,7 +437,6 @@ pub fn classify_algorithm(keyword: &str, name: &str) -> Option<Weakness> {
         "kexalgorithms" if has("group1-") => Some(Weakness::Broken),
         "kexalgorithms" if name.ends_with("-sha1") || has("-sha1-") => Some(Weakness::Legacy),
         "macs" if has("md5") || has("ripemd") => Some(Weakness::Broken),
-        "macs" if has("sha1") => Some(Weakness::Legacy),
         "hostkeyalgorithms" | "pubkeyacceptedalgorithms" if name.starts_with("ssh-dss") => Some(Weakness::Broken),
         "hostkeyalgorithms" | "pubkeyacceptedalgorithms" if name == "ssh-rsa" || name.starts_with("ssh-rsa-cert-") => {
             Some(Weakness::Legacy)
@@ -488,7 +489,7 @@ pub fn evaluate_crypto(meta: &CheckMeta, cfg: &SshdConfig, source: &str) -> Find
         with_severity(
             meta.warn(format!("SSH still offers SHA-1 based algorithms: {legacy}"))
                 .key("sum.os.ssh.crypto.legacy", &[("list", &legacy)])
-                .remediation("Remove the SHA-1 based entries from KexAlgorithms, MACs and HostKeyAlgorithms in /etc/ssh/sshd_config, then `sudo systemctl reload ssh`. Very old clients may then fail to connect."),
+                .remediation("Remove the SHA-1 based entries from KexAlgorithms and HostKeyAlgorithms in /etc/ssh/sshd_config, then `sudo systemctl reload ssh`. Very old clients may then fail to connect."),
             Severity::Low,
         )
     } else if pq == Some(true) {
@@ -893,15 +894,11 @@ hostkeyalgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@
     #[test]
     fn ssh_crypto_decisions() {
         let m = meta(Severity::Medium);
-        // Stock Ubuntu: only the SHA-1 MACs OpenSSH still ships by default; PQ kex offered.
+        // Stock Ubuntu 24.04 passes: its HMAC-SHA1 MACs are not weak; PQ kex offered.
         let f = evaluate_crypto(&m, &parse_sshd_t(UBUNTU_2404_T), "sshd -T -C");
-        assert_eq!((f.status, f.severity), (Status::Warn, Severity::Low));
-        assert_eq!(f.evidence["weak_algorithms"], "hmac-sha1-etm@openssh.com, hmac-sha1");
-        assert_eq!(f.evidence["post_quantum_kex"], "yes");
-
-        let strong = UBUNTU_2404_T.replace(",hmac-sha1-etm@openssh.com", "").replace(",hmac-sha1\n", "\n");
-        let f = evaluate_crypto(&m, &parse_sshd_t(&strong), "sshd -T -C");
         assert_eq!(f.status, Status::Pass);
+        assert_eq!(f.evidence["weak_algorithms"], "(none)");
+        assert_eq!(f.evidence["post_quantum_kex"], "yes");
         assert_eq!(f.summary_key.unwrap().key, "sum.os.ssh.crypto.ok_pq");
 
         // An old hardening guide's lists.

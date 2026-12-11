@@ -6,14 +6,14 @@ Versions follow [semantic versioning](https://semver.org/).
 ## Unreleased
 
 - New cryptography checks. SSH: the server's ciphers, key exchanges, MACs and
-  host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, ssh-dss fail;
-  SHA-1 based ones are a low warning), with a note when post-quantum key
-  exchange is offered; users' own SSH keys on every system (DSA, RSA under 2048
-  bits, no passphrase, readable by other users), reading only the key's header
-  and public half. Windows: TLS 1.3 turned off, .NET Framework strong
-  cryptography, Kerberos still allowing DES or RC4, the BitLocker cipher
-  (AES-CBC or drive hardware encryption) and whether a laptop's BitLocker asks
-  for a start-up PIN.
+  host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, MD5, ssh-dss
+  fail; SHA-1 key exchange and ssh-rsa are a low warning), with a note when
+  post-quantum key exchange is offered; users' SSH keys on every system (DSA,
+  RSA under 2048 bits, private keys readable by other users), from public key
+  files and `authorized_keys` only. Windows: TLS 1.3 turned off, .NET
+  Framework strong cryptography turned off, Kerberos still allowing DES or RC4,
+  the BitLocker cipher (AES-CBC or drive hardware encryption) and whether a
+  laptop's BitLocker asks for a start-up PIN.
 
 ## 1.0.5
 

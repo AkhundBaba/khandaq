@@ -18,7 +18,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
             "Without SchUseStrongCrypto and SystemDefaultTlsVersions, programs built for older .NET Framework versions may still use TLS 1.0 and weak ciphers.")
             .build(probe!(live::dotnet_tls)),
         s("os.crypto.kerberos_etypes", "Kerberos encryption types", Severity::Medium,
-            "Kerberos tickets encrypted with DES or RC4 can be cracked offline (Kerberoasting); allow AES only.")
+            "Kerberos tickets this computer requests or accepts with DES or RC4 encryption can be cracked offline; allow AES only.")
             .build(probe!(live::kerberos_etypes)),
     ]
 }
@@ -87,19 +87,18 @@ pub fn evaluate_dotnet(meta: &CheckMeta, frameworks: &[DotNet]) -> Finding {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    // Unset is the stock state: programs built for .NET 4.7 and later already
+    // use the system's TLS versions and strong ciphers. Only an explicit 0 opts out.
     let off = names(&|v| v == Some(0));
-    let unset = names(&|v| v.is_none());
-    let fix = r"Set SchUseStrongCrypto and SystemDefaultTlsVersions to 1 (DWORD) under HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0.30319 and v2.0.50727, and the same under WOW6432Node.";
+    let all_set = names(&|v| v.is_none()).is_empty();
     let f = if !off.is_empty() {
         meta.fail(format!(".NET strong cryptography is turned off: {off}"))
             .key("sum.os.crypto.dotnet_tls.off", &[("list", &off)])
-            .remediation(fix)
-    } else if !unset.is_empty() {
-        meta.warn(format!(".NET strong cryptography is not set for every framework: {unset}"))
-            .key("sum.os.crypto.dotnet_tls.unset", &[("list", &unset)])
-            .remediation(fix)
-    } else {
+            .remediation(r"Set SchUseStrongCrypto and SystemDefaultTlsVersions to 1 (DWORD), or delete them, under HKLM\SOFTWARE\Microsoft\.NETFramework\v4.0.30319 and v2.0.50727, and the same under WOW6432Node.")
+    } else if all_set {
         meta.pass(".NET programs use the system's TLS versions and strong ciphers").key("sum.os.crypto.dotnet_tls.on", &[])
+    } else {
+        meta.pass(".NET strong cryptography is at the Windows default").key("sum.os.crypto.dotnet_tls.default", &[])
     };
     let v = |x: Option<u32>| x.map_or("not set".to_string(), |v| v.to_string());
     let detail = frameworks
@@ -116,8 +115,10 @@ const DES_CRC: u32 = 0x1;
 const DES_MD5: u32 = 0x2;
 const RC4: u32 = 0x4;
 
-/// `SupportedEncryptionTypes` (policy value first, else the Lsa one); `None` = Windows default.
+/// `SupportedEncryptionTypes` (policy value first, else the Lsa one); `None`
+/// and 0 both mean the Windows default.
 pub fn evaluate_kerberos(meta: &CheckMeta, types: Option<u32>) -> Finding {
+    let types = types.filter(|t| *t != 0);
     let fix = "Set 'Network security: Configure encryption types allowed for Kerberos' to AES128_HMAC_SHA1, AES256_HMAC_SHA1 and Future encryption types only. Check that old service accounts have AES keys first.";
     let f = match types {
         None => meta.pass("Kerberos encryption types are left at the Windows default").key("sum.os.crypto.kerberos_etypes.default", &[]),
@@ -217,16 +218,23 @@ mod tests {
         assert_eq!(evaluate_dotnet(&m, &[]).status, Status::NotApplicable);
         let all = [fw("v4.0.30319 64-bit", Some(1), Some(1)), fw("v4.0.30319 32-bit", Some(1), Some(1))];
         assert_eq!(evaluate_dotnet(&m, &all).status, Status::Pass);
-        let f = evaluate_dotnet(&m, &[fw("v4.0.30319 64-bit", Some(1), Some(1)), fw("v4.0.30319 32-bit", None, Some(1))]);
-        assert_eq!(f.status, Status::Warn);
-        assert_eq!(f.summary, ".NET strong cryptography is not set for every framework: SchUseStrongCrypto (v4.0.30319 32-bit)");
-        assert_eq!(evaluate_dotnet(&m, &[fw("v2.0.50727 64-bit", Some(0), None)]).status, Status::Fail);
+        // Stock Windows 11: nothing set is the safe default.
+        let f = evaluate_dotnet(&m, &[fw("v4.0.30319 64-bit", None, None), fw("v4.0.30319 32-bit", None, Some(1))]);
+        assert_eq!((f.status, f.summary.as_str()), (Status::Pass, ".NET strong cryptography is at the Windows default"));
+        assert!(f.evidence["frameworks"].contains("SchUseStrongCrypto=not set"));
+        let f = evaluate_dotnet(&m, &[fw("v2.0.50727 64-bit", Some(0), None)]);
+        assert_eq!(
+            (f.status, f.summary.as_str()),
+            (Status::Fail, ".NET strong cryptography is turned off: SchUseStrongCrypto (v2.0.50727 64-bit)")
+        );
     }
 
     #[test]
     fn kerberos() {
         let m = meta(2);
         assert_eq!(evaluate_kerberos(&m, None).status, Status::Pass);
+        let zero = evaluate_kerberos(&m, Some(0));
+        assert_eq!(zero.summary_key.unwrap().key, "sum.os.crypto.kerberos_etypes.default", "0 is the Windows default, not AES only");
         assert_eq!(evaluate_kerberos(&m, Some(0x18)).status, Status::Pass);
         assert_eq!(evaluate_kerberos(&m, Some(0x7fff_fff8)).status, Status::Pass, "AES plus future types");
         let f = evaluate_kerberos(&m, Some(0x1c));

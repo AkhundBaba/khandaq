@@ -1,16 +1,15 @@
-//! Users' own SSH keys (`~/.ssh`, `%USERPROFILE%\.ssh`) on every OS:
-//! DSA keys, RSA keys under 2048 bits, private keys without a passphrase and,
-//! on Linux and macOS, private keys other users can read.
+//! Users' own SSH keys (`~/.ssh`, `%USERPROFILE%\.ssh`) on every OS: DSA
+//! keys and RSA keys under 2048 bits, in key pairs (`*.pub`) and in
+//! `authorized_keys`, and on Linux and macOS private keys other users can read.
 //!
-//! Only a key file's header and its public half are parsed: the algorithm,
-//! the RSA modulus size and whether the private part is encrypted. Nothing
-//! secret is kept, logged or reported; evidence is the path, type and size.
+//! Only public files are read. A private key file is never opened: its
+//! permissions come from file metadata. Whether a private key has a
+//! passphrase would mean reading it, which waits for the secrets-at-rest
+//! decision and its Privacy switch. Evidence is the path, type and size.
 
 use std::time::Duration;
 
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity, Targets};
-
-use crate::util::with_severity;
 
 pub fn checks() -> Vec<Box<dyn Check>> {
     vec![Box::new(UserKeys {
@@ -20,7 +19,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
             domain: Domain::Os,
             targets: Targets::EVERYWHERE,
             severity: Severity::Medium,
-            description: "SSH keys in users' .ssh folders should be Ed25519, ECDSA or RSA of 2048 bits or more (3072 recommended), protected by a passphrase and readable only by their owner.",
+            description: "SSH keys in users' .ssh folders and authorized_keys should be Ed25519, ECDSA or RSA of 2048 bits or more (3072 recommended), and private keys readable only by their owner.",
             requires_admin: false,
             interval: Duration::from_secs(24 * 60 * 60),
         },
@@ -42,28 +41,21 @@ impl Check for UserKeys {
     }
 }
 
-/// What a private key file says about itself.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct KeyInfo {
-    /// `ssh-rsa`, `ssh-dss`, `ssh-ed25519`, `ecdsa-sha2-nistp256`, ... or `unknown`.
-    pub algorithm: String,
-    /// RSA modulus size, when known.
-    pub bits: Option<u32>,
-    /// Whether the private part is encrypted with a passphrase.
-    pub encrypted: bool,
-}
-
-/// One private key found on disk.
+/// One public key found on disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeyFile {
+    /// The `.pub` file, or `authorized_keys:<line>`.
     pub path: String,
-    pub info: KeyInfo,
-    /// Unix permission bits; `None` on Windows.
-    pub mode: Option<u32>,
+    /// `ssh-rsa`, `ssh-dss`, `ssh-ed25519`, `sk-ssh-ed25519@openssh.com`, ...
+    pub algorithm: String,
+    /// RSA modulus size.
+    pub bits: Option<u32>,
+    /// Unix permission bits of the matching private key file, from metadata only.
+    pub private_mode: Option<u32>,
 }
 
-/// Decodes standard base64, ignoring whitespace; stops at `=` or after `max` output bytes.
-fn base64(text: &str, max: usize) -> Option<Vec<u8>> {
+/// Decodes standard base64, ignoring whitespace; stops at `=`.
+fn base64(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let (mut acc, mut nbits) = (0u32, 0u32);
     for c in text.bytes() {
@@ -83,37 +75,25 @@ fn base64(text: &str, max: usize) -> Option<Vec<u8>> {
             nbits -= 8;
             out.push((acc >> nbits) as u8);
             acc &= (1 << nbits) - 1;
-            if out.len() >= max {
-                break;
-            }
         }
     }
     Some(out)
 }
 
-/// Reads SSH wire-format strings (`u32` length, bytes).
-struct Wire<'a>(&'a [u8]);
-
-impl<'a> Wire<'a> {
-    fn bytes(&mut self) -> Option<&'a [u8]> {
-        let len = u32::from_be_bytes(self.0.get(..4)?.try_into().ok()?) as usize;
-        let out = self.0.get(4..4 + len)?;
-        self.0 = &self.0[4 + len..];
-        Some(out)
-    }
-
-    fn text(&mut self) -> Option<String> {
-        self.bytes().map(|b| String::from_utf8_lossy(b).into_owned())
-    }
+/// Reads one SSH wire-format string (`u32` length, bytes).
+fn wire<'a>(data: &mut &'a [u8]) -> Option<&'a [u8]> {
+    let len = u32::from_be_bytes(data.get(..4)?.try_into().ok()?) as usize;
+    let out = data.get(4..4 + len)?;
+    *data = &data[4 + len..];
+    Some(out)
 }
 
-/// Algorithm and RSA size from a public key blob (`string algo, ...`).
-fn public_blob(blob: &[u8]) -> Option<(String, Option<u32>)> {
-    let mut w = Wire(blob);
-    let algorithm = w.text()?;
+/// Algorithm and RSA size from a public key blob.
+fn public_blob(mut blob: &[u8]) -> Option<(String, Option<u32>)> {
+    let algorithm = String::from_utf8_lossy(wire(&mut blob)?).into_owned();
     let bits = if algorithm == "ssh-rsa" {
-        let _e = w.bytes()?;
-        let n = w.bytes()?;
+        let _e = wire(&mut blob)?;
+        let n = wire(&mut blob)?;
         let n: &[u8] = &n[n.iter().position(|b| *b != 0)?..];
         Some((n.len() as u32 - 1) * 8 + (8 - n[0].leading_zeros()))
     } else {
@@ -122,47 +102,23 @@ fn public_blob(blob: &[u8]) -> Option<(String, Option<u32>)> {
     Some((algorithm, bits))
 }
 
-/// A `.pub` line: `ssh-rsa AAAA... comment`.
+/// A public key line, `.pub` or `authorized_keys` (which may start with
+/// options such as `from="..."`): the first word that names a key type,
+/// then its base64 blob. Comments and blank lines are `None`.
 pub fn parse_public_key(line: &str) -> Option<(String, Option<u32>)> {
-    let b64 = line.split_whitespace().nth(1)?;
-    public_blob(&base64(b64, 4096)?)
-}
-
-/// Recognises a private key file and reads its header. `None` for anything
-/// that is not a PEM or OpenSSH private key.
-pub fn parse_private_key(text: &str) -> Option<KeyInfo> {
-    let start = text.find("-----BEGIN ")?;
-    let rest = &text[start + "-----BEGIN ".len()..];
-    let label = &rest[..rest.find("-----")?];
-    let body = &rest[label.len() + 5..];
-    let body = &body[..body.find("-----END").unwrap_or(body.len())];
-    let pem = |algorithm: &str| KeyInfo { algorithm: algorithm.into(), bits: None, encrypted: body.contains("Proc-Type: 4,ENCRYPTED") };
-    match label {
-        "OPENSSH PRIVATE KEY" => {
-            // The public key sits before the private section; 3 KiB covers RSA 16384.
-            let data = base64(body, 3 * 1024)?;
-            let mut w = Wire(data.strip_prefix(b"openssh-key-v1\0")?);
-            let cipher = w.text()?;
-            let _kdf = w.bytes()?;
-            let _kdf_options = w.bytes()?;
-            let _count = w.0.get(..4)?;
-            w.0 = &w.0[4..];
-            let (algorithm, bits) = public_blob(w.bytes()?)?;
-            Some(KeyInfo { algorithm, bits, encrypted: cipher != "none" })
-        }
-        "RSA PRIVATE KEY" => Some(pem("ssh-rsa")),
-        "DSA PRIVATE KEY" => Some(pem("ssh-dss")),
-        "EC PRIVATE KEY" => Some(pem("ecdsa")),
-        "ENCRYPTED PRIVATE KEY" => Some(KeyInfo { algorithm: "unknown".into(), bits: None, encrypted: true }),
-        "PRIVATE KEY" => Some(KeyInfo { algorithm: "unknown".into(), bits: None, encrypted: false }),
-        _ => None,
+    let line = line.trim();
+    if line.starts_with('#') {
+        return None;
     }
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let at = words.iter().position(|w| w.starts_with("ssh-") || w.starts_with("ecdsa-") || w.starts_with("sk-"))?;
+    public_blob(&base64(words.get(at + 1)?)?)
 }
 
-/// File names in `.ssh` that are never private keys.
-pub fn skip_name(name: &str) -> bool {
+/// `authorized_keys` files, whose keys may log in to this account.
+pub fn is_authorized_keys(name: &str) -> bool {
     let n = name.to_ascii_lowercase();
-    n.ends_with(".pub") || n.starts_with("known_hosts") || n.starts_with("authorized_keys") || n == "config" || n == "environment"
+    n == "authorized_keys" || n == "authorized_keys2" || n == "administrators_authorized_keys"
 }
 
 pub fn evaluate(meta: &CheckMeta, keys: &[KeyFile], all_users: bool) -> Vec<Finding> {
@@ -171,20 +127,20 @@ pub fn evaluate(meta: &CheckMeta, keys: &[KeyFile], all_users: bool) -> Vec<Find
     for k in keys {
         let path = k.path.as_str();
         let with = |f: Finding| {
-            let f = f.evidence("path", path).evidence("algorithm", &k.info.algorithm).evidence("scope", scope);
-            match k.info.bits {
+            let f = f.evidence("path", path).evidence("algorithm", &k.algorithm).evidence("scope", scope);
+            match k.bits {
                 Some(b) => f.evidence("bits", b),
                 None => f,
             }
         };
-        if k.info.algorithm == "ssh-dss" {
+        if k.algorithm == "ssh-dss" {
             out.push(with(
                 meta.fail(format!("DSA SSH key: {path}"))
                     .key("sum.os.ssh.user_keys.dsa", &[("path", path)])
                     .remediation("DSA keys are obsolete and OpenSSH no longer accepts them. Make a new key with `ssh-keygen -t ed25519`, install it where this one is used, then delete the old one."),
             ));
         }
-        if let Some(bits) = k.info.bits.filter(|b| k.info.algorithm == "ssh-rsa" && *b < 2048) {
+        if let Some(bits) = k.bits.filter(|b| k.algorithm == "ssh-rsa" && *b < 2048) {
             let n = bits.to_string();
             out.push(with(
                 meta.fail(format!("RSA SSH key of only {bits} bits: {path}"))
@@ -192,29 +148,21 @@ pub fn evaluate(meta: &CheckMeta, keys: &[KeyFile], all_users: bool) -> Vec<Find
                     .remediation("Make a new key with `ssh-keygen -t ed25519` (or RSA with `-b 3072` or more), install it where this one is used, then delete the old one."),
             ));
         }
-        if !k.info.encrypted {
-            out.push(with(with_severity(
-                meta.warn(format!("SSH private key without a passphrase: {path}"))
-                    .key("sum.os.ssh.user_keys.no_passphrase", &[("path", path)])
-                    .remediation("Add a passphrase with `ssh-keygen -p -f <key file>`; an SSH agent saves typing it every time."),
-                Severity::Low,
-            )));
-        }
-        if let Some(mode) = k.mode.filter(|m| m & 0o077 != 0) {
+        if let Some(mode) = k.private_mode.filter(|m| m & 0o077 != 0) {
             let m = format!("{:o}", mode & 0o777);
             out.push(with(
                 meta.fail(format!("SSH private key readable by other users ({m}): {path}"))
                     .key("sum.os.ssh.user_keys.loose", &[("path", path), ("mode", &m)])
-                    .remediation("Run `chmod 600` on the key file (and `chmod 700 ~/.ssh`)."),
+                    .remediation("Run `chmod 600` on the private key file (and `chmod 700 ~/.ssh`)."),
             ));
         }
     }
     if out.is_empty() {
         let n = keys.len();
         let f = if n == 0 {
-            meta.pass("No SSH private keys found").key("sum.os.ssh.user_keys.none", &[])
+            meta.pass("No SSH keys found").key("sum.os.ssh.user_keys.none", &[])
         } else {
-            meta.pass(format!("{n} SSH private {} checked; none is weak", khandaq_core::plural(n, "key", "keys")))
+            meta.pass(format!("{n} SSH {} checked; none is weak", khandaq_core::plural(n, "key", "keys")))
                 .key("sum.os.ssh.user_keys.ok", &[("n", &n.to_string())])
         };
         out.push(f.evidence("scope", scope));
@@ -222,41 +170,54 @@ pub fn evaluate(meta: &CheckMeta, keys: &[KeyFile], all_users: bool) -> Vec<Find
     out
 }
 
-/// Reads one `.ssh` folder. Files over 64 KiB are not keys.
+/// Reads the public files of one `.ssh` folder. Files over 256 KiB are skipped.
 fn read_dir(dir: &std::path::Path, out: &mut Vec<KeyFile>) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        let Ok(meta) = e.metadata() else { continue };
-        if skip_name(&name) || !meta.is_file() || meta.len() > 64 * 1024 {
-            continue;
+        if name.to_ascii_lowercase().ends_with(".pub") {
+            read_public(&e.path(), false, out);
+        } else if is_authorized_keys(&name) {
+            read_public(&e.path(), true, out);
         }
-        let path = e.path();
-        let Ok(bytes) = std::fs::read(&path) else { continue };
-        let Some(mut info) = parse_private_key(&String::from_utf8_lossy(&bytes)) else { continue };
-        if info.bits.is_none() || info.algorithm == "unknown" {
-            let public = std::fs::read_to_string(dir.join(format!("{name}.pub"))).ok();
-            if let Some((algorithm, bits)) = public.as_deref().and_then(parse_public_key) {
-                info.algorithm = algorithm;
-                info.bits = bits;
-            }
-        }
-        #[cfg(unix)]
-        let mode = {
-            use std::os::unix::fs::PermissionsExt;
-            Some(meta.permissions().mode())
-        };
-        #[cfg(not(unix))]
-        let mode = None;
-        out.push(KeyFile { path: path.display().to_string(), info, mode });
     }
+}
+
+/// One `.pub` or `authorized_keys` file. Never opens the private key: only
+/// its metadata, for the permission bits.
+fn read_public(path: &std::path::Path, authorized: bool, out: &mut Vec<KeyFile>) {
+    let Ok(meta) = std::fs::metadata(path) else { return };
+    if !meta.is_file() || meta.len() > 256 * 1024 {
+        return;
+    }
+    let Ok(text) = std::fs::read_to_string(path) else { return };
+    let private_mode = if authorized { None } else { private_mode(&path.with_extension("")) };
+    for (i, line) in text.lines().enumerate() {
+        let Some((algorithm, bits)) = parse_public_key(line) else { continue };
+        let path = if authorized { format!("{}:{}", path.display(), i + 1) } else { path.display().to_string() };
+        out.push(KeyFile { path, algorithm, bits, private_mode });
+        if !authorized {
+            break;
+        }
+    }
+}
+
+#[cfg(unix)]
+fn private_mode(path: &std::path::Path) -> Option<u32> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.permissions().mode())
+}
+
+#[cfg(not(unix))]
+fn private_mode(_path: &std::path::Path) -> Option<u32> {
+    None
 }
 
 #[cfg(windows)]
 mod live {
     use std::path::PathBuf;
 
-    use super::{KeyFile, read_dir};
+    use super::{KeyFile, read_dir, read_public};
     use crate::users::is_user_sid;
     use crate::util::win;
 
@@ -281,6 +242,11 @@ mod live {
         let mut out = Vec::new();
         for home in homes {
             read_dir(&home.join(".ssh"), &mut out);
+        }
+        // OpenSSH Server's keys for members of Administrators.
+        if all_users {
+            let data = std::env::var("ProgramData").unwrap_or_else(|_| format!(r"{drive}\ProgramData"));
+            read_public(&PathBuf::from(data).join(r"ssh\administrators_authorized_keys"), true, &mut out);
         }
         (out, all_users)
     }
@@ -342,22 +308,6 @@ mod tests {
         checks()[0].meta().clone()
     }
 
-    /// Builds an OpenSSH private key file around a public blob (private section is filler).
-    fn openssh_key(cipher: &str, public: &[u8]) -> String {
-        fn s(out: &mut Vec<u8>, b: &[u8]) {
-            out.extend((b.len() as u32).to_be_bytes());
-            out.extend(b);
-        }
-        let mut d = b"openssh-key-v1\0".to_vec();
-        s(&mut d, cipher.as_bytes());
-        s(&mut d, if cipher == "none" { b"none" } else { b"bcrypt" });
-        s(&mut d, b"");
-        d.extend(1u32.to_be_bytes());
-        s(&mut d, public);
-        s(&mut d, &[0u8; 64]);
-        format!("-----BEGIN OPENSSH PRIVATE KEY-----\n{}\n-----END OPENSSH PRIVATE KEY-----\n", encode(&d))
-    }
-
     fn encode(d: &[u8]) -> String {
         const T: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let mut out = String::new();
@@ -370,66 +320,73 @@ mod tests {
         out
     }
 
+    fn string(b: &mut Vec<u8>, part: &[u8]) {
+        b.extend((part.len() as u32).to_be_bytes());
+        b.extend(part);
+    }
+
     fn rsa_blob(bits: usize) -> Vec<u8> {
         let mut b = Vec::new();
-        for part in [&b"ssh-rsa"[..], &[1, 0, 1][..], &[&[0u8][..], &[0x80], &vec![0u8; bits / 8 - 1][..]].concat()[..]] {
-            b.extend((part.len() as u32).to_be_bytes());
-            b.extend(part);
-        }
+        string(&mut b, b"ssh-rsa");
+        string(&mut b, &[1, 0, 1]);
+        let mut n = vec![0u8, 0x80];
+        n.extend(vec![0u8; bits / 8 - 1]);
+        string(&mut b, &n);
         b
     }
 
     fn named_blob(name: &str) -> Vec<u8> {
-        let mut b = (name.len() as u32).to_be_bytes().to_vec();
-        b.extend(name.as_bytes());
-        b.extend([0, 0, 0, 1, 7]);
+        let mut b = Vec::new();
+        string(&mut b, name.as_bytes());
+        string(&mut b, &[7; 32]);
         b
     }
 
     #[test]
-    fn reads_openssh_and_pem_headers() {
-        let k = parse_private_key(&openssh_key("none", &rsa_blob(1024))).unwrap();
-        assert_eq!(k, KeyInfo { algorithm: "ssh-rsa".into(), bits: Some(1024), encrypted: false });
-        let k = parse_private_key(&openssh_key("aes256-ctr", &rsa_blob(3072))).unwrap();
-        assert_eq!((k.bits, k.encrypted), (Some(3072), true));
-        let k = parse_private_key(&openssh_key("none", &named_blob("ssh-ed25519"))).unwrap();
-        assert_eq!((k.algorithm.as_str(), k.bits), ("ssh-ed25519", None));
-
-        let pem =
-            "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,00\n\nAAAA\n-----END RSA PRIVATE KEY-----\n";
-        assert_eq!(parse_private_key(pem).unwrap(), KeyInfo { algorithm: "ssh-rsa".into(), bits: None, encrypted: true });
-        let dsa = "-----BEGIN DSA PRIVATE KEY-----\nAAAA\n-----END DSA PRIVATE KEY-----\n";
-        assert_eq!(parse_private_key(dsa).unwrap().algorithm, "ssh-dss");
-        assert!(!parse_private_key(dsa).unwrap().encrypted);
-        assert!(parse_private_key("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n").is_none());
-        assert!(parse_private_key("Host example\n  User alice\n").is_none());
-
-        let public = format!("ssh-rsa {} alice@example", encode(&rsa_blob(2048)));
-        assert_eq!(parse_public_key(&public), Some(("ssh-rsa".into(), Some(2048))));
-        assert!(skip_name("id_ed25519.pub") && skip_name("known_hosts.old") && !skip_name("id_rsa"));
+    fn reads_public_key_lines() {
+        let rsa = |bits| format!("ssh-rsa {} alice@example", encode(&rsa_blob(bits)));
+        assert_eq!(parse_public_key(&rsa(2048)), Some(("ssh-rsa".into(), Some(2048))));
+        assert_eq!(parse_public_key(&rsa(1024)), Some(("ssh-rsa".into(), Some(1024))));
+        // authorized_keys options before the key type.
+        let opts = format!("from=\"10.0.0.0/8\",no-pty {}", rsa(3072));
+        assert_eq!(parse_public_key(&opts), Some(("ssh-rsa".into(), Some(3072))));
+        let sk = format!("sk-ssh-ed25519@openssh.com {} yubikey", encode(&named_blob("sk-ssh-ed25519@openssh.com")));
+        assert_eq!(parse_public_key(&sk), Some(("sk-ssh-ed25519@openssh.com".into(), None)));
+        assert_eq!(parse_public_key("# comment"), None);
+        assert_eq!(parse_public_key(""), None);
+        assert_eq!(parse_public_key("ssh-rsa not*base64"), None);
+        assert!(is_authorized_keys("authorized_keys") && is_authorized_keys("administrators_authorized_keys"));
+        assert!(!is_authorized_keys("known_hosts"));
     }
 
     #[test]
     fn decisions() {
         let m = meta();
-        let key = |algorithm: &str, bits, encrypted, mode| KeyFile {
-            path: "/home/alice/.ssh/id_x".into(),
-            info: KeyInfo { algorithm: algorithm.into(), bits, encrypted },
-            mode,
+        let key = |algorithm: &str, bits, private_mode| KeyFile {
+            path: "/home/alice/.ssh/id_x.pub".into(),
+            algorithm: algorithm.into(),
+            bits,
+            private_mode,
         };
         let f = evaluate(&m, &[], true);
         assert_eq!((f.len(), f[0].status), (1, Status::Pass));
-        let f = evaluate(&m, &[key("ssh-ed25519", None, true, Some(0o600)), key("ssh-rsa", Some(2048), true, None)], true);
-        assert_eq!((f.len(), f[0].status, f[0].summary.as_str()), (1, Status::Pass, "2 SSH private keys checked; none is weak"));
+        let good = [
+            key("ssh-ed25519", None, Some(0o100600)),
+            key("ssh-rsa", Some(2048), None),
+            // FIDO keys are hardware handles: nothing to flag.
+            key("sk-ssh-ed25519@openssh.com", None, Some(0o600)),
+        ];
+        let f = evaluate(&m, &good, true);
+        assert_eq!((f.len(), f[0].status, f[0].summary.as_str()), (1, Status::Pass, "3 SSH keys checked; none is weak"));
 
-        let f = evaluate(&m, &[key("ssh-dss", None, true, None)], false);
+        let f = evaluate(&m, &[key("ssh-dss", None, None)], false);
         assert_eq!((f[0].status, f[0].severity), (Status::Fail, Severity::Medium));
         assert_eq!(f[0].evidence["scope"], "current user only");
 
-        let f = evaluate(&m, &[key("ssh-rsa", Some(1024), false, Some(0o644))], true);
-        let statuses: Vec<_> = f.iter().map(|f| (f.status, f.severity)).collect();
-        assert_eq!(statuses, [(Status::Fail, Severity::Medium), (Status::Warn, Severity::Low), (Status::Fail, Severity::Medium)]);
-        assert_eq!(f[0].summary, "RSA SSH key of only 1024 bits: /home/alice/.ssh/id_x");
-        assert_eq!(f[2].summary, "SSH private key readable by other users (644): /home/alice/.ssh/id_x");
+        let f = evaluate(&m, &[key("ssh-rsa", Some(1024), Some(0o100644))], true);
+        assert_eq!(f.len(), 2);
+        assert_eq!(f[0].summary, "RSA SSH key of only 1024 bits: /home/alice/.ssh/id_x.pub");
+        assert_eq!(f[1].summary, "SSH private key readable by other users (644): /home/alice/.ssh/id_x.pub");
+        assert_eq!(f[0].evidence["bits"], "1024");
     }
 }

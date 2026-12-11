@@ -168,14 +168,25 @@ pub fn protector_name(t: u32) -> &'static str {
 }
 
 /// TPM-only is a Low warning on portable workstations only: desktops and
-/// servers stay put, and a PIN would stop unattended restarts.
-pub fn evaluate_protectors(meta: &CheckMeta, edition: Edition, portable: bool, volume: Option<&Volume>, types: &[u32]) -> Finding {
+/// servers stay put, and a PIN would stop unattended restarts. Windows Home
+/// (`home`) has device encryption without the Group Policy a PIN needs, so
+/// there it is information, not a warning.
+pub fn evaluate_protectors(
+    meta: &CheckMeta,
+    edition: Edition,
+    home: bool,
+    portable: bool,
+    volume: Option<&Volume>,
+    types: &[u32],
+) -> Finding {
     if encrypted(volume).is_none() || types.is_empty() {
         return meta.not_applicable("The system drive is not encrypted").key("sum.os.bitlocker.protectors.none", &[]);
     }
     let preboot = types.iter().any(|t| matches!(t, 2 | 4..=6 | 8));
     let f = if preboot {
         meta.pass("BitLocker asks for a PIN, password or startup key before Windows starts").key("sum.os.bitlocker.protectors.preboot", &[])
+    } else if portable && home {
+        meta.pass("The drive unlocks with the TPM; Windows Home cannot add a start-up PIN").key("sum.os.bitlocker.protectors.tpm_home", &[])
     } else if portable && !edition.is_server() {
         meta.warn("This laptop's drive unlocks with the TPM alone, without a start-up PIN")
             .key("sum.os.bitlocker.protectors.tpm_only", &[])
@@ -187,6 +198,12 @@ pub fn evaluate_protectors(meta: &CheckMeta, edition: Edition, portable: bool, v
     let mut names: Vec<&str> = types.iter().map(|t| protector_name(*t)).collect();
     names.dedup();
     f.evidence("protectors", names.join(", ")).evidence("recovery_password", types.contains(&3)).evidence("portable", portable)
+}
+
+/// The BitLocker WMI namespace is missing (Server without the feature): the
+/// method and protector checks have nothing to judge.
+pub fn evaluate_unavailable(meta: &CheckMeta) -> Finding {
+    meta.not_applicable("BitLocker is not available on this computer").key("sum.os.bitlocker.unavailable", &[])
 }
 
 /// Windows Server ships BitLocker as an optional feature; without it the
@@ -259,16 +276,18 @@ mod live {
         key_protector_type: Option<u32>,
     }
 
-    /// `None` when the BitLocker namespace is missing (Server without the feature).
-    fn connect() -> Result<Option<wmi::WMIConnection>, CheckError> {
-        let con = match wmi::WMIConnection::with_namespace_path(NAMESPACE) {
-            Ok(con) => con,
-            Err(_) if !feature_installed() => return Ok(None),
-            Err(e) => return Err(CheckError::Wmi(format!("{NAMESPACE}: {e}"))),
-        };
+    /// The BitLocker namespace; the error keeps WMI's own text. Callers check
+    /// [`feature_installed`] to tell a missing feature from a failure.
+    fn connect() -> Result<wmi::WMIConnection, CheckError> {
+        let con = wmi::WMIConnection::with_namespace_path(NAMESPACE).map_err(|e| CheckError::Wmi(format!("{NAMESPACE}: {e}")))?;
         // This namespace requires packet privacy on the connection.
         con.set_proxy_blanket(wmi::AuthLevel::PktPrivacy).map_err(|e| CheckError::Wmi(e.to_string()))?;
-        Ok(Some(con))
+        Ok(con)
+    }
+
+    /// Windows Home (`EditionID` Core, CoreN, CoreSingleLanguage, ...).
+    fn is_home() -> bool {
+        win::string(&win::hklm(), r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID").is_some_and(|e| e.starts_with("Core"))
     }
 
     /// The OS volume and its WMI object path.
@@ -311,9 +330,8 @@ mod live {
     pub fn os_volume(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         let edition = ctx.platform.edition;
         let con = match connect() {
-            Ok(Some(con)) => con,
-            Ok(None) if edition.is_server() => return Ok(vec![evaluate_feature_missing(meta)]),
-            Ok(None) => return Err(CheckError::Wmi(format!("{NAMESPACE}: not available"))),
+            Ok(con) => con,
+            Err(_) if edition.is_server() && !feature_installed() => return Ok(vec![evaluate_feature_missing(meta)]),
             Err(e) => return Err(e),
         };
         let volume = os_volume_row(&con)?.map(|(v, _)| v);
@@ -321,15 +339,21 @@ mod live {
     }
 
     pub fn method(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        let volume = match connect()? {
-            Some(con) => os_volume_row(&con)?.map(|(v, _)| v),
-            None => None,
+        let con = match connect() {
+            Ok(con) => con,
+            Err(_) if !feature_installed() => return Ok(vec![evaluate_unavailable(meta)]),
+            Err(e) => return Err(e),
         };
+        let volume = os_volume_row(&con)?.map(|(v, _)| v);
         Ok(vec![evaluate_method(meta, volume.as_ref())])
     }
 
     pub fn protectors(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        let Some(con) = connect()? else { return Ok(vec![evaluate_protectors(meta, ctx.platform.edition, false, None, &[])]) };
+        let con = match connect() {
+            Ok(con) => con,
+            Err(_) if !feature_installed() => return Ok(vec![evaluate_unavailable(meta)]),
+            Err(e) => return Err(e),
+        };
         let row = os_volume_row(&con)?;
         let mut types = Vec::new();
         if let Some((_, Some(path))) = &row {
@@ -344,7 +368,7 @@ mod live {
             }
         }
         types.sort_unstable();
-        Ok(vec![evaluate_protectors(meta, ctx.platform.edition, portable(), row.as_ref().map(|(v, _)| v), &types)])
+        Ok(vec![evaluate_protectors(meta, ctx.platform.edition, is_home(), portable(), row.as_ref().map(|(v, _)| v), &types)])
     }
 
     /// The BitLocker Drive Encryption service is registered only once the
@@ -426,7 +450,7 @@ mod tests {
     fn key_protectors() {
         let m = checks()[2].meta().clone();
         let on = vol(1, 1);
-        let p = |edition, portable, types: &[u32]| evaluate_protectors(&m, edition, portable, Some(&on), types);
+        let p = |edition, portable, types: &[u32]| evaluate_protectors(&m, edition, false, portable, Some(&on), types);
         let laptop = p(Edition::Workstation, true, &[1, 3]);
         assert_eq!((laptop.status, laptop.severity), (Status::Warn, Severity::Low));
         assert_eq!(laptop.evidence["protectors"], "TPM, recovery password");
@@ -435,7 +459,11 @@ mod tests {
         assert_eq!(p(Edition::Workstation, false, &[1]).status, Status::Pass);
         assert_eq!(p(Edition::Server, true, &[1]).status, Status::Pass);
         assert_eq!(p(Edition::Workstation, true, &[]).status, Status::NotApplicable);
-        assert_eq!(evaluate_protectors(&m, Edition::Workstation, true, Some(&vol(0, 0)), &[1]).status, Status::NotApplicable);
+        assert_eq!(evaluate_protectors(&m, Edition::Workstation, false, true, Some(&vol(0, 0)), &[1]).status, Status::NotApplicable);
+        // Windows Home: no Group Policy for a PIN, so device encryption with the TPM is information.
+        let home = evaluate_protectors(&m, Edition::Workstation, true, true, Some(&on), &[1, 3]);
+        assert_eq!((home.status, home.summary_key.unwrap().key.as_str()), (Status::Pass, "sum.os.bitlocker.protectors.tpm_home"));
+        assert_eq!(evaluate_unavailable(&m).status, Status::NotApplicable);
     }
 
     #[test]

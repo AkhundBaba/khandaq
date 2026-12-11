@@ -660,7 +660,8 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
         "os.bitlocker.method" | "os.bitlocker.protectors" => R::from_summary(Manual, f)
             .unwrap_or_else(|| r(Manual))
             .open("bitlocker")
-            .cmd("manage-bde -protectors -get %SystemDrive%", true)
+            // Not `-protectors -get`: that prints the recovery password on screen.
+            .cmd("manage-bde -status %SystemDrive%", true)
             .done(),
         "os.ssh.user_keys" => {
             let x = R::from_summary(Manual, f).unwrap_or_else(|| r(Manual));

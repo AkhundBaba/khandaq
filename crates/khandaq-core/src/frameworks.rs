@@ -176,7 +176,7 @@ pub static MAPPINGS: &[Mapping] = &[
     // Disk encryption
     m("os.bitlocker.os_volume", NO_E8, NONE, NONE),
     m("os.encryption.root_volume", NO_E8, NONE, NONE),
-    // Cryptography strength (crypto-gaps)
+    // Cryptography strength
     m("os.bitlocker.method", NO_E8, NONE, NONE),
     m("os.bitlocker.protectors", NO_E8, NONE, &["T1200"]),
     m("os.ssh.crypto", NO_E8, NONE, &["T1557", "T1040"]),
