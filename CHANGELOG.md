@@ -3,6 +3,14 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- The background programs now show the Al-Khandaq logo. On Windows the agent
+  service, the `khandaq` command, the tray and the scan worker carry the icon,
+  so Task Manager, Explorer and file Properties no longer show a blank program. On
+  macOS 13 and later the agent and the login item appear as Al-Khandaq, with
+  the app's icon, in System Settings > Login Items.
+
 ## 1.0.5
 
 - Fix for developers: ransomware protection no longer mistakes a build for
