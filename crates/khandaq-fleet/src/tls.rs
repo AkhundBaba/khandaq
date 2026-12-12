@@ -57,6 +57,8 @@ impl TlsMaterial {
 
     pub fn server_config(&self) -> Result<Arc<rustls::ServerConfig>, String> {
         let key = PrivateKeyDer::from_pem_slice(&self.key_pem).map_err(|e| format!("private key PEM: {e}"))?;
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
             .with_protocol_versions(&[&rustls::version::TLS13, &rustls::version::TLS12])
             .map_err(|e| e.to_string())?

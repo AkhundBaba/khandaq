@@ -113,6 +113,7 @@ pub(super) fn for_finding(f: &Finding) -> Option<Remediation> {
             .open("mac_firewall")
             .sh(format!("sudo {FIREWALL_FW} --setglobalstate on && sudo {FIREWALL_FW} --setstealthmode on"), true)
             .done(),
+        "os.ssh.user_keys" => r(Manual).sh("ls -l ~/.ssh", false).done(),
         "net.ports.listening" => r(Manual).open("mac_sharing").sh("sudo lsof -nP -iTCP -sTCP:LISTEN", true).done(),
         // Someone may be logged in over SSH right now: a person decides.
         "net.remote.ssh" => r(Guided)

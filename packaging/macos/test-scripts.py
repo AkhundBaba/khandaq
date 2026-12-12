@@ -5,6 +5,7 @@ import os
 import hashlib
 import importlib.util
 import json
+import plistlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -422,6 +423,16 @@ class UnsignedBinaryInputsTests(unittest.TestCase):
         for extra in [["--prepare-signing"], ["--signing-kit", "unused"], ["--debug"]]:
             result = subprocess.run(["bash", str(builder), "--binaries-only", *extra], capture_output=True)
             self.assertEqual(result.returncode, 2)
+
+
+class LoginItemPlistTests(unittest.TestCase):
+    def test_login_item_is_associated_with_the_app_bundle(self):
+        """System Settings > Login Items shows the app's name and icon only through this key."""
+        here = Path(__file__).parent
+        item = plistlib.loads((here / "org.alkhandaq.app.plist").read_bytes())
+        app = json.loads((here.parent.parent / "crates" / "khandaq-app" / "tauri.conf.json").read_text(encoding="utf-8"))
+        self.assertEqual(item["Label"], "org.alkhandaq.app")
+        self.assertEqual(item["AssociatedBundleIdentifiers"], app["identifier"])
 
 
 if __name__ == "__main__":

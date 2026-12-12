@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-jiff = { version = "0.2", features = ["serde"] }
+jiff = { version = "1.1", features = ["serde"] }
 time = { version = "0.3", features = ["formatting", "parsing", "large-dates"] }
 serde.workspace = true
 

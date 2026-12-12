@@ -27,6 +27,8 @@ mod consumer;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod credentials;
 #[cfg_attr(not(windows), allow(dead_code))]
+mod crypto;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod dc;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod defender;
@@ -48,6 +50,7 @@ mod office;
 mod persistence;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod reboot;
+mod sshkeys;
 pub mod startup_items;
 // Each platform's probes use part of the shared helpers; tests use all of them.
 #[allow(dead_code)]
@@ -86,6 +89,8 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(browser::checks());
     checks.extend(credentials::checks());
     checks.extend(logging::checks());
+    checks.extend(crypto::checks());
+    checks.extend(sshkeys::checks());
     checks.extend(linux::checks());
     checks.extend(macos::checks());
     checks

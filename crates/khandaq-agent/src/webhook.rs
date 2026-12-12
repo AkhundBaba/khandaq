@@ -229,6 +229,8 @@ impl Webhook {
     }
 
     fn build(config: &WebhookConfig, queue: Option<PathBuf>) -> Self {
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .root_certs(ureq::tls::RootCerts::PlatformVerifier)

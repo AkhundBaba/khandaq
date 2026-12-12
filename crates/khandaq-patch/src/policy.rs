@@ -162,7 +162,7 @@ mod tests {
     fn at(hh: u32, mm: u32) -> khandaq_time::Zoned {
         let tz = khandaq_time::TimeZone::fixed(khandaq_time::Offset::from_seconds(3 * 3600).unwrap());
         let day = UtcTimestamp::now().to_zoned(tz.clone()).date();
-        day.at(hh.try_into().unwrap(), mm.try_into().unwrap(), 0, 0).to_zoned(tz).unwrap()
+        day.at(hh.try_into().unwrap(), mm.try_into().unwrap(), 0, 0).to_zoned_datetime(tz).unwrap()
     }
 
     /// A plan made just before `now`, so it is never stale.

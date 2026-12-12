@@ -483,7 +483,7 @@ mod tests {
     #[test]
     fn session_findings_window() {
         let meta = Sessions::new().meta;
-        let now = khandaq_time::date(2026, 10, 31).unwrap().at(12, 0, 0, 0).to_zoned(khandaq_time::TimeZone::system()).unwrap();
+        let now = khandaq_time::date(2026, 10, 31).unwrap().at(12, 0, 0, 0).to_zoned_datetime(khandaq_time::TimeZone::system()).unwrap();
         let all = vec![
             session(SessionLog::Teamviewer, "2026-08-01 10:00", "old", None),
             session(SessionLog::Teamviewer, "2026-10-20 10:00", "Alex (1)", Some("amr")),
@@ -508,7 +508,7 @@ mod tests {
     #[test]
     fn session_log_of_uninstalled_app_is_a_leftover_note() {
         let meta = Sessions::new().meta;
-        let now = khandaq_time::date(2026, 11, 18).unwrap().at(12, 0, 0, 0).to_zoned(khandaq_time::TimeZone::system()).unwrap();
+        let now = khandaq_time::date(2026, 11, 18).unwrap().at(12, 0, 0, 0).to_zoned_datetime(khandaq_time::TimeZone::system()).unwrap();
         let now = khandaq_time::UtcTimestamp::from(now.timestamp());
         let all = vec![
             session(SessionLog::Teamviewer, "2026-11-10 10:00", "Alex (1)", Some("amr")),

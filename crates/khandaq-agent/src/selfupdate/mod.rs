@@ -1650,13 +1650,17 @@ mod tests {
     #[test]
     fn tonight_means_the_next_window() {
         let s = khandaq_core::updates::UpdateSettings::default();
-        let evening =
-            khandaq_time::CivilDateTime::new(2026, 11, 4, 21, 30, 0, 0).unwrap().to_zoned(khandaq_time::TimeZone::system()).unwrap();
+        let evening = khandaq_time::CivilDateTime::new(2026, 11, 4, 21, 30, 0, 0)
+            .unwrap()
+            .to_zoned_datetime(khandaq_time::TimeZone::system())
+            .unwrap();
         let at = next_window_start(&s, &evening).to_zoned(khandaq_time::TimeZone::system());
         assert_eq!((at.date().to_string(), at.time().to_string()), ("2026-11-05".into(), "02:00:00".into()));
-        let early = khandaq_time::CivilDateTime::new(2026, 11, 4, 1, 0, 0, 0).unwrap().to_zoned(khandaq_time::TimeZone::system()).unwrap();
+        let early =
+            khandaq_time::CivilDateTime::new(2026, 11, 4, 1, 0, 0, 0).unwrap().to_zoned_datetime(khandaq_time::TimeZone::system()).unwrap();
         assert_eq!(next_window_start(&s, &early).to_zoned(khandaq_time::TimeZone::system()).date().to_string(), "2026-11-04");
-        let inside = khandaq_time::CivilDateTime::new(2026, 11, 4, 3, 0, 0, 0).unwrap().to_zoned(khandaq_time::TimeZone::system()).unwrap();
+        let inside =
+            khandaq_time::CivilDateTime::new(2026, 11, 4, 3, 0, 0, 0).unwrap().to_zoned_datetime(khandaq_time::TimeZone::system()).unwrap();
         assert_eq!(next_window_start(&s, &inside), UtcTimestamp::from(inside.timestamp()), "already open: now");
         let mut custom = s.clone();
         custom.window = Some(khandaq_core::updates::Window { start: "22:00".into(), end: "23:30".into() });

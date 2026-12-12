@@ -26,6 +26,8 @@ pub const ATTEMPTS: u32 = 5;
 const BACKOFF: Duration = Duration::from_secs(2);
 
 fn agent(timeout: Duration, https_only: bool) -> ureq::Agent {
+    // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)

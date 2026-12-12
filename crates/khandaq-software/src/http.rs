@@ -16,6 +16,8 @@ use std::time::Duration;
 const MAX_REDIRECTS: u32 = 5;
 
 fn config(timeout: Duration, status_as_error: bool, roots: ureq::tls::RootCerts) -> ureq::Agent {
+    // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .root_certs(roots)
@@ -53,6 +55,8 @@ mod tests {
         let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
         let der = cert.cert.der().clone();
         let key = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.signing_key.serialize_der().into());
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let server_cfg = Arc::new(
             rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
@@ -146,6 +150,8 @@ mod tests {
             let _ = tcp.write_all(&[5, 1, 0, 1, 0, 0, 0, 0, 0, 0]);
         });
         let proxy = ureq::Proxy::new(&format!("socks5h://127.0.0.1:{port}")).unwrap();
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
