@@ -877,7 +877,7 @@ mod tests {
         assert!(skills(&cat, std::slice::from_ref(&user)).iter().any(|s| s.name == "mine"));
     }
 
-    /// A version file read through a link gives no version, but the tool is still found.
+    /// Version files are opened by the same rules as config files, and the tool is still found.
     #[test]
     fn version_files_follow_the_same_rule() {
         let home = Scratch::new("version");
@@ -889,8 +889,11 @@ mod tests {
         assert_eq!(read_version("json:version", &pkg, None, &owner).as_deref(), Some("1.2.3"));
         let link = home.0.join("link");
         link_dir(&real, &link);
-        assert_eq!(read_version("json:version", &link.join("package.json"), None, &owner), None);
-        // On Unix also a link as the file itself.
+        // Windows refuses a link anywhere on the path; Unix follows a folder
+        // link higher up (see `open_checked`) and relies on the owner check.
+        let expect = if cfg!(windows) { None } else { Some("1.2.3") };
+        assert_eq!(read_version("json:version", &link.join("package.json"), None, &owner).as_deref(), expect);
+        // On Unix a link as the file itself is refused.
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&pkg, home.0.join("package.json")).unwrap();
