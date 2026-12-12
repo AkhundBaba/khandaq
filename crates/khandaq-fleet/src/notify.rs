@@ -34,6 +34,8 @@ impl Notifier {
         if !url.starts_with("https://") {
             return Err("webhook URL must start with https://".into());
         }
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .root_certs(ureq::tls::RootCerts::PlatformVerifier)
