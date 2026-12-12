@@ -5,7 +5,8 @@
   user logs in to the desktop: the macOS counterpart of the Windows HKLM Run
   value and the Linux /etc/xdg/autostart entry. The installer puts it in
   /Library/LaunchAgents. Not KeepAlive: Quit in the menu ends it until the
-  next login.
+  next login. AssociatedBundleIdentifiers names it Al-Khandaq, with the
+  app's icon, in System Settings > Login Items (macOS 13+).
 -->
 <plist version="1.0">
 <dict>
@@ -22,5 +23,7 @@
 	<string>Aqua</string>
 	<key>ProcessType</key>
 	<string>Interactive</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<string>org.alkhandaq.app</string>
 </dict>
 </plist>
