@@ -5,6 +5,15 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- New cryptography checks. SSH: the server's ciphers, key exchanges, MACs and
+  host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, MD5, ssh-dss
+  fail; SHA-1 key exchange and ssh-rsa are a low warning), with a note when
+  post-quantum key exchange is offered; users' SSH keys on every system (DSA,
+  RSA under 2048 bits, private keys readable by other users), from public key
+  files and `authorized_keys` only. Windows: TLS 1.3 turned off, .NET
+  Framework strong cryptography turned off, Kerberos still allowing DES or RC4,
+  the BitLocker cipher (AES-CBC or drive hardware encryption) and whether a
+  laptop's BitLocker asks for a start-up PIN.
 - The background programs now show the Al-Khandaq logo. On Windows the agent
   service, the `khandaq` command, the tray and the scan worker carry the icon,
   so Task Manager, Explorer and file Properties no longer show a blank program. On

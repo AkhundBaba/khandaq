@@ -177,6 +177,7 @@ static RULES: &[(&str, &[&str])] = &[
     ("os.hardening.exploit_protection", &["cis:4.1", "nist:PR.PS-01", "iso:A.8.7", "iso:A.8.9", "ce:CE.SC"]),
     ("os.office.", &["cis:4.1", "nist:PR.PS-01", "iso:A.8.9", "ce:CE.SC"]),
     ("os.legacy.", &["cis:4.1", "nist:PR.DS-02", "iso:A.8.24", "ce:CE.SC"]),
+    ("os.crypto.", &["cis:4.1", "nist:PR.DS-02", "iso:A.8.24", "ce:CE.SC"]),
     ("os.dc.", &["cis:4.1", "nist:PR.PS-01", "nist:PR.AA-03", "iso:A.8.5", "iso:A.8.9", "ce:CE.SC"]),
     ("os.privacy.", &["nist:PR.DS-01", "iso:A.8.12", "ce:CE.SC"]),
     ("os.inventory.", &["cis:2.1", "nist:ID.AM-02", "iso:A.5.9"]),

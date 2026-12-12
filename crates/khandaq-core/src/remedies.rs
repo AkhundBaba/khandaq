@@ -124,6 +124,7 @@ pub const LINUX_ADVICE: &[&str] = &[
     "os.ssh.password_auth",
     "os.ssh.empty_passwords",
     "os.ssh.x11_forwarding",
+    "os.ssh.crypto",
     "os.accounts.uid0",
     "os.accounts.sudo_nopasswd",
     "os.encryption.root_volume",
@@ -651,6 +652,21 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
         "os.identity.hello" => r(Manual).open("signin_options").done().map(with_cmd_ps("Start-Process ms-settings:signinoptions")),
         "os.identity.online_account" => r(Manual).open("signin_options").done().map(with_cmd_ps("Start-Process ms-settings:signinoptions")),
         "os.identity.cached_logons" => r(Auto).settings_of(f, id).open("group_policy").done().map(with_first_fix_cmd(f, id)),
+        // One sentence per finding (TLS version, .NET switch, Kerberos type, cipher, protector),
+        // or the check's general sentence when the finding has no summary key.
+        "os.crypto.tls13" | "os.crypto.dotnet_tls" | "os.crypto.kerberos_etypes" => {
+            R::from_summary(Manual, f).unwrap_or_else(|| r(Manual)).open("group_policy").done()
+        }
+        "os.bitlocker.method" | "os.bitlocker.protectors" => R::from_summary(Manual, f)
+            .unwrap_or_else(|| r(Manual))
+            .open("bitlocker")
+            // Not `-protectors -get`: that prints the recovery password on screen.
+            .cmd("manage-bde -status %SystemDrive%", true)
+            .done(),
+        "os.ssh.user_keys" => {
+            let x = R::from_summary(Manual, f).unwrap_or_else(|| r(Manual));
+            if family == OsFamily::Linux { x.sh("ls -l ~/.ssh", false) } else { x.ps(r"Get-ChildItem $env:USERPROFILE\.ssh", false) }.done()
+        }
         // Both halves can be set; offer only the ones this finding shows, so no button is already done.
         "os.identity.always_install_elevated" => {
             let x = if ev(f, "machine").is_none_or(|m| m == "1") { r(Auto).setting("win.always_install_elevated") } else { r(Guided) };

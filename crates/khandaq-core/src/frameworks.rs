@@ -176,6 +176,14 @@ pub static MAPPINGS: &[Mapping] = &[
     // Disk encryption
     m("os.bitlocker.os_volume", NO_E8, NONE, NONE),
     m("os.encryption.root_volume", NO_E8, NONE, NONE),
+    // Cryptography strength
+    m("os.bitlocker.method", NO_E8, NONE, NONE),
+    m("os.bitlocker.protectors", NO_E8, NONE, &["T1200"]),
+    m("os.ssh.crypto", NO_E8, NONE, &["T1557", "T1040"]),
+    m("os.ssh.user_keys", NO_E8, NONE, &["T1552.004"]),
+    m("os.crypto.tls13", NO_E8, NONE, &["T1557", "T1040"]),
+    m("os.crypto.dotnet_tls", NO_E8, NONE, &["T1557", "T1040"]),
+    m("os.crypto.kerberos_etypes", NO_E8, NONE, &["T1558.003"]),
     // macOS built-in protections (no baseline wording: CIS macOS text is not licensed for reuse)
     m("os.hardening.sip", NO_E8, NONE, &["T1685"]),
     m("os.hardening.authenticated_root", NO_E8, NONE, &["T1542"]),
