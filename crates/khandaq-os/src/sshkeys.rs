@@ -288,7 +288,7 @@ mod live {
             .filter_map(|line| {
                 let f: Vec<&str> = line.split(':').collect();
                 let uid: u32 = f.get(2)?.parse().ok()?;
-                (uid == 0 || (1000..65534).contains(&uid)).then(|| PathBuf::from(f.get(5)?))
+                (uid == 0 || (1000..65534).contains(&uid)).then_some(PathBuf::from(f.get(5)?))
             })
             .collect()
     }
