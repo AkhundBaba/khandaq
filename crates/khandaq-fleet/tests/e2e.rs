@@ -63,6 +63,8 @@ impl Browser {
     fn new(f: &Fixture, dir: &std::path::Path) -> Self {
         let pem = std::fs::read(dir.join("data").join("dev-cert.pem")).unwrap();
         let cert = ureq::tls::Certificate::from_pem(&pem).unwrap();
+        // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+        #[allow(deprecated)]
         let tls = ureq::tls::TlsConfig::builder()
             .provider(ureq::tls::TlsProvider::Rustls)
             .root_certs(ureq::tls::RootCerts::new_with_certs(&[cert]))

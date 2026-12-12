@@ -199,6 +199,8 @@ pub fn parse_release(json: &str, asset: &str) -> Result<ReleaseAsset, String> {
 }
 
 pub(crate) fn agent(timeout: Duration) -> ureq::Agent {
+    // ring has no post-quantum key exchange; moving to aws-lc-rs is tracked separately (planned change)
+    #[allow(deprecated)]
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
