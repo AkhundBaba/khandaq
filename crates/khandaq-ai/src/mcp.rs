@@ -391,7 +391,7 @@ mod tests {
             "env": {"MAX_TOKENS": "4096", "TOKENIZERS_PARALLELISM": "false", "GOOGLE_APPLICATION_CREDENTIALS": "/keys/sa.json"},
             "headers": {"Authorization": "Bearer ${input:token}"}
         });
-        assert!(server("x", &v, &p).inline_secrets.is_empty(), "{:?}", server("x", &v, &p).inline_secrets);
+        assert!(server("x", &v, &p).inline_secrets.is_empty());
         let real = json!({"command": "tool", "args": ["--header", "X-Api-Key: abcd1234efgh"]});
         assert_eq!(server("y", &real, &p).inline_secrets, ["X-Api-Key"]);
     }
