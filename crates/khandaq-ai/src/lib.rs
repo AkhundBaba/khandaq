@@ -1,0 +1,86 @@
+//! AI coding agents and harnesses: which are installed (`sw.ai.tools`),
+//! risky agent settings (`sw.ai.config`), configured MCP servers
+//! (`sw.ai.mcp`) and installed skills and plugins (`sw.ai.skills`).
+//!
+//! What to look for lives in `data/catalogue.toml` ([`catalogue`]), not in
+//! code. Every check only reads files; secret values are never kept or
+//! reported (environment variables and headers by name only, commands
+//! redacted by [`text::redact`]).
+
+use khandaq_core::Check;
+
+pub mod catalogue;
+mod config;
+mod mcp;
+pub mod scan;
+mod skills;
+mod text;
+mod tools;
+
+pub fn checks() -> Vec<Box<dyn Check>> {
+    vec![Box::new(tools::AiTools::new()), Box::new(config::AiConfig::new()), Box::new(mcp::AiMcp::new()), Box::new(skills::AiSkills::new())]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    /// Every `sum.sw.ai.*` and `rem.sw.ai.*` key this crate can produce, in every language.
+    /// The workspace i18n test only sees literal keys; the cases here are built at run time.
+    #[test]
+    fn every_case_has_strings() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../khandaq-app/ui/i18n");
+        let problems = [
+            "config.bypass",
+            "config.broad_allow",
+            "config.auto_approve",
+            "config.hook_temp",
+            "config.hook_fetch",
+            "config.base_url",
+            "config.base_url_http",
+            "mcp.project_auto_approve",
+            "mcp.inline_secret",
+            "mcp.unpinned",
+            "mcp.temp_path",
+            "mcp.plain_http",
+            "mcp.auto_approve",
+            "mcp.known_bad",
+            "skills.scripts",
+        ];
+        let info = [
+            "tools.user",
+            "tools.none",
+            "config.hooks",
+            "config.unreadable",
+            "config.ok",
+            "config.none",
+            "mcp.listed",
+            "mcp.none",
+            "skills.listed",
+            "skills.none",
+        ];
+        for lang in ["en", "fa-AF", "ps"] {
+            let text = std::fs::read_to_string(dir.join(format!("{lang}.json"))).unwrap();
+            let map: BTreeMap<String, String> = serde_json::from_str(&text).unwrap();
+            for k in problems.iter().chain(&info) {
+                assert!(map.contains_key(&format!("sum.sw.ai.{k}")), "{lang}: sum.sw.ai.{k}");
+            }
+            for k in problems {
+                assert!(map.contains_key(&format!("rem.sw.ai.{k}")), "{lang}: rem.sw.ai.{k}");
+            }
+            for id in ["tools", "config", "mcp", "skills"] {
+                assert!(map.contains_key(&format!("check.sw.ai.{id}")), "{lang}: check.sw.ai.{id}");
+            }
+        }
+        // Rule cases from the catalogue map onto the keys above.
+        for t in &crate::catalogue::choose(None).tools {
+            for r in &t.rules {
+                let k = match r.case {
+                    crate::catalogue::Case::McpAutoApprove => format!("mcp.{}", r.case.as_str()),
+                    _ => format!("config.{}", r.case.as_str()),
+                };
+                assert!(problems.contains(&k.as_str()), "{}: {k}", t.id);
+            }
+        }
+    }
+}

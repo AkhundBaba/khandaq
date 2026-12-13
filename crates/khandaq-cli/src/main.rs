@@ -344,6 +344,7 @@ fn all_checks() -> Vec<Box<dyn Check>> {
     checks.extend(khandaq_devices::checks());
     checks.extend(khandaq_remote::checks());
     checks.extend(khandaq_av::checks());
+    checks.extend(khandaq_ai::checks());
     checks
 }
 
