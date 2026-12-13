@@ -19,6 +19,7 @@ khandaq-software.workspace = true
 khandaq-patch.workspace = true
 khandaq-devices.workspace = true
 khandaq-remote.workspace = true
+khandaq-ai.workspace = true
 khandaq-av.workspace = true
 khandaq-licence.workspace = true
 khandaq-update.workspace = true

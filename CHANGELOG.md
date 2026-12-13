@@ -5,6 +5,20 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- New checks for AI coding agents on Windows, Linux and macOS (`sw.ai.tools`,
+  `sw.ai.config`, `sw.ai.mcp`, `sw.ai.skills`): which agents, harnesses and
+  local model runners are installed for each user (Claude Code, Codex, Grok
+  Build and old Cursor folders, Copilot, Antigravity and old Gemini CLI
+  folders, OpenCode, Aider, Cline, Roo, Kilo, Goose, Qwen Code, Kiro (formerly Amazon Q),
+  Windsurf, OpenClaw, Ollama, LM Studio); settings that switch off approvals or
+  the sandbox or allow every shell command; hooks that run from temporary
+  folders or download things; API addresses that point away from the vendor;
+  MCP servers that download an unpinned package each start, run from a
+  temporary folder, use plain http, run tools without asking or carry a secret
+  in the settings file (named, never shown); and loose skills that carry
+  scripts. Project files are read only when they belong to the user whose
+  config lists them and are reached without links. The list of tools and paths is a data file, so it can be updated
+  without new code. Everything is read-only.
 - New cryptography checks. SSH: the server's ciphers, key exchanges, MACs and
   host key signatures (CBC, 3DES, arcfour, diffie-hellman-group1, MD5, ssh-dss
   fail; SHA-1 key exchange and ssh-rsa are a low warning), with a note when

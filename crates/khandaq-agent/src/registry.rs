@@ -32,6 +32,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(khandaq_devices::checks());
     checks.extend(khandaq_remote::checks());
     checks.extend(khandaq_av::checks());
+    checks.extend(khandaq_ai::checks());
     // MERGE POINT: checks.extend(khandaq_<feature>::checks());
     #[cfg(feature = "demo")]
     checks.extend(crate::demo::checks());

@@ -133,6 +133,10 @@ pub const LINUX_ADVICE: &[&str] = &[
     "net.remote.ssh",
 ];
 
+/// AI agent checks (`khandaq-ai`): one sentence per finding case, `rem.<summary>`,
+/// on every platform.
+pub const AI_PREFIX: &str = "sw.ai.";
+
 /// The firmware group: settings only the firmware setup screen changes.
 const FIRMWARE_CHECKS: &[&str] =
     &["hw.tpm.present", "hw.tpm.ready", "hw.boot.secure_boot", "hw.boot.uefi", "hw.dma.kernel_protection", "hw.vbs.enabled"];
@@ -184,6 +188,37 @@ pub fn setting_fix(id: &str, item: Option<&str>) -> FixRef {
         // same settings the planner takes (the planner ignores this argument).
         None if profiles::setting(id).is_some_and(|s| s.batch_safe(s.family)) => f.arg("batch", "1"),
         None => f,
+    }
+}
+
+/// A POSIX shell single-quoted string literal.
+fn sh_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', r"'\''"))
+}
+
+/// `sw.ai.*`: the sentence from the summary (it names the tool, server or
+/// setting), then where to act. A tool is removed from the installed
+/// programs; a setting, server or skill is changed in the file or folder the
+/// finding names (`file`, or `folder` for skills).
+fn ai(f: &Finding, family: OsFamily) -> Remediation {
+    let r = R::from_summary(Tier::Manual, f).map_or_else(|| Remediation::new(Tier::Manual), |r| r.r);
+    if f.check_id == "sw.ai.tools" {
+        // macOS has no installed-apps settings pane: Finder's Applications folder is where an app is removed.
+        return if family == OsFamily::MacOS { r.command("sh", "open /Applications", false) } else { r.open("apps") };
+    }
+    let (place, is_file) = match (ev(f, "file"), ev(f, "folder")) {
+        (Some(p), _) => (p, true),
+        (None, Some(p)) => (p, false),
+        (None, None) => return r.open("app:findings"),
+    };
+    match family {
+        OsFamily::Windows if is_file => {
+            r.command("powershell", format!("Invoke-Item -LiteralPath (Split-Path -LiteralPath {})", ps_quote(place)), false)
+        }
+        OsFamily::Windows => r.command("powershell", format!("Invoke-Item -LiteralPath {}", ps_quote(place)), false),
+        OsFamily::MacOS => r.command("sh", format!("open -R {}", sh_quote(place)), false),
+        _ if is_file => r.command("sh", format!("xdg-open \"$(dirname -- {})\"", sh_quote(place)), false),
+        _ => r.command("sh", format!("xdg-open {}", sh_quote(place)), false),
     }
 }
 
@@ -348,6 +383,9 @@ pub fn for_finding(f: &Finding) -> Option<Remediation> {
 /// with Windows and Linux ones, so macOS has a table of its own; Windows and
 /// Linux share one and tell their findings apart by evidence.
 pub fn for_finding_on(f: &Finding, family: OsFamily) -> Option<Remediation> {
+    if f.check_id.starts_with(AI_PREFIX) {
+        return Some(ai(f, family));
+    }
     match family {
         OsFamily::MacOS => macos::for_finding(f),
         _ => windows_linux(f, family),
@@ -1588,5 +1626,32 @@ mod tests {
             let r = for_finding_on(&finding(check, ev), OsFamily::MacOS).unwrap_or_else(|| panic!("{check}"));
             assert!(fixes(&r).iter().any(|f| f.args.get("setting").map(String::as_str) == Some(s.id)), "{} not offered on {check}", s.id);
         }
+    }
+
+    #[test]
+    fn ai_checks_take_their_sentence_from_the_summary() {
+        let f = finding("sw.ai.mcp", &[]).key("sum.sw.ai.mcp.unpinned", &[("server", "fs"), ("tool", "Claude Code"), ("user", "alice")]);
+        for family in [OsFamily::Windows, OsFamily::Linux, OsFamily::MacOS] {
+            let r = for_finding_on(&f, family).unwrap();
+            assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.sw.ai.mcp.unpinned"]);
+        }
+        for id in ["sw.ai.tools", "sw.ai.config", "sw.ai.mcp", "sw.ai.skills"] {
+            assert!(covers_on(id, OsFamily::Windows) && covers_on(id, OsFamily::MacOS), "{id}");
+        }
+        // Only a tool goes to the installed programs; a setting opens the folder of its file.
+        let tool = for_finding_on(&finding("sw.ai.tools", &[]), OsFamily::Windows).unwrap();
+        assert!(tool.steps.iter().any(|s| matches!(s, Step::Open { target_id } if target_id == "apps")));
+        let f = finding("sw.ai.config", &[("file", r"C:\Users\alice\.claude\it's settings.json")]);
+        let cmds = |family| commands(&for_finding_on(&f, family).unwrap()).iter().map(|c| c.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            cmds(OsFamily::Windows),
+            [r"Invoke-Item -LiteralPath (Split-Path -LiteralPath 'C:\Users\alice\.claude\it''s settings.json')"]
+        );
+        let f = finding("sw.ai.mcp", &[("file", "/home/alice/it's/.mcp.json")]);
+        let cmds = |family| commands(&for_finding_on(&f, family).unwrap()).iter().map(|c| c.to_string()).collect::<Vec<_>>();
+        assert_eq!(cmds(OsFamily::Linux), [r#"xdg-open "$(dirname -- '/home/alice/it'\''s/.mcp.json')""#]);
+        assert_eq!(cmds(OsFamily::MacOS), [r"open -R '/home/alice/it'\''s/.mcp.json'"]);
+        let skills = for_finding_on(&finding("sw.ai.skills", &[("folder", "/home/alice/.claude/skills")]), OsFamily::Linux).unwrap();
+        assert_eq!(commands(&skills).iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["xdg-open '/home/alice/.claude/skills'"]);
     }
 }

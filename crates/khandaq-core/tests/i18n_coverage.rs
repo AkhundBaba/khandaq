@@ -33,6 +33,7 @@ const CRATES: &[&str] = &[
     "khandaq-patch",
     "khandaq-remote",
     "khandaq-agent",
+    "khandaq-ai",
 ];
 
 /// Path fragments that are not checked yet, with why.
