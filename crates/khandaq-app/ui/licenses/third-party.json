@@ -2336,7 +2336,7 @@
 },
 {
 "name": "jiff",
-"version": "1.1.0",
+"version": "1.1.1",
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
@@ -2345,7 +2345,7 @@
 },
 {
 "name": "jiff-core",
-"version": "1.1.0",
+"version": "1.1.1",
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/jiff",
 "texts": [
