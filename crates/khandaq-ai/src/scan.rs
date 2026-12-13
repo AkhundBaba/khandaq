@@ -908,7 +908,7 @@ mod tests {
         .unwrap();
         let found = tools(&cat, &[User { name: "alice".into(), home: Some(home.0.clone()) }]);
         assert_eq!(found.len(), 1, "the tool is found from the path alone");
-        assert_eq!(found[0].version, None);
+        assert_eq!(found[0].version.as_deref(), expect);
     }
 
     /// Windows: a junction anywhere on the path is refused, even to the user's own file.
