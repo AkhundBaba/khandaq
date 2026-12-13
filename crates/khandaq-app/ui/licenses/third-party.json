@@ -622,7 +622,7 @@
 },
 {
 "name": "cfb",
-"version": "0.16.0",
+"version": "0.17.0",
 "license": "MIT",
 "repository": "https://github.com/mdsteele/rust-cfb",
 "texts": [
@@ -5037,6 +5037,15 @@
 ]
 },
 {
+"name": "walkdir",
+"version": "3.1.0",
+"license": "Unlicense OR MIT",
+"repository": "https://github.com/BurntSushi/walkdir",
+"texts": [
+241
+]
+},
+{
 "name": "walrus",
 "version": "0.29.0",
 "license": "MIT OR Apache-2.0",
@@ -5471,6 +5480,15 @@
 {
 "name": "windows-strings",
 "version": "0.5.1",
+"license": "MIT OR Apache-2.0",
+"repository": "https://github.com/microsoft/windows-rs",
+"texts": [
+223
+]
+},
+{
+"name": "windows-sys",
+"version": "0.101.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/microsoft/windows-rs",
 "texts": [

@@ -18,7 +18,7 @@ khandaq-software.workspace = true
 serde_json.workspace = true
 khandaq-time.workspace = true
 clap.workspace = true
-walkdir = "2.5"
+walkdir = "3.1"
 
 [dev-dependencies]
 tempfile = "3"
