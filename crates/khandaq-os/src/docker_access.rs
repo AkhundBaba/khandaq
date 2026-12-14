@@ -14,7 +14,8 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 
 use crate::accounts::GroupMember;
 
-/// Windows: `None` when there is no `docker-users` group.
+/// Windows: `None` when there is no `docker-users` group. `admin_sids` are the
+/// direct members of Administrators; nested domain groups are not expanded.
 #[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
 pub fn assess_group(meta: &CheckMeta, members: Option<&[GroupMember]>, admin_sids: &[String]) -> Finding {
     let Some(members) = members else {
@@ -28,9 +29,11 @@ pub fn assess_group(meta: &CheckMeta, members: Option<&[GroupMember]>, admin_sid
     }
     let names = others.iter().map(|m| m.name.as_str()).collect::<Vec<_>>().join(", ");
     let mut f = meta
-        .warn(format!("These accounts can control Docker, so they are administrators in effect: {names}"))
+        .warn(format!("These accounts can control Docker but are not direct members of Administrators, so they are administrators in effect: {names}"))
         .key("sum.os.identity.docker_access.members", &[("names", &names)])
         .evidence("members", &names)
+        // shortcut: administrators through a domain group are not resolved (that needs the domain controller); add a token check if it misleads.
+        .evidence("note", "Only direct members of Administrators count as administrators here; one who is an administrator through a domain group is listed too.")
         .remediation("Remove accounts that do not use Docker from the docker-users group (Computer Management > Local Users and Groups).");
     f.severity = Severity::Medium;
     f

@@ -1,0 +1,7 @@
+# Package indexes that vendors' own install guides tell people to add with
+# pip's extra-index-url. Still reported, as Low: an extra index is the
+# dependency-confusion setup, but these are the expected, documented ones.
+# One host per line; sub-domains match. Written for Al-Khandaq.
+download.pytorch.org
+pypi.nvidia.com
+pypi.ngc.nvidia.com

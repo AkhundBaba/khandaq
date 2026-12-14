@@ -298,7 +298,9 @@ pub fn parse_profiles_ini(text: &str) -> Vec<(String, bool)> {
 /// Firefox profile folders: sub-folders of `dir` that hold a profile, plus
 /// any `profiles.ini` in `dir` or its parent lists (absolute paths included).
 pub(crate) fn firefox_profiles(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
-    let is_profile = |p: &Path| p.join("prefs.js").is_file() || p.join("extensions.json").is_file();
+    // Metadata of the name itself (links not followed), and only on a local path.
+    let is_file = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.is_file());
+    let is_profile = |p: &Path| userfile::local_path(p) && (is_file(&p.join("prefs.js")) || is_file(&p.join("extensions.json")));
     let mut out: Vec<PathBuf> = Vec::new();
     if userfile::dir_checked(dir, owner)
         && let Ok(entries) = fs::read_dir(dir)
@@ -307,9 +309,8 @@ pub(crate) fn firefox_profiles(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
     }
     for base in [Some(dir), dir.parent()].into_iter().flatten() {
         let Some(text) = userfile::read_text(&base.join("profiles.ini"), owner, 1024 * 1024) else { continue };
-        for (path, relative) in parse_profiles_ini(&text) {
-            let p = if relative { base.join(path.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR)) } else { PathBuf::from(path) };
-            if is_profile(&p) && !out.iter().any(|o| same_folder(o, &p)) {
+        for p in profile_paths(base, &text) {
+            if !out.iter().any(|o| same_folder(o, &p)) && is_profile(&p) {
                 out.push(p);
             }
         }
@@ -318,12 +319,29 @@ pub(crate) fn firefox_profiles(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
     out
 }
 
-/// Compares folders by their canonical form (Firefox mixes `/` and `\`).
+/// The folders a `profiles.ini` in `base` lists, keeping only local paths
+/// without `..` ([`userfile::local_path`]): a user-written `Path=\\host\share`
+/// must never be touched. Pure: no I/O.
+pub fn profile_paths(base: &Path, ini: &str) -> Vec<PathBuf> {
+    parse_profiles_ini(ini)
+        .into_iter()
+        .map(|(path, relative)| {
+            let path = path.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR);
+            if relative { base.join(path) } else { PathBuf::from(path) }
+        })
+        .filter(|p| userfile::local_path(p))
+        .collect()
+}
+
+/// Compares folders by name (Firefox mixes `/` and `\`; Windows ignores case).
+/// No canonicalize: that would touch the path.
 fn same_folder(a: &Path, b: &Path) -> bool {
-    match (a.canonicalize(), b.canonicalize()) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => a == b,
-    }
+    let norm = |p: &Path| {
+        let s = p.to_string_lossy().replace('/', "\\");
+        let s = s.trim_end_matches('\\').to_string();
+        if cfg!(windows) { s.to_lowercase() } else { s }
+    };
+    norm(a) == norm(b)
 }
 
 /// Every extension in every readable browser profile under `roots`, and
@@ -576,6 +594,24 @@ pub(crate) mod tests {
                 ("sum.sw.browser.extensions.sideloaded", Severity::Low),
             ]
         );
+    }
+
+    #[test]
+    fn profiles_ini_paths_stay_local() {
+        let base = if cfg!(windows) {
+            PathBuf::from(r"C:\Users\alice\AppData\Roaming\Mozilla\Firefox")
+        } else {
+            PathBuf::from("/home/alice/.mozilla/firefox")
+        };
+        let ini = "[Profile0]\nIsRelative=0\nPath=\\\\example.invalid\\share\\p\n\
+                   [Profile1]\nIsRelative=1\nPath=../../other/p\n\
+                   [Profile3]\nIsRelative=1\nPath=Profiles/abc.default\n";
+        let mut want = vec![base.join("Profiles").join("abc.default")];
+        // Unix has no UNC: `\\host\share` is read as the local path `//host/share`.
+        if cfg!(unix) {
+            want.insert(0, PathBuf::from("//example.invalid/share/p"));
+        }
+        assert_eq!(profile_paths(&base, ini), want);
     }
 
     #[test]

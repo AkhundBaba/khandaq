@@ -3529,7 +3529,7 @@
   "sum.net.docker.tcp.ok": "Docker بدون سرتفیکت کلاینت از راه TCP فرمان نمی‌پذیرد",
   "sum.os.identity.docker_access.no_group": "گروه docker-users مربوط به Docker Desktop وجود ندارد",
   "sum.os.identity.docker_access.admins_only": "در گروه docker-users تنها مدیران سیستم هستند",
-  "sum.os.identity.docker_access.members": "این حساب‌ها Docker را کنترول کرده می‌توانند، پس در عمل مدیر سیستم هستند: {names}",
+  "sum.os.identity.docker_access.members": "این حساب‌ها Docker را کنترول کرده می‌توانند ولی عضو مستقیم Administrators نیستند، پس در عمل مدیر سیستم هستند: {names}",
   "sum.os.identity.docker_access.no_socket": "هیچ ساکت Docker پیدا نشد",
   "sum.os.identity.docker_access.world": "هر حساب از راه {path} Docker را کنترول کرده می‌تواند",
   "sum.os.identity.docker_access.group": "اعضای گروه {gid} از راه {path} Docker را کنترول کرده می‌توانند",
@@ -3558,5 +3558,9 @@
   "rem.os.identity.docker_access.world": "Docker Desktop را ببندید و دوباره باز کنید تا {path} را تنها برای مالکش بسازد، و معلوم کنید چه چیزی اجازه‌های آن را تغییر داده است.",
   "rem.os.identity.docker_access.group": "Docker Desktop را ببندید و دوباره باز کنید تا {path} را تنها برای مالکش بسازد، و معلوم کنید چه چیزی اجازه‌های آن را تغییر داده است.",
   "rem.sw.browser.notifications.suspicious": "در تنظیمات سایت‌های براوزر، اجازهٔ اطلاعیه را از {hosts} و از هر سایت دیگری که نمی‌شناسید بگیرید.",
-  "rem.sw.browser.notifications.many": "در تنظیمات سایت‌های براوزر، اجازهٔ اطلاعیه را از سایت‌هایی که به آن‌ها نیاز ندارید بگیرید."
+  "rem.sw.browser.notifications.many": "در تنظیمات سایت‌های براوزر، اجازهٔ اطلاعیه را از سایت‌هایی که به آن‌ها نیاز ندارید بگیرید.",
+  "sum.sw.dev.git_credentials.group_read": "{user}: اعضای گروه فایل، فایل رمزهای سادهٔ Git ({path}) را خوانده می‌توانند",
+  "rem.sw.dev.git_credentials.group_read": "فرمان chmod 600 را روی {path} اجرا کنید؛ اگر گروه اعضای دیگری هم دارد، رمزها و توکن‌های ذخیره‌شده در آن را عوض کنید.",
+  "sum.sw.dev.pip_index.extra_vendor": "pip بسته‌ها را در {host}، فهرست رسمی یک شرکت، هم می‌پالد ({where})",
+  "rem.sw.dev.pip_index.extra_vendor": "اگر بسته‌های آن شرکت را به این شکل نصب کرده‌اید مشکلی نیست؛ نسخه‌ها را ثابت کنید تا بسته‌ای هم‌نام از جای دیگر انتخاب نشود."
 }

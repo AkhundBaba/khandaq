@@ -3529,7 +3529,7 @@
   "sum.net.docker.tcp.ok": "Docker پرته له پیرودونکي سند د TCP له لارې امرونه نه مني",
   "sum.os.identity.docker_access.no_group": "د Docker Desktop د docker-users ډله نشته",
   "sum.os.identity.docker_access.admins_only": "د docker-users په ډله کې یوازې اداره‌کوونکي دي",
-  "sum.os.identity.docker_access.members": "دا حسابونه Docker کنټرولولی شي، نو په عمل کې اداره‌کوونکي دي: {names}",
+  "sum.os.identity.docker_access.members": "دا حسابونه Docker کنټرولولی شي خو د Administrators مستقیم غړي نه دي، نو په عمل کې اداره‌کوونکي دي: {names}",
   "sum.os.identity.docker_access.no_socket": "د Docker هېڅ ساکټ ونه موندل شو",
   "sum.os.identity.docker_access.world": "هر حساب د {path} له لارې Docker کنټرولولی شي",
   "sum.os.identity.docker_access.group": "د {gid} ډلې غړي د {path} له لارې Docker کنټرولولی شي",
@@ -3558,5 +3558,9 @@
   "rem.os.identity.docker_access.world": "Docker Desktop وتړئ او بیا یې پرانیزئ چې {path} یوازې د خپل خاوند لپاره جوړ کړي، او معلومه کړئ چې څه یې اجازې بدلې کړې.",
   "rem.os.identity.docker_access.group": "Docker Desktop وتړئ او بیا یې پرانیزئ چې {path} یوازې د خپل خاوند لپاره جوړ کړي، او معلومه کړئ چې څه یې اجازې بدلې کړې.",
   "rem.sw.browser.notifications.suspicious": "د براوزر د سایټونو په تنظیماتو کې د خبرتیا اجازه له {hosts} او له هر هغه بل سایټ څخه واخلئ چې نه یې پېژنئ.",
-  "rem.sw.browser.notifications.many": "د براوزر د سایټونو په تنظیماتو کې د خبرتیا اجازه له هغو سایټونو واخلئ چې اړتیا ورته نه لرئ."
+  "rem.sw.browser.notifications.many": "د براوزر د سایټونو په تنظیماتو کې د خبرتیا اجازه له هغو سایټونو واخلئ چې اړتیا ورته نه لرئ.",
+  "sum.sw.dev.git_credentials.group_read": "{user}: د فایل د ډلې غړي د Git د ساده پټنومونو فایل {path} لوستلی شي",
+  "rem.sw.dev.git_credentials.group_read": "په {path} باندې chmod 600 وچلوئ؛ که ډله نور غړي هم لري، په کې ساتل شوي پټنومونه او ټوکنونه بدل کړئ.",
+  "sum.sw.dev.pip_index.extra_vendor": "pip کڅوړې په {host} کې هم لټوي، چې د یوه شرکت رسمي لړلیک دی ({where})",
+  "rem.sw.dev.pip_index.extra_vendor": "که د هغه شرکت کڅوړې مو په دې ډول نصب کړې وي سمه ده؛ نسخې ټاکلې کړئ چې له بل ځای څخه همنومې کڅوړه غوره نه شي."
 }

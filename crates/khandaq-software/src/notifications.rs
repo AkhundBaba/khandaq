@@ -57,14 +57,21 @@ pub fn chromium_allowed(prefs: &Value) -> Vec<String> {
     hosts
 }
 
+/// Rows read from `moz_perms` at most; a real profile has a few hundred.
+const MAX_ROWS: usize = 10_000;
+/// Longest a permissions query may run.
+const MAX_QUERY: std::time::Duration = std::time::Duration::from_secs(2);
+
 /// Hosts allowed to notify, from the bytes of a Firefox `permissions.sqlite`.
-pub fn firefox_allowed(db: &[u8]) -> Option<Vec<String>> {
+/// The file is the user's: `moz_perms` must be a real table (a view could
+/// recurse forever), rows are capped and the query is stopped after
+/// [`MAX_QUERY`].
+pub fn firefox_allowed(mut bytes: Vec<u8>) -> Option<Vec<String>> {
     use rusqlite::config::DbConfig;
     use rusqlite::{Connection, MAIN_DB};
-    if db.len() < 100 || !db.starts_with(b"SQLite format 3\0") {
+    if bytes.len() < 100 || !bytes.starts_with(b"SQLite format 3\0") {
         return None;
     }
-    let mut bytes = db.to_vec();
     // WAL mode (header bytes 18-19 = 2) cannot be opened from memory; read it as a plain file.
     bytes[18] = 1;
     bytes[19] = 1;
@@ -72,10 +79,20 @@ pub fn firefox_allowed(db: &[u8]) -> Option<Vec<String>> {
     // The file comes from a user: SQLite's settings for untrusted databases.
     conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true).ok()?;
     conn.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false).ok()?;
+    conn.pragma_update(None, "temp_store", "MEMORY").ok()?;
     let len = bytes.len();
     conn.deserialize_read_exact(MAIN_DB, bytes.as_slice(), len, true).ok()?;
+    drop(bytes);
     conn.pragma_update(None, "cell_size_check", true).ok()?;
-    let mut stmt = conn.prepare("SELECT origin FROM moz_perms WHERE type = 'desktop-notification' AND permission = 1").ok()?;
+    let started = std::time::Instant::now();
+    conn.progress_handler(10_000, Some(move || started.elapsed() > MAX_QUERY)).ok()?;
+    let kind: String = conn.query_row("SELECT type FROM sqlite_master WHERE name = 'moz_perms'", [], |r| r.get(0)).ok()?;
+    if kind != "table" {
+        return None;
+    }
+    let mut stmt = conn
+        .prepare(&format!("SELECT origin FROM moz_perms WHERE type = 'desktop-notification' AND permission = 1 LIMIT {MAX_ROWS}"))
+        .ok()?;
     let rows = stmt.query_map([], |r| r.get::<_, String>(0)).ok()?;
     let mut hosts: Vec<String> = rows.flatten().filter_map(|o| url_host(o.split('^').next().unwrap_or(&o))).collect();
     hosts.sort();
@@ -170,9 +187,9 @@ pub(crate) fn collect(roots: &[Root]) -> Vec<Profile> {
             Root::Firefox { browser, user, profiles, owner } => {
                 for profile in firefox_profiles(profiles, owner) {
                     let hosts = match userfile::read_checked(&profile.join("permissions.sqlite"), owner, MAX_PROFILE_FILE) {
-                        userfile::Got::Bytes(b) => firefox_allowed(&b).unwrap_or_default(),
+                        userfile::Got::Bytes(b) => firefox_allowed(b).unwrap_or_default(),
                         // No permissions file yet: a profile with nothing allowed.
-                        _ if !profile.join("permissions.sqlite").exists() => Vec::new(),
+                        _ if std::fs::symlink_metadata(profile.join("permissions.sqlite")).is_err() => Vec::new(),
                         _ => continue,
                     };
                     out.push(Profile { browser, user: user.clone(), profile: name_of(&profile), hosts });
@@ -265,8 +282,33 @@ mod tests {
         let _ = std::fs::remove_file(path.with_extension("sqlite-wal"));
         let _ = std::fs::remove_file(path.with_extension("sqlite-shm"));
         assert_eq!(bytes[18], 2, "fixture is in WAL mode");
-        assert_eq!(firefox_allowed(&bytes).unwrap(), ["mail.example.com", "news.example.top"]);
-        assert_eq!(firefox_allowed(b"not a database"), None);
+        assert_eq!(firefox_allowed(bytes).unwrap(), ["mail.example.com", "news.example.top"]);
+        assert_eq!(firefox_allowed(b"not a database".to_vec()), None);
+    }
+
+    fn serialized(sql: &str) -> Vec<u8> {
+        let mut c = rusqlite::Connection::open_in_memory().unwrap();
+        c.execute_batch(sql).unwrap();
+        c.serialize(rusqlite::MAIN_DB).unwrap().to_vec()
+    }
+
+    #[test]
+    fn hostile_permission_files_are_bounded() {
+        // A recursive view that never ends: refused because it is not a table.
+        let view = serialized(
+            "CREATE VIEW moz_perms AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)
+             SELECT 'https://s' || i || '.example.com' AS origin, 'desktop-notification' AS type, 1 AS permission FROM n;",
+        );
+        let started = std::time::Instant::now();
+        assert_eq!(firefox_allowed(view), None);
+        assert!(started.elapsed() < MAX_QUERY);
+        // A huge table: capped at MAX_ROWS.
+        let big = serialized(
+            "CREATE TABLE moz_perms (origin TEXT, type TEXT, permission INTEGER);
+             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 12000)
+             INSERT INTO moz_perms SELECT 'https://s' || i || '.example.com', 'desktop-notification', 1 FROM n;",
+        );
+        assert_eq!(firefox_allowed(big).unwrap().len(), MAX_ROWS);
     }
 
     #[test]

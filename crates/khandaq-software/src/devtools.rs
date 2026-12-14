@@ -83,8 +83,8 @@ pub fn plain_store(helpers: &[String]) -> Option<String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CredFile {
     pub path: PathBuf,
-    /// Group or other users can read it (Unix mode bits); `None` where not known.
-    pub others_read: Option<bool>,
+    /// Unix mode bits; `None` where not known (Windows).
+    pub mode: Option<u32>,
 }
 
 /// What one user's Git setup looks like.
@@ -98,7 +98,9 @@ pub struct GitUser {
 pub fn assess_git(meta: &CheckMeta, users: &[GitUser], any_config: bool) -> Vec<Finding> {
     let mut out = Vec::new();
     for u in users {
-        let exposed: Vec<&CredFile> = u.files.iter().filter(|f| f.others_read == Some(true)).collect();
+        // Every account can read it; with user-private groups (Ubuntu) group read is often only the owner.
+        let exposed: Vec<&CredFile> = u.files.iter().filter(|f| f.mode.is_some_and(|m| m & 0o004 != 0)).collect();
+        let group: Vec<&CredFile> = u.files.iter().filter(|f| f.mode.is_some_and(|m| m & 0o040 != 0)).collect();
         let files = u.files.iter().map(|f| f.path.display().to_string()).collect::<Vec<_>>().join(", ");
         let mut f = if !exposed.is_empty() {
             let path = exposed[0].path.display().to_string();
@@ -106,6 +108,13 @@ pub fn assess_git(meta: &CheckMeta, users: &[GitUser], any_config: bool) -> Vec<
                 .fail(format!("{}: Git's plain-text password file {path} can be read by other accounts", u.user))
                 .key("sum.sw.dev.git_credentials.exposed", &[("user", &u.user), ("path", &path)]);
             f.severity = Severity::High;
+            f
+        } else if !group.is_empty() {
+            let path = group[0].path.display().to_string();
+            let mut f = meta
+                .warn(format!("{}: members of the file's group can read Git's plain-text password file {path}", u.user))
+                .key("sum.sw.dev.git_credentials.group_read", &[("user", &u.user), ("path", &path)]);
+            f.severity = Severity::Medium;
             f
         } else if let Some(helper) = &u.store_helper {
             let mut f = meta
@@ -182,12 +191,30 @@ pub fn pip_index_urls(text: &str) -> Vec<IndexUrl> {
 }
 
 /// The host of a URL, without user info (which may hold a token) or port.
+/// The URL comes from a user's file and the host is shown in findings, so
+/// only plain host names and IP addresses pass (`a-z 0-9 . - :`, IDN hosts in
+/// their `xn--` form), at most 253 characters: no control, bidi or tag characters.
 pub fn url_host(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
     let authority = rest.split(['/', '?', '#']).next()?;
     let hostport = authority.rsplit('@').next()?;
     let host = if let Some(v6) = hostport.strip_prefix('[') { v6.split(']').next()? } else { hostport.split(':').next()? };
-    (!host.is_empty()).then(|| host.to_ascii_lowercase())
+    let host = host.to_ascii_lowercase();
+    let plain = host.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'-' | b':'));
+    (plain && !host.is_empty() && host.len() <= 253).then_some(host)
+}
+
+/// Vendor package indexes their own install guides tell people to add as an
+/// extra index, from `data/known-package-indexes.txt`.
+const KNOWN_INDEXES: &str = include_str!("../data/known-package-indexes.txt");
+
+/// Whether `host` is one of the `rules` hosts or below one.
+fn vendor_index(host: &str, rules: &str) -> bool {
+    rules
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .any(|known| host == known || host.strip_suffix(known).is_some_and(|rest| rest.ends_with('.')))
 }
 
 fn plain_http(url: &str) -> bool {
@@ -213,7 +240,15 @@ pub fn assess_pip(meta: &CheckMeta, sources: &[PipSource]) -> Vec<Finding> {
                 f.severity = Severity::Medium;
                 f
             };
-            if u.extra {
+            if u.extra && vendor_index(&host, KNOWN_INDEXES) {
+                let mut f = base(
+                    meta.warn(format!("pip also looks for packages on {host}, a vendor's official index ({})", s.place))
+                        .key("sum.sw.dev.pip_index.extra_vendor", &[("host", &host), ("where", &s.place)])
+                        .remediation("Fine if you installed that vendor's packages this way; pin versions so a same-named package elsewhere is not picked."),
+                );
+                f.severity = Severity::Low;
+                out.push(f);
+            } else if u.extra {
                 out.push(base(
                     meta.warn(format!(
                         "pip also looks for packages on {host} ({}), so a public package can replace a private one",
@@ -282,17 +317,17 @@ fn user_paths(home: &Home, windows: &[&str], unix: &[&str], macos: &[&str]) -> V
 fn cred_file(path: &Path) -> Option<CredFile> {
     let m = std::fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
     #[cfg(unix)]
-    let others_read = {
+    let mode = {
         use std::os::unix::fs::PermissionsExt;
-        Some(m.permissions().mode() & 0o044 != 0)
+        Some(m.permissions().mode())
     };
     // shortcut: Windows ACLs are not read; profile folders are private by default. Read the DACL if a case shows up.
     #[cfg(not(unix))]
-    let others_read = {
+    let mode = {
         let _ = m;
         None
     };
-    Some(CredFile { path: path.to_path_buf(), others_read })
+    Some(CredFile { path: path.to_path_buf(), mode })
 }
 
 fn probe_git() -> (Vec<GitUser>, bool) {
@@ -449,11 +484,14 @@ mod tests {
     #[test]
     fn git_findings() {
         let m = meta();
-        let file = |others| CredFile { path: PathBuf::from("/home/alice/.git-credentials"), others_read: others };
+        let file = |mode| CredFile { path: PathBuf::from("/home/alice/.git-credentials"), mode };
         let u = |helper: Option<&str>, files| GitUser { user: "alice".into(), store_helper: helper.map(str::to_string), files };
-        let out = assess_git(&m, &[u(Some("store"), vec![file(Some(true))])], true);
+        let out = assess_git(&m, &[u(Some("store"), vec![file(Some(0o100644))])], true);
         assert_eq!((out[0].status, out[0].severity), (Status::Fail, Severity::High));
-        let out = assess_git(&m, &[u(Some("store"), vec![file(Some(false))])], true);
+        let out = assess_git(&m, &[u(None, vec![file(Some(0o100640))])], true);
+        assert_eq!((out[0].status, out[0].severity), (Status::Warn, Severity::Medium));
+        assert_eq!(out[0].summary_key.as_ref().unwrap().key, "sum.sw.dev.git_credentials.group_read");
+        let out = assess_git(&m, &[u(Some("store"), vec![file(Some(0o100600))])], true);
         assert_eq!((out[0].status, out[0].severity), (Status::Warn, Severity::Medium));
         let out = assess_git(&m, &[u(None, vec![file(None)])], true);
         assert_eq!((out[0].status, out[0].severity), (Status::Warn, Severity::Low));
@@ -482,6 +520,11 @@ mod tests {
         assert_eq!(url_host("http://Mirror.Example.com:8080/x").as_deref(), Some("mirror.example.com"));
         assert_eq!(url_host("http://[::1]:3141/root").as_deref(), Some("::1"));
         assert_eq!(url_host("https://tok@/x"), None);
+        assert_eq!(url_host("https://xn--bcher-kva.example/x").as_deref(), Some("xn--bcher-kva.example"));
+        assert_eq!(url_host("https://ex\u{202e}ample.com/"), None, "bidi override");
+        assert_eq!(url_host("https://a\u{7}b.example/"), None, "control character");
+        assert_eq!(url_host("https://b\u{fc}cher.example/"), None, "raw non-ASCII");
+        assert_eq!(url_host(&format!("https://{}.example/", "a".repeat(260))), None, "too long");
         assert!(plain_http("http://mirror.example.com/simple"));
         assert!(!plain_http("http://localhost:3141/simple"));
         assert!(!plain_http("https://pypi.example.org/simple"));
@@ -499,5 +542,10 @@ mod tests {
             Status::Pass
         );
         assert_eq!(assess_pip(&m, &[])[0].status, Status::NotApplicable);
+        let out = assess_pip(&m, &[src(vec![IndexUrl { extra: true, url: "https://download.pytorch.org/whl/cu124".into() }])]);
+        assert_eq!((out.len(), out[0].status, out[0].severity), (1, Status::Warn, Severity::Low));
+        assert_eq!(out[0].summary_key.as_ref().unwrap().key, "sum.sw.dev.pip_index.extra_vendor");
+        assert!(vendor_index("pypi.ngc.nvidia.com", "pypi.nvidia.com\nngc.nvidia.com\n"));
+        assert!(!vendor_index("evilnvidia.com", "nvidia.com\n"));
     }
 }

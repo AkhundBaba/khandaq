@@ -44,6 +44,24 @@ pub fn owner_of_home(home: &Path) -> Owner {
     id.map_or(Owner::Unknown, Owner::User)
 }
 
+/// Whether a path a user wrote (a config value) may be touched at all: an
+/// absolute path on a local drive, with no `..`. On Windows only a drive
+/// letter path (`C:\...`) passes: UNC (`\\host\share`), WebDAV, `\\?\` and
+/// `\\.\` device paths would make the SYSTEM agent connect out (and send the
+/// machine's credentials) or reach devices before any owner check. Pure:
+/// no I/O happens here.
+pub fn local_path(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let mut parts = p.components();
+    let first_ok = if cfg!(windows) {
+        matches!(parts.next(), Some(Component::Prefix(pre)) if matches!(pre.kind(), Prefix::Disk(_)))
+            && matches!(parts.next(), Some(Component::RootDir))
+    } else {
+        matches!(parts.next(), Some(Component::RootDir))
+    };
+    first_ok && !p.components().any(|c| c == Component::ParentDir)
+}
+
 /// What reading one file found.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Got {
@@ -70,7 +88,7 @@ pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
     use super::windows as w;
     // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
     const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
-    if *owner == Owner::Unknown {
+    if *owner == Owner::Unknown || !local_path(path) {
         return Err(Got::Skip);
     }
     let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
@@ -105,6 +123,9 @@ pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
         Owner::Machine => 0,
         Owner::Unknown => return Err(Got::Skip),
     };
+    if !local_path(path) {
+        return Err(Got::Skip);
+    }
     let f = fs::OpenOptions::new()
         .read(true)
         .custom_flags(nonblock | noctty | nofollow)
@@ -152,6 +173,9 @@ pub fn read_text(path: &Path, owner: &Owner, max: u64) -> Option<String> {
 pub fn dir_checked(dir: &Path, owner: &Owner) -> bool {
     use super::windows as w;
     let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\"));
+    if !local_path(&dir) {
+        return false;
+    }
     let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
     match owner {
         Owner::User(user) => *user == sid,
@@ -171,7 +195,7 @@ pub fn dir_checked(dir: &Path, owner: &Owner) -> bool {
         Owner::Machine => 0,
         Owner::Unknown => return false,
     };
-    fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_dir() && m.uid() == uid)
+    local_path(dir) && fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_dir() && m.uid() == uid)
 }
 
 #[cfg(not(any(windows, unix)))]
@@ -230,6 +254,36 @@ pub fn homes() -> Vec<Home> {
         .collect()
 }
 
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    #[test]
+    fn only_local_absolute_paths() {
+        for bad in [
+            r"\\example.invalid\share\p",
+            r"\\example.invalid@SSL\DavWWWRoot\p",
+            r"\\?\UNC\example.invalid\s\p",
+            "relative/p",
+            "/home/a/../b",
+        ] {
+            assert!(!local_path(Path::new(bad)), "{bad}");
+        }
+        #[cfg(windows)]
+        {
+            assert!(local_path(Path::new(r"C:\Users\a\x")));
+            for bad in [r"\\?\C:\Users\a", r"\\.\pipe\x", r"\\?\GLOBALROOT\Device\x", r"C:relative", r"\Users\a"] {
+                assert!(!local_path(Path::new(bad)), "{bad}");
+            }
+        }
+        #[cfg(unix)]
+        assert!(local_path(Path::new("/home/a/x")));
+        // The readers refuse them before any I/O.
+        assert_eq!(read_checked(Path::new(r"\\example.invalid\share\p"), &Owner::Machine, 10), Got::Skip);
+        assert!(!dir_checked(Path::new(r"\\example.invalid\share\p"), &Owner::Machine));
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -270,6 +324,20 @@ mod tests {
         assert_eq!(read_text(&file, &me, 100).as_deref(), Some("hello"));
         assert_eq!(read_checked(&file, &me, 3), Got::Skip, "too big");
         assert_eq!(read_checked(&file, &Owner::Unknown, 100), Got::Skip);
+        // A junction anywhere on the path is refused, even to the user's own file,
+        // and so is one to a system folder.
+        let link = dir.join("link");
+        fs::create_dir(&link).unwrap();
+        super::super::windows::set_mount_point(&link, &dir).unwrap();
+        assert!(link.join("a.conf").exists());
+        assert_eq!(read_checked(&link.join("a.conf"), &me, 100), Got::Link);
+        let sys = dir.join("sys");
+        fs::create_dir(&sys).unwrap();
+        super::super::windows::set_mount_point(&sys, Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))
+            .unwrap();
+        assert_eq!(read_checked(&sys.join("win.ini"), &me, 1 << 20), Got::Link);
+        let _ = fs::remove_dir(&link);
+        let _ = fs::remove_dir(&sys);
         let _ = fs::remove_dir_all(&dir);
     }
 }
