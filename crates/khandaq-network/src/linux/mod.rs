@@ -18,7 +18,7 @@ mod cmd;
 pub(crate) mod dns;
 mod firewall;
 mod hosts;
-mod ports;
+pub(crate) mod ports;
 pub(crate) mod proxy;
 mod wifi;
 

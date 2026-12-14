@@ -17,7 +17,7 @@ mod certs;
 mod dns;
 mod firewall;
 mod hosts;
-mod ports;
+pub(crate) mod ports;
 mod proxy;
 mod sharing;
 mod wifi;

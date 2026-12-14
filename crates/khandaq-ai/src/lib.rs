@@ -12,13 +12,23 @@ use khandaq_core::Check;
 pub mod catalogue;
 mod config;
 mod mcp;
+pub mod net;
 pub mod scan;
 mod skills;
 mod text;
 mod tools;
 
 pub fn checks() -> Vec<Box<dyn Check>> {
-    vec![Box::new(tools::AiTools::new()), Box::new(config::AiConfig::new()), Box::new(mcp::AiMcp::new()), Box::new(skills::AiSkills::new())]
+    vec![
+        Box::new(tools::AiTools::new()),
+        Box::new(config::AiConfig::new()),
+        Box::new(mcp::AiMcp::new()),
+        Box::new(skills::AiSkills::new()),
+        Box::new(net::AiServers::new()),
+        Box::new(net::AiOpenClaw::new()),
+        Box::new(net::AiEnv::new()),
+        Box::new(net::AiTunnels::new()),
+    ]
 }
 
 #[cfg(test)]
@@ -70,6 +80,38 @@ mod tests {
             }
             for id in ["tools", "config", "mcp", "skills"] {
                 assert!(map.contains_key(&format!("check.sw.ai.{id}")), "{lang}: check.sw.ai.{id}");
+            }
+            // `net.ai.*`: problem cases need a remedy sentence too.
+            let net_problems = [
+                "servers.open",
+                "servers.open_noauth",
+                "servers.mcp",
+                "openclaw.vulnerable",
+                "openclaw.exposed",
+                "openclaw.exposed_noauth",
+                "env.host",
+                "env.http",
+                "env.bind_all",
+                "tunnels.agent",
+            ];
+            let net_info = [
+                "servers.none",
+                "openclaw.ok",
+                "openclaw.unknown",
+                "openclaw.none",
+                "env.none",
+                "env.none_one",
+                "tunnels.running",
+                "tunnels.none",
+            ];
+            for k in net_problems.iter().chain(&net_info) {
+                assert!(map.contains_key(&format!("sum.net.ai.{k}")), "{lang}: sum.net.ai.{k}");
+            }
+            for k in net_problems {
+                assert!(map.contains_key(&format!("rem.net.ai.{k}")), "{lang}: rem.net.ai.{k}");
+            }
+            for id in ["servers", "openclaw", "env", "tunnels"] {
+                assert!(map.contains_key(&format!("check.net.ai.{id}")), "{lang}: check.net.ai.{id}");
             }
         }
         // Rule cases from the catalogue map onto the keys above.

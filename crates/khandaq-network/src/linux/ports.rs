@@ -165,7 +165,7 @@ pub(crate) fn assess_ssh(meta: &CheckMeta, listeners: &[Listener], server: bool)
 }
 
 #[cfg(target_os = "linux")]
-mod sys {
+pub(crate) mod sys {
     use std::collections::HashMap;
 
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
@@ -192,7 +192,7 @@ mod sys {
     }
 
     /// Listeners plus how many of them have no known owner.
-    fn listeners() -> Result<(Vec<Listener>, usize), CheckError> {
+    pub(crate) fn listeners() -> Result<(Vec<Listener>, usize), CheckError> {
         let mut sockets: Vec<Socket> = Vec::new();
         for (file, proto) in [("tcp", Proto::Tcp), ("tcp6", Proto::Tcp), ("udp", Proto::Udp), ("udp6", Proto::Udp)] {
             match std::fs::read_to_string(format!("/proc/net/{file}")) {

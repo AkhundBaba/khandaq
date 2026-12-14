@@ -27,7 +27,7 @@ pub(crate) fn listening() -> NetCheck {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Proto {
+pub enum Proto {
     Tcp,
     Udp,
 }
@@ -42,14 +42,14 @@ impl fmt::Display for Proto {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Scope {
+pub enum Scope {
     Loopback,
     AllInterfaces,
     /// Bound to one specific (LAN/VPN) address.
     Specific,
 }
 
-pub(crate) fn bind_scope(addr: IpAddr) -> Scope {
+pub fn bind_scope(addr: IpAddr) -> Scope {
     if addr.is_loopback() {
         Scope::Loopback
     } else if addr.is_unspecified() {
@@ -60,7 +60,7 @@ pub(crate) fn bind_scope(addr: IpAddr) -> Scope {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Listener {
+pub struct Listener {
     pub proto: Proto,
     pub addr: IpAddr,
     pub port: u16,
@@ -214,7 +214,7 @@ pub(crate) fn assess_with(
 }
 
 #[cfg(windows)]
-mod sys {
+pub(crate) mod sys {
     use std::collections::HashMap;
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -262,6 +262,10 @@ mod sys {
     }
 
     pub fn run(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        Ok(assess(meta, ctx.platform.edition, &listeners()?))
+    }
+
+    pub fn listeners() -> Result<Vec<Listener>, CheckError> {
         let tcp4 = table(|p, s| unsafe { GetExtendedTcpTable(Some(p), s, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_LISTENER, 0) })?;
         let tcp6 = table(|p, s| unsafe { GetExtendedTcpTable(Some(p), s, false, AF_INET6.0 as u32, TCP_TABLE_OWNER_PID_LISTENER, 0) })?;
         let udp4 = table(|p, s| unsafe { GetExtendedUdpTable(Some(p), s, false, AF_INET.0 as u32, UDP_TABLE_OWNER_PID, 0) })?;
@@ -282,7 +286,7 @@ mod sys {
         }
 
         let mut names: HashMap<u32, String> = HashMap::new();
-        let listeners: Vec<Listener> = raw
+        Ok(raw
             .into_iter()
             .map(|(proto, addr, port, pid)| Listener {
                 proto,
@@ -291,8 +295,7 @@ mod sys {
                 pid,
                 process: names.entry(pid).or_insert_with(|| process_name(pid)).clone(),
             })
-            .collect();
-        Ok(assess(meta, ctx.platform.edition, &listeners))
+            .collect())
     }
 }
 
