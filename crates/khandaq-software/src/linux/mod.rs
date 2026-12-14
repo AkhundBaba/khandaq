@@ -8,7 +8,7 @@ use khandaq_core::Check;
 pub mod debversion;
 pub mod dpkg;
 mod eol;
-mod extensions;
+pub(crate) mod extensions;
 pub mod inventory;
 pub mod osv;
 mod updates;

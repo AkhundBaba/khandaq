@@ -91,10 +91,11 @@ pub fn homes(elevated: bool, users: &[String], home: Option<&str>) -> Vec<(Strin
 pub(crate) fn roots_for(users: &[(String, PathBuf)]) -> Vec<Root> {
     let mut roots = Vec::new();
     for (user, home) in users {
+        let owner = khandaq_core::safe::userfile::owner_of_home(home);
         for (browser, rel) in CHROMIUM {
-            roots.push(Root::Chromium { browser, user: user.clone(), user_data: home.join(rel) });
+            roots.push(Root::Chromium { browser, user: user.clone(), user_data: home.join(rel), owner: owner.clone() });
         }
-        roots.push(Root::Firefox { browser: "Firefox", user: user.clone(), profiles: home.join(FIREFOX_PROFILES) });
+        roots.push(Root::Firefox { browser: "Firefox", user: user.clone(), profiles: home.join(FIREFOX_PROFILES), owner: owner.clone() });
     }
     roots
 }
@@ -108,7 +109,7 @@ fn local_homes() -> Vec<(String, PathBuf)> {
     homes(khandaq_core::platform::is_elevated(), &user_names(), home.as_deref())
 }
 
-fn mac_roots() -> Vec<Root> {
+pub(crate) fn mac_roots() -> Vec<Root> {
     if cfg!(target_os = "macos") { roots_for(&local_homes()) } else { Vec::new() }
 }
 
@@ -303,7 +304,8 @@ mod tests {
         assert!(roots.contains(&Root::Firefox {
             browser: "Firefox",
             user: "a".into(),
-            profiles: PathBuf::from("/Users/a/Library/Application Support/Firefox/Profiles")
+            profiles: PathBuf::from("/Users/a/Library/Application Support/Firefox/Profiles"),
+            owner: khandaq_core::safe::userfile::Owner::Unknown,
         }));
     }
 

@@ -577,7 +577,7 @@ Columns:
 
 ## OS
 
-123 checks (crates `khandaq-os`, `khandaq-patch`). Every persistence finding (`os.persistence.*`) records the file it starts or loads (`file`), its signer from WinVerifyTrust, embedded signature or system catalog (`signer`), and `unsigned_in_user_writable_path`; an unsigned program in a user-writable folder is at least a Low warning. Persistence checks count as configuration for drift, so a new entry is reported as a change.
+131 checks (crates `khandaq-os`, `khandaq-patch`). Every persistence finding (`os.persistence.*`) records the file it starts or loads (`file`), its signer from WinVerifyTrust, embedded signature or system catalog (`signer`), and `unsigned_in_user_writable_path`; an unsigned program in a user-writable folder is at least a Low warning. Persistence checks count as configuration for drift, so a new entry is reported as a change.
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -672,6 +672,7 @@ Columns:
 | `os.identity.faillock` | Lockout after failed logins | Ubuntu | Medium | no | `pam_faillock.so` in `/etc/pam.d/common-auth`; `deny` from `/etc/security/faillock.conf` or the PAM line | - | T1110.001 |
 | `os.identity.password_ageing` | Password hashing and ageing | Ubuntu | Low | no | `/etc/login.defs` `ENCRYPT_METHOD` (yescrypt or SHA-512), `UMASK`; ageing values are reported, not judged (NIST SP 800-63B) | - | T1110 |
 | `os.identity.docker_group` | Members of the docker group | Ubuntu | Medium | no | `docker` and `lxd` members in `/etc/group` and primary groups in `/etc/passwd` | Restrict admin ML1 | T1611, T1548 |
+| `os.identity.docker_access` | Who can control Docker | Win WS, Win Srv, macOS | Medium | no | Win: members of the local `docker-users` group (Docker Desktop's pipe) who are not direct members of Administrators (admins through a domain group are not resolved). macOS: mode bits of `/var/run/docker.sock` and each user's `~/.docker/run/docker.sock` (metadata only); world-writable High, group-writable Medium | Restrict admin ML1 | T1611, T1548 |
 | `os.persistence.ifeo` | Image hijacks (IFEO and silent process exit) | Win WS, Win Srv | Medium | no | `Image File Execution Options\*` `Debugger` (64- and 32-bit), `GlobalFlag` 0x200 with `SilentProcessExit\*\MonitorProcess`; accessibility programs (sethc, utilman, ...) fail High | - | T1546.012 |
 | `os.persistence.appinit_dlls` | AppInit_DLLs | Win WS, Win Srv | Medium | no | `...\Windows NT\CurrentVersion\Windows` `AppInit_DLLs` with `LoadAppInit_DLLs` (64- and 32-bit) | - | T1546.010 |
 | `os.persistence.winlogon` | Winlogon shell and userinit | Win WS, Win Srv | Medium | no | `Winlogon` `Userinit` and `Shell`, machine and each user, beyond Windows' own values [per user] | - | T1547.004 |
@@ -714,7 +715,7 @@ Columns:
 
 ## Software
 
-23 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
+26 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -723,7 +724,7 @@ Columns:
 | `sw.vuln.apps` | Vulnerable programs | Win WS, Win Srv | High | no | 64 common third-party programs (browsers, PDF readers, Office suites, chat, archivers, Java, Python, Node.js, Git, .NET, VS Code, PuTTY, remote access, VPN, password managers, media) recognised in the Uninstall registry, registry versions normalised (`3.10.6150.0` -> Python 3.10.6, `8.0.4310.11` -> Java 8u431, `0.81.0.0` -> 0.81). Offline first: CVEs from the signed content bundle's OSV subset when younger than 14 days (age = older of install time and the subset's own `generated` date); otherwise, only if "Send my program list" is allowed, the NVD CVE API 2.0 by CPE and version (cached a day; proxy honoured; optional `[network] nvd_api_key`), with the old subset standing in for programs NVD has not answered; otherwise the old subset with a "data is N days old" warning; with no data at all, Error "This check is off" (never "no known vulnerabilities"). Ranked CISA KEV ("attackers are using this now") > EPSS (bundle CSV; api.first.org only when allowed, for CVEs the CSV lacks) > CVSS. One finding per program whose summary leads with the strongest reason, data age in evidence, with a winget upgrade fix when the id is known | Patch apps ML1 | T1190, T1203 |
 | `sw.drivers.vulnerable` | Vulnerable drivers | Win WS, Win Srv | High | no (loaded list needs admin) | Loaded drivers (`EnumDeviceDrivers`) and every kernel / file-system driver service, hashed (SHA-256 and Authenticode) against LOLDrivers (Apache-2.0; content bundle or weekly download of loldrivers.io). Hash match fails (Critical when malicious); same file name and non-Microsoft signer with another hash warns | - | T1068, T1562.001 |
 | `sw.eol` | End-of-life software | Win WS, Win Srv, Ubuntu, macOS | High | no | Win: inventory against a built-in table (Flash, Shockwave, Java 6/7, Python 2, Python 3.10 and older, IE, out-of-support perpetual Office, Silverlight, QuickTime). Ubuntu: apt packages for Python 2, OpenSSL 1.x, unsupported Java | Patch apps ML1 | T1190, T1203 |
-| `sw.browser.extensions` | Browser extensions | Win WS, Ubuntu, macOS | Low | no | Chrome/Edge/Brave `User Data\<profile>\Extensions` manifests, Firefox `extensions.json`, for every readable user; Ubuntu adds Chromium and snap profile paths [per user] | - | T1176.001 |
+| `sw.browser.extensions` | Browser extensions | Win WS, Ubuntu, macOS | Low | no | Chrome/Edge/Brave `User Data\<profile>\Extensions` manifests, Firefox `extensions.json` (every profile in `profiles.ini`, including ones outside the profiles folder, local drives only, no `..`; unsigned add-ons Medium, side-loaded ones Low), for every readable user; Ubuntu adds Chromium and snap profile paths [per user] | - | T1176.001 |
 | `sw.browser.safebrowsing` | Browser Safe Browsing | Win WS | Medium | no | Chrome and Brave profile `Preferences` `safebrowsing` settings [per user] | - | T1189, T1566.002 |
 | `sw.winget.upgrades` | Available app updates (winget) | Win WS, Win Srv | Low | no | `winget upgrade --include-unknown --disable-interactivity` (English output only; else Error). 60 s limit | Patch apps ML1 | - |
 | `sw.vuln.osv` | Vulnerable packages (OSV) | Ubuntu | High | no | dpkg source packages against OSV.dev `querybatch` (`Ubuntu:<ver>:LTS`, plus Pro/FIPS ecosystems when in use), cached; KEV raises severity | Patch apps ML1; Patch OS ML1 | T1190, T1203 |
@@ -741,10 +742,13 @@ Columns:
 | `net.ai.openclaw` | OpenClaw gateway | Win WS, Win Srv, Ubuntu, macOS | High | no | OpenClaw installs older than 2026.1.29, the fix for CVE-2026-25253 (High, version from the npm package), and `~/.openclaw/openclaw.json` binding the gateway beyond `loopback` (Medium; High with `gateway.auth.mode` `none`) [per user] | - | T1190, T1189 |
 | `net.ai.env` | AI API addresses in the environment | Win WS, Win Srv, Ubuntu, macOS | High | no | AI API variables from the catalogue (`ANTHROPIC_BASE_URL` and the Bedrock/Vertex/Foundry variants, `OPENAI_BASE_URL`, `OPENAI_API_BASE`, `AZURE_OPENAI_ENDPOINT`, `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_VERTEX_BASE_URL`, `GROQ_BASE_URL`, `COPILOT_PROVIDER_BASE_URL`, `OLLAMA_HOST`) set machine-wide or per user: the Windows registry Environment keys, `/etc/environment`, shell profiles, `environment.d`, fish config and launchd plists. A non-vendor host is Medium, plain http High, `OLLAMA_HOST=0.0.0.0` Medium. Only the variable name and host are reported [per user] | - | T1557 |
 | `net.ai.tunnels` | Tunnels started by AI agents | Win WS, Win Srv, Ubuntu, macOS | High | no | Running tunnels (the remote-access catalogue's tunnel apps such as ngrok, cloudflared, Tailscale, dev tunnels, bore and zrok, plus localtunnel, `code tunnel` and `tailscale funnel` by program and subcommand). High when an AI agent CLI (Claude Code, Codex, Copilot CLI, Gemini/Antigravity CLI, OpenCode, Aider, Goose, Qwen Code, Kiro CLI, OpenClaw) is among its parent processes (a parent that started after the tunnel is ignored: its id was reused); otherwise listed as Info. Installed tunnel apps are reported by `sw.remote.installed` | - | T1572, T1219.001 |
+| `sw.dev.git_credentials` | Git passwords in a plain file | Win WS, Win Srv, Ubuntu, macOS | Medium | no | `credential.helper` (`store` or `git-credential-store`) in the system gitconfig and each user's `~/.gitconfig` / `~/.config/git/config`, in git's order (an empty value resets); `~/.git-credentials` and `~/.config/git/credentials` by metadata only, never opened: readable by every account (Unix) High, by the file's group Medium, `store` helper Medium, file left behind Low [per user] | - | T1552.001 |
+| `sw.dev.pip_index` | pip package sources | Win WS, Win Srv, Ubuntu, macOS | Medium | no | `index-url` / `extra-index-url` in every documented pip config location (machine and per user) and the agent's `PIP_INDEX_URL` / `PIP_EXTRA_INDEX_URL`: an extra index (dependency confusion) or plain http (not localhost) is Medium; vendor indexes from `crates/khandaq-software/data/known-package-indexes.txt` (PyTorch, NVIDIA) are Low. Only the host is reported, never user info or tokens in the URL [per user] | - | T1195.001 |
+| `sw.browser.notifications` | Sites allowed to send notifications | Win WS, Ubuntu desktop, macOS | Low | no | Chromium `Preferences` `profile.content_settings.exceptions.notifications` (setting 1) and Firefox `permissions.sqlite` `moz_perms` `desktop-notification` (read into memory, opened there; must be a table, at most 10,000 rows and 2 s; the `-wal` file is not read). Host names are kept only when plain ASCII, at most 253 characters. Count and top 10 hosts per profile; more than 15 sites Low; hosts matching the push-spam signs in `crates/khandaq-software/data/notification-spam.txt` Medium [per user] | - | T1204.001, T1566.002 |
 
 ## Network
 
-16 checks (crate `khandaq-network`).
+17 checks (crate `khandaq-network`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -764,6 +768,7 @@ Columns:
 | `net.certs.roots` | Trusted root certificates (Win) / Locally added root certificates (Ubuntu) | Win WS, Win Srv, Ubuntu, macOS | Low | no | Win: `CertOpenStore` LocalMachine `Root` and each user's `Root`. Ubuntu: `/usr/local/share/ca-certificates` [per user] | - | T1553.004 |
 | `net.router.upnp` | Router UPnP port opening | Win WS, Ubuntu desktop | Medium | no | One SSDP search for an Internet Gateway Device on the local network; only private or link-local answers whose description URL is the same address are used; port mappings listed with `GetGenericPortMappingEntry` (read-only) | - | T1133, T1090 |
 | `net.remote.ssh` | SSH server exposure / Remote Login (SSH) (macOS) | Ubuntu, macOS | Medium | no | A listener on TCP 22 or owned by `sshd` on a non-loopback address (`/proc/net/*`) | - | T1021.004 |
+| `net.docker.tcp` | Docker daemon open on TCP | Win WS, Win Srv, Ubuntu, macOS | High | no | `daemon.json` `hosts`/`tlsverify` (machine; Docker Desktop's `~/.docker/daemon.json`), `-H`/`--host` in the docker systemd unit, its drop-ins, `/etc/default/docker` and `/etc/sysconfig/docker`, Docker Desktop's `exposeDockerAPIOnTCP2375` setting, and a TCP listener on 2375 (same socket list as `net.ports.listening`). A tcp host without `tlsverify` is High on the network, Medium on loopback | - | T1610, T1611, T1133 |
 
 ## Malware scanning checks
 

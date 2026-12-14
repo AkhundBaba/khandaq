@@ -11,6 +11,7 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Finding, Severity
 
 mod certs;
 mod dns;
+mod docker;
 mod firewall;
 mod hosts;
 mod linux;
@@ -41,6 +42,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(proxy::settings()),
         Box::new(hosts::redirects()),
         Box::new(certs::roots()),
+        Box::new(docker::DockerTcp::new()),
     ];
     checks.push(Box::new(router::upnp()));
     checks.extend(linux::checks());

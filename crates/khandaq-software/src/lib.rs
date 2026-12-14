@@ -9,6 +9,7 @@
 use khandaq_core::Check;
 
 pub mod breach;
+mod devtools;
 pub use khandaq_core::cache;
 pub mod drivers;
 mod eol;
@@ -18,6 +19,7 @@ pub mod inventory;
 pub mod kev;
 pub mod linux;
 pub mod macos;
+mod notifications;
 mod process;
 mod safebrowsing;
 pub mod version;
@@ -35,10 +37,12 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(eol::EndOfLife::new()),
         Box::new(extensions::BrowserExtensions::new()),
         Box::new(safebrowsing::SafeBrowsing::new()),
+        Box::new(notifications::Notifications::new()),
         Box::new(winget::WingetUpgrades::new()),
         Box::new(vulns::AppVulnerabilities::new()),
         Box::new(drivers::VulnerableDrivers::new()),
     ];
+    checks.extend(devtools::checks());
     checks.extend(linux::checks());
     checks.extend(macos::checks());
     checks

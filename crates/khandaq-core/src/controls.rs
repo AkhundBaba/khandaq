@@ -218,6 +218,11 @@ static RULES: &[(&str, &[&str])] = &[
     ("sw.updates", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.winget.", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.ai.", &["nist:PR.PS-05", "iso:A.8.19", "ce:CE.SC"]),
+    // Developer tools, Docker and browsers (wave 2).
+    ("sw.dev.", &["nist:PR.PS-01", "iso:A.8.9", "ce:CE.SC"]),
+    ("sw.browser.notifications", &["nist:DE.CM-09", "iso:A.8.23", "ce:CE.MP"]),
+    ("net.docker.", &["cis:4.1", "nist:PR.IR-01", "iso:A.8.20", "ce:CE.FW", "ce:CE.SC"]),
+    ("os.identity.docker_access", &["cis:5.4", "nist:PR.AA-05", "iso:A.8.2", "ce:CE.UAC"]),
     ("sw.remote.", &["cis:2.3", "nist:PR.AA-05", "iso:A.5.15", "iso:A.8.19", "ce:CE.SC"]),
     // Network
     ("net.firewall.", &["cis:4.4", "cis:4.5", "nist:PR.IR-01", "iso:A.8.20", "ce:CE.FW"]),

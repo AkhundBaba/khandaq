@@ -315,3 +315,12 @@ New terms; please confirm:
 - environment (variables) → Dari محیط / منبع محیطی ⚠, Pashto چاپېریال / چاپېریالي سرچینه ⚠
 - unencrypted → Dari بدون رمزگذاری, Pashto بې کوډه (as in `sw.ai.config.base_url_http`)
 - `MCP`, `API`, `loopback`, `bind`, `https`, `127.0.0.1` and product names (Ollama, OpenClaw, ngrok…) are left in English.
+
+## Added 2026-12-14 (developer, Docker and browser checks): machine-translated, unreviewed
+
+- `check.*`, `sum.*` and `rem.*` for `sw.dev.git_credentials`, `sw.dev.pip_index`, `net.docker.tcp`,
+  `os.identity.docker_access`, `sw.browser.notifications`, and `sum.sw.browser.extensions.unsigned` / `.sideloaded`.
+- notification → Dari اطلاعیه, Pashto خبرتیا (as in `settings.notifications`); notification spam → اطلاعیه‌های مزاحم / ځوروونکې خبرتیاوې ⚠
+- client certificate → Dari سرتفیکت کلاینت ⚠, Pashto د پیرودونکي سند ⚠; socket → ساکت / ساکټ ⚠
+- package (pip) → Dari بسته, Pashto کڅوړه ⚠; package index → فهرست بسته / د کڅوړو لړلیک ⚠
+- Git, pip, Docker, `credential.helper store`, `docker-users`, `tlsverify` and menu paths stay in English.

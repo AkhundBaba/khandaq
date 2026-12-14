@@ -402,6 +402,17 @@ pub static MAPPINGS: &[Mapping] = &[
     m("net.ai.openclaw", NO_E8, NONE, &["T1190", "T1189"]),
     m("net.ai.env", NO_E8, NONE, &["T1557"]),
     m("net.ai.tunnels", NO_E8, NONE, &["T1572", "T1219.001"]),
+    // Developer tools, Docker and browsers (wave 2).
+    m("sw.dev.git_credentials", NO_E8, NONE, &["T1552.001"]),
+    m("sw.dev.pip_index", NO_E8, NONE, &["T1195.001"]),
+    m("sw.browser.notifications", NO_E8, NONE, &["T1204.001", "T1566.002"]),
+    m(
+        "net.docker.tcp",
+        NO_E8,
+        &["CIS Docker Benchmark: Ensure TLS authentication for Docker daemon is configured"],
+        &["T1610", "T1611", "T1133"],
+    ),
+    m("os.identity.docker_access", ADMIN_1, NONE, &["T1611", "T1548"]),
     m("sw.remote.installed", NO_E8, NONE, &["T1219.002"]),
     m("sw.remote.sessions", NO_E8, NONE, &["T1219.002", "T1021"]),
     // Network

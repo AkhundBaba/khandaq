@@ -23,6 +23,19 @@ Versions follow [semantic versioning](https://semver.org/).
   another server (variable and host only); and tunnels such as ngrok or
   cloudflared that an AI agent started. bore, zrok and the dev tunnels command
   line are now recognised as remote-access tunnels too. Everything is read-only.
+- New developer and browser checks on Windows, Linux and macOS: Git saving
+  passwords in a plain file (`credential.helper store`) and whether other
+  accounts can read that file (`sw.dev.git_credentials`); pip told to use an
+  extra package index (dependency confusion) or plain http, host only
+  (`sw.dev.pip_index`); the Docker daemon taking commands over TCP without
+  client certificates, from its settings, Docker Desktop's "expose daemon"
+  switch and port 2375 (`net.docker.tcp`); who can control Docker Desktop on
+  Windows and macOS (`os.identity.docker_access`); and how many sites each
+  browser profile lets send notifications, with a warning for spam-looking
+  ones (`sw.browser.notifications`). Firefox extensions now come from every
+  profile `profiles.ini` lists and unsigned or side-loaded add-ons get a
+  warning. Users' browser and config files are read without following links
+  and only when they belong to that user. Everything is read-only.
 - New checks for AI coding agents on Windows, Linux and macOS (`sw.ai.tools`,
   `sw.ai.config`, `sw.ai.mcp`, `sw.ai.skills`): which agents, harnesses and
   local model runners are installed for each user (Claude Code, Codex, Grok

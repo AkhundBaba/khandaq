@@ -1,0 +1,30 @@
+# Signs that a site allowed to send notifications is a push-spam site.
+# Written for Al-Khandaq. Update as campaigns change; no code change needed.
+# word:<text>  the text appears in the site's host name
+# tld:<suffix> the host ends in this top-level domain (cheap, widely abused)
+word:captcha
+word:robot
+word:notif
+word:pushnot
+word:push-
+word:allow
+word:clickallow
+word:verify
+word:human-check
+word:prize
+word:winner
+word:antivirus
+word:virus-
+word:cleaner
+word:-alert
+word:security-alert
+tld:top
+tld:xyz
+tld:icu
+tld:buzz
+tld:click
+tld:monster
+tld:cfd
+tld:sbs
+tld:rest
+tld:quest
