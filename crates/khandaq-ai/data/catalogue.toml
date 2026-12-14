@@ -455,7 +455,9 @@ skills = [
   { path = "~/.openclaw/workspace/skills", kind = "skill" },
 ]
 # Control UI sent the gateway token to a `gatewayUrl` from the query string
-# (1-click takeover). Affected <= 2026.1.28, patched in 2026.1.29.
+# (1-click takeover). Affected <= 2026.1.28, patched in 2026.1.29. CVE record
+# (published 2026-02-01, "before 2026.1.29", references the GHSA):
+# https://cveawg.mitre.org/api/cve/CVE-2026-25253
 [[tool.advisory]]
 id = "CVE-2026-25253"
 fixed = "2026.1.29"
@@ -496,16 +498,21 @@ config = [
 # parent chain reaches one of these was started by an agent. Editors with
 # built-in agents (Grok Build/Cursor, Windsurf, Antigravity, Kiro, VS Code)
 # are left out: a person's own terminal in them has the same parent.
-agent_processes = ["claude", "codex", "copilot", "gemini", "cursor-agent", "opencode", "aider", "goose", "qwen", "kiro-cli", "q",
+agent_processes = ["claude", "codex", "copilot", "gemini", "cursor-agent", "opencode", "aider", "goose", "qwen", "kiro-cli",
   "openclaw", "openclaw-gateway"]
 # Command-line parts of agents that run under node or python.
 agent_args = ["@anthropic-ai/claude-code", "@openai/codex", "@github/copilot", "@google/gemini-cli", "@qwen-code/", "opencode-ai",
   "node_modules/openclaw/", "aider_chat", "/bin/aider"]
-# Tunnel commands a process starts with (program stem, then arguments) or
-# runs from a package folder (`/localtunnel`). Tunnel apps with their own
-# binary (ngrok, cloudflared, ...) come from the remote-access catalogue.
+# Tunnel commands: the program (file name without `.exe`) and subcommand
+# words a process starts with exactly, or (one word) the package or script a
+# launcher runs (`node .../localtunnel/bin/lt.js`, `npx localtunnel`). Tunnel
+# apps with their own binary also come from the remote-access catalogue.
 tunnel_args = ["localtunnel", "lt --port", "bore local", "zrok share", "zrok2 share", "devtunnel host", "code tunnel",
   "tailscale funnel", "cloudflared tunnel", "ngrok"]
+launchers = ["node", "nodejs", "npx", "bun", "bunx", "deno", "python", "python3", "pythonw", "uv", "uvx", "pipx"]
+# Runtimes HTTP MCP servers listen in. A configured MCP port held by any other
+# program (IIS/http.sys, Docker, another dev server) is not reported as MCP.
+mcp_runners = ["node", "nodejs", "bun", "deno", "python", "python3", "pythonw", "uv", "uvx", "java", "dotnet", "go"]
 # Where AI API variables are set for a whole account or machine (Linux, macOS).
 # Windows reads the registry Environment keys instead.
 env_files = [

@@ -21,6 +21,11 @@ use crate::scan::{self, Doc, Found, get_all, version_cmp};
 use crate::text::{is_loopback, is_reference, is_vendor, norm, scheme_host};
 
 fn meta(id: &'static str, title: &'static str, severity: Severity, description: &'static str) -> CheckMeta {
+    meta_every(id, title, severity, description, 30 * 60)
+}
+
+/// [`meta`] for checks whose input (files, settings) changes rarely.
+fn meta_every(id: &'static str, title: &'static str, severity: Severity, description: &'static str, secs: u64) -> CheckMeta {
     CheckMeta {
         id,
         title,
@@ -29,7 +34,7 @@ fn meta(id: &'static str, title: &'static str, severity: Severity, description: 
         severity,
         description,
         requires_admin: false,
-        interval: Duration::from_secs(30 * 60),
+        interval: Duration::from_secs(secs),
     }
 }
 
@@ -46,6 +51,8 @@ pub struct Proc {
     /// The program's file name without `.exe`, then its arguments; lowercase, `/` for `\`.
     pub cmd: String,
     pub parent: Option<u32>,
+    /// Start time, seconds since the epoch (0 when unknown).
+    pub start: u64,
 }
 
 /// Lowercase image name without `.exe`.
@@ -73,7 +80,7 @@ fn processes() -> HashMap<u32, Proc> {
             let name = p.name().to_string_lossy().into_owned();
             let cmd = if args.is_empty() { stem(&name) } else { command_line(&args) };
             let exe = p.exe().map(|e| e.to_string_lossy().into_owned()).filter(|e| !e.is_empty());
-            (pid.as_u32(), Proc { name, exe, cmd, parent: p.parent().map(|q| q.as_u32()) })
+            (pid.as_u32(), Proc { name, exe, cmd, parent: p.parent().map(|q| q.as_u32()), start: p.start_time() })
         })
         .collect()
 }
@@ -88,22 +95,20 @@ pub fn identify<'a>(servers: &'a [AiServer], port: u16, name: &str, cmd: &str) -
     })
 }
 
-/// Loopback ports of HTTP MCP servers in the agents' configs, with the server's name.
+/// Loopback ports of HTTP MCP servers in the agents' configs, with the
+/// server's name. Only explicit ports: a URL without one would blame
+/// whatever web server owns 80 or 443.
 pub fn mcp_ports(docs: &[Doc], p: &Patterns) -> Vec<(u16, String)> {
     let mut out = Vec::new();
     for doc in docs {
         for (_, s) in crate::mcp::servers(doc, p) {
             let Some(url) = s.url.as_deref().filter(|_| !s.disabled) else { continue };
-            let Some((scheme, host)) = scheme_host(url) else { continue };
+            let Some((_, host)) = scheme_host(url) else { continue };
             if !is_loopback(&host, p) {
                 continue;
             }
             let after = url.split_once("://").map_or(url, |(_, r)| r).split('/').next().unwrap_or("");
-            let port = after.rsplit_once(':').and_then(|(_, n)| n.parse::<u16>().ok()).or(match scheme.as_str() {
-                "https" => Some(443),
-                "http" => Some(80),
-                _ => None,
-            });
+            let port = after.rsplit_once(':').and_then(|(_, n)| n.parse::<u16>().ok());
             out.extend(port.map(|port| (port, s.name.clone())));
         }
     }
@@ -112,12 +117,19 @@ pub fn mcp_ports(docs: &[Doc], p: &Patterns) -> Vec<(u16, String)> {
     out
 }
 
+/// Whether a listening process can be an MCP server: a runtime MCP servers
+/// run in (`node`, `python`, ...) or a command line naming MCP.
+pub fn is_mcp_runner(name: &str, cmd: &str, runners: &[String]) -> bool {
+    runners.contains(&stem(name)) || cmd.contains("mcp")
+}
+
 pub fn assess_servers(
     meta: &CheckMeta,
     listeners: &[Listener],
     procs: &HashMap<u32, Proc>,
     servers: &[AiServer],
     mcp: &[(u16, String)],
+    mcp_runners: &[String],
 ) -> Vec<Finding> {
     // (name, is MCP, port) -> (has auth, listeners)
     let mut groups: BTreeMap<(String, bool, u16), (bool, Vec<&Listener>)> = BTreeMap::new();
@@ -128,7 +140,8 @@ pub fn assess_servers(
         let cmd = p.map_or("", |p| p.cmd.as_str());
         let hit = match identify(servers, l.port, name, cmd) {
             Some(s) => (s.name.clone(), false, s.auth),
-            None => match mcp.iter().find(|(port, _)| *port == l.port) {
+            // The config proves the port, not the program: only a runtime MCP servers run in counts.
+            None => match mcp.iter().find(|(port, _)| *port == l.port).filter(|_| is_mcp_runner(name, cmd, mcp_runners)) {
                 Some((_, n)) => (n.clone(), true, true),
                 None => continue,
             },
@@ -207,7 +220,7 @@ impl Check for AiServers {
         let cat = scan::catalogue();
         let listeners = khandaq_network::listening_sockets(&self.meta)?;
         let (docs, _) = scan::docs(cat, &scan::users());
-        Ok(assess_servers(&self.meta, &listeners, &processes(), &cat.servers, &mcp_ports(&docs, &cat.patterns)))
+        Ok(assess_servers(&self.meta, &listeners, &processes(), &cat.servers, &mcp_ports(&docs, &cat.patterns), &cat.network.mcp_runners))
     }
 }
 
@@ -239,7 +252,8 @@ pub fn assess_gateway(meta: &CheckMeta, tool: &Tool, found: &[&Found], docs: &[&
     }
     if let Some(g) = &tool.gateway {
         for d in docs {
-            let Some(bind) = first_str(&d.value, &g.bind_key) else { continue };
+            let Some(bind) = first_str(&d.value, &g.bind_key).map(|b| b.chars().take(64).collect::<String>()) else { continue };
+            let bind = bind.as_str();
             if g.local.iter().any(|l| l.eq_ignore_ascii_case(bind.trim())) {
                 continue;
             }
@@ -284,12 +298,13 @@ pub struct AiOpenClaw {
 impl AiOpenClaw {
     pub fn new() -> Self {
         Self {
-            meta: meta(
+            meta: meta_every(
                 "net.ai.openclaw",
                 "OpenClaw gateway",
                 Severity::High,
                 "An OpenClaw install older than the fix for CVE-2026-25253, or whose gateway listens beyond this computer, can \
                  be taken over from a web page or the network.",
+                12 * 60 * 60,
             ),
         }
     }
@@ -385,7 +400,12 @@ pub fn override_case(var: &EnvVar, value: &str, p: &Patterns) -> Option<(&'stati
     }
     let url = if v.contains("://") { v.to_string() } else { format!("none://{v}") };
     let (scheme, host) = scheme_host(&url)?;
-    if host.is_empty() {
+    // A pasted key or other text is not an address: it must never reach a summary.
+    let address = host.parse::<std::net::IpAddr>().is_ok()
+        || host.starts_with('[')
+        || (host.contains('.') && host.chars().all(|c| c.is_ascii_alphanumeric() || ".-_".contains(c)));
+    let lower = v.to_lowercase();
+    if host.is_empty() || !address || p.key_prefixes.iter().any(|k| lower.starts_with(k.as_str())) {
         return None;
     }
     if var.bind && ["0.0.0.0", "::", "[::]"].contains(&host.as_str()) {
@@ -465,12 +485,13 @@ pub struct AiEnv {
 impl AiEnv {
     pub fn new() -> Self {
         Self {
-            meta: meta(
+            meta: meta_every(
                 "net.ai.env",
                 "AI API addresses in the environment",
                 Severity::High,
                 "Environment variables set for every app or a whole account that send AI tools' traffic, prompts and keys to \
                  another server, or make a model server listen on the network.",
+                12 * 60 * 60,
             ),
         }
     }
@@ -503,7 +524,8 @@ impl Check for AiEnv {
             places += 1;
             let pairs = if path.extension().is_some_and(|e| e == "plist") { plist_strings(&text) } else { shell_assignments(&text) };
             let shown = path.display().to_string();
-            settings.extend(pairs.into_iter().map(|(n, v)| (user.clone(), shown.clone(), true, n, v)));
+            let wanted = pairs.into_iter().filter(|(n, _)| cat.env.iter().any(|v| v.name.eq_ignore_ascii_case(n)));
+            settings.extend(wanted.map(|(n, v)| (user.clone(), shown.clone(), true, n, v)));
         }
         Ok(assess_env(&self.meta, &cat.env, &cat.patterns, &settings, places))
     }
@@ -515,24 +537,40 @@ fn is_agent(p: &Proc, net: &Network) -> bool {
     net.agent_processes.contains(&stem(&p.name)) || net.agent_args.iter().any(|a| p.cmd.contains(a.as_str()))
 }
 
-/// The nearest ancestor of `pid` that is an AI agent. shortcut: a parent id
-/// may have been reused by a newer process once the real parent exited; read
-/// creation times if that ever misleads.
+/// The nearest ancestor of `pid` that is an AI agent. A parent that started
+/// after its child is not the real parent (the id was reused once the real
+/// one exited), so the climb stops there.
 pub fn agent_ancestor<'a>(procs: &'a HashMap<u32, Proc>, pid: u32, net: &Network) -> Option<&'a Proc> {
-    let mut cur = procs.get(&pid)?.parent;
+    let mut child = procs.get(&pid)?;
     for _ in 0..16 {
-        let p = procs.get(&cur?)?;
+        let p = procs.get(&child.parent?)?;
+        if p.start > child.start || std::ptr::eq(p, child) {
+            return None;
+        }
         if is_agent(p, net) {
             return Some(p);
         }
-        cur = p.parent.filter(|&q| q != pid);
+        child = p;
     }
     None
 }
 
+/// Whether `cmd` runs the tunnel command `a`: the program and subcommand
+/// words exactly (`tailscale funnel ...`), or a single-word `a` as the
+/// script or package of a launcher (`node .../localtunnel/bin/lt.js`, `npx localtunnel`).
+pub fn runs_tunnel(cmd: &str, a: &str, launchers: &[String]) -> bool {
+    if cmd == a || cmd.starts_with(&format!("{a} ")) {
+        return true;
+    }
+    let mut words = cmd.split(' ');
+    let launcher = words.next().is_some_and(|w| launchers.iter().any(|l| l == w));
+    let script = words.next().unwrap_or("");
+    launcher && !a.contains(' ') && (script == a || script.contains(&format!("/{a}/")) || script.ends_with(&format!("/{a}")))
+}
+
 /// The tunnel a process is: a `tunnel_args` command, else a tunnel app of the remote-access catalogue.
 pub fn tunnel_name(p: &Proc, net: &Network) -> Option<String> {
-    if let Some(a) = net.tunnel_args.iter().find(|a| p.cmd.starts_with(a.as_str()) || p.cmd.contains(&format!("/{a}"))) {
+    if let Some(a) = net.tunnel_args.iter().find(|a| runs_tunnel(&p.cmd, a, &net.launchers)) {
         return Some(a.clone());
     }
     use khandaq_remote::catalogue::{Category, catalogue};
@@ -642,7 +680,7 @@ mod tests {
     }
 
     fn proc(name: &str, cmd: &str, parent: Option<u32>) -> Proc {
-        Proc { name: name.into(), exe: None, cmd: cmd.into(), parent }
+        Proc { name: name.into(), exe: None, cmd: cmd.into(), parent, start: 100 }
     }
 
     fn key(f: &Finding) -> &str {
@@ -686,7 +724,8 @@ mod tests {
             l("127.0.0.1", 9999, 11, "python"),
             l("0.0.0.0", 3845, 12, "node"),
         ];
-        let f = assess_servers(&m, &listeners, &procs, &c.servers, &[(3845, "design".into())]);
+        let runners = &c.network.mcp_runners;
+        let f = assess_servers(&m, &listeners, &procs, &c.servers, &[(3845, "design".into())], runners);
         assert_eq!(f.len(), 3);
         let ollama = f.iter().find(|f| f.evidence["server"] == "Ollama").unwrap();
         assert_eq!((ollama.status, ollama.severity, key(ollama)), (Status::Fail, Severity::High, "sum.net.ai.servers.open_noauth"));
@@ -695,9 +734,26 @@ mod tests {
         assert_eq!((jupyter.status, jupyter.severity), (Status::Warn, Severity::Medium));
         assert!(f.iter().any(|f| key(f) == "sum.net.ai.servers.mcp"));
 
-        let quiet = assess_servers(&m, &[l("127.0.0.1", 11434, 10, "ollama.exe")], &procs, &c.servers, &[]);
+        let quiet = assess_servers(&m, &[l("127.0.0.1", 11434, 10, "ollama.exe")], &procs, &c.servers, &[], runners);
         assert_eq!((quiet.len(), key(&quiet[0])), (1, "sum.net.ai.servers.none"));
         assert_eq!(quiet[0].evidence["local_only_sockets"], "1");
+
+        // A configured MCP port held by another program (http.sys as System) is not the MCP server.
+        let web = assess_servers(&m, &[l("0.0.0.0", 8080, 4, "System")], &HashMap::new(), &c.servers, &[(8080, "docs".into())], runners);
+        assert_eq!(key(&web[0]), "sum.net.ai.servers.none");
+    }
+
+    #[test]
+    fn mcp_ports_need_an_explicit_port() {
+        let c = cat();
+        let mut d = doc(serde_json::json!({"mcpServers": {
+            "a": {"url": "http://localhost:3845/mcp"},
+            "b": {"url": "http://localhost/mcp"},
+            "c": {"url": "https://127.0.0.1/sse"},
+            "d": {"url": "https://api.example.net:8443/mcp"}
+        }}));
+        d.mcp_keys = vec!["mcpServers".into()];
+        assert_eq!(mcp_ports(&[d], &c.patterns), [(3845, "a".to_string())]);
     }
 
     fn doc(value: Value) -> Doc {
@@ -804,6 +860,10 @@ mod tests {
         assert_eq!(override_case(var("OLLAMA_HOST"), "0.0.0.0:11434", p), Some(("bind_all", Severity::Medium, "0.0.0.0".into())));
         assert_eq!(override_case(var("OLLAMA_HOST"), "127.0.0.1", p), None);
         assert_eq!(override_case(var("OLLAMA_HOST"), "gpu-box.lan:11434", p), Some(("host", Severity::Medium, "gpu-box.lan".into())));
+        // A key pasted into the variable is never reported as a host.
+        let key = format!("sk-ant-{}", "a1".repeat(20));
+        assert_eq!(override_case(var("ANTHROPIC_BASE_URL"), &key, p), None);
+        assert_eq!(override_case(var("ANTHROPIC_BASE_URL"), "notanaddress", p), None);
     }
 
     #[test]
@@ -832,11 +892,26 @@ mod tests {
         assert_eq!(agent_ancestor(&procs, 3, net).unwrap().name, "claude.exe");
         // A parent loop ends without an agent.
         assert!(agent_ancestor(&procs, 4, net).is_none());
+        // A "parent" that started after its child reuses a dead parent's id.
+        let mut reused = procs.clone();
+        reused.get_mut(&1).unwrap().start = 500;
+        reused.get_mut(&2).unwrap().start = 50;
+        assert!(agent_ancestor(&reused, 3, net).is_none());
         let tunnel = |p: &Proc| tunnel_name(p, net);
         assert_eq!(tunnel(&procs[&4]).as_deref(), Some("localtunnel"));
         assert_eq!(tunnel(&procs[&3]).as_deref(), Some("ngrok"));
         assert_eq!(tunnel(&proc("tailscale.exe", "tailscale funnel 443", None)).as_deref(), Some("tailscale funnel"));
         assert!(tunnel(&procs[&2]).is_none());
+        // Reading a tunnel's files is not running it.
+        for cmd in [
+            "cat /home/a/.config/ngrok/ngrok.yml",
+            "tail -f /home/a/.config/ngrok/ngrok.log",
+            "ngrokx http 1",
+            "code /src/zrok share-notes",
+        ] {
+            assert!(tunnel(&proc("x", cmd, Some(1))).is_none(), "{cmd}");
+        }
+        assert_eq!(tunnel(&proc("npx", "npx localtunnel --port 3000", None)).as_deref(), Some("localtunnel"));
         let f = assess_tunnels(&m, &procs, net, &tunnel);
         assert_eq!(f.len(), 2);
         assert_eq!((key(&f[0]), f[0].status, f[0].evidence["agent"].as_str()), ("sum.net.ai.tunnels.agent", Status::Fail, "claude.exe"));

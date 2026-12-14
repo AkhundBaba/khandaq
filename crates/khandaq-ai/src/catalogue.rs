@@ -42,8 +42,12 @@ pub struct Network {
     pub agent_processes: Vec<String>,
     /// Command-line parts (lowercase, `/` for `\`) of agents run by `node` or `python`.
     pub agent_args: Vec<String>,
-    /// Command-line parts of tunnels run by a generic runtime or as a subcommand.
+    /// Tunnel commands: program and subcommand words, or a package a launcher runs.
     pub tunnel_args: Vec<String>,
+    /// Programs that run a script or package named by their first argument (`node`, `npx`).
+    pub launchers: Vec<String>,
+    /// Runtimes an HTTP MCP server listens in; another program on its port is not it.
+    pub mcp_runners: Vec<String>,
     /// Shell profiles, environment files and launchd plists (Linux, macOS).
     pub env_files: Vec<Location>,
 }
