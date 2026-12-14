@@ -68,7 +68,7 @@ pub fn command_line(args: &[String]) -> String {
     first.into_iter().chain(words.map(|a| norm(a))).collect::<Vec<_>>().join(" ")
 }
 
-fn processes() -> HashMap<u32, Proc> {
+pub(crate) fn processes() -> HashMap<u32, Proc> {
     use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
     let Ok(mut sys) = System::new() else { return HashMap::new() };
     let what = ProcessRefreshKind::nothing().with_exe(UpdateKind::Always).with_cmd(UpdateKind::Always);
@@ -534,7 +534,19 @@ impl Check for AiEnv {
 // ------------------------------------------------------------ net.ai.tunnels
 
 fn is_agent(p: &Proc, net: &Network) -> bool {
-    net.agent_processes.contains(&stem(&p.name)) || net.agent_args.iter().any(|a| p.cmd.contains(a.as_str()))
+    agent_name(&p.name, &p.cmd, net).is_some()
+}
+
+/// The catalogue agent a process is, from its image (path or name) and
+/// command line: the image name, or the agent package in its arguments.
+/// The behaviour engine uses this to tag what agents start.
+pub fn agent_name(image: &str, cmdline: &str, net: &Network) -> Option<String> {
+    let name = stem(image.rsplit(['\\', '/']).next().unwrap_or(image));
+    if net.agent_processes.contains(&name) {
+        return Some(name);
+    }
+    let cmd = cmdline.to_lowercase().replace('\\', "/");
+    net.agent_args.iter().find(|a| cmd.contains(a.as_str())).cloned()
 }
 
 /// The nearest ancestor of `pid` that is an AI agent. A parent that started
@@ -922,5 +934,17 @@ mod tests {
         p2.insert(8, proc("cloudflared", "cloudflared tunnel --url http://localhost:3000", Some(7)));
         assert_eq!(key(&assess_tunnels(&m, &p2, net, &tunnel)[0]), "sum.net.ai.tunnels.agent");
         assert_eq!(key(&assess_tunnels(&m, &HashMap::new(), net, &tunnel)[0]), "sum.net.ai.tunnels.none");
+    }
+
+    #[test]
+    fn agent_name_from_image_or_package() {
+        let cat = cat();
+        let net = &cat.network;
+        assert_eq!(agent_name(r"C:\Users\a\.local\bin\claude.exe", "claude", net).as_deref(), Some("claude"));
+        assert_eq!(agent_name("/usr/local/bin/codex", "codex exec", net).as_deref(), Some("codex"));
+        let node = r#""C:\Program Files\nodejs\node.exe" C:\Users\a\AppData\Roaming\npm\node_modules\@anthropic-ai\claude-code\cli.js"#;
+        assert_eq!(agent_name(r"C:\Program Files\nodejs\node.exe", node, net).as_deref(), Some("@anthropic-ai/claude-code"));
+        assert_eq!(agent_name("/usr/bin/node", "node server.js", net), None);
+        assert_eq!(agent_name(r"C:\Windows\System32\cmd.exe", "cmd /c claude-notes.txt", net), None);
     }
 }

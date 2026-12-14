@@ -324,3 +324,13 @@ New terms; please confirm:
 - client certificate → Dari سرتفیکت کلاینت ⚠, Pashto د پیرودونکي سند ⚠; socket → ساکت / ساکټ ⚠
 - package (pip) → Dari بسته, Pashto کڅوړه ⚠; package index → فهرست بسته / د کڅوړو لړلیک ⚠
 - Git, pip, Docker, `credential.helper store`, `docker-users`, `tlsverify` and menu paths stay in English.
+
+## Added 2026-12-14 (AI agent behaviour, decoy credentials, `sw.ai.changes`): machine-translated, unreviewed ⚠
+
+14 keys: `bh.sum.rule_agent`, `bh.sum.decoy`, `bh.kind.decoy`, `bh.decoys_on`, `sum.sw.ai.changes.*` and `rem.sw.ai.changes.*`
+(`rem.sw.ai.changes.tunnel_agent` repeats `rem.net.ai.tunnels.agent`). New terms; please confirm:
+- decoy (a fake file set as a trap) → Dari فریبنده ⚠ (alt. طعمه), Pashto غولوونکی ⚠
+- credentials → Dari اعتبارنامه ⚠, Pashto پېژند / پېژندنې ⚠
+- safety setting → Dari تنظیم مصونیتی ⚠, Pashto د خوندیتوب تنظیم ⚠; turned off → غیرفعال شد / بند شو
+- home folder → Dari فولدر خانه ⚠, Pashto کور فولدر ⚠
+- `AWS`, `.env`, `MCP` and agent and product names are left in English.

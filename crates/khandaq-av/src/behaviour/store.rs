@@ -27,6 +27,8 @@ pub enum Kind {
     Network,
     /// A YARA rule matched in process memory.
     Memory,
+    /// A decoy credential file was read.
+    Decoy,
 }
 
 /// What has been done about a detection.

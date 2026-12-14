@@ -310,6 +310,8 @@ struct State {
     recent: HashMap<(u32, u64), Instant>,
     recent_order: VecDeque<((u32, u64), Instant)>,
     own_dirs: Vec<String>,
+    /// Opens of these paths become `file_access` events.
+    watch: super::ReadWatch,
     own_pid: u32,
     process_events: bool,
     debug: Option<String>,
@@ -449,6 +451,9 @@ impl State {
                 }
                 if let (Some(o), Some(name)) = (get(&props, "FileObject").and_then(Val::u), get(&props, "FileName").and_then(Val::s)) {
                     let dos = self.devices.to_dos(name);
+                    if !self.watch.is_empty() && self.watch.hit(&dos.to_lowercase()) {
+                        self.em.send(Event::new(Category::FileAccess, Source::Etw, pid).with("TargetFilename", dos.clone()));
+                    }
                     if !ignored(&dos, &self.own_dirs) {
                         self.remember_object(o, dos);
                     }
@@ -637,7 +642,7 @@ fn enable(session: CONTROLTRACE_HANDLE, guid: &GUID, level: u8, keywords: u64, i
 
 /// Starts the session and its consumer thread. Returns the providers enabled.
 /// `sysmon_has_processes`: Sysmon already reports process starts.
-pub fn start(em: Emitter, stop: &StopToken, sysmon_has_processes: bool) -> Result<Vec<String>, String> {
+pub fn start(em: Emitter, stop: &StopToken, sysmon_has_processes: bool, watch: super::ReadWatch) -> Result<Vec<String>, String> {
     stop_session();
     let name = wide(SESSION);
     let mut props = properties();
@@ -683,6 +688,7 @@ pub fn start(em: Emitter, stop: &StopToken, sysmon_has_processes: bool) -> Resul
         recent: HashMap::new(),
         recent_order: VecDeque::new(),
         own_dirs,
+        watch,
         own_pid: std::process::id(),
         process_events: !sysmon_has_processes,
         debug: std::env::var("KHANDAQ_ETW_DEBUG").ok().filter(|s| !s.is_empty()),
@@ -744,7 +750,7 @@ mod tests {
         std::fs::write(&old, b"before the session").unwrap();
         let (tx, rx) = std::sync::mpsc::sync_channel(65536);
         let stop = StopToken::new();
-        let names = start(Emitter::new(tx, "etw"), &stop, false).expect("ETW session (run elevated)");
+        let names = start(Emitter::new(tx, "etw"), &stop, false, Default::default()).expect("ETW session (run elevated)");
         println!("providers: {names:?}");
         std::thread::sleep(Duration::from_secs(2));
         // Another process: the agent's own file activity is filtered out.

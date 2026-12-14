@@ -140,6 +140,40 @@ mod imp {
         pub fn discard(&self, tmp: &File, _tmp_name: &OsStr) {
             let _ = w::delete_by_handle(tmp);
         }
+
+        /// Goes into the folder `name`, creating it when `create` and it is
+        /// missing; says whether it was created. A link there is refused, and
+        /// an existing folder must belong to an administrator or `owner`.
+        pub fn enter(mut self, name: &OsStr, create: bool, owner: &str) -> io::Result<(Self, bool)> {
+            self.still_real()?;
+            let (f, made) = match w::open_dir_in(self.leaf()?, name) {
+                Ok(f) => (f, false),
+                Err(e) if e.kind() == io::ErrorKind::NotFound && create => (w::create_dir_in(self.leaf()?, name)?, true),
+                Err(e) => return Err(e),
+            };
+            let path = self.dir.join(name);
+            if !matches!(w::kind(&f)?, (w::Reparse::None, true)) {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{} is a link, not a folder", path.display())));
+            }
+            let sid = w::owner_sid(&f)?;
+            if !owner_allowed(w::is_admin_sid(&sid), &sid, Some(owner)) {
+                return Err(foreign_owner(&path, &sid));
+            }
+            w::verify_dir(&f, &path)?;
+            self.held.push((path.clone(), f));
+            self.dir = path;
+            Ok((self, made))
+        }
+
+        /// [`Self::create`]; the new file inherits the folder's permissions.
+        pub fn create_owned(&self, name: &OsStr, _owner: &str) -> io::Result<File> {
+            self.create(name)
+        }
+    }
+
+    /// The owner of a folder, as [`Destination::open`] compares it.
+    pub fn dir_owner(path: &Path) -> io::Result<String> {
+        w::owner_sid(&w::open_dir_locked(path)?)
     }
 }
 
@@ -327,6 +361,54 @@ mod imp {
                 }
             }
         }
+
+        /// Goes into the folder `name` without following a link, creating it
+        /// (mode 700, given to `owner`) when `create` and it is missing; says
+        /// whether it was created. An existing one must belong to root or `owner`.
+        pub fn enter(self, name: &OsStr, create: bool, owner: &str) -> io::Result<(Self, bool)> {
+            let (uid, gid) = ids(owner)?;
+            let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW;
+            let (fd, made) = match openat(&self.dir, name, flags, 0) {
+                Ok(fd) => (fd, false),
+                Err(e) if e.raw_os_error() == Some(libc::ENOENT) && create => {
+                    let c = cstr(name)?;
+                    check(unsafe { libc::mkdirat(self.dir.as_raw_fd(), c.as_ptr(), 0o700) })?;
+                    let fd = openat(&self.dir, name, flags, 0)?;
+                    check(unsafe { libc::fchown(fd.as_raw_fd(), uid, gid) })?;
+                    (fd, true)
+                }
+                Err(e) => return Err(at(Path::new(name), e)),
+            };
+            let m = metadata(&fd)?;
+            if !made && m.uid() != 0 && m.uid() != uid {
+                return Err(foreign_owner(Path::new(name), &format!("uid {}", m.uid())));
+            }
+            Ok((Self { dir: fd }, made))
+        }
+
+        /// [`Self::create`] (mode 600), then given to `owner` (`uid:gid`).
+        pub fn create_owned(&self, name: &OsStr, owner: &str) -> io::Result<File> {
+            let (uid, gid) = ids(owner)?;
+            let f = self.create(name)?;
+            check(unsafe { libc::fchown(f.as_raw_fd(), uid, gid) })?;
+            Ok(f)
+        }
+    }
+
+    fn ids(owner: &str) -> io::Result<(libc::uid_t, libc::gid_t)> {
+        match owner.split_once(':').map(|(u, g)| (u.parse(), g.parse())) {
+            Some((Ok(u), Ok(g))) => Ok((u, g)),
+            _ => Err(io::Error::new(io::ErrorKind::InvalidInput, "owner is not uid:gid")),
+        }
+    }
+
+    /// The owner of a folder (`uid:gid`), as [`Destination::open`] compares it.
+    pub fn dir_owner(path: &Path) -> io::Result<String> {
+        let m = std::fs::symlink_metadata(path)?;
+        if !m.is_dir() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("{} is not a folder", path.display())));
+        }
+        Ok(format!("{}:{}", m.uid(), m.gid()))
     }
 }
 
@@ -369,10 +451,20 @@ mod imp {
             unsupported()
         }
         pub fn discard(&self, _: &File, _: &OsStr) {}
+        pub fn enter(self, _: &OsStr, _: bool, _: &str) -> io::Result<(Self, bool)> {
+            unsupported()
+        }
+        pub fn create_owned(&self, _: &OsStr, _: &str) -> io::Result<File> {
+            unsupported()
+        }
+    }
+
+    pub fn dir_owner(_: &Path) -> io::Result<String> {
+        unsupported()
     }
 }
 
-pub use imp::{Destination, Removal};
+pub use imp::{Destination, Removal, dir_owner};
 
 #[cfg(test)]
 mod tests {

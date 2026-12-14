@@ -27,7 +27,7 @@ use crate::behaviour::event::{Category, Event, Source};
 
 type LastWriter = Arc<Mutex<HashMap<PathBuf, (u32, Instant)>>>;
 
-pub fn start(tx: std::sync::mpsc::SyncSender<crate::behaviour::event::Event>, stop: &StopToken) -> Started {
+pub fn start(tx: std::sync::mpsc::SyncSender<crate::behaviour::event::Event>, stop: &StopToken, watch: &super::ReadWatch) -> Started {
     let mut s = Started::default();
     let writers: LastWriter = Arc::default();
 
@@ -49,10 +49,10 @@ pub fn start(tx: std::sync::mpsc::SyncSender<crate::behaviour::event::Event>, st
 
     let homes = home_roots();
     let em = Emitter::new(tx.clone(), "fanotify");
-    match fanotify_writes(&homes) {
+    match fanotify_writes(&homes, &read_dirs(&homes, watch)) {
         Ok(fd) => {
-            let (em2, stop2, w) = (em.clone(), stop.clone(), writers.clone());
-            spawn("behaviour fanotify", move || fanotify_loop(fd, &em2, &stop2, &w));
+            let (em2, stop2, w, watch2) = (em.clone(), stop.clone(), writers.clone(), watch.clone());
+            spawn("behaviour fanotify", move || fanotify_loop(fd, &em2, &stop2, &w, &watch2));
             s.names.push("fanotify".into());
             s.emitters.push(em);
         }
@@ -228,7 +228,25 @@ fn list_pids() -> Vec<u32> {
 
 // ---------------------------------------------------------------- files
 
-fn fanotify_writes(homes: &[PathBuf]) -> std::io::Result<OwnedFd> {
+/// Folders whose file opens are watched: each home's folder for a rule's
+/// `/.ssh/`-style needle, and the decoys' folders. fanotify reports opens of
+/// a folder's direct children only, so deeper paths (browser profiles) are
+/// not watched on Linux.
+pub fn read_dirs(homes: &[PathBuf], watch: &super::ReadWatch) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let rel =
+        watch.needles.iter().filter_map(|n| n.strip_prefix('/')?.strip_suffix('/')).filter(|n| n.starts_with('.') && !n.contains(".."));
+    for r in rel {
+        out.extend(homes.iter().map(|h| h.join(r)));
+    }
+    out.extend(watch.files.iter().filter_map(|f| Path::new(f).parent().map(Path::to_path_buf)));
+    out.sort();
+    out.dedup();
+    out.retain(|d| d.is_dir());
+    out
+}
+
+fn fanotify_writes(homes: &[PathBuf], read_dirs: &[PathBuf]) -> std::io::Result<OwnedFd> {
     // SAFETY: fanotify_init/mark with constant flags and NUL-terminated paths.
     unsafe {
         let fd = libc::fanotify_init(
@@ -262,11 +280,26 @@ fn fanotify_writes(homes: &[PathBuf]) -> std::io::Result<OwnedFd> {
         if marked == 0 {
             return Err(std::io::Error::last_os_error());
         }
+        for d in read_dirs {
+            let Ok(c) = CString::new(d.as_os_str().as_encoded_bytes()) else { continue };
+            // An inode mark: opens of this folder's files, not of the whole mount.
+            if libc::fanotify_mark(
+                fd.as_raw_fd(),
+                // A link in place of the folder is not followed into someone else's folder.
+                libc::FAN_MARK_ADD | libc::FAN_MARK_DONT_FOLLOW | libc::FAN_MARK_ONLYDIR,
+                libc::FAN_OPEN | libc::FAN_EVENT_ON_CHILD,
+                libc::AT_FDCWD,
+                c.as_ptr(),
+            ) != 0
+            {
+                tracing::debug!(dir = %d.display(), error = %std::io::Error::last_os_error(), "could not watch opens");
+            }
+        }
         Ok(fd)
     }
 }
 
-fn fanotify_loop(fd: OwnedFd, em: &Emitter, stop: &StopToken, writers: &LastWriter) {
+fn fanotify_loop(fd: OwnedFd, em: &Emitter, stop: &StopToken, writers: &LastWriter, watch: &super::ReadWatch) {
     let mut buf = vec![0u8; 64 * 1024];
     let me = std::process::id() as i32;
     let homes = home_roots();
@@ -293,7 +326,16 @@ fn fanotify_loop(fd: OwnedFd, em: &Emitter, stop: &StopToken, writers: &LastWrit
                 let path = std::fs::read_link(format!("/proc/self/fd/{}", m.fd)).ok();
                 // SAFETY: the event fd is ours to close.
                 unsafe { libc::close(m.fd) };
-                if let Some(path) = path
+                if m.mask & libc::FAN_OPEN != 0 {
+                    if let Some(path) = path.filter(|p| m.pid != me && watch.hit(&p.to_string_lossy().to_lowercase()))
+                        && !em.send(
+                            Event::new(Category::FileAccess, Source::Fanotify, m.pid as u32)
+                                .with("TargetFilename", path.display().to_string()),
+                        )
+                    {
+                        return;
+                    }
+                } else if let Some(path) = path
                     && m.pid != me
                     && homes.iter().any(|h| path.starts_with(h))
                 {
@@ -525,6 +567,21 @@ fn poll_connections(em: &Emitter, stop: &StopToken) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_watches_cover_rule_folders_and_decoys_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("Alex");
+        for d in [".ssh", ".config/gcloud", ".khandaq-decoy"] {
+            std::fs::create_dir_all(home.join(d)).unwrap();
+        }
+        let decoy = home.join(".khandaq-decoy/.env").display().to_string();
+        let needles = ["/.ssh/", "/.aws/", "/.config/gcloud/", "/../etc/", "/cookies", "\\.ssh\\"].map(String::from).to_vec();
+        let watch = super::super::ReadWatch { needles, files: vec![decoy] };
+        let dirs = read_dirs(std::slice::from_ref(&home), &watch);
+        // `.aws` does not exist; `..`, file names and Windows needles are not folders.
+        assert_eq!(dirs, vec![home.join(".config/gcloud"), home.join(".khandaq-decoy"), home.join(".ssh")]);
+    }
 
     #[test]
     fn parses_proc_files() {

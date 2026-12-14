@@ -29,6 +29,8 @@ pub enum Category {
     NetworkConnection,
     /// One process opened another (Sysmon event 10 only). Sigma `process_access`.
     ProcessAccess,
+    /// A watched file was opened (credential stores, decoys). Sigma `file_access`.
+    FileAccess,
 }
 
 impl Category {
@@ -42,6 +44,7 @@ impl Category {
             Self::DnsQuery => "dns_query",
             Self::NetworkConnection => "network_connection",
             Self::ProcessAccess => "process_access",
+            Self::FileAccess => "file_access",
         }
     }
 
@@ -55,6 +58,7 @@ impl Category {
             "dns_query" | "dns" => Self::DnsQuery,
             "network_connection" => Self::NetworkConnection,
             "process_access" => Self::ProcessAccess,
+            "file_access" => Self::FileAccess,
             _ => return None,
         })
     }
@@ -221,6 +225,31 @@ impl ProcessTable {
         out
     }
 
+    /// The nearest process in `pid`'s ancestry (itself included) that
+    /// `agent_of` names as an AI agent, with that name. The climb stops at a
+    /// parent that started after its child, or one seen starting while the
+    /// child was already running before the table was seeded: the parent id
+    /// was reused after the real parent exited.
+    pub fn agent(&self, pid: u32, agent_of: &dyn Fn(&str, &str) -> Option<String>) -> Option<(u32, String)> {
+        let mut cur = self.by_pid.get(&pid)?;
+        for _ in 0..16 {
+            if let Some(name) = agent_of(&cur.image, &cur.cmdline) {
+                return Some((cur.pid, name));
+            }
+            let parent = self.by_pid.get(&cur.parent.filter(|p| *p != cur.pid)?)?;
+            let reused = match (parent.started, cur.started) {
+                (Some(p), Some(c)) => p > c,
+                (Some(_), None) => true,
+                (None, _) => false,
+            };
+            if reused {
+                return None;
+            }
+            cur = parent;
+        }
+        None
+    }
+
     /// Adds `Image`, `CommandLine`, `ParentImage`, `ParentCommandLine` and
     /// `User` to an event from what the table knows, without overwriting.
     pub fn enrich(&self, e: &mut Event) {
@@ -271,6 +300,28 @@ mod tests {
         assert_eq!(e.get("image"), Some(r"C:\x\cmd.exe"));
         assert_eq!(e.get("CommandLine"), None);
         assert_eq!(e.get("ProcessId"), Some("7"));
+    }
+
+    #[test]
+    fn agent_ancestry_stops_at_a_reused_parent_id() {
+        let at = |s: i64| Some(UtcTimestamp::from_timestamp_millis(1_800_000_000_000).unwrap() + khandaq_time::Duration::seconds(s));
+        let p = |pid, parent, image: &str, started| ProcessInfo { pid, parent, image: image.into(), started, ..Default::default() };
+        let is_agent = |image: &str, _: &str| image.ends_with("claude").then(|| "claude".to_string());
+        let mut t = ProcessTable::default();
+        t.seed([p(1, None, "/sbin/init", None), p(2, Some(1), "/usr/bin/claude", at(10)), p(3, Some(2), "/bin/sh", at(20))]);
+        t.seed([p(4, Some(3), "/usr/bin/cat", at(30))]);
+        assert_eq!(t.agent(4, &is_agent), Some((2, "claude".into())), "found two levels up");
+        assert_eq!(t.agent(2, &is_agent), Some((2, "claude".into())), "the agent itself");
+        assert_eq!(t.agent(1, &is_agent), None);
+        // Parent 2 started after its child: the id was reused.
+        t.seed([p(2, Some(1), "/usr/bin/claude", at(25))]);
+        assert_eq!(t.agent(3, &is_agent), None);
+        // A child seen before the table was seeded cannot have a parent seen starting later.
+        t.seed([p(5, Some(2), "/bin/sh", None)]);
+        assert_eq!(t.agent(5, &is_agent), None);
+        // Both from the seed (no start times): trusted.
+        t.seed([p(6, None, "/usr/bin/claude", None), p(7, Some(6), "/bin/sh", None)]);
+        assert_eq!(t.agent(7, &is_agent), Some((6, "claude".into())));
     }
 
     #[test]

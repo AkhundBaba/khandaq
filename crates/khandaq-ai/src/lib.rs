@@ -5,18 +5,22 @@
 //! extensions (`sw.ai.extensions`) and pickle model files that would run
 //! code when loaded (`sw.ai.models`).
 //!
+//! The `sw.ai.changes` monitor ([`monitor`]) reports new tools, MCP
+//! servers, unsafe settings and tunnels as they appear.
+//!
 //! What to look for lives in `data/catalogue.toml` ([`catalogue`]), not in
 //! code. Every check only reads files; secret values are never kept or
 //! reported (environment variables and headers by name only, commands
 //! redacted by [`text::redact`]).
 
-use khandaq_core::Check;
+use khandaq_core::{Check, Monitor};
 
 pub mod catalogue;
 mod config;
 mod extensions;
 mod mcp;
 mod models;
+pub mod monitor;
 pub mod net;
 pub mod pickle;
 mod rules;
@@ -40,6 +44,10 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(net::AiEnv::new()),
         Box::new(net::AiTunnels::new()),
     ]
+}
+
+pub fn monitors() -> Vec<Box<dyn Monitor>> {
+    vec![Box::new(monitor::AiChanges::new())]
 }
 
 #[cfg(test)]

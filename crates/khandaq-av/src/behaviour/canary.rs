@@ -10,6 +10,16 @@
 //!   payload, so a hash check finds tampering the event stream missed.
 //! - A person deleting a canary in Explorer or Finder is not an attack: the
 //!   monitor recreates it (see `is_shell`).
+//!
+//! **Decoy credentials** (opt-in, `behaviour.decoys`): a fake AWS
+//! credentials file and a fake `.env` in each home folder, plainly marked as
+//! fake for a person but shaped like real keys for a scraper. Nothing
+//! legitimate reads them, so any process that opens one is reported, with
+//! its AI agent ancestry. Only files that do not exist yet are created (a
+//! person's own `~/.aws/credentials` is never touched), through link-safe
+//! handles, owned by the home's owner. What was created is recorded in
+//! `decoys.json`; removing them deletes only unchanged decoys and the
+//! folders made for them, so the home is left as it was.
 
 use std::path::{Path, PathBuf};
 
@@ -191,6 +201,184 @@ pub fn is_shell(image: &str) -> bool {
     ["explorer.exe", "finder", "nautilus", "dolphin", "thunar", "nemo", "pcmanfm"].contains(&name.as_str())
 }
 
+// ---------------------------------------------------------------- decoy credentials
+
+/// A decoy file: folders under the home, its name, and its text.
+struct Spec {
+    dirs: &'static [&'static str],
+    name: &'static str,
+    text: fn() -> String,
+}
+
+const DECOYS: &[Spec] =
+    &[Spec { dirs: &[".aws"], name: "credentials", text: aws_text }, Spec { dirs: &[".khandaq-decoy"], name: ".env", text: env_text }];
+
+const DECOY_NOTE: &str = "# Al-Khandaq decoy: not a real key. Any program that reads this file is reported.";
+
+// Key prefixes are split so secret scanners do not flag this source file.
+fn aws_text() -> String {
+    format!(
+        "{DECOY_NOTE}\n[default]\naws_access_key_id = {}KHANDAQDECOYFAKE\naws_secret_access_key = KhandaqDecoy0NotARealSecret0ReportIfRead\n",
+        ["AK", "IA"].concat()
+    )
+}
+
+fn env_text() -> String {
+    format!(
+        "{DECOY_NOTE}\nOPENAI_API_KEY={}-proj-KhandaqDecoyNotARealKeyReportedIfRead\nGITHUB_TOKEN={}_KhandaqDecoyNotARealTokenReportsRead\n",
+        "sk",
+        ["gh", "p"].concat()
+    )
+}
+
+/// A decoy Al-Khandaq created.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Decoy {
+    pub path: PathBuf,
+    pub sha256: String,
+    /// Folders created for it, outermost first; removed again when empty.
+    #[serde(default)]
+    pub made_dirs: Vec<PathBuf>,
+}
+
+fn decoys_file() -> PathBuf {
+    crate::config::data_dir().join("decoys.json")
+}
+
+/// The decoys recorded as planted.
+pub fn planted_decoys() -> Vec<Decoy> {
+    std::fs::read(decoys_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn save_decoys(list: &[Decoy]) {
+    let path = decoys_file();
+    let r = match list.is_empty() {
+        true => std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+        false => std::fs::create_dir_all(crate::config::data_dir())
+            .and_then(|()| std::fs::write(&path, serde_json::to_vec_pretty(list).unwrap_or_default())),
+    };
+    if let Err(e) = r {
+        tracing::warn!(error = %e, "could not record the decoy credential files");
+    }
+}
+
+/// A file's bytes, read without following a link.
+fn read_safely(path: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut r = crate::safefs::Removal::open(path).ok()?;
+    let mut b = Vec::new();
+    r.file().take(64 * 1024).read_to_end(&mut b).ok()?;
+    Some(b)
+}
+
+/// Plants missing decoys in `homes`, keeping those in `planted` that are
+/// still as written. Returns the full list to record.
+pub fn plant_decoys_in(homes: &[PathBuf], planted: &[Decoy]) -> Vec<Decoy> {
+    let mut out = Vec::new();
+    for home in homes {
+        let Ok(owner) = crate::safefs::dir_owner(home) else { continue };
+        for spec in DECOYS {
+            let text = (spec.text)();
+            let sha = crate::engine::sha256_hex(text.as_bytes());
+            let path = spec.dirs.iter().fold(home.clone(), |p, d| p.join(d)).join(spec.name);
+            let ours = planted.iter().find(|d| d.path == path);
+            if std::fs::symlink_metadata(&path).is_ok() {
+                // Kept only while it is still the decoy; anything else there is a person's file.
+                if let Some(d) = ours.filter(|d| read_safely(&path).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256)) {
+                    out.push(d.clone());
+                }
+                continue;
+            }
+            match plant_one(home, &owner, spec, text.as_bytes()) {
+                Ok(made) => {
+                    // A decoy put back keeps the folders made for it the first time.
+                    let mut made_dirs = ours.map(|d| d.made_dirs.clone()).unwrap_or_default();
+                    made_dirs.extend(made.into_iter().filter(|m| !made_dirs.contains(m)).collect::<Vec<_>>());
+                    out.push(Decoy { path, sha256: sha, made_dirs })
+                }
+                Err(e) => tracing::debug!(path = %path.display(), error = %e, "could not place a decoy"),
+            }
+        }
+    }
+    out
+}
+
+fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Result<Vec<PathBuf>> {
+    use std::io::Write;
+    let mut dest = crate::safefs::Destination::open(home, Some(owner))?;
+    let mut made = Vec::new();
+    let mut at = home.to_path_buf();
+    let result = (|| {
+        for d in spec.dirs {
+            at.push(d);
+            let (next, created) = dest.enter(std::ffi::OsStr::new(d), true, owner)?;
+            dest = next;
+            if created {
+                made.push(at.clone());
+            }
+        }
+        dest.create_owned(std::ffi::OsStr::new(spec.name), owner)?.write_all(bytes)
+    })();
+    if let Err(e) = result {
+        made.iter().rev().for_each(|d| _ = std::fs::remove_dir(d));
+        return Err(e);
+    }
+    Ok(made)
+}
+
+/// Removes the decoys that are still as written, then the folders made for
+/// them if empty. Returns those left in place (changed by someone).
+pub fn remove_decoys_in(planted: &[Decoy]) -> Vec<Decoy> {
+    let mut kept = Vec::new();
+    for d in planted {
+        let same = read_safely(&d.path).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256);
+        if same && let Ok(r) = crate::safefs::Removal::open(&d.path) {
+            if let Err(e) = r.remove() {
+                tracing::warn!(path = %d.path.display(), error = %e, "could not remove a decoy");
+                kept.push(d.clone());
+                continue;
+            }
+        } else if std::fs::symlink_metadata(&d.path).is_ok() {
+            tracing::info!(path = %d.path.display(), "decoy was changed; left in place");
+        }
+        // Only an empty folder goes; a link in its place is not followed.
+        d.made_dirs.iter().rev().for_each(|m| _ = std::fs::remove_dir(m));
+    }
+    kept
+}
+
+/// Plants (or repairs) the decoys in every home and records them.
+pub fn plant_decoys() -> Vec<Decoy> {
+    let homes: Vec<PathBuf> = khandaq_core::safe::userfile::homes().into_iter().map(|h| h.path).collect();
+    let list = plant_decoys_in(&homes, &planted_decoys());
+    save_decoys(&list);
+    list
+}
+
+/// Removes every recorded decoy (the setting was turned off).
+pub fn remove_decoys() {
+    let planted = planted_decoys();
+    if !planted.is_empty() {
+        save_decoys(&remove_decoys_in(&planted));
+    }
+}
+
+/// Indexers and previewers open every new file; a decoy read by one is not a scraper.
+pub fn indexes_files(image: &str) -> bool {
+    let name = super::event::file_name(image).unwrap_or_default().to_ascii_lowercase();
+    [
+        "tracker-miner-fs",
+        "tracker-miner-fs-3",
+        "tracker-extract-3",
+        "baloo_file",
+        "baloo_file_extractor",
+        "mds",
+        "mdworker",
+        "mdworker_shared",
+    ]
+    .contains(&name.as_str())
+}
+
 #[cfg(windows)]
 fn hide(path: &Path) {
     use std::os::windows::ffi::OsStrExt;
@@ -239,6 +427,69 @@ mod tests {
         assert!(plant(&folders).iter().all(|c| c.state == State::Ok), "repaired");
         remove(&folders);
         assert!(!c[0].path.exists() && !c[1].path.exists());
+    }
+
+    fn listing(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut v: Vec<_> = walkdir::WalkDir::new(root)
+            .into_iter()
+            .filter_map(Result::ok)
+            .map(|e| (e.path().to_path_buf(), if e.file_type().is_file() { std::fs::read(e.path()).unwrap() } else { Vec::new() }))
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn decoys_plant_and_undo_leave_the_home_as_it_was() {
+        let dir = tempfile::tempdir().unwrap();
+        let (fresh, used) = (dir.path().join("fresh"), dir.path().join("used"));
+        std::fs::create_dir_all(used.join(".aws")).unwrap();
+        std::fs::write(used.join(".aws").join("credentials"), b"[work]\nreal = 1\n").unwrap();
+        std::fs::create_dir(&fresh).unwrap();
+        let before = listing(dir.path());
+        let homes = vec![fresh.clone(), used.clone()];
+
+        let planted = plant_decoys_in(&homes, &[]);
+        let paths: Vec<_> = planted.iter().map(|d| d.path.clone()).collect();
+        // A person's own credentials file is never replaced.
+        assert_eq!(paths, vec![fresh.join(".aws/credentials"), fresh.join(".khandaq-decoy/.env"), used.join(".khandaq-decoy/.env")]);
+        assert_eq!(std::fs::read(used.join(".aws/credentials")).unwrap(), b"[work]\nreal = 1\n");
+        assert_eq!(planted[0].made_dirs, vec![fresh.join(".aws")]);
+        let aws = std::fs::read_to_string(&paths[0]).unwrap();
+        assert!(aws.starts_with(DECOY_NOTE) && aws.contains("aws_access_key_id = AKIAKHANDAQDECOYFAKE"));
+        let secret = aws.lines().find_map(|l| l.strip_prefix("aws_secret_access_key = ")).unwrap();
+        assert_eq!(secret.len(), 40, "shaped like a real secret key");
+        let env = std::fs::read_to_string(&paths[1]).unwrap();
+        let token = env.lines().find_map(|l| l.strip_prefix("GITHUB_TOKEN=ghp_")).unwrap();
+        assert_eq!(token.len(), 36, "shaped like a real token");
+
+        // Planting again changes nothing; a missing decoy is put back.
+        assert_eq!(plant_decoys_in(&homes, &planted), planted);
+        std::fs::remove_file(&paths[2]).unwrap();
+        assert_eq!(plant_decoys_in(&homes, &planted), planted);
+
+        // A decoy someone changed is theirs now: kept on undo, dropped from the record.
+        std::fs::write(&paths[1], b"mine now").unwrap();
+        let again = plant_decoys_in(&homes, &planted);
+        assert_eq!(again.len(), 2);
+        assert_eq!(remove_decoys_in(&planted), Vec::new());
+        assert_eq!(std::fs::read(&paths[1]).unwrap(), b"mine now");
+        std::fs::remove_file(&paths[1]).unwrap();
+        std::fs::remove_dir(paths[1].parent().unwrap()).unwrap();
+        assert_eq!(listing(dir.path()), before, "undo restores the homes exactly");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn decoys_never_follow_a_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let (home, elsewhere) = (dir.path().join("home"), dir.path().join("elsewhere"));
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, home.join(".aws")).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, home.join(".khandaq-decoy")).unwrap();
+        assert!(plant_decoys_in(&[home], &[]).is_empty());
+        assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
     }
 
     #[test]
