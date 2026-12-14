@@ -5,6 +5,14 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Storage reports on Windows, Linux and macOS, read-only (Al-Khandaq deletes
+  nothing): `os.storage.ai` shows what AI agents keep per user (transcripts,
+  logs, local models, leftover agent worktrees) and points to each tool's own
+  retention setting, such as Claude Code's `cleanupPeriodDays`; `os.storage.dev`
+  finds big package caches, Docker build data and old Rust `target` and
+  `node_modules` folders, counting hard links once, with each tool's own clean
+  command; `os.storage.dumps` reports crash dumps and the hibernation file,
+  which hold passwords and keys from memory, as more serious on an unencrypted drive.
 - Three more AI agent checks on Windows, Linux and macOS: `sw.ai.rules` finds
   invisible or direction-changing characters (bidi controls, tag characters,
   zero-width characters) that can hide instructions in `CLAUDE.md`,

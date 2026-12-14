@@ -782,3 +782,152 @@ vendor_hosts = []
 name = "OLLAMA_HOST"
 vendor_hosts = []
 bind = true
+
+# ---------------------------------------------------------------- storage (os.storage.ai)
+# What each tool keeps on disk, per user. `kind`: transcripts and memory are
+# only reported, never offered for cleanup; logs and cache are offered when
+# untouched for a while; models are listed with the runner's own remove
+# command; worktrees are offered only when finished and safe (no changes,
+# pushed, not locked, no .env). `clean` is the tool's own way to remove it,
+# `self_cleans` what it already removes by itself, `retention` the setting
+# that makes it keep less (preferred over cleaning). Paths as above;
+# `project` is a folder inside every project the tools' indexes list.
+
+[[storage]]
+tool = "Claude Code"
+kind = "transcripts"
+paths = ["~/.claude/projects"]
+self_cleans = "Claude Code deletes transcripts older than cleanupPeriodDays (default 30 days) when it starts"
+retention = { path = "~/.claude/settings.json", key = "cleanupPeriodDays", default_days = 30, advice = "set cleanupPeriodDays in ~/.claude/settings.json (for example 14)" }
+
+[[storage]]
+tool = "Claude Code"
+kind = "cache"
+paths = ["~/.claude/file-history", "~/.claude/shell-snapshots", "~/.claude/debug", "~/.claude/todos"]
+self_cleans = "Claude Code removes these with old transcripts (cleanupPeriodDays)"
+
+[[storage]]
+tool = "Claude Code"
+kind = "worktrees"
+project = ".claude/worktrees"
+clean = "git worktree remove <folder> (git refuses if it still has changes)"
+
+[[storage]]
+tool = "Codex"
+kind = "transcripts"
+paths = ["~/.codex/sessions", "~/.codex/archived_sessions"]
+
+[[storage]]
+tool = "Codex"
+kind = "logs"
+paths = ["~/.codex/log"]
+clean = "delete old files in ~/.codex/log while Codex is closed"
+
+[[storage]]
+tool = "Codex"
+kind = "worktrees"
+paths = ["~/.codex/worktrees"]
+clean = "remove finished tasks in the Codex app, or git worktree remove <folder>"
+
+# Grok Build keeps Cursor's layout under its new name (unverified paths for Grok Build).
+[[storage]]
+tool = "Grok Build / Cursor"
+kind = "transcripts"
+paths = ["%CONFIG%/Cursor/User/workspaceStorage", "%CONFIG%/Grok Build/User/workspaceStorage", "~/.cursor/projects"]
+
+[[storage]]
+tool = "Grok Build / Cursor"
+kind = "logs"
+paths = ["%CONFIG%/Cursor/logs", "%CONFIG%/Grok Build/logs"]
+clean = "delete the logs folder while the app is closed"
+
+[[storage]]
+tool = "Grok Build / Cursor"
+kind = "worktrees"
+paths = ["~/.cursor/worktrees"]
+clean = "git worktree remove <folder>"
+
+[[storage]]
+tool = "GitHub Copilot"
+kind = "transcripts"
+paths = ["~/.copilot/session-state", "~/.copilot/history-session-state", "%VSCODE_USER%/globalStorage/github.copilot-chat"]
+
+[[storage]]
+tool = "GitHub Copilot"
+kind = "logs"
+paths = ["~/.copilot/logs"]
+clean = "delete old files in ~/.copilot/logs"
+
+[[storage]]
+tool = "Antigravity"
+kind = "transcripts"
+paths = ["~/.gemini/antigravity", "~/.gemini/tmp"]
+
+[[storage]]
+tool = "OpenCode"
+kind = "transcripts"
+paths = ["~/.local/share/opencode/storage"]
+
+[[storage]]
+tool = "OpenCode"
+kind = "logs"
+paths = ["~/.local/share/opencode/log"]
+clean = "delete old files in ~/.local/share/opencode/log"
+
+[[storage]]
+tool = "Aider"
+kind = "cache"
+paths = ["~/.aider/caches"]
+clean = "delete ~/.aider/caches; Aider rebuilds it"
+
+[[storage]]
+tool = "Goose"
+kind = "transcripts"
+paths = ["~/.local/share/goose/sessions", "%APPDATA%/Block/goose/data/sessions"]
+
+[[storage]]
+tool = "Cline / Roo / Kilo"
+kind = "transcripts"
+paths = ["%VSCODE_USER%/globalStorage/saoudrizwan.claude-dev/tasks", "%VSCODE_USER%/globalStorage/rooveterinaryinc.roo-cline/tasks", "%VSCODE_USER%/globalStorage/kilocode.kilo-code/tasks"]
+
+[[storage]]
+tool = "Windsurf"
+kind = "transcripts"
+paths = ["~/.codeium/windsurf/cascade"]
+
+[[storage]]
+tool = "Windsurf"
+kind = "memory"
+paths = ["~/.codeium/windsurf/memories"]
+
+# unverified: Kiro's agent folder name.
+[[storage]]
+tool = "Kiro"
+kind = "transcripts"
+paths = ["%CONFIG%/Kiro/User/globalStorage/kiro.kiroagent"]
+
+# Ollama stores each layer once as a blob that several models share, so the
+# folder total counts shared layers once.
+[[storage]]
+tool = "Ollama"
+kind = "models"
+paths = ["~/.ollama/models", "/usr/share/ollama/.ollama/models"]
+clean = "ollama rm <model> (a shared layer goes when no model uses it)"
+
+[[storage]]
+tool = "LM Studio"
+kind = "models"
+paths = ["~/.lmstudio/models", "~/.cache/lm-studio/models"]
+clean = "remove models in LM Studio's My Models"
+
+[[storage]]
+tool = "Hugging Face"
+kind = "models"
+paths = ["~/.cache/huggingface/hub"]
+clean = "huggingface-cli delete-cache (pick the models to remove)"
+
+[[storage]]
+tool = "ComfyUI"
+kind = "models"
+paths = ["~/ComfyUI/models", "~/Documents/ComfyUI/models"]
+clean = "remove models you no longer use from ComfyUI's models folder"

@@ -14,7 +14,7 @@ use std::time::Duration;
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity, Targets};
 
 mod accounts;
-mod encryption;
+pub(crate) mod encryption;
 mod hardening;
 mod home;
 mod identity;

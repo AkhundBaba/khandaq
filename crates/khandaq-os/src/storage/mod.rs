@@ -1,5 +1,7 @@
-//! Storage health: `os.storage.free_space`, `os.storage.auto_cleanup` and
-//! `os.storage.caches`.
+//! Storage health: `os.storage.free_space`, `os.storage.auto_cleanup`,
+//! `os.storage.caches`, developer leftovers (`os.storage.dev`, [`dev`]) and
+//! memory dumps as a security finding (`os.storage.dumps`, [`dumps`]).
+//! `khandaq-ai` adds `os.storage.ai` with the same [`walk`] helpers.
 //!
 //! Only the security side of disk hygiene: a nearly full system drive makes
 //! operating system and antivirus definition updates fail, and the operating
@@ -20,6 +22,11 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 
 use crate::util::with_severity;
 
+mod dev;
+mod dumps;
+pub mod places;
+pub mod walk;
+
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
@@ -32,6 +39,8 @@ use windows as sys;
 pub const FREE_SPACE_ID: &str = "os.storage.free_space";
 pub const AUTO_CLEANUP_ID: &str = "os.storage.auto_cleanup";
 pub const CACHES_ID: &str = "os.storage.caches";
+pub const DEV_ID: &str = "os.storage.dev";
+pub const DUMPS_ID: &str = "os.storage.dumps";
 
 pub const GB: u64 = 1 << 30;
 /// Below this, Windows feature updates and large definition updates fail to stage.
@@ -112,6 +121,24 @@ pub fn checks() -> Vec<Box<dyn Check>> {
             Targets::EVERYWHERE,
             24 * 60,
             caches,
+        ),
+        check(
+            DEV_ID,
+            "Developer caches and build folders",
+            Severity::Info,
+            "How much space package caches, Docker build data and old build folders (Rust target, node_modules) take, what would really come back, and each tool's own clean command. Al-Khandaq deletes nothing.",
+            Targets::EVERYWHERE,
+            24 * 60,
+            dev::dev,
+        ),
+        check(
+            DUMPS_ID,
+            "Memory dumps on disk",
+            Severity::Medium,
+            "Crash dumps and the hibernation file hold a copy of memory, including passwords and keys. Reports where they are, their size and age, never their contents; more serious on a drive without encryption.",
+            Targets::EVERYWHERE,
+            24 * 60,
+            dumps::dumps,
         ),
     ]
 }

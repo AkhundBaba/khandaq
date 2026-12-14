@@ -50,6 +50,15 @@ pub fn parse_status(text: &str) -> FileVault {
     }
 }
 
+/// Encrypted only when FileVault is fully on; `None` while it is converting or unreadable.
+pub fn is_on(state: &FileVault) -> Option<bool> {
+    match state {
+        FileVault::On => Some(true),
+        FileVault::Off | FileVault::PendingRestart => Some(false),
+        _ => None,
+    }
+}
+
 pub fn evaluate(meta: &CheckMeta, state: &FileVault, raw: &str) -> Finding {
     let raw = raw.trim();
     let remediation = "Open System Settings > Privacy & Security > FileVault and turn it on. Keep the recovery key somewhere safe.";
@@ -82,11 +91,16 @@ pub fn evaluate(meta: &CheckMeta, state: &FileVault, raw: &str) -> Finding {
 }
 
 #[cfg(target_os = "macos")]
-mod live {
+pub(crate) mod live {
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 
     use super::{evaluate, parse_status};
     use crate::macos::run_tool;
+
+    /// Whether FileVault protects the disk, for other checks (`os.storage.dumps`).
+    pub fn filevault_on(meta: &CheckMeta) -> Option<bool> {
+        super::is_on(&parse_status(&run_tool(meta, "fdesetup", &["status"]).ok()?))
+    }
 
     pub fn filevault(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         Ok(vec![match run_tool(meta, "fdesetup", &["status"]) {
@@ -102,6 +116,13 @@ mod tests {
 
     use super::*;
     use crate::macos::tests::meta;
+
+    #[test]
+    fn encrypted_for_other_checks() {
+        assert_eq!(is_on(&FileVault::On), Some(true));
+        assert_eq!(is_on(&FileVault::PendingRestart), Some(false));
+        assert_eq!(is_on(&FileVault::Encrypting), None);
+    }
 
     #[test]
     fn fdesetup_states() {

@@ -9,6 +9,8 @@ include = ["src/**", "data/**", "Cargo.toml"]
 
 [dependencies]
 khandaq-core.workspace = true
+# `os.storage.ai` measures folders with khandaq-os's storage walker (hard links, limits).
+khandaq-os.workspace = true
 # Listening sockets (`net.ai.servers`) and tunnel apps (`net.ai.tunnels`) are read where they already are.
 khandaq-network.workspace = true
 khandaq-remote.workspace = true
@@ -25,7 +27,6 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 
 [target.'cfg(windows)'.dependencies]
 # Users' registry Environment keys (`net.ai.env`).
-khandaq-os.workspace = true
 winreg.workspace = true
 
 [lints]

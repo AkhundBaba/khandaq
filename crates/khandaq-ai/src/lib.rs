@@ -2,8 +2,9 @@
 //! risky agent settings (`sw.ai.config`), configured MCP servers
 //! (`sw.ai.mcp`), installed skills and plugins (`sw.ai.skills`), hidden
 //! characters in agent instruction files (`sw.ai.rules`), AI editor
-//! extensions (`sw.ai.extensions`) and pickle model files that would run
-//! code when loaded (`sw.ai.models`).
+//! extensions (`sw.ai.extensions`), pickle model files that would run
+//! code when loaded (`sw.ai.models`), and the space AI tools take
+//! (`os.storage.ai`, report only).
 //!
 //! What to look for lives in `data/catalogue.toml` ([`catalogue`]), not in
 //! code. Every check only reads files; secret values are never kept or
@@ -22,6 +23,7 @@ pub mod pickle;
 mod rules;
 pub mod scan;
 mod skills;
+pub mod storage;
 mod text;
 mod tools;
 pub mod unicode;
@@ -39,6 +41,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(net::AiOpenClaw::new()),
         Box::new(net::AiEnv::new()),
         Box::new(net::AiTunnels::new()),
+        Box::new(storage::AiStorage::new()),
     ]
 }
 
