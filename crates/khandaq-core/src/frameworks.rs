@@ -292,6 +292,10 @@ pub static MAPPINGS: &[Mapping] = &[
     m("os.storage.free_space", NO_E8, NONE, NONE),
     m("os.storage.auto_cleanup", NO_E8, NONE, NONE),
     m("os.storage.caches", NO_E8, NONE, NONE),
+    // Storage reports (wave 3): space only, except memory dumps, which hold credentials from memory.
+    m("os.storage.dev", NO_E8, NONE, NONE),
+    m("os.storage.ai", NO_E8, NONE, NONE),
+    m("os.storage.dumps", NO_E8, NONE, &["T1003"]),
     // Backups
     m("os.backup.recent", &[e8(E8::RegularBackups, 1)], NONE, &["T1486", "T1490", "T1485"]),
     // Linux hardening

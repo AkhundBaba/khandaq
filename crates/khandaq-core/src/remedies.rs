@@ -142,8 +142,16 @@ pub const AI_NET_PREFIX: &str = "net.ai.";
 /// Developer tool, Docker and notification checks: one sentence per finding
 /// case, `rem.<summary>`, on every platform (the summary names the file, host
 /// or account to act on).
-pub const PER_CASE_CHECKS: &[&str] =
-    &["sw.dev.git_credentials", "sw.dev.pip_index", "net.docker.tcp", "os.identity.docker_access", "sw.browser.notifications"];
+pub const PER_CASE_CHECKS: &[&str] = &[
+    "sw.dev.git_credentials",
+    "sw.dev.pip_index",
+    "net.docker.tcp",
+    "os.identity.docker_access",
+    "sw.browser.notifications",
+    "os.storage.dev",
+    "os.storage.ai",
+    "os.storage.dumps",
+];
 
 /// The firmware group: settings only the firmware setup screen changes.
 const FIRMWARE_CHECKS: &[&str] =
@@ -245,6 +253,24 @@ fn per_case(f: &Finding, family: OsFamily) -> R {
         "net.docker.tcp" => r.sh("ss -ltnp '( sport = :2375 or sport = :2376 )'", false),
         "os.identity.docker_access" if win => r.ps("Get-LocalGroupMember -Group docker-users", false),
         "os.identity.docker_access" => r.sh("ls -l /var/run/docker.sock ~/.docker/run/docker.sock", false),
+        // Storage reports: the sentence names each tool's own command; Al-Khandaq deletes nothing.
+        "os.storage.dev" if win => r.ps(
+            r"Get-ChildItem -Directory -ErrorAction SilentlyContinue $env:LOCALAPPDATA\npm-cache, $env:LOCALAPPDATA\pnpm\store, $env:LOCALAPPDATA\pip\Cache, $env:LOCALAPPDATA\uv\cache | ForEach-Object { [pscustomobject]@{ Folder = $_.FullName; GB = [math]::Round((Get-ChildItem -Recurse -File -Force $_.FullName -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB, 1) } }",
+            false,
+        ),
+        "os.storage.dev" => r.sh("du -sh ~/.npm ~/.cache/pip ~/.cache/uv ~/.cargo/registry ~/Library/Caches/pip 2>/dev/null", false),
+        "os.storage.ai" if win => r.ps(
+            r"Get-ChildItem -Directory -ErrorAction SilentlyContinue $env:USERPROFILE\.claude\projects, $env:USERPROFILE\.codex\sessions, $env:USERPROFILE\.ollama\models | ForEach-Object { [pscustomobject]@{ Folder = $_.FullName; GB = [math]::Round((Get-ChildItem -Recurse -File -Force $_.FullName -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum / 1GB, 1) } }",
+            false,
+        ),
+        "os.storage.ai" => r.sh("du -sh ~/.claude/projects ~/.codex/sessions ~/.ollama/models ~/.cache/huggingface 2>/dev/null", false),
+        "os.storage.dumps" if win && ev(f, "hibernation_file").is_some() => r.ps("powercfg /a", false),
+        "os.storage.dumps" if win => r.ps(
+            r"Get-ChildItem -Force -Recurse -Include *.dmp -ErrorAction SilentlyContinue $env:SystemRoot\MEMORY.DMP, $env:SystemRoot\Minidump, $env:SystemRoot\LiveKernelReports, $env:LOCALAPPDATA\CrashDumps | Select-Object FullName, Length, LastWriteTime",
+            false,
+        ),
+        "os.storage.dumps" if mac => r.sh("ls -lh /cores", false),
+        "os.storage.dumps" => r.sh("coredumpctl list; ls -lh /var/crash", false),
         // sw.browser.notifications: the browser's notification settings page.
         _ => match notifications_page(ev(f, "browser"), family) {
             Some(c) if win => r.ps(c, false),

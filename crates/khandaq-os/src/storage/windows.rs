@@ -7,6 +7,8 @@ use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::core::PCWSTR;
 
+use super::dumps::{Advice, expand_registry_path};
+use super::places::{DumpKind, DumpPlace, Roots};
 use super::{SenseUser, evaluate_storage_sense, subdirs};
 use crate::users;
 use crate::util::win;
@@ -43,6 +45,41 @@ pub fn auto_cleanup(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>
         .collect();
     let f = coverage.annotate(evaluate_storage_sense(meta, policy, &sense));
     Ok(coverage.report_gap(meta, vec![f]))
+}
+
+pub const DUMP_ADVICE: Advice = Advice {
+    dumps: "Remove them with Windows' own cleanup: Settings > System > Storage > Temporary files (\"System error memory dump files\"), or Disk Cleanup as administrator. Turn on BitLocker so dumps and the page file are encrypted at rest. Al-Khandaq deletes nothing itself.",
+    hibernation: "Turn on BitLocker (or Device encryption), which encrypts the hibernation file with the drive. If you never hibernate, an administrator can remove the file with: powercfg /hibernate off",
+};
+
+pub fn system_drive_encrypted(_meta: &CheckMeta) -> Option<bool> {
+    crate::bitlocker::live::system_drive_encrypted()
+}
+
+/// A kernel dump file or a user-mode dump folder moved by policy or by hand.
+pub fn extra_dump_places() -> Vec<(PathBuf, DumpPlace)> {
+    let roots = Roots::detect();
+    let hklm = win::hklm();
+    let place = |names: Vec<String>, kind| DumpPlace { path: String::new(), names, kind, depth: 0, os: Vec::new() };
+    let mut out = Vec::new();
+    let file =
+        win::string(&hklm, r"SYSTEM\CurrentControlSet\Control\CrashControl", "DumpFile").and_then(|s| expand_registry_path(&s, &roots));
+    if let Some((dir, name)) = file.as_ref().and_then(|f| Some((f.parent()?.to_path_buf(), f.file_name()?.to_string_lossy().into_owned())))
+    {
+        out.push((dir, place(vec![name], DumpKind::Kernel)));
+    }
+    // The global folder, then each application's own (`LocalDumps\<app>.exe`).
+    const LOCAL_DUMPS: &str = r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps";
+    let mut keys = vec![LOCAL_DUMPS.to_string()];
+    if let Ok(k) = hklm.open_subkey(LOCAL_DUMPS) {
+        keys.extend(k.enum_keys().flatten().take(100).map(|app| format!(r"{LOCAL_DUMPS}\{app}")));
+    }
+    for key in keys {
+        if let Some(dir) = win::string(&hklm, &key, "DumpFolder").and_then(|s| expand_registry_path(&s, &roots)) {
+            out.push((dir, place(vec!["*.dmp".into()], DumpKind::User)));
+        }
+    }
+    out
 }
 
 pub fn cache_places() -> Vec<(&'static str, PathBuf)> {
