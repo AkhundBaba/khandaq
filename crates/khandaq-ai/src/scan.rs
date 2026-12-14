@@ -395,7 +395,22 @@ fn read_index(projects: &Projects, index: &Path, owner: &Owner) -> Option<Value>
 /// The absolute project folders an index lists (at most [`MAX_PROJECTS`]).
 fn project_dirs(projects: &Projects, index: &Value) -> Vec<PathBuf> {
     let dirs = index.get(&projects.key).and_then(Value::as_object).into_iter().flatten().map(|(k, _)| PathBuf::from(k));
-    dirs.filter(|d| d.is_absolute()).take(MAX_PROJECTS).collect()
+    dirs.filter(|d| local_path(d)).take(MAX_PROJECTS).collect()
+}
+
+/// An absolute path on a local drive. On Windows only `C:\...` forms count:
+/// opening (even probing) a UNC or WebDAV path such as `\\host\share` makes
+/// the agent connect out and authenticate as the machine account before any
+/// owner check, and `\\?\` or `\\.\` paths reach devices. The index is
+/// written by the user, so these are dropped unread.
+fn local_path(p: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::path::{Component, Prefix};
+        matches!(p.components().next(), Some(Component::Prefix(x)) if matches!(x.kind(), Prefix::Disk(_))) && p.is_absolute()
+    }
+    #[cfg(not(windows))]
+    p.is_absolute()
 }
 
 /// Every project folder any tool's index lists for `user`, once each. Files
@@ -994,6 +1009,31 @@ pub(crate) mod tests {
         fs::write(dir.join(".mcp.json"), b"{}").unwrap();
         link_dir(&dir, &home.0.join("linked"));
         assert_eq!(read_checked(&home.0.join("linked").join(".mcp.json"), &owner), Outcome::Text("{}".into()));
+    }
+
+    /// Project folders from a user's index: no network or device paths, even before any check.
+    #[test]
+    fn project_folders_are_local_paths() {
+        let projects = crate::catalogue::choose(None).tool("claude-code").unwrap().projects.clone().unwrap();
+        #[cfg(windows)]
+        {
+            let index = json!({"projects": {
+                r"C:\work\app": {},
+                r"\\example.invalid\share\p": {},
+                r"\\example.invalid@SSL\DavWWWRoot\p": {},
+                r"\\?\UNC\example.invalid\share": {},
+                r"\\?\C:\work\other": {},
+                r"\\.\pipe\x": {},
+                r"\work\noprefix": {},
+                "relative\\p": {}
+            }});
+            assert_eq!(project_dirs(&projects, &index), [PathBuf::from(r"C:\work\app")]);
+        }
+        #[cfg(unix)]
+        {
+            let index = json!({"projects": {"/home/alice/app": {}, "relative/p": {}}});
+            assert_eq!(project_dirs(&projects, &index), [PathBuf::from("/home/alice/app")]);
+        }
     }
 
     #[test]

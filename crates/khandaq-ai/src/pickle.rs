@@ -4,10 +4,12 @@
 //! `module` and attribute directly, `STACK_GLOBAL` takes both from the two
 //! strings on the stack. This walks the opcode stream (protocols 0 to 5),
 //! tracks just enough of the stack and memo to resolve `STACK_GLOBAL`, and
-//! never builds or calls anything. Work is bounded by the input, which the
-//! caller caps, and by [`MAX_DEPTH`].
+//! never builds or calls anything. Work is linear in the input, which the
+//! caller caps: each opcode costs O(1) (names are kept in a set, at most
+//! [`MAX_GLOBALS`] of them), and the stack and memo stop at [`MAX_DEPTH`].
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// What the first bytes of a model file say it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,15 +60,18 @@ pub struct Imports {
     pub end: End,
 }
 
-/// Stack and memo entries past this mean a stream no model needs.
-pub const MAX_DEPTH: usize = 1_000_000;
+/// Stack and memo entries past this mean a stream no model needs (real model pickles: thousands).
+pub const MAX_DEPTH: usize = 100_000;
+/// Distinct imports past this mean a stream no model needs (real torch pickles: under 50).
+pub const MAX_GLOBALS: usize = 1_000;
 /// Longer strings are not kept: no module or attribute name is this long.
 const MAX_NAME: usize = 256;
 
+/// Strings are shared between stack and memo copies (`DUP`, `BINGET`), so copies cost no memory.
 #[derive(Clone)]
 enum Item {
     Mark,
-    Str(String),
+    Str(Rc<str>),
     Other,
 }
 
@@ -100,27 +105,44 @@ impl<'a> Reader<'a> {
 }
 
 fn text(b: &[u8]) -> Item {
-    if b.len() <= MAX_NAME { Item::Str(String::from_utf8_lossy(b).into_owned()) } else { Item::Other }
+    if b.len() > MAX_NAME {
+        return Item::Other;
+    }
+    let s = String::from_utf8_lossy(b);
+    if s.len() <= MAX_NAME { Item::Str(s.into()) } else { Item::Other }
 }
 
-/// A protocol 0 string argument: `'quoted'` or `"quoted"`; escapes are rare in names and left as they are.
+/// A string argument that Python escape-decodes (`S`, `V`): with a backslash
+/// its real value is not the bytes, so it stays unknown and a `STACK_GLOBAL`
+/// over it counts as unresolved (decoding escapes is not worth the code).
+fn escaped(b: &[u8]) -> Item {
+    if b.contains(&b'\\') { Item::Other } else { text(b) }
+}
+
+/// A protocol 0 string argument: `'quoted'` or `"quoted"`.
 fn quoted(b: &[u8]) -> Item {
     match b {
-        [q @ (b'\'' | b'"'), inner @ .., last] if last == q => text(inner),
+        [q @ (b'\'' | b'"'), inner @ .., last] if last == q => escaped(inner),
         _ => Item::Other,
     }
 }
 
-/// Shown names are cut short and stripped of control characters: they come from the file.
+/// Names come from the file: cut short, with no control, bidi or invisible character.
 fn shown(s: &str) -> String {
-    s.chars().filter(|c| !c.is_control()).take(80).collect()
+    crate::text::plain_name(s, 80)
 }
 
-fn add(out: &mut Imports, module: &str, name: &str) {
-    let g = format!("{}.{}", shown(module), shown(name));
-    if !out.globals.contains(&g) {
+/// Records one import; `false` once more than [`MAX_GLOBALS`] distinct ones were seen.
+fn add(out: &mut Imports, seen: &mut HashSet<String>, module: &[u8], name: &[u8]) -> bool {
+    let cut = |b: &[u8]| String::from_utf8_lossy(&b[..b.len().min(MAX_NAME)]).into_owned();
+    let g = format!("{}.{}", shown(&cut(module)), shown(&cut(name)));
+    if seen.insert(g.clone()) {
+        if seen.len() > MAX_GLOBALS {
+            return false;
+        }
         out.globals.push(g);
     }
+    true
 }
 
 /// Walks every pickle in `data`, one after another (legacy `torch.save` writes several).
@@ -129,6 +151,7 @@ pub fn imports(data: &[u8]) -> Imports {
     let mut r = Reader { b: data, pos: 0 };
     let mut stack: Vec<Item> = Vec::new();
     let mut memo: HashMap<usize, Item> = HashMap::new();
+    let mut seen: HashSet<String> = HashSet::new();
     let mut in_pickle = false;
     loop {
         if !in_pickle {
@@ -225,6 +248,7 @@ pub fn imports(data: &[u8]) -> Imports {
                     stack.push(Item::Other);
                     true
                 }
+                // EXT1/2/4 import through the copyreg extension registry, which is empty unless a program fills it.
                 0x82 => {
                     r.take(1)?;
                     stack.push(Item::Other);
@@ -253,7 +277,7 @@ pub fn imports(data: &[u8]) -> Imports {
                 }
                 b'V' => {
                     let l = r.line()?;
-                    stack.push(text(l));
+                    stack.push(escaped(l));
                     true
                 }
                 b'T' | b'X' => {
@@ -282,9 +306,10 @@ pub fn imports(data: &[u8]) -> Imports {
                 }
                 // Imports.
                 b'c' | b'i' => {
-                    let module = String::from_utf8_lossy(r.line()?).into_owned();
-                    let name = String::from_utf8_lossy(r.line()?).into_owned();
-                    add(&mut out, &module, &name);
+                    let (module, name) = (r.line()?, r.line()?);
+                    if !add(&mut out, &mut seen, module, name) {
+                        return Some(false);
+                    }
                     // INST also builds an instance from the items above the mark.
                     if op == b'i' && !pop_mark(&mut stack) {
                         return Some(false);
@@ -298,7 +323,11 @@ pub fn imports(data: &[u8]) -> Imports {
                         return Some(false);
                     }
                     match (&stack[n - 2], &stack[n - 1]) {
-                        (Item::Str(m), Item::Str(a)) => add(&mut out, m, a),
+                        (Item::Str(m), Item::Str(a)) => {
+                            if !add(&mut out, &mut seen, m.as_bytes(), a.as_bytes()) {
+                                return Some(false);
+                            }
+                        }
                         _ => out.unresolved += 1,
                     }
                     stack.truncate(n - 2);
@@ -410,14 +439,21 @@ pub fn imports(data: &[u8]) -> Imports {
 }
 
 /// The imports that match the catalogue's `dangerous` list: a whole module
-/// (and its submodules) or one `module.name`.
+/// (and its submodules) or one `module.name`, anywhere in the dotted path.
+/// Protocol 4 resolves dots in the attribute name too, so `glob` + `os.system`
+/// (or `torch.os.system`) reaches `os.system`; no legitimate model global has
+/// `.os.`, `.sys.` and the like inside it.
 pub fn dangerous<'a>(globals: &'a [String], list: &[String]) -> Vec<&'a str> {
     globals
         .iter()
         .filter(|g| {
             list.iter().any(|d| {
                 let module = g.rsplit_once('.').map_or(g.as_str(), |(m, _)| m);
-                *g == d || module == d || module.starts_with(&format!("{d}."))
+                *g == d
+                    || module == d
+                    || module.starts_with(&format!("{d}."))
+                    || g.contains(&format!(".{d}."))
+                    || g.ends_with(&format!(".{d}"))
             })
         })
         .map(String::as_str)
@@ -543,6 +579,52 @@ mod tests {
         assert_eq!(imports(&[0x80, 4, 0x93, b'.']).end, End::Invalid);
         // Control characters in names are not shown.
         assert_eq!(imports(b"cos\x07\nsystem\n.").globals, ["os.system"]);
+    }
+
+    /// Bypasses the review found: dotted names resolved by protocol 4 and escaped strings.
+    #[test]
+    fn dotted_and_escaped_names_are_caught() {
+        let p = b"\x80\x04\x8c\x04glob\x8c\x09os.getcwd\x93.";
+        let got = imports(p);
+        assert_eq!(got.globals, ["glob.os.getcwd"]);
+        assert_eq!(dangerous(&got.globals, &list()), ["glob.os.getcwd"]);
+        let p = b"\x80\x04cglob\nos.system\n.";
+        assert_eq!(dangerous(&imports(p).globals, &list()), ["glob.os.system"]);
+        let torch: Vec<String> = vec!["torch.os.system".into(), "x.builtins.exec".into()];
+        assert_eq!(dangerous(&torch, &list()).len(), 2);
+        // `S'o\x73'` and `Vo\u0073` decode to "os" in Python: unknown here, so unresolved.
+        let p = b"\x80\x02S'o\\x73'\nS'system'\n\x93.";
+        assert_eq!(imports(p).unresolved, 1);
+        let p = b"\x80\x02Vo\\u0073\nVsystem\n\x93.";
+        assert_eq!(imports(p).unresolved, 1);
+    }
+
+    #[test]
+    fn many_distinct_globals_stop_the_walk() {
+        let mut p = vec![0x80, 2];
+        for i in 0..2_000 {
+            p.extend_from_slice(format!("cm{i}\nf\n0").as_bytes());
+        }
+        p.push(b'.');
+        let got = imports(&p);
+        assert_eq!(got.end, End::Invalid);
+        assert!(got.globals.len() <= MAX_GLOBALS);
+        // The same global again and again is one entry and fine.
+        let mut p = vec![0x80, 2];
+        for _ in 0..5_000 {
+            p.extend_from_slice(b"cm\nf\n0");
+        }
+        p.push(b'.');
+        assert_eq!((imports(&p).end, imports(&p).globals.len()), (End::Done, 1));
+    }
+
+    #[test]
+    fn shown_names_drop_invisible_characters() {
+        let got = imports("\u{80}".as_bytes()); // not a pickle: nothing
+        assert!(got.globals.is_empty());
+        let mut p = b"cos\xe2\x80\xae\n".to_vec(); // os + RIGHT-TO-LEFT OVERRIDE
+        p.extend_from_slice("sys\u{E0041}tem\n.".as_bytes());
+        assert_eq!(imports(&p).globals, ["os.system"]);
     }
 
     #[test]

@@ -15,9 +15,12 @@ use serde_json::Value;
 
 use crate::catalogue::{Catalogue, Extensions, expand};
 use crate::scan::{self, Outcome, Owner, User};
+use crate::text::plain_name;
 
 /// `extensions.json` lists every extension once; a few hundred KB at most.
 const MAX_INDEX: u64 = 8 * 1024 * 1024;
+/// Extensions listed per finding, and deny-listed findings per folder; the rest is counted.
+const SHOWN: usize = 20;
 
 /// One installed extension, as `extensions.json` records it.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,10 +46,11 @@ pub fn parse_index(v: &Value) -> Vec<Installed> {
     let Some(list) = v.as_array() else { return Vec::new() };
     list.iter()
         .filter_map(|e| {
-            let id = e.pointer("/identifier/id")?.as_str()?.to_lowercase();
+            // From the user's file: shown in the report, so only plain name characters.
+            let id = plain_name(&e.pointer("/identifier/id")?.as_str()?.to_lowercase(), 100);
             Some(Installed {
                 id,
-                version: e.get("version").and_then(Value::as_str).unwrap_or_default().to_string(),
+                version: plain_name(e.get("version").and_then(Value::as_str).unwrap_or_default(), 40),
                 source: e.pointer("/metadata/source").and_then(Value::as_str).map(str::to_lowercase),
             })
         })
@@ -89,8 +93,11 @@ impl AiExtensions {
                         .key("sum.sw.ai.extensions.listed", &[("editor", editor), ("user", user), ("n", &n)]),
                 );
                 f.severity = Severity::Info;
-                for (i, name) in &ai {
+                for (i, name) in ai.iter().take(SHOWN) {
                     f = f.evidence(format!("extension: {}", i.id), format!("{name} {}", i.version).trim_end().to_string());
+                }
+                if ai.len() > SHOWN {
+                    f = f.evidence("more", format!("+{}", ai.len() - SHOWN));
                 }
                 out.push(f);
             }
@@ -105,7 +112,10 @@ impl AiExtensions {
                 );
                 // An AI agent extension runs commands and reads code: a hand-installed one matters more.
                 f.severity = if sideloaded.iter().any(|i| ai_name(&i.id).is_some()) { Severity::Medium } else { Severity::Low };
-                for i in sideloaded {
+                if sideloaded.len() > SHOWN {
+                    f = f.evidence("more", format!("+{}", sideloaded.len() - SHOWN));
+                }
+                for i in sideloaded.into_iter().take(SHOWN) {
                     let how = match i.source.as_deref() {
                         Some("vsix") => "installed from a .vsix file",
                         Some(_) => "installed from another source",
@@ -116,9 +126,11 @@ impl AiExtensions {
                 out.push(f);
             }
 
-            for i in &folder.installed {
+            let denied = folder.installed.iter().filter_map(|i| {
                 let publisher = i.id.split('.').next().unwrap_or_default();
-                let Some(deny) = ext.deny_publishers.iter().find(|d| d.publisher.eq_ignore_ascii_case(publisher)) else { continue };
+                ext.deny_publishers.iter().find(|d| d.publisher.eq_ignore_ascii_case(publisher)).map(|d| (i, d))
+            });
+            for (i, deny) in denied.take(SHOWN) {
                 let mut f = place(
                     self.meta
                         .fail(format!("{editor} ({user}): extension {} comes from a publisher removed as malware", i.id))
@@ -199,6 +211,22 @@ mod tests {
         assert_eq!(got[0], Installed { id: "github.copilot-chat".into(), version: "0.30.1".into(), source: Some("gallery".into()) });
         assert_eq!(got[2].source, None);
         assert!(parse_index(&json!({"not": "a list"})).is_empty());
+        // Control, bidi and invisible characters never reach the report.
+        let odd = parse_index(&json!([{"identifier": {"id": "big\u{202e}black\u{200b}.codo-ai\n"}, "version": "1.0\u{7}"}]));
+        assert_eq!((odd[0].id.as_str(), odd[0].version.as_str()), ("bigblack.codo-ai", "1.0"));
+    }
+
+    #[test]
+    fn evidence_is_capped() {
+        let c = AiExtensions::new();
+        let cat = crate::catalogue::choose(None);
+        let installed =
+            (0..500).map(|n| Installed { id: format!("bigblack.x{n}"), version: "1".into(), source: Some("vsix".into()) }).collect();
+        let folder = Folder { editor: "VS Code".into(), user: "alice".into(), path: PathBuf::from("/x"), installed };
+        let out = c.findings(&cat.extensions, &[folder]);
+        assert_eq!(out.len(), 1 + SHOWN);
+        assert_eq!(out[0].evidence.len(), SHOWN + 2);
+        assert_eq!(out[0].evidence["more"], format!("+{}", 500 - SHOWN));
     }
 
     #[test]

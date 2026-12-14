@@ -25,7 +25,8 @@ const MAX_DEPTH: usize = 8;
 const MAX_ENTRIES: usize = 100_000;
 /// `data.pkl` members read from one zip.
 const MAX_MEMBERS: usize = 4;
-/// The whole check, every user.
+/// The whole check, every user. Checked between files: the work on one file is linear in
+/// [`MAX_PICKLE`] (see `pickle.rs`), so one file cannot run long.
 const TIME_BUDGET: Duration = Duration::from_secs(120);
 /// Imports listed in evidence.
 const SHOWN_IMPORTS: usize = 10;
@@ -96,19 +97,58 @@ pub fn judge_file(mut f: impl Read + Seek, ext: &str, models: &Models) -> Verdic
     }
 }
 
-/// A PyTorch zip: only its `data.pkl` members are read.
-fn judge_zip(f: impl Read + Seek, list: &[String]) -> Verdict {
+/// Zip central directories bigger than this are not loaded (a torch file has a few hundred entries).
+const MAX_ZIP_ENTRIES: u64 = 10_000;
+const MAX_ZIP_DIRECTORY: u64 = 16 * 1024 * 1024;
+
+fn le(b: &[u8]) -> u64 {
+    b.iter().rev().fold(0, |acc, &x| (acc << 8) | u64::from(x))
+}
+
+/// Whether the zip's central directory is small enough to load: read from
+/// the end-of-central-directory record (and its zip64 form) before
+/// `ZipArchive::new`, which keeps every entry in memory.
+fn small_directory(f: &mut (impl Read + Seek)) -> bool {
+    let Ok(len) = f.seek(SeekFrom::End(0)) else { return false };
+    let tail_len = len.min(22 + 65_535);
+    if f.seek(SeekFrom::Start(len - tail_len)).is_err() {
+        return false;
+    }
+    let Some(tail) = read_capped(&mut *f, tail_len) else { return false };
+    let Some(eocd) = tail.windows(4).rposition(|w| w == b"PK\x05\x06").filter(|&i| i + 22 <= tail.len()) else { return false };
+    let (mut entries, mut size) = (le(&tail[eocd + 10..eocd + 12]), le(&tail[eocd + 12..eocd + 16]));
+    if entries == 0xFFFF || size == 0xFFFF_FFFF || le(&tail[eocd + 16..eocd + 20]) == 0xFFFF_FFFF {
+        // Zip64: the locator 20 bytes before points at the zip64 record.
+        let Some(loc) = eocd.checked_sub(20).filter(|&l| &tail[l..l + 4] == b"PK\x06\x07") else { return false };
+        let mut rec = [0u8; 56];
+        if f.seek(SeekFrom::Start(le(&tail[loc + 8..loc + 16]))).is_err() || f.read_exact(&mut rec).is_err() || &rec[..4] != b"PK\x06\x06" {
+            return false;
+        }
+        (entries, size) = (le(&rec[32..40]), le(&rec[40..48]));
+    }
+    entries <= MAX_ZIP_ENTRIES && size <= MAX_ZIP_DIRECTORY && f.seek(SeekFrom::Start(0)).is_ok()
+}
+
+/// A PyTorch zip: only its `data.pkl` members are read. `torch.load` reads the
+/// one in the first record's folder, so that one goes first; a real file has
+/// exactly one, and past [`MAX_MEMBERS`] the rest is not checked.
+fn judge_zip(mut f: impl Read + Seek, list: &[String]) -> Verdict {
+    if !small_directory(&mut f) {
+        return Verdict::NotChecked;
+    }
     let Ok(mut zip) = zip::ZipArchive::new(f) else { return Verdict::NotChecked };
-    let names: Vec<String> = zip
-        .file_names()
-        .filter_map(Result::ok)
-        .filter(|n| n == "data.pkl" || n.ends_with("/data.pkl"))
-        .take(MAX_MEMBERS)
-        .map(|n| n.into_owned())
-        .collect();
+    let mut names: Vec<String> =
+        zip.file_names().filter_map(Result::ok).filter(|n| n == "data.pkl" || n.ends_with("/data.pkl")).map(|n| n.into_owned()).collect();
     if names.is_empty() {
         return Verdict::NotModel;
     }
+    let first = zip.name_for_index(0).and_then(Result::ok).map(|n| n.split_once('/').map_or(String::new(), |(d, _)| format!("{d}/")));
+    if let Some(i) = first.and_then(|d| names.iter().position(|n| *n == format!("{d}data.pkl"))) {
+        let main = names.remove(i);
+        names.insert(0, main);
+    }
+    let unread = names.len() > MAX_MEMBERS;
+    names.truncate(MAX_MEMBERS);
     let mut verdict = Verdict::Clean;
     for name in names {
         let v = match zip.by_name(&name) {
@@ -126,7 +166,10 @@ fn judge_zip(f: impl Read + Seek, list: &[String]) -> Verdict {
             (a, _) => a,
         };
     }
-    verdict
+    match verdict {
+        Verdict::Clean if unread => Verdict::NotChecked,
+        v => v,
+    }
 }
 
 /// Model files of one user.
@@ -366,6 +409,63 @@ mod tests {
         assert_eq!(judge_file(Cursor::new(buf.into_inner()), "bin", &m), Verdict::NotModel);
         // A computed import.
         assert_eq!(judge(&[0x80, 4, b'N', b'N', 0x93, b'.'], &m.dangerous), Verdict::Dynamic(1));
+    }
+
+    /// A decoy: the loaded pickle (first record's folder) comes after four harmless `data.pkl`s.
+    #[test]
+    fn a_zip_decoy_does_not_hide_the_loaded_pickle() {
+        let m = models();
+        let build = |extra: usize| {
+            let mut buf = Cursor::new(Vec::new());
+            let mut z = zip::ZipWriter::new(&mut buf);
+            let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+            z.start_file("evil/version", opts).unwrap();
+            z.write_all(b"3\n").unwrap();
+            for d in ["a", "b", "c", "d", "e", "f"].iter().take(extra) {
+                z.start_file(format!("{d}/data.pkl"), opts).unwrap();
+                z.write_all(&harmless()).unwrap();
+            }
+            z.start_file("evil/data.pkl", opts).unwrap();
+            z.write_all(&evil()).unwrap();
+            z.finish().unwrap();
+            buf.into_inner()
+        };
+        assert_eq!(judge_file(Cursor::new(build(4)), "pt", &m), Verdict::Dangerous(vec!["subprocess.Popen".into()]));
+        assert_eq!(judge_file(Cursor::new(build(6)), "pt", &m), Verdict::Dangerous(vec!["subprocess.Popen".into()]));
+        // Harmless pickles past the cap: not called clean.
+        let mut buf = Cursor::new(Vec::new());
+        let mut z = zip::ZipWriter::new(&mut buf);
+        for d in ["a", "b", "c", "d", "e"] {
+            z.start_file(format!("{d}/data.pkl"), zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(&harmless()).unwrap();
+        }
+        z.finish().unwrap();
+        assert_eq!(judge_file(Cursor::new(buf.into_inner()), "pt", &m), Verdict::NotChecked);
+    }
+
+    #[test]
+    fn a_huge_zip_directory_is_not_loaded() {
+        // An end record claiming 20,000 entries, then a zip64 one claiming a 1 GB directory.
+        let mut z = b"PK\x03\x04".to_vec();
+        z.extend_from_slice(b"PK\x05\x06\0\0\0\0");
+        z.extend_from_slice(&20_000u16.to_le_bytes());
+        z.extend_from_slice(&20_000u16.to_le_bytes());
+        z.extend_from_slice(&[0u8; 10]);
+        assert!(!small_directory(&mut Cursor::new(z.clone())));
+        assert_eq!(judge_file(Cursor::new(z), "pt", &models()), Verdict::NotChecked);
+        let mut z64 = b"PK\x03\x04".to_vec();
+        let rec = z64.len() as u64;
+        z64.extend_from_slice(b"PK\x06\x06");
+        z64.extend_from_slice(&[0u8; 28]);
+        z64.extend_from_slice(&5u64.to_le_bytes());
+        z64.extend_from_slice(&(1u64 << 30).to_le_bytes());
+        z64.extend_from_slice(&[0u8; 8]);
+        z64.extend_from_slice(b"PK\x06\x07\0\0\0\0");
+        z64.extend_from_slice(&rec.to_le_bytes());
+        z64.extend_from_slice(&[0u8; 4]);
+        z64.extend_from_slice(b"PK\x05\x06\0\0\0\0\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\0\0");
+        assert!(!small_directory(&mut Cursor::new(z64)));
+        assert!(small_directory(&mut Cursor::new(torch_zip(&harmless(), false))));
     }
 
     #[test]

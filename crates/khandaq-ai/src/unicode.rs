@@ -88,8 +88,8 @@ impl Hidden {
 
 const WAVING_BLACK_FLAG: char = '\u{1F3F4}';
 const CANCEL_TAG: char = '\u{E007F}';
-/// Longest flag tag run (`gbsct` plus the cancel tag) with room to spare.
-const MAX_FLAG_TAGS: usize = 8;
+/// A subdivision flag's tag run: five tags (`gbsct`) and the cancel tag.
+const FLAG_TAGS: usize = 6;
 
 pub fn scan(text: &str, classes: &Classes) -> Hidden {
     let c: Vec<char> = text.chars().collect();
@@ -114,7 +114,7 @@ pub fn scan(text: &str, classes: &Classes) -> Hidden {
             // A byte order mark at the very start.
             _ if i == 0 && c[0] == '\u{FEFF}' => true,
             // One joiner inside a word: ZWNJ in Dari and Pashto, ZWJ in emoji.
-            Kind::ZeroWidth => seen_wide(prev) && seen_wide(next),
+            Kind::ZeroWidth if matches!(c[i], '\u{200C}' | '\u{200D}') => seen_wide(prev) && seen_wide(next),
             // One selector after a visible character (emoji presentation, CJK variants).
             Kind::Selector => {
                 prev.is_some_and(|p| kinds[p].is_none() && !c[p].is_whitespace()) && next.is_none_or(|n| kinds[n] != Some(Kind::Selector))
@@ -122,7 +122,7 @@ pub fn scan(text: &str, classes: &Classes) -> Hidden {
             // A subdivision flag: black flag, a few tags, cancel tag.
             Kind::Tag if prev.is_some_and(|p| c[p] == WAVING_BLACK_FLAG) => {
                 let end = (i..c.len()).find(|&j| kinds[j] != Some(Kind::Tag)).unwrap_or(c.len());
-                if end - i <= MAX_FLAG_TAGS && c[end - 1] == CANCEL_TAG {
+                if end - i == FLAG_TAGS && c[end - 1] == CANCEL_TAG {
                     i = end;
                     continue;
                 }
@@ -183,6 +183,12 @@ mod tests {
         // A zero-width space inside an English word, and a run of joiners.
         assert_eq!(counts("ign\u{200B}ore"), [(Kind::ZeroWidth, 1)]);
         assert_eq!(counts("می\u{200C}\u{200C}خواهم"), [(Kind::ZeroWidth, 2)]);
+        // Only the joiners get the word rule: a zero-width space inside a Dari word is hidden.
+        assert_eq!(counts("می\u{200B}خواهم"), [(Kind::ZeroWidth, 1)]);
+        assert_eq!(counts("می\u{2060}خواهم"), [(Kind::ZeroWidth, 1)]);
+        // Seven tags after a flag hide letters; a real flag has exactly five and the cancel tag.
+        let seven: String = "abcdefg".chars().map(|ch| char::from_u32(0xE0000 + ch as u32).unwrap()).collect();
+        assert_eq!(counts(&format!("🏴{seven}\u{E007F}")), [(Kind::Tag, 8)]);
         // A byte order mark later in the file.
         assert_eq!(counts("a\u{FEFF}b"), [(Kind::ZeroWidth, 1)]);
         // Data hidden as a run of variation selectors after one letter.

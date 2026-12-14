@@ -556,7 +556,8 @@ editors = [
   { id = "vscodium", name = "VSCodium", path = "~/.vscode-oss/extensions" },
   # Unverified folder name, following ~/.grok/config.toml.
   { id = "grok-build", name = "Grok Build", path = "~/.grok/extensions" },
-  { id = "cursor", name = "Grok Build (Cursor folder)", path = "~/.cursor/extensions" },
+  # Cursor's folder, still used by Grok Build after the rename: named for both.
+  { id = "cursor", name = "Cursor / Grok Build", path = "~/.cursor/extensions" },
   { id = "windsurf", name = "Windsurf", path = "~/.windsurf/extensions" },
   { id = "antigravity", name = "Antigravity", path = "~/.antigravity/extensions" },
   { id = "kiro", name = "Kiro", path = "~/.kiro/extensions" },
@@ -603,7 +604,7 @@ dirs = [
   "~/stable-diffusion-webui/models",
   "~/models",
 ]
-pickle_ext = ["pkl", "pickle", "pt", "pth", "bin", "ckpt"]
+pickle_ext = ["pkl", "pickle", "pt", "pth", "bin", "ckpt", "joblib"]
 safe_ext = ["safetensors", "gguf"]
 # Hugging Face keeps the files under blobs/<hash>, linked from snapshots/.
 sniff_dirs = ["blobs"]
