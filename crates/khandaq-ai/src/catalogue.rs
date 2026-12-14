@@ -40,6 +40,64 @@ pub struct Catalogue {
     pub servers: Vec<AiServer>,
     #[serde(default, rename = "env_override")]
     pub env: Vec<EnvVar>,
+    #[serde(default, rename = "storage")]
+    pub storage: Vec<Storage>,
+}
+
+/// What an AI tool keeps on disk (`os.storage.ai`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Storage {
+    /// The tool's display name.
+    pub tool: String,
+    pub kind: StoreKind,
+    /// Catalogue paths. For `worktrees`, folders holding agent worktrees.
+    #[serde(default)]
+    pub paths: Vec<String>,
+    /// A folder inside every project the tools' indexes list (`.claude/worktrees`).
+    #[serde(default)]
+    pub project: Option<String>,
+    #[serde(default)]
+    pub os: Vec<Os>,
+    /// The tool's own command or menu for removing it.
+    #[serde(default)]
+    pub clean: String,
+    /// What the tool already removes by itself.
+    #[serde(default)]
+    pub self_cleans: Option<String>,
+    #[serde(default)]
+    pub retention: Option<Retention>,
+    /// Holds hard links (a content store): count each file once.
+    #[serde(default)]
+    pub links: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StoreKind {
+    /// Chats and sessions: reported, never offered for cleanup.
+    Transcripts,
+    /// What an agent remembers between sessions: reported, never offered.
+    Memory,
+    Logs,
+    Cache,
+    /// Local models: reported with the runner's own remove command.
+    Models,
+    /// Git worktrees agents made: offered only when they look finished, with `git worktree remove`.
+    Worktrees,
+}
+
+/// A tool's own setting for how long it keeps `kind`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Retention {
+    /// A JSON settings file (catalogue path).
+    pub path: String,
+    /// Dotted key holding a number of days.
+    pub key: String,
+    pub default_days: u64,
+    /// How to set it, for the report.
+    pub advice: String,
 }
 
 /// Instruction files agents load on their own (`sw.ai.rules`).

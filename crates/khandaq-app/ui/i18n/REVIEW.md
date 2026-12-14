@@ -325,6 +325,17 @@ New terms; please confirm:
 - package (pip) → Dari بسته, Pashto کڅوړه ⚠; package index → فهرست بسته / د کڅوړو لړلیک ⚠
 - Git, pip, Docker, `credential.helper store`, `docker-users`, `tlsverify` and menu paths stay in English.
 
+## Added 2026-12-14 (storage reports, `os.storage.dev`, `os.storage.ai`, `os.storage.dumps`): machine-translated, unreviewed ⚠
+
+20 keys: `check.*`, `sum.*` and `rem.*` for the three checks.
+New terms; please confirm:
+- build folder → Dari فولدر ساخت ⚠, Pashto د جوړونې فولډر ⚠; developer → برنامه‌نویسی / پروګرامونکي ⚠
+- could come back (space freed) → Dari می‌تواند آزاد شود ⚠, Pashto بېرته خلاصېدای شي ⚠
+- memory dump → kept as `dump` in both (فایل dump / dump فایل) ⚠; hibernation and worktree stay in English ⚠
+- transcript (an agent's saved chat) → Dari گفتگوی ثبت‌شده ⚠, Pashto ثبت شوې خبرې اترې ⚠
+- retention setting → Dari تنظیم نگهداری ⚠, Pashto د ساتنې تنظیم ⚠
+- cache uses the existing حافظهٔ نهان / کیش; commands (`cargo clean`, `powercfg /hibernate off`...), menu paths and `cleanupPeriodDays` stay in English.
+
 ## Added 2026-12-14 (AI agent behaviour, decoy credentials, `sw.ai.changes`): machine-translated, unreviewed ⚠
 
 14 keys: `bh.sum.rule_agent`, `bh.sum.decoy`, `bh.kind.decoy`, `bh.decoys_on`, `sum.sw.ai.changes.*` and `rem.sw.ai.changes.*`

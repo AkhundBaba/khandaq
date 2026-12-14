@@ -220,7 +220,7 @@ pub fn evaluate_feature_missing(meta: &CheckMeta) -> Finding {
 }
 
 #[cfg(windows)]
-mod live {
+pub(crate) mod live {
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
     use serde::{Deserialize, Serialize};
 
@@ -336,6 +336,18 @@ mod live {
         };
         let volume = os_volume_row(&con)?.map(|(v, _)| v);
         Ok(vec![evaluate(meta, edition, volume.as_ref(), portable())])
+    }
+
+    /// Whether the system drive is encrypted with protection on, for other
+    /// checks (`os.storage.dumps`); `None` when BitLocker cannot be asked.
+    /// Suspended protection leaves the key readable on the disk: `false`.
+    pub fn system_drive_encrypted() -> Option<bool> {
+        let (v, _) = os_volume_row(&connect().ok()?).ok()??;
+        match (v.protection_status, v.conversion_status) {
+            (1, _) => Some(true),
+            (0, 0 | 1 | 3 | 5) => Some(false),
+            _ => None,
+        }
     }
 
     pub fn method(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {

@@ -112,6 +112,15 @@ pub fn classify(devices: Option<&[BlockDevice]>, root: Option<(String, String)>,
     }
 }
 
+/// Whether the root file system is encrypted; `None` when it cannot be told.
+pub fn is_encrypted(storage: &RootStorage) -> Option<bool> {
+    match storage {
+        RootStorage::Block { encrypted, .. } => Some(*encrypted),
+        RootStorage::Zfs { encryption: Some(e), .. } => Some(e != "off" && e != "-"),
+        _ => None,
+    }
+}
+
 pub fn evaluate(meta: &CheckMeta, storage: &RootStorage, is_server: bool) -> Finding {
     // A stolen laptop is the main threat; servers usually sit in a locked room.
     let severity = if is_server { Severity::Medium } else { Severity::High };
@@ -153,7 +162,7 @@ pub fn evaluate(meta: &CheckMeta, storage: &RootStorage, is_server: bool) -> Fin
 }
 
 #[cfg(target_os = "linux")]
-mod live {
+pub(crate) mod live {
     use std::time::Duration;
 
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
@@ -161,7 +170,7 @@ mod live {
     use super::{classify, parse_lsblk, root_mount};
     use crate::linux::sys;
 
-    pub fn root_volume(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+    fn storage() -> super::RootStorage {
         let devices = sys::run("lsblk", &["-J", "-o", "NAME,TYPE,MOUNTPOINT,FSTYPE"], Duration::from_secs(15))
             .ok()
             .and_then(|o| parse_lsblk(&o.stdout));
@@ -175,7 +184,16 @@ mod live {
             }
             _ => None,
         };
-        let storage = classify(devices.as_deref(), root, zfs);
+        classify(devices.as_deref(), root, zfs)
+    }
+
+    /// Whether the root file system is encrypted, for other checks (`os.storage.dumps`).
+    pub fn root_encrypted() -> Option<bool> {
+        super::is_encrypted(&storage())
+    }
+
+    pub fn root_volume(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        let storage = storage();
         Ok(vec![super::evaluate(meta, &storage, ctx.platform.edition.is_server())])
     }
 }
@@ -235,6 +253,7 @@ mod tests {
         assert_eq!(evaluate(&m, &off, false).status, Status::Fail);
         let overlay = classify(None, root_mount("overlay / overlay rw 0 0\n"), None);
         assert_eq!(evaluate(&m, &overlay, false).status, Status::Error);
+        assert_eq!((is_encrypted(&s), is_encrypted(&off), is_encrypted(&overlay)), (Some(true), Some(false), None));
     }
 
     #[test]

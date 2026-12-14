@@ -6,6 +6,7 @@ use std::process::Command;
 
 use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 
+use super::dumps::Advice;
 use super::parse_df;
 #[cfg(target_os = "macos")]
 use super::subdirs;
@@ -41,6 +42,37 @@ pub fn auto_cleanup(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding
 #[cfg(not(target_os = "linux"))]
 pub fn auto_cleanup(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
     Ok(vec![meta.not_applicable("Not available on this platform").key("sum.common.not_available_platform", &[])])
+}
+
+#[cfg(target_os = "linux")]
+pub const DUMP_ADVICE: Advice = Advice {
+    dumps: "Look at them with coredumpctl list and ls -l /var/crash, then remove what you no longer need (sudo rm /var/crash/*.crash; systemd-coredump trims its own folder by its MaxUse setting). Encrypt the disk (LUKS) so dumps are protected at rest. Al-Khandaq deletes nothing itself.",
+    hibernation: "Encrypt the disk (LUKS) so the hibernation image is protected.",
+};
+#[cfg(not(target_os = "linux"))]
+pub const DUMP_ADVICE: Advice = Advice {
+    dumps: "Remove core files you no longer need (sudo rm /cores/core.*) and turn on FileVault so they are encrypted at rest. Al-Khandaq deletes nothing itself.",
+    hibernation: "Turn on FileVault in System Settings > Privacy & Security.",
+};
+
+#[cfg(target_os = "linux")]
+pub fn system_drive_encrypted(_meta: &CheckMeta) -> Option<bool> {
+    crate::linux::encryption::live::root_encrypted()
+}
+
+#[cfg(target_os = "macos")]
+pub fn system_drive_encrypted(meta: &CheckMeta) -> Option<bool> {
+    crate::macos::encryption::live::filevault_on(meta)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+pub fn system_drive_encrypted(_meta: &CheckMeta) -> Option<bool> {
+    None
+}
+
+/// Unix dump places all come from the data file.
+pub fn extra_dump_places() -> Vec<(PathBuf, super::places::DumpPlace)> {
+    Vec::new()
 }
 
 #[cfg(target_os = "linux")]

@@ -1,0 +1,49 @@
+{
+  "_about": [
+    "Places the storage reports measure: developer caches and build folders (os.storage.dev) and memory dumps (os.storage.dumps).",
+    "Data, not code: a renamed cache folder or a new dump location is an edit here. src/storage/places.rs reads it.",
+    "Paths use / and one leading token: ~/ (every user's home), %LOCALAPPDATA%/ and %APPDATA%/ (Windows, per user),",
+    "%CACHE%/ (Windows %LOCALAPPDATA%, macOS ~/Library/Caches, Linux ~/.cache), %SYSTEMROOT%/, %SYSTEMDRIVE%/ and %PROGRAMDATA%/ (Windows),",
+    "or /... (Linux and macOS). os limits an entry to some of windows, linux, macos.",
+    "clean is the owning tool's own command, shown as advice: Al-Khandaq deletes nothing.",
+    "idle_days: offered only when nothing inside changed for this long (newer means in use). self_cleans: the tool trims it itself, so it is reported, never offered.",
+    "offer: false for a folder whose size is not what its clean command frees (a disk image): reported with the command, never counted as reclaimable.",
+    "links_if: a file inside that marks a hard-linked layout (pnpm's node_modules/.modules.yaml); only those pay for counting links on Windows.",
+    "Sources: each tool's documentation as of 2026-12-14."
+  ],
+  "schema": 1,
+  "caches": [
+    { "id": "npm", "name": "npm cache", "paths": ["%LOCALAPPDATA%/npm-cache", "~/.npm/_cacache"], "clean": "npm cache verify (drops data nothing uses), or npm cache clean --force to empty it", "idle_days": 1 },
+    { "id": "pnpm", "name": "pnpm store", "paths": ["%LOCALAPPDATA%/pnpm/store", "~/.local/share/pnpm/store", "~/Library/pnpm/store"], "clean": "pnpm store prune (removes packages no project uses)", "idle_days": 1, "links": true },
+    { "id": "yarn", "name": "Yarn cache", "paths": ["%LOCALAPPDATA%/Yarn/Cache", "~/Library/Caches/Yarn", "~/.cache/yarn"], "clean": "yarn cache clean", "idle_days": 1 },
+    { "id": "pip", "name": "pip cache", "paths": ["%LOCALAPPDATA%/pip/Cache", "~/Library/Caches/pip", "~/.cache/pip"], "clean": "pip cache purge", "idle_days": 1 },
+    { "id": "uv", "name": "uv cache", "paths": ["%LOCALAPPDATA%/uv/cache", "~/.cache/uv"], "clean": "uv cache prune (removes unused entries)", "idle_days": 1, "links": true },
+    { "id": "cargo", "name": "Cargo downloads", "paths": ["~/.cargo/registry", "~/.cargo/git"], "clean": "", "idle_days": 1, "self_cleans": "Cargo removes downloads it has not used for months by itself (Rust 1.88 and later)" },
+    { "id": "docker_build", "name": "Docker build cache", "paths": ["/var/lib/docker/buildkit"], "os": ["linux"], "clean": "docker builder prune (build cache only; never docker volume prune, which deletes data)", "idle_days": 1 },
+    { "id": "docker_disk", "name": "Docker Desktop disk image", "paths": ["%LOCALAPPDATA%/Docker/wsl/disk", "%LOCALAPPDATA%/Docker/wsl/data", "~/Library/Containers/com.docker.docker/Data/vms/0/data"], "os": ["windows", "macos"], "clean": "docker builder prune and docker container prune (never docker volume prune, which deletes data); the image file itself shrinks only when Docker Desktop compacts it", "idle_days": 1, "offer": false }
+  ],
+  "containers": { "path": "/var/lib/docker/containers", "file": "config.v2.json", "clean": "docker container prune (removes stopped containers only; volumes stay)" },
+  "projects": {
+    "roots": ["~/source/repos", "~/src", "~/dev", "~/code", "~/projects", "~/repos", "~/git", "~/work", "~/Documents/GitHub", "~/Developer", "%SYSTEMDRIVE%/dev", "%SYSTEMDRIVE%/src", "%SYSTEMDRIVE%/code"],
+    "max_depth": 7,
+    "skip": [".git", ".hg", ".svn", ".venv", "venv", "__pycache__", "dist", "build"],
+    "folders": [
+      { "id": "rust_target", "name": "target", "marker": "CACHEDIR.TAG", "clean": "cargo clean (in the project folder)", "min_mb": 1024, "idle_days": 30 },
+      { "id": "node_modules", "name": "node_modules", "sibling": "package.json", "clean": "delete the folder; npm install (or pnpm install) brings it back when the project is used again", "min_mb": 500, "idle_days": 90, "links_if": ".modules.yaml" }
+    ]
+  },
+  "dumps": [
+    { "path": "%SYSTEMROOT%", "names": ["MEMORY.DMP"], "kind": "kernel", "depth": 0 },
+    { "path": "%SYSTEMROOT%/LiveKernelReports", "names": ["*.dmp"], "kind": "kernel", "depth": 3 },
+    { "path": "%SYSTEMROOT%/Minidump", "names": ["*.dmp"], "kind": "user", "depth": 0 },
+    { "path": "%LOCALAPPDATA%/CrashDumps", "names": ["*.dmp"], "kind": "user", "depth": 0 },
+    { "path": "%SYSTEMROOT%/System32/config/systemprofile/AppData/Local/CrashDumps", "names": ["*.dmp"], "kind": "user", "depth": 0 },
+    { "path": "%PROGRAMDATA%/Microsoft/Windows/WER", "names": ["*.dmp", "*.hdmp", "*.mdmp"], "kind": "user", "depth": 4 },
+    { "path": "%SYSTEMDRIVE%", "names": ["hiberfil.sys"], "kind": "hibernation", "depth": 0 },
+    { "path": "/var/crash", "names": ["*.crash", "core*"], "kind": "user", "depth": 1, "os": ["linux"] },
+    { "path": "/var/crash", "names": ["vmcore*", "dump.*"], "kind": "kernel", "depth": 2, "os": ["linux"] },
+    { "path": "/var/lib/systemd/coredump", "names": ["core.*"], "kind": "user", "depth": 0, "os": ["linux"] },
+    { "path": "/cores", "names": ["core*"], "kind": "user", "depth": 0, "os": ["macos"] },
+    { "path": "/Library/Logs/DiagnosticReports", "names": ["*.core"], "kind": "user", "depth": 1, "os": ["macos"] }
+  ]
+}

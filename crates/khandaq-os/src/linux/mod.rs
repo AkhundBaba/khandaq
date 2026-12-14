@@ -19,7 +19,7 @@ mod apparmor;
 mod audit;
 pub(crate) mod autostart;
 mod backup;
-mod encryption;
+pub(crate) mod encryption;
 mod hardening;
 mod identity;
 pub(crate) mod persistence;

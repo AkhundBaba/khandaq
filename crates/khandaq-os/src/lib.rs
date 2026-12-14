@@ -55,7 +55,7 @@ mod sshkeys;
 pub mod startup_items;
 // Each platform's probes use part of the shared helpers; tests use all of them.
 #[allow(dead_code)]
-mod storage;
+pub mod storage;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod updates;
 pub mod users;
