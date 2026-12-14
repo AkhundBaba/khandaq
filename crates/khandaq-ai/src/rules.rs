@@ -11,8 +11,9 @@ use std::time::Duration;
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity, Targets};
 
 use crate::catalogue::{Catalogue, expand};
-use crate::scan::{self, Outcome, Owner, User};
+use crate::scan::{self, Owner, User};
 use crate::unicode::{Classes, Hidden, scan as hidden_in};
+use khandaq_core::safe::userfile;
 
 /// Instruction files are short; anything bigger is not one.
 const MAX_RULES_FILE: u64 = 1024 * 1024;
@@ -149,7 +150,7 @@ fn gather(cat: &Catalogue, user: &User, owner: &Owner, hiding: &mut Vec<RulesFil
         let is_dir = fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
         let files = if is_dir { folder_files(&path, owner) } else { vec![path] };
         for file in files {
-            let Outcome::Text(text) = scan::read_text(&file, owner, MAX_RULES_FILE) else { continue };
+            let Some(text) = userfile::read_text(&file, owner, MAX_RULES_FILE) else { continue };
             read += 1;
             let hidden = hidden_in(&text, &classes);
             if !hidden.is_empty() {
