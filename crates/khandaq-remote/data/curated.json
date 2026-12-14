@@ -4,6 +4,27 @@
  "note": "Entries whose name matches a LOLRMM or Echap entry (ignoring case) extend it: lists are appended, category, vendor, builtin and session_log replace. All matching is case-insensitive; '*' is a wildcard. Paths match as prefixes.",
  "tools": [
   {
+   "name": "bore",
+   "category": "tunnel",
+   "vendor": "github.com/ekzhang/bore",
+   "executables": ["bore"],
+   "source": "https://github.com/ekzhang/bore"
+  },
+  {
+   "name": "zrok",
+   "category": "tunnel",
+   "vendor": "zrok.io",
+   "executables": ["zrok", "zrok2"],
+   "packages": ["zrok", "zrok2", "zrok2-agent"],
+   "units": ["zrok2-agent"],
+   "source": "https://netfoundry.io/docs/zrok/how-tos/migrate-v1-to-v2"
+  },
+  {
+   "name": "Dev Tunnels (aka Visual Studio Dev Tunnel)",
+   "executables": ["devtunnel"],
+   "source": "https://learn.microsoft.com/en-us/azure/developer/dev-tunnels/get-started"
+  },
+  {
    "name": "TeamViewer",
    "display_names": ["TeamViewer*"],
    "executables": ["TeamViewer_Service.exe", "teamviewerd", "TeamViewer"],

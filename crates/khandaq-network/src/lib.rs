@@ -48,6 +48,22 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks
 }
 
+pub use ports::{Listener, Proto, Scope, bind_scope};
+
+/// Every listening TCP and UDP socket with its owning process, for checks in
+/// other crates (`net.ai.*`). `meta` names the check in a helper tool's error (macOS).
+pub fn listening_sockets(meta: &CheckMeta) -> Result<Vec<Listener>, CheckError> {
+    let _ = meta;
+    #[cfg(windows)]
+    return ports::sys::listeners();
+    #[cfg(target_os = "linux")]
+    return linux::ports::sys::listeners().map(|(l, _)| l);
+    #[cfg(target_os = "macos")]
+    return macos::ports::live::listeners(meta).map_err(|f| CheckError::Other(f.summary));
+    #[allow(unreachable_code)]
+    Ok(Vec::new())
+}
+
 type Probe = fn(&CheckMeta) -> Result<Vec<Finding>, CheckError>;
 /// A probe whose verdict depends on the platform (e.g. server vs workstation).
 type CtxProbe = fn(&CheckMeta, &CheckContext) -> Result<Vec<Finding>, CheckError>;

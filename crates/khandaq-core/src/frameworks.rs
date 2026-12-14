@@ -392,6 +392,10 @@ pub static MAPPINGS: &[Mapping] = &[
     m("sw.ai.config", NO_E8, NONE, &["T1059", "T1546"]),
     m("sw.ai.mcp", NO_E8, NONE, &["T1195.002", "T1552.001"]),
     m("sw.ai.skills", NO_E8, NONE, &["T1195.002"]),
+    m("net.ai.servers", NO_E8, NONE, &["T1133", "T1190"]),
+    m("net.ai.openclaw", NO_E8, NONE, &["T1190", "T1189"]),
+    m("net.ai.env", NO_E8, NONE, &["T1557"]),
+    m("net.ai.tunnels", NO_E8, NONE, &["T1572", "T1219.001"]),
     m("sw.remote.installed", NO_E8, NONE, &["T1219.002"]),
     m("sw.remote.sessions", NO_E8, NONE, &["T1219.002", "T1021"]),
     // Network

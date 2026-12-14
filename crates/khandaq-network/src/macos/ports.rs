@@ -91,21 +91,26 @@ pub(crate) fn parse_netstat(text: &str) -> Vec<Listener> {
 }
 
 #[cfg(target_os = "macos")]
-mod live {
+pub(crate) mod live {
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 
-    use super::{assess, parse_netstat};
+    use super::{Listener, assess, parse_netstat};
     use crate::macos::run_tool;
 
     pub(crate) fn run(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        match listeners(meta) {
+            Ok(listeners) => Ok(assess(meta, &listeners)),
+            Err(finding) => Ok(vec![finding]),
+        }
+    }
+
+    #[allow(clippy::result_large_err)] // A finding is what callers return anyway.
+    pub(crate) fn listeners(meta: &CheckMeta) -> Result<Vec<Listener>, Finding> {
         let mut listeners = Vec::new();
         for proto in ["tcp", "udp"] {
-            match run_tool(meta, "netstat", &["-anv", "-p", proto]) {
-                Ok(out) => listeners.extend(parse_netstat(&out)),
-                Err(finding) => return Ok(vec![finding]),
-            }
+            listeners.extend(parse_netstat(&run_tool(meta, "netstat", &["-anv", "-p", proto])?));
         }
-        Ok(assess(meta, &listeners))
+        Ok(listeners)
     }
 }
 
