@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::catalogue::{self, Catalogue, ConfigFile, Env, Format, Os, Tool, applies, existing, expand, is_user_path};
+use crate::catalogue::{self, Catalogue, ConfigFile, Env, Format, Os, Projects, Tool, applies, existing, expand, is_user_path};
 
 /// Config files larger than this are skipped (`~/.claude.json` is the biggest, a few MB at most).
 const MAX_CONFIG: u64 = 16 * 1024 * 1024;
@@ -62,7 +62,7 @@ pub fn users() -> Vec<User> {
     out
 }
 
-fn env_for(user: &User) -> Env {
+pub(crate) fn env_for(user: &User) -> Env {
     Env {
         os: Os::CURRENT,
         home: user.home.clone(),
@@ -73,7 +73,7 @@ fn env_for(user: &User) -> Env {
 
 /// Whether a catalogue path belongs to this pseudo-user's pass (per-user paths
 /// for real users, machine-wide paths for [`SYSTEM`]).
-fn mine(path: &str, user: &User) -> bool {
+pub(crate) fn mine(path: &str, user: &User) -> bool {
     is_user_path(path) == user.home.is_some()
 }
 
@@ -239,7 +239,7 @@ pub fn owner_of(user: &User) -> Owner {
 
 /// What reading one config file found.
 #[derive(Debug, PartialEq)]
-enum Outcome {
+pub(crate) enum Outcome {
     Text(String),
     /// There, allowed, but not readable as text.
     Unreadable,
@@ -250,7 +250,7 @@ enum Outcome {
 }
 
 #[cfg(windows)]
-fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
+pub(crate) fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
     use khandaq_core::safe::windows as w;
     // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
     const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
@@ -277,7 +277,7 @@ fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
 /// the scan. Links higher up are followed: the last names are fixed, users
 /// cannot make device nodes, and the owner check stops other users' files.
 #[cfg(unix)]
-fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
+pub(crate) fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     #[cfg(target_os = "linux")]
     const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
@@ -308,7 +308,7 @@ fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
 /// Only names are read below it, and entries are never followed
 /// (`DirEntry::file_type` does not follow links), so only the top needs this.
 #[cfg(windows)]
-fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+pub(crate) fn dir_checked(dir: &Path, owner: &Owner) -> bool {
     use khandaq_core::safe::windows as w;
     let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\"));
     let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
@@ -324,7 +324,7 @@ fn dir_checked(dir: &Path, owner: &Owner) -> bool {
 /// between could only show another folder's names, never contents. Use an
 /// fd-based listing (openat + fdopendir) if names ever become sensitive.
 #[cfg(unix)]
-fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+pub(crate) fn dir_checked(dir: &Path, owner: &Owner) -> bool {
     use std::os::unix::fs::MetadataExt;
     let uid = match owner {
         Owner::User(uid) => *uid,
@@ -336,11 +336,16 @@ fn dir_checked(dir: &Path, owner: &Owner) -> bool {
 
 /// Reads a config file that [`open_checked`] allows, up to [`MAX_CONFIG`].
 fn read_checked(path: &Path, owner: &Owner) -> Outcome {
+    read_text(path, owner, MAX_CONFIG)
+}
+
+/// Reads a text file that [`open_checked`] allows, if it is at most `cap` bytes.
+pub(crate) fn read_text(path: &Path, owner: &Owner, cap: u64) -> Outcome {
     let mut f = match open_checked(path, owner) {
         Ok(f) => f,
         Err(r) => return r,
     };
-    if f.metadata().map_or(true, |m| m.len() > MAX_CONFIG) {
+    if f.metadata().map_or(true, |m| m.len() > cap) {
         return Outcome::Skip;
     }
     let mut text = String::new();
@@ -368,22 +373,10 @@ pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<Unreadable>) {
             }
             let Some(projects) = &tool.projects else { continue };
             let Some(index) = expand(&projects.index, &env).filter(|_| mine(&projects.index, user)) else { continue };
-            let Some(v) = docs.iter().find(|d| d.path == index && d.project.is_none()).map(|d| d.value.clone()).or_else(|| {
-                let Outcome::Text(text) = read_checked(&index, &owner) else { return None };
-                parse(if projects.index.ends_with(".toml") { Format::Toml } else { Format::Json }, &text)
-            }) else {
-                continue;
-            };
-            let dirs: Vec<PathBuf> = v
-                .get(&projects.key)
-                .and_then(Value::as_object)
-                .into_iter()
-                .flatten()
-                .map(|(k, _)| PathBuf::from(k))
-                .take(MAX_PROJECTS)
-                .collect();
+            let known = docs.iter().find(|d| d.path == index && d.project.is_none()).map(|d| d.value.clone());
+            let Some(v) = known.or_else(|| read_index(projects, &index, &owner)) else { continue };
             // Each file is checked in `read_doc`; a folder that is not there simply has no files.
-            for dir in dirs.iter().filter(|d| d.is_absolute()) {
+            for dir in &project_dirs(projects, &v) {
                 for file in projects.files.iter().filter(|f| applies(&f.os, env.os)) {
                     let path = file.path.split('/').fold(dir.clone(), |p, s| p.join(s));
                     read_doc(tool, user, &owner, file, path, Some(dir.clone()), &mut docs, &mut unreadable);
@@ -392,6 +385,33 @@ pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<Unreadable>) {
         }
     }
     (docs, unreadable)
+}
+
+fn read_index(projects: &Projects, index: &Path, owner: &Owner) -> Option<Value> {
+    let Outcome::Text(text) = read_checked(index, owner) else { return None };
+    parse(if projects.index.ends_with(".toml") { Format::Toml } else { Format::Json }, &text)
+}
+
+/// The absolute project folders an index lists (at most [`MAX_PROJECTS`]).
+fn project_dirs(projects: &Projects, index: &Value) -> Vec<PathBuf> {
+    let dirs = index.get(&projects.key).and_then(Value::as_object).into_iter().flatten().map(|(k, _)| PathBuf::from(k));
+    dirs.filter(|d| d.is_absolute()).take(MAX_PROJECTS).collect()
+}
+
+/// Every project folder any tool's index lists for `user`, once each. Files
+/// in them must still pass [`open_checked`] with the user's [`Owner`].
+pub(crate) fn projects(cat: &Catalogue, user: &User, owner: &Owner) -> Vec<PathBuf> {
+    let env = env_for(user);
+    let mut out: Vec<PathBuf> = Vec::new();
+    for projects in cat.tools.iter().filter_map(|t| t.projects.as_ref()) {
+        let Some(index) = expand(&projects.index, &env).filter(|_| mine(&projects.index, user)) else { continue };
+        for d in read_index(projects, &index, owner).map(|v| project_dirs(projects, &v)).unwrap_or_default() {
+            if !out.contains(&d) {
+                out.push(d);
+            }
+        }
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)] // one call site per kind of file; a struct would only rename them
@@ -727,7 +747,7 @@ pub fn catalogue() -> &'static Catalogue {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
@@ -791,7 +811,7 @@ mod tests {
     }
 
     /// The owner the test's own files have (the account running the tests).
-    fn me(file: &Path) -> Owner {
+    pub(crate) fn me(file: &Path) -> Owner {
         #[cfg(windows)]
         {
             let f = khandaq_core::safe::windows::open_no_follow(file, 0x0002_0000).unwrap();

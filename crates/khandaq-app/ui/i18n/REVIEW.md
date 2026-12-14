@@ -293,3 +293,13 @@ First "AI" term in the tables; please confirm:
 - agent (an AI coding agent) → Dari ایجنت ⚠, Pashto اجنټ ⚠
 - "MCP", "hook", product names (Claude Code, Codex, Grok Build, Kiro…) are left in English.
 - `open.app:findings` "Open Findings" → باز کردن یافته‌ها / موندنې پرانیزئ (same pattern as `open.app:protection`)
+
+## Added 2026-12-14 (AI agent checks, wave 2: `sw.ai.rules`, `sw.ai.extensions`, `sw.ai.models`): machine-translated, unreviewed ⚠
+
+24 keys: `check.*`, `sum.*` (with `_one` forms) and `rem.*` for the three checks.
+New terms; please confirm:
+- instruction file (an agent's rules file) → Dari فایل دستور ⚠, Pashto لارښوونو فایل ⚠
+- hidden / invisible character → Dari حرف پنهان / حروف نامرئی ⚠, Pashto پټ توری / نالیدونکي توري ⚠
+- editor extension → Dari اکستنشن (as for browser extensions) ⚠, Pashto غځونه ⚠; marketplace → مارکیت / مارکېټ ⚠
+- model file → Dari فایل مدل ⚠, Pashto د ماډل فایل ⚠; load (a model) → بار کردن / لوډ کول ⚠
+- `safetensors`, `GGUF` and `.vsix` are left in English.

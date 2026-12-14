@@ -5,6 +5,15 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Three more AI agent checks on Windows, Linux and macOS: `sw.ai.rules` finds
+  invisible or direction-changing characters (bidi controls, tag characters,
+  zero-width characters) that can hide instructions in `CLAUDE.md`,
+  `AGENTS.md`, `.cursorrules`, Copilot and other agent rules files and skills,
+  and says how many and on which lines, never the hidden text; `sw.ai.extensions`
+  lists AI extensions in VS Code and the editors built on it and flags ones
+  installed from a file or from publishers removed as malware; `sw.ai.models`
+  counts model files and reads pickle-based ones, without loading them, for
+  imports that would run code when a program opens them.
 - New checks for AI coding agents on Windows, Linux and macOS (`sw.ai.tools`,
   `sw.ai.config`, `sw.ai.mcp`, `sw.ai.skills`): which agents, harnesses and
   local model runners are installed for each user (Claude Code, Codex, Grok

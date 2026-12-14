@@ -1,6 +1,9 @@
 //! AI coding agents and harnesses: which are installed (`sw.ai.tools`),
 //! risky agent settings (`sw.ai.config`), configured MCP servers
-//! (`sw.ai.mcp`) and installed skills and plugins (`sw.ai.skills`).
+//! (`sw.ai.mcp`), installed skills and plugins (`sw.ai.skills`), hidden
+//! characters in agent instruction files (`sw.ai.rules`), AI editor
+//! extensions (`sw.ai.extensions`) and pickle model files that would run
+//! code when loaded (`sw.ai.models`).
 //!
 //! What to look for lives in `data/catalogue.toml` ([`catalogue`]), not in
 //! code. Every check only reads files; secret values are never kept or
@@ -11,14 +14,27 @@ use khandaq_core::Check;
 
 pub mod catalogue;
 mod config;
+mod extensions;
 mod mcp;
+mod models;
+pub mod pickle;
+mod rules;
 pub mod scan;
 mod skills;
 mod text;
 mod tools;
+pub mod unicode;
 
 pub fn checks() -> Vec<Box<dyn Check>> {
-    vec![Box::new(tools::AiTools::new()), Box::new(config::AiConfig::new()), Box::new(mcp::AiMcp::new()), Box::new(skills::AiSkills::new())]
+    vec![
+        Box::new(tools::AiTools::new()),
+        Box::new(config::AiConfig::new()),
+        Box::new(mcp::AiMcp::new()),
+        Box::new(skills::AiSkills::new()),
+        Box::new(rules::AiRules::new()),
+        Box::new(extensions::AiExtensions::new()),
+        Box::new(models::AiModels::new()),
+    ]
 }
 
 #[cfg(test)]
@@ -46,6 +62,11 @@ mod tests {
             "mcp.auto_approve",
             "mcp.known_bad",
             "skills.scripts",
+            "rules.hidden",
+            "extensions.sideload",
+            "extensions.denied",
+            "models.dangerous",
+            "models.dynamic",
         ];
         let info = [
             "tools.user",
@@ -58,6 +79,12 @@ mod tests {
             "mcp.none",
             "skills.listed",
             "skills.none",
+            "rules.ok",
+            "rules.none",
+            "extensions.listed",
+            "extensions.none",
+            "models.listed",
+            "models.none",
         ];
         for lang in ["en", "fa-AF", "ps"] {
             let text = std::fs::read_to_string(dir.join(format!("{lang}.json"))).unwrap();
@@ -68,7 +95,7 @@ mod tests {
             for k in problems {
                 assert!(map.contains_key(&format!("rem.sw.ai.{k}")), "{lang}: rem.sw.ai.{k}");
             }
-            for id in ["tools", "config", "mcp", "skills"] {
+            for id in ["tools", "config", "mcp", "skills", "rules", "extensions", "models"] {
                 assert!(map.contains_key(&format!("check.sw.ai.{id}")), "{lang}: check.sw.ai.{id}");
             }
         }
