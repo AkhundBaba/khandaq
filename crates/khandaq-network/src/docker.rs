@@ -15,7 +15,7 @@ use khandaq_core::safe::userfile::{self, Owner};
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity, Targets};
 use serde_json::Value;
 
-use crate::ports::{Listener, Proto, Scope, bind_scope, current_listeners};
+use crate::ports::{Listener, Proto, Scope, bind_scope};
 
 /// Docker's unencrypted API port.
 const PLAIN_PORT: u16 = 2375;
@@ -253,7 +253,7 @@ impl Check for DockerTcp {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        Ok(assess(&self.meta, &probe(), &current_listeners(&self.meta)))
+        Ok(assess(&self.meta, &probe(), &crate::listening_sockets(&self.meta).unwrap_or_default()))
     }
 }
 

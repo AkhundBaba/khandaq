@@ -1,6 +1,6 @@
 [package]
 name = "khandaq-ai"
-description = "AI coding agents and harnesses: installed tools, risky settings, MCP servers, skills"
+description = "AI coding agents and harnesses: installed tools, risky settings, MCP servers, skills, instruction files, editor extensions, model files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,12 +9,24 @@ include = ["src/**", "data/**", "Cargo.toml"]
 
 [dependencies]
 khandaq-core.workspace = true
+# Listening sockets (`net.ai.servers`) and tunnel apps (`net.ai.tunnels`) are read where they already are.
+khandaq-network.workspace = true
+khandaq-remote.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The tool catalogue (data/catalogue.toml) and Codex's config.toml. Already in the lockfile.
 toml = { version = "1.1", default-features = false, features = ["parse", "serde"] }
 # Goose and Aider write YAML. Already in the lockfile through khandaq-av.
 yaml-rust2 = { version = "0.13", default-features = false }
+# PyTorch saves models as zip files; `sw.ai.models` reads their data.pkl. Already in the lockfile (agent, av, update).
+zip = { version = "9", default-features = false, features = ["deflate"] }
+# Process names, command lines and parents for `net.ai.*`. Already in the lockfile through khandaq-remote.
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+
+[target.'cfg(windows)'.dependencies]
+# Users' registry Environment keys (`net.ai.env`).
+khandaq-os.workspace = true
+winreg.workspace = true
 
 [lints]
 workspace = true

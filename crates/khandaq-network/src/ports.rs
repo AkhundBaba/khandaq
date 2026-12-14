@@ -27,7 +27,7 @@ pub(crate) fn listening() -> NetCheck {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Proto {
+pub enum Proto {
     Tcp,
     Udp,
 }
@@ -42,14 +42,14 @@ impl fmt::Display for Proto {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Scope {
+pub enum Scope {
     Loopback,
     AllInterfaces,
     /// Bound to one specific (LAN/VPN) address.
     Specific,
 }
 
-pub(crate) fn bind_scope(addr: IpAddr) -> Scope {
+pub fn bind_scope(addr: IpAddr) -> Scope {
     if addr.is_loopback() {
         Scope::Loopback
     } else if addr.is_unspecified() {
@@ -60,7 +60,7 @@ pub(crate) fn bind_scope(addr: IpAddr) -> Scope {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Listener {
+pub struct Listener {
     pub proto: Proto,
     pub addr: IpAddr,
     pub port: u16,
@@ -116,20 +116,6 @@ pub(crate) fn risky_service(proto: Proto, port: u16) -> Option<RiskyService> {
 /// (and SMB on every domain controller); the firewall checks cover exposure.
 pub(crate) fn expected_on_server(proto: Proto, port: u16) -> bool {
     matches!((proto, port), (_, 3389) | (Proto::Tcp, 5985 | 5986 | 445 | 139))
-}
-
-/// Listening sockets on this machine, from the same probe as
-/// `net.ports.listening`; empty when they cannot be read.
-pub(crate) fn current_listeners(_meta: &CheckMeta) -> Vec<Listener> {
-    #[cfg(windows)]
-    let l = sys::listeners().unwrap_or_default();
-    #[cfg(target_os = "linux")]
-    let l = crate::linux::ports::sys::listeners().map(|(l, _)| l).unwrap_or_default();
-    #[cfg(target_os = "macos")]
-    let l = crate::macos::ports::live::listeners(_meta).unwrap_or_default();
-    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-    let l = Vec::new();
-    l
 }
 
 pub(crate) fn assess(meta: &CheckMeta, edition: Edition, listeners: &[Listener]) -> Vec<Finding> {
@@ -228,7 +214,7 @@ pub(crate) fn assess_with(
 }
 
 #[cfg(windows)]
-mod sys {
+pub(crate) mod sys {
     use std::collections::HashMap;
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -279,8 +265,7 @@ mod sys {
         Ok(assess(meta, ctx.platform.edition, &listeners()?))
     }
 
-    /// Every listening TCP/UDP socket with its owning process.
-    pub(crate) fn listeners() -> Result<Vec<Listener>, CheckError> {
+    pub fn listeners() -> Result<Vec<Listener>, CheckError> {
         let tcp4 = table(|p, s| unsafe { GetExtendedTcpTable(Some(p), s, false, AF_INET.0 as u32, TCP_TABLE_OWNER_PID_LISTENER, 0) })?;
         let tcp6 = table(|p, s| unsafe { GetExtendedTcpTable(Some(p), s, false, AF_INET6.0 as u32, TCP_TABLE_OWNER_PID_LISTENER, 0) })?;
         let udp4 = table(|p, s| unsafe { GetExtendedUdpTable(Some(p), s, false, AF_INET.0 as u32, UDP_TABLE_OWNER_PID, 0) })?;

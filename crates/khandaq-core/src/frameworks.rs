@@ -387,11 +387,21 @@ pub static MAPPINGS: &[Mapping] = &[
         &["Microsoft Edge security baseline: Configure Microsoft Defender SmartScreen, Enabled"],
         &["T1189", "T1566.002"],
     ),
-    // AI agents (OWASP Agentic/LLM Top 10 not modelled yet: no framework field for them).
+    // AI agents (OWASP Agentic/LLM Top 10 and MITRE ATLAS not modelled yet: no
+    // framework field for them). Candidates for when they are: rules LLM01 /
+    // AML.T0051 (prompt injection), extensions and models LLM03 / AML.T0010
+    // (supply chain), models AML.T0011.000 (unsafe ML artifacts).
     m("sw.ai.tools", NO_E8, NONE, NONE),
     m("sw.ai.config", NO_E8, NONE, &["T1059", "T1546"]),
     m("sw.ai.mcp", NO_E8, NONE, &["T1195.002", "T1552.001"]),
     m("sw.ai.skills", NO_E8, NONE, &["T1195.002"]),
+    m("sw.ai.rules", NO_E8, NONE, &["T1027"]),
+    m("sw.ai.extensions", NO_E8, NONE, &["T1176.002", "T1195.002"]),
+    m("sw.ai.models", NO_E8, NONE, &["T1195.002", "T1204.002"]),
+    m("net.ai.servers", NO_E8, NONE, &["T1133", "T1190"]),
+    m("net.ai.openclaw", NO_E8, NONE, &["T1190", "T1189"]),
+    m("net.ai.env", NO_E8, NONE, &["T1557"]),
+    m("net.ai.tunnels", NO_E8, NONE, &["T1572", "T1219.001"]),
     // Developer tools, Docker and browsers (wave 2).
     m("sw.dev.git_credentials", NO_E8, NONE, &["T1552.001"]),
     m("sw.dev.pip_index", NO_E8, NONE, &["T1195.001"]),

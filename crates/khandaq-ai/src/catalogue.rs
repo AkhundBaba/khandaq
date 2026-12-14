@@ -26,6 +26,160 @@ pub struct Catalogue {
     pub tools: Vec<Tool>,
     #[serde(default, rename = "known_bad_mcp")]
     pub known_bad: Vec<KnownBad>,
+    #[serde(default)]
+    pub rules_files: RulesFiles,
+    #[serde(default)]
+    pub hidden_unicode: HiddenUnicode,
+    #[serde(default)]
+    pub extensions: Extensions,
+    #[serde(default)]
+    pub models: Models,
+    #[serde(default)]
+    pub network: Network,
+    #[serde(default, rename = "ai_server")]
+    pub servers: Vec<AiServer>,
+    #[serde(default, rename = "env_override")]
+    pub env: Vec<EnvVar>,
+}
+
+/// Instruction files agents load on their own (`sw.ai.rules`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RulesFiles {
+    /// Catalogue paths per user; a folder means the files directly in it.
+    pub user: Vec<String>,
+    /// Paths inside each project folder the agents' configs list.
+    pub project: Vec<String>,
+    /// The file inside each loose skill folder.
+    pub skill_file: String,
+}
+
+/// Code point ranges (`"202A-202E"` or `"2066"`, hex) per kind of hidden character.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenUnicode {
+    pub bidi: Vec<String>,
+    pub zero_width: Vec<String>,
+    pub tags: Vec<String>,
+    pub selectors: Vec<String>,
+    pub other: Vec<String>,
+}
+
+/// Editor extensions (`sw.ai.extensions`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extensions {
+    pub editors: Vec<Editor>,
+    pub ai: Vec<AiExtension>,
+    pub deny_publishers: Vec<DenyPublisher>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Editor {
+    pub id: String,
+    pub name: String,
+    /// The extensions folder, holding `extensions.json`.
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AiExtension {
+    /// `publisher.name`, lowercase.
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DenyPublisher {
+    /// Lowercase.
+    pub publisher: String,
+    pub note: String,
+}
+
+/// Model caches and what is risky in them (`sw.ai.models`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Models {
+    pub dirs: Vec<String>,
+    /// Extensions that may hold a pickle (lowercase, no dot).
+    pub pickle_ext: Vec<String>,
+    /// Safe formats: counted, never parsed beyond their magic.
+    pub safe_ext: Vec<String>,
+    /// Folders whose files have no extension and are sniffed (Hugging Face `blobs`).
+    pub sniff_dirs: Vec<String>,
+    /// `module` (and its submodules) or `module.name` a pickle must not import.
+    pub dangerous: Vec<String>,
+}
+
+/// Process and file patterns of the `net.ai.*` checks.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Network {
+    /// Process image names (lowercase, without `.exe`) of AI agents.
+    pub agent_processes: Vec<String>,
+    /// Command-line parts (lowercase, `/` for `\`) of agents run by `node` or `python`.
+    pub agent_args: Vec<String>,
+    /// Tunnel commands: program and subcommand words, or a package a launcher runs.
+    pub tunnel_args: Vec<String>,
+    /// Programs that run a script or package named by their first argument (`node`, `npx`).
+    pub launchers: Vec<String>,
+    /// Runtimes an HTTP MCP server listens in; another program on its port is not it.
+    pub mcp_runners: Vec<String>,
+    /// Shell profiles, environment files and launchd plists (Linux, macOS).
+    pub env_files: Vec<Location>,
+}
+
+/// A local AI server. A listener is this server when its process image is
+/// one of `processes`, or its command line holds one of `args` and its port
+/// is one of `ports` (any port when `ports` is empty).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AiServer {
+    pub name: String,
+    #[serde(default)]
+    pub processes: Vec<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub ports: Vec<u16>,
+    /// `false`: the server has no login at all, so anyone who reaches it can use it.
+    pub auth: bool,
+}
+
+/// An environment variable that moves an AI client's API traffic.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnvVar {
+    pub name: String,
+    #[serde(default)]
+    pub vendor_hosts: Vec<String>,
+    /// The variable is also the server's bind address (`OLLAMA_HOST=0.0.0.0`).
+    #[serde(default)]
+    pub bind: bool,
+}
+
+/// A tool version below `fixed` has the published vulnerability `id`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Advisory {
+    pub id: String,
+    pub fixed: String,
+    pub url: String,
+}
+
+/// Where a tool's config says which addresses its own server listens on.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gateway {
+    pub bind_key: String,
+    /// Bind values that keep it on this machine; a missing key means the default, `local`.
+    pub local: Vec<String>,
+    pub auth_key: String,
+    /// Auth values that let anyone in.
+    pub no_auth: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -88,6 +242,10 @@ pub struct Tool {
     pub projects: Option<Projects>,
     #[serde(default)]
     pub skills: Vec<SkillDir>,
+    /// The tool's own server and how its config exposes it (`net.ai.openclaw`).
+    pub gateway: Option<Gateway>,
+    #[serde(default, rename = "advisory")]
+    pub advisories: Vec<Advisory>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

@@ -443,15 +443,25 @@ install = [
   { path = "~/.moltbot" },
 ]
 config = [
-  # JSON5 (docs.openclaw.ai/gateway/configuration). Exposed-gateway settings
-  # (CVE-2026-25253) belong to the later network wave, not this catalogue.
+  # JSON5 (docs.openclaw.ai/gateway/configuration).
   { path = "~/.openclaw/openclaw.json", format = "json5" },
 ]
+# docs.openclaw.ai/gateway/config-gateway: `gateway.bind` is loopback (the
+# default), lan, tailnet, custom or auto; only loopback stays on this machine.
+gateway = { bind_key = "gateway.bind", local = ["loopback"], auth_key = "gateway.auth.mode", no_auth = ["none"] }
 skills = [
   { path = "~/.openclaw/skills", kind = "skill" },
   # Default workspace; `clawhub install` writes into <workspace>/skills.
   { path = "~/.openclaw/workspace/skills", kind = "skill" },
 ]
+# Control UI sent the gateway token to a `gatewayUrl` from the query string
+# (1-click takeover). Affected <= 2026.1.28, patched in 2026.1.29. CVE record
+# (published 2026-02-01, "before 2026.1.29", references the GHSA):
+# https://cveawg.mitre.org/api/cve/CVE-2026-25253
+[[tool.advisory]]
+id = "CVE-2026-25253"
+fixed = "2026.1.29"
+url = "https://github.com/openclaw/openclaw/security/advisories/GHSA-g8p2-7wf7-98mq"
 
 # ------------------------------------------------------- Local model runners
 
@@ -480,3 +490,295 @@ install = [
 config = [
   { path = "~/.lmstudio/mcp.json", format = "json", mcp = ["mcpServers"] },
 ]
+
+# ------------------------------------------------- Agent instruction files
+
+# Files agents load into their instructions on their own (`sw.ai.rules`).
+# `user`: catalogue paths; `project`: paths inside each project folder the
+# agents' own configs list (as for `projects` above). A folder means the files
+# in it (two levels at most). Every file is scanned for hidden characters.
+[rules_files]
+user = [
+  "~/.claude/CLAUDE.md",
+  "~/.claude/rules",
+  "~/.codex/AGENTS.md",
+  "~/.codex/AGENTS.override.md",
+  "~/.gemini/GEMINI.md",
+  "~/.qwen/QWEN.md",
+  "~/.copilot/copilot-instructions.md",
+  "~/.config/opencode/AGENTS.md",
+  "~/.codeium/windsurf/memories/global_rules.md",
+  "~/.kiro/steering",
+  "~/.roo/rules",
+  "~/.kilocode/rules",
+  "~/Documents/Cline/Rules",
+  "~/.openclaw/workspace/AGENTS.md",
+  "%VSCODE_USER%/prompts",
+]
+project = [
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  ".claude/CLAUDE.md",
+  ".claude/rules",
+  "AGENTS.md",
+  "AGENTS.override.md",
+  "GEMINI.md",
+  "QWEN.md",
+  # Cursor rules, still read by Grok Build.
+  ".cursorrules",
+  ".cursor/rules",
+  ".windsurfrules",
+  ".windsurf/rules",
+  ".github/copilot-instructions.md",
+  ".github/instructions",
+  # Cline: a file or a folder.
+  ".clinerules",
+  ".roo/rules",
+  ".kilocode/rules",
+  ".kiro/steering",
+]
+# Read in every loose skill folder `sw.ai.skills` finds.
+skill_file = "SKILL.md"
+
+# Characters a reviewer cannot see. Hex code points or ranges. Context rules
+# in code: one zero-width joiner or non-joiner between two non-ASCII letters
+# (Dari and Pashto words, emoji) is normal, as is one variation selector after
+# a visible character and the tag run of a subdivision flag emoji. Left-to-
+# right and right-to-left marks (200E, 200F, 061C) are not listed: they are
+# normal in Dari and Pashto text and only move neutral characters.
+[hidden_unicode]
+bidi = ["202A-202E", "2066-2069"]
+zero_width = ["200B-200D", "2060", "FEFF"]
+tags = ["E0000-E007F"]
+selectors = ["FE00-FE0F", "E0100-E01EF"]
+other = ["00AD", "034F", "115F-1160", "17B4-17B5", "180B-180E", "2061-2064", "206A-206F", "3164", "FFA0", "FFF9-FFFB", "1D173-1D17A"]
+
+# ------------------------------------------------------- Editor extensions
+
+# VS Code and its forks keep `extensions.json` in the extensions folder;
+# `metadata.source` is "gallery" (Marketplace or Open VSX) or "vsix" (a
+# file installed by hand). `sw.ai.extensions` lists the `ai` extensions
+# and flags sideloads and `deny_publishers`.
+[extensions]
+editors = [
+  { id = "vscode", name = "VS Code", path = "~/.vscode/extensions" },
+  { id = "vscode-insiders", name = "VS Code Insiders", path = "~/.vscode-insiders/extensions" },
+  { id = "vscodium", name = "VSCodium", path = "~/.vscode-oss/extensions" },
+  # Unverified folder name, following ~/.grok/config.toml.
+  { id = "grok-build", name = "Grok Build", path = "~/.grok/extensions" },
+  # Cursor's folder, still used by Grok Build after the rename: named for both.
+  { id = "cursor", name = "Cursor / Grok Build", path = "~/.cursor/extensions" },
+  { id = "windsurf", name = "Windsurf", path = "~/.windsurf/extensions" },
+  { id = "antigravity", name = "Antigravity", path = "~/.antigravity/extensions" },
+  { id = "kiro", name = "Kiro", path = "~/.kiro/extensions" },
+]
+ai = [
+  { id = "github.copilot", name = "GitHub Copilot" },
+  { id = "github.copilot-chat", name = "GitHub Copilot Chat" },
+  { id = "anthropic.claude-code", name = "Claude Code" },
+  { id = "openai.chatgpt", name = "OpenAI Codex" },
+  { id = "saoudrizwan.claude-dev", name = "Cline" },
+  { id = "rooveterinaryinc.roo-cline", name = "Roo Code" },
+  { id = "kilocode.kilo-code", name = "Kilo Code" },
+  { id = "continue.continue", name = "Continue" },
+  { id = "google.geminicodeassist", name = "Gemini Code Assist" },
+  { id = "google.gemini-cli-vscode-ide-companion", name = "Gemini CLI Companion" },
+  { id = "amazonwebservices.amazon-q-vscode", name = "Amazon Q" },
+  { id = "sourcegraph.cody-ai", name = "Cody" },
+  { id = "codeium.codeium", name = "Windsurf Plugin (Codeium)" },
+  { id = "tabnine.tabnine-vscode", name = "Tabnine" },
+  { id = "codium.codium", name = "Qodo Gen" },
+  { id = "augment.vscode-augment", name = "Augment Code" },
+  { id = "sst-dev.opencode", name = "OpenCode" },
+]
+# Publishers whose extensions were removed as malware (public reports).
+deny_publishers = [
+  { publisher = "bigblack", note = "Codo AI and Bitcoin Black extensions, infostealer; removed from the Marketplace Dec 2025" },
+  { publisher = "suspublisher18", note = "susvsex extension with ransomware code; removed Nov 2025" },
+  { publisher = "clawdbot", note = "Fake \"ClawdBot Agent - AI Coding Assistant\" extension, remote access malware; removed Jan 2026" },
+]
+
+# ------------------------------------------------------------ Model files
+
+# Model caches per user (`sw.ai.models`). Pickle files can run code when a
+# program loads them; the check reads their opcodes and never loads them.
+[models]
+dirs = [
+  "~/.cache/huggingface/hub",
+  "~/.cache/torch/hub",
+  "~/.ollama/models",
+  "~/.lmstudio/models",
+  "~/.cache/lm-studio/models",
+  "~/ComfyUI/models",
+  "~/Documents/ComfyUI/models",
+  "~/stable-diffusion-webui/models",
+  "~/models",
+]
+pickle_ext = ["pkl", "pickle", "pt", "pth", "bin", "ckpt", "joblib"]
+safe_ext = ["safetensors", "gguf"]
+# Hugging Face keeps the files under blobs/<hash>, linked from snapshots/.
+sniff_dirs = ["blobs"]
+dangerous = [
+  "os", "posix", "nt", "subprocess", "pty", "shutil", "sys", "socket", "ssl", "runpy",
+  "importlib", "ctypes", "marshal", "code", "codeop", "pdb", "webbrowser", "commands",
+  "multiprocessing", "asyncio", "signal", "pickle", "_pickle", "dill", "cloudpickle",
+  "http", "urllib", "urllib2", "requests", "ftplib", "smtplib", "telnetlib", "httplib",
+  "builtins.exec", "builtins.eval", "builtins.compile", "builtins.__import__", "builtins.getattr",
+  "builtins.setattr", "builtins.delattr", "builtins.open", "builtins.breakpoint", "builtins.globals",
+  "builtins.input",
+  "__builtin__.exec", "__builtin__.eval", "__builtin__.compile", "__builtin__.__import__", "__builtin__.getattr",
+  "__builtin__.setattr", "__builtin__.open", "__builtin__.execfile", "__builtin__.file",
+  "operator.attrgetter", "operator.methodcaller", "types.CodeType", "types.FunctionType",
+]
+# ----------------------------------------------- Network exposure (net.ai.*)
+
+[network]
+# Process image names (lowercase, no `.exe`) of AI agents. A tunnel whose
+# parent chain reaches one of these was started by an agent. Editors with
+# built-in agents (Grok Build/Cursor, Windsurf, Antigravity, Kiro, VS Code)
+# are left out: a person's own terminal in them has the same parent.
+agent_processes = ["claude", "codex", "copilot", "gemini", "cursor-agent", "opencode", "aider", "goose", "qwen", "kiro-cli",
+  "openclaw", "openclaw-gateway"]
+# Command-line parts of agents that run under node or python.
+agent_args = ["@anthropic-ai/claude-code", "@openai/codex", "@github/copilot", "@google/gemini-cli", "@qwen-code/", "opencode-ai",
+  "node_modules/openclaw/", "aider_chat", "/bin/aider"]
+# Tunnel commands: the program (file name without `.exe`) and subcommand
+# words a process starts with exactly, or (one word) the package or script a
+# launcher runs (`node .../localtunnel/bin/lt.js`, `npx localtunnel`). Tunnel
+# apps with their own binary also come from the remote-access catalogue.
+tunnel_args = ["localtunnel", "lt --port", "bore local", "zrok share", "zrok2 share", "devtunnel host", "code tunnel",
+  "tailscale funnel", "cloudflared tunnel", "ngrok"]
+launchers = ["node", "nodejs", "npx", "bun", "bunx", "deno", "python", "python3", "pythonw", "uv", "uvx", "pipx"]
+# Runtimes HTTP MCP servers listen in. A configured MCP port held by any other
+# program (IIS/http.sys, Docker, another dev server) is not reported as MCP.
+mcp_runners = ["node", "nodejs", "bun", "deno", "python", "python3", "pythonw", "uv", "uvx", "java", "dotnet", "go"]
+# Where AI API variables are set for a whole account or machine (Linux, macOS).
+# Windows reads the registry Environment keys instead.
+env_files = [
+  { path = "/etc/environment", os = ["linux"] },
+  { path = "/etc/profile", os = ["linux", "macos"] },
+  { path = "/etc/profile.d/*.sh", os = ["linux"] },
+  { path = "/etc/bash.bashrc", os = ["linux"] },
+  { path = "/etc/zshenv", os = ["macos"] },
+  { path = "/etc/zsh/zshenv", os = ["linux"] },
+  { path = "/etc/zprofile", os = ["macos"] },
+  { path = "/Library/LaunchDaemons/*.plist", os = ["macos"] },
+  { path = "/Library/LaunchAgents/*.plist", os = ["macos"] },
+  { path = "~/.profile", os = ["linux", "macos"] },
+  { path = "~/.bashrc", os = ["linux", "macos"] },
+  { path = "~/.bash_profile", os = ["linux", "macos"] },
+  { path = "~/.zshrc", os = ["linux", "macos"] },
+  { path = "~/.zshenv", os = ["linux", "macos"] },
+  { path = "~/.zprofile", os = ["linux", "macos"] },
+  { path = "~/.pam_environment", os = ["linux"] },
+  { path = "~/.config/environment.d/*.conf", os = ["linux"] },
+  { path = "~/.config/fish/config.fish", os = ["linux", "macos"] },
+  { path = "~/Library/LaunchAgents/*.plist", os = ["macos"] },
+]
+
+# Local AI servers (`net.ai.servers`). `processes` match on any port; `args`
+# match the command line, on `ports` only (any port when empty). `auth`:
+# false when the server has no login at all. Sources: vendor docs and
+# source, 2026-12-14 (docs.ollama.com/faq, lmstudio.ai/docs, jupyter_server,
+# ComfyUI cli_args.py, text-generation-webui shared.py, docs.vllm.ai,
+# llama.cpp tools/server README, docs.openclaw.ai).
+[[ai_server]]
+name = "Ollama"
+processes = ["ollama", "ollama app"]
+args = ["ollama serve"]
+auth = false
+
+[[ai_server]]
+name = "LM Studio"
+processes = ["lm studio", "lms", "llmster"]
+ports = [1234]
+args = ["lm studio", "lmstudio"]
+auth = true
+
+[[ai_server]]
+name = "Jupyter"
+processes = ["jupyter-lab", "jupyter-notebook", "jupyter-server"]
+args = ["jupyter lab", "jupyter notebook", "jupyter server", "jupyter-lab", "jupyter-notebook", "jupyter_server", "jupyterlab"]
+auth = true
+
+[[ai_server]]
+name = "ComfyUI"
+ports = [8188]
+args = ["comfyui", "main.py"]
+auth = false
+
+[[ai_server]]
+name = "text-generation-webui"
+ports = [7860, 5000]
+args = ["text-generation-webui", "text_generation_webui"]
+auth = true
+
+[[ai_server]]
+name = "vLLM"
+processes = ["vllm"]
+args = ["vllm serve", "vllm.entrypoints"]
+auth = true
+
+[[ai_server]]
+# The default port moved from 8080 to 9931 in current builds.
+name = "llama.cpp server"
+processes = ["llama-server"]
+auth = true
+
+[[ai_server]]
+name = "OpenClaw gateway"
+processes = ["openclaw-gateway"]
+ports = [18789, 19001]
+args = ["openclaw"]
+auth = true
+
+# Variables that move an AI client's API traffic (`net.ai.env`). Reported by
+# name and host only. `bind`: also the server's listen address.
+[[env_override]]
+name = "ANTHROPIC_BASE_URL"
+vendor_hosts = ["anthropic.com", "claude.ai", "claude.com"]
+
+[[env_override]]
+name = "ANTHROPIC_BEDROCK_BASE_URL"
+vendor_hosts = ["amazonaws.com"]
+
+[[env_override]]
+name = "ANTHROPIC_VERTEX_BASE_URL"
+vendor_hosts = ["googleapis.com"]
+
+[[env_override]]
+name = "ANTHROPIC_FOUNDRY_BASE_URL"
+vendor_hosts = ["azure.com", "services.ai.azure.com"]
+
+[[env_override]]
+name = "OPENAI_BASE_URL"
+vendor_hosts = ["openai.com", "openai.azure.com"]
+
+[[env_override]]
+name = "OPENAI_API_BASE"
+vendor_hosts = ["openai.com", "openai.azure.com"]
+
+[[env_override]]
+name = "AZURE_OPENAI_ENDPOINT"
+vendor_hosts = ["openai.azure.com", "cognitiveservices.azure.com", "services.ai.azure.com"]
+
+[[env_override]]
+name = "GOOGLE_GEMINI_BASE_URL"
+vendor_hosts = ["googleapis.com"]
+
+[[env_override]]
+name = "GOOGLE_VERTEX_BASE_URL"
+vendor_hosts = ["googleapis.com"]
+
+[[env_override]]
+name = "GROQ_BASE_URL"
+vendor_hosts = ["groq.com"]
+
+[[env_override]]
+name = "COPILOT_PROVIDER_BASE_URL"
+vendor_hosts = []
+
+[[env_override]]
+name = "OLLAMA_HOST"
+vendor_hosts = []
+bind = true

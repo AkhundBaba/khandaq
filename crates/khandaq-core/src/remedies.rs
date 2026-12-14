@@ -136,6 +136,8 @@ pub const LINUX_ADVICE: &[&str] = &[
 /// AI agent checks (`khandaq-ai`): one sentence per finding case, `rem.<summary>`,
 /// on every platform.
 pub const AI_PREFIX: &str = "sw.ai.";
+/// The AI network checks, also in `khandaq-ai` and remedied the same way.
+pub const AI_NET_PREFIX: &str = "net.ai.";
 
 /// Developer tool, Docker and notification checks: one sentence per finding
 /// case, `rem.<summary>`, on every platform (the summary names the file, host
@@ -437,7 +439,7 @@ pub fn for_finding(f: &Finding) -> Option<Remediation> {
 /// with Windows and Linux ones, so macOS has a table of its own; Windows and
 /// Linux share one and tell their findings apart by evidence.
 pub fn for_finding_on(f: &Finding, family: OsFamily) -> Option<Remediation> {
-    if f.check_id.starts_with(AI_PREFIX) {
+    if f.check_id.starts_with(AI_PREFIX) || f.check_id.starts_with(AI_NET_PREFIX) {
         return Some(ai(f, family));
     }
     if PER_CASE_CHECKS.contains(&f.check_id.as_str()) {
@@ -1692,9 +1694,26 @@ mod tests {
             let r = for_finding_on(&f, family).unwrap();
             assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.sw.ai.mcp.unpinned"]);
         }
-        for id in ["sw.ai.tools", "sw.ai.config", "sw.ai.mcp", "sw.ai.skills"] {
+        for id in [
+            "sw.ai.tools",
+            "sw.ai.config",
+            "sw.ai.mcp",
+            "sw.ai.skills",
+            "net.ai.servers",
+            "net.ai.openclaw",
+            "net.ai.env",
+            "net.ai.tunnels",
+            "sw.ai.rules",
+            "sw.ai.extensions",
+            "sw.ai.models",
+        ] {
             assert!(covers_on(id, OsFamily::Windows) && covers_on(id, OsFamily::MacOS), "{id}");
         }
+        let env = finding("net.ai.env", &[("file", "/home/alice/.zshrc")])
+            .key("sum.net.ai.env.host", &[("var", "V"), ("host", "h"), ("user", "u")]);
+        let r = for_finding_on(&env, OsFamily::Linux).unwrap();
+        assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.net.ai.env.host"]);
+        assert_eq!(commands(&r).iter().map(|c| c.to_string()).collect::<Vec<_>>(), [r#"xdg-open "$(dirname -- '/home/alice/.zshrc')""#]);
         // Only a tool goes to the installed programs; a setting opens the folder of its file.
         let tool = for_finding_on(&finding("sw.ai.tools", &[]), OsFamily::Windows).unwrap();
         assert!(tool.steps.iter().any(|s| matches!(s, Step::Open { target_id } if target_id == "apps")));
@@ -1710,5 +1729,20 @@ mod tests {
         assert_eq!(cmds(OsFamily::MacOS), [r"open -R '/home/alice/it'\''s/.mcp.json'"]);
         let skills = for_finding_on(&finding("sw.ai.skills", &[("folder", "/home/alice/.claude/skills")]), OsFamily::Linux).unwrap();
         assert_eq!(commands(&skills).iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["xdg-open '/home/alice/.claude/skills'"]);
+        // A model file and an extensions folder open where they are.
+        let model = finding("sw.ai.models", &[("file", "/home/alice/models/x.pt")])
+            .key("sum.sw.ai.models.dangerous", &[("file", "x.pt"), ("user", "alice")]);
+        let r = for_finding_on(&model, OsFamily::Linux).unwrap();
+        assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.sw.ai.models.dangerous"]);
+        assert_eq!(
+            commands(&r).iter().map(|c| c.to_string()).collect::<Vec<_>>(),
+            [r#"xdg-open "$(dirname -- '/home/alice/models/x.pt')""#]
+        );
+        let ext =
+            for_finding_on(&finding("sw.ai.extensions", &[("folder", r"C:\Users\alice\.vscode\extensions")]), OsFamily::Windows).unwrap();
+        assert_eq!(
+            commands(&ext).iter().map(|c| c.to_string()).collect::<Vec<_>>(),
+            [r"Invoke-Item -LiteralPath 'C:\Users\alice\.vscode\extensions'"]
+        );
     }
 }
