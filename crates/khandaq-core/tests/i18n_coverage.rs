@@ -451,3 +451,40 @@ fn linux_advice_has_a_sentence() {
     // The sysctl sentence is filled from the failing setting's summary args.
     assert_eq!(placeholders(&en["rem.os.hardening.sysctl"]), BTreeSet::from(["key".to_string(), "target".to_string()]));
 }
+
+/// Checks in [`khandaq_core::remedies::PER_CASE_CHECKS`] take their remedy from
+/// `rem.<summary>`: every problem case needs one. The others are pass or
+/// not-applicable cases, which get no remedy.
+#[test]
+fn per_case_checks_have_a_sentence_per_problem() {
+    use khandaq_core::remedies::PER_CASE_CHECKS;
+    const NOT_PROBLEMS: &[&str] = &[
+        "ok",
+        "none",
+        "none_one",
+        "no_profile",
+        "no_group",
+        "no_socket",
+        "admins_only",
+        "owner_only",
+        "profile",
+        "profile_one",
+        "many_one",
+    ];
+    let en = strings("en");
+    let mut checked = 0;
+    for id in PER_CASE_CHECKS {
+        let prefix = format!("sum.{id}.");
+        for key in en.keys().filter(|k| k.starts_with(&prefix)) {
+            let case = &key[prefix.len()..];
+            if NOT_PROBLEMS.contains(&case) {
+                continue;
+            }
+            checked += 1;
+            let rem = format!("rem.{id}.{case}");
+            assert!(en.contains_key(&rem), "{key} has no {rem}");
+            assert!(placeholders(&en[&rem]).is_subset(&placeholders(&en[key])), "{rem} uses a placeholder {key} does not have");
+        }
+    }
+    assert!(checked >= 15, "only {checked} problem cases found");
+}

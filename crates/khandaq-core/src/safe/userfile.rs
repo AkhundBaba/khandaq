@@ -1,0 +1,275 @@
+//! Reading files in other users' homes from the root/SYSTEM agent.
+//!
+//! A user controls everything under their home, so a file there may be a
+//! link to someone else's file, a pipe, a pty or a device. A file is read
+//! only when it is reached without a link in its last name (anywhere on the
+//! path on Windows), is a regular file on a disk, and the open handle says
+//! it belongs to the user whose home it is (or to root or an administrator
+//! for machine-wide files). Every check runs on the opened handle.
+//!
+//! The same rules as `khandaq-ai`'s scanner (`scan.rs`), shared here for the
+//! other crates.
+
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+/// Who a file must belong to before it is read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Owner {
+    /// The account whose home this is: its SID (Windows) or uid (Unix).
+    #[cfg(windows)]
+    User(String),
+    #[cfg(unix)]
+    User(u32),
+    /// Machine-wide files: root, SYSTEM, Administrators or TrustedInstaller.
+    Machine,
+    /// The account could not be determined: nothing of it is read.
+    Unknown,
+}
+
+/// The owner a home's files must have. Windows takes the account SID from
+/// `ProfileList` (the profile folder itself may belong to SYSTEM); Unix
+/// takes the owner of the home folder.
+pub fn owner_of_home(home: &Path) -> Owner {
+    #[cfg(windows)]
+    let id = super::windows::profile_sid(home);
+    #[cfg(unix)]
+    let id = {
+        use std::os::unix::fs::MetadataExt;
+        fs::metadata(home).ok().map(|m| m.uid())
+    };
+    #[cfg(not(any(windows, unix)))]
+    let id: Option<u32> = None;
+    id.map_or(Owner::Unknown, Owner::User)
+}
+
+/// What reading one file found.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Got {
+    Bytes(Vec<u8>),
+    /// A link or a special file where a plain file should be: not read.
+    Link,
+    /// Missing, too big, unreadable or belonging to someone else.
+    Skip,
+}
+
+impl Got {
+    /// The contents as UTF-8 text (a leading BOM removed), if read.
+    pub fn text(self) -> Option<String> {
+        match self {
+            Got::Bytes(b) => String::from_utf8(b).ok().map(|s| s.strip_prefix('\u{feff}').map(str::to_string).unwrap_or(s)),
+            _ => None,
+        }
+    }
+}
+
+/// Opens `path` for reading under the rules above.
+#[cfg(windows)]
+pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
+    use super::windows as w;
+    // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
+    const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
+    if *owner == Owner::Unknown {
+        return Err(Got::Skip);
+    }
+    let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
+    // Opens the name itself (never a link's target), with identification-only
+    // impersonation in case the path still reaches a pipe.
+    let f = w::open_no_follow(&path, READ).map_err(|_| Got::Skip)?;
+    // A regular file on a disk whose real path is the one asked for.
+    w::verify_file(&f, &path).map_err(|_| Got::Link)?;
+    let sid = w::owner_sid(&f).map_err(|_| Got::Skip)?;
+    let allowed = match owner {
+        Owner::User(user) => *user == sid,
+        _ => w::is_admin_sid(&sid),
+    };
+    if allowed { Ok(f) } else { Err(Got::Skip) }
+}
+
+/// Unix: `O_NOFOLLOW` refuses a link as the last name, `O_NOCTTY` keeps a pty
+/// from becoming the agent's terminal, `O_NONBLOCK` keeps a FIFO from hanging
+/// the scan. Links higher up are followed: the last names are fixed, users
+/// cannot make device nodes, and the owner check stops other users' files.
+#[cfg(unix)]
+pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
+    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+    #[cfg(target_os = "linux")]
+    const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
+    // macOS and the BSDs: O_NONBLOCK, O_NOCTTY, O_NOFOLLOW, ELOOP.
+    #[cfg(not(target_os = "linux"))]
+    const FLAGS: (i32, i32, i32, i32) = (0x0004, 0x20000, 0x0100, 62);
+    let (nonblock, noctty, nofollow, eloop) = FLAGS;
+    let uid = match owner {
+        Owner::User(uid) => *uid,
+        Owner::Machine => 0,
+        Owner::Unknown => return Err(Got::Skip),
+    };
+    let f = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(nonblock | noctty | nofollow)
+        .open(path)
+        .map_err(|e| if e.raw_os_error() == Some(eloop) { Got::Link } else { Got::Skip })?;
+    let m = f.metadata().map_err(|_| Got::Skip)?;
+    if !m.is_file() {
+        return Err(Got::Link);
+    }
+    if m.uid() == uid { Ok(f) } else { Err(Got::Skip) }
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn open_checked(_path: &Path, _owner: &Owner) -> Result<fs::File, Got> {
+    Err(Got::Skip)
+}
+
+/// Reads a file [`open_checked`] allows, if it is at most `max` bytes.
+pub fn read_checked(path: &Path, owner: &Owner, max: u64) -> Got {
+    let f = match open_checked(path, owner) {
+        Ok(f) => f,
+        Err(r) => return r,
+    };
+    if f.metadata().map_or(true, |m| m.len() > max) {
+        return Got::Skip;
+    }
+    let mut bytes = Vec::new();
+    // `take` also caps a file that grows while it is read.
+    match f.take(max + 1).read_to_end(&mut bytes) {
+        Ok(n) if n as u64 <= max => Got::Bytes(bytes),
+        _ => Got::Skip,
+    }
+}
+
+/// [`read_checked`] as text, `None` for anything not read.
+pub fn read_text(path: &Path, owner: &Owner, max: u64) -> Option<String> {
+    read_checked(path, owner, max).text()
+}
+
+/// Whether a folder may be listed: a real folder (not itself a link or
+/// junction; on Windows no link anywhere on the path) owned by `owner`, or
+/// by root or an administrator for machine-wide folders. Entries are never
+/// followed (`DirEntry::file_type` does not follow links).
+#[cfg(windows)]
+pub fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+    use super::windows as w;
+    let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\"));
+    let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
+    match owner {
+        Owner::User(user) => *user == sid,
+        Owner::Machine => w::is_admin_sid(&sid),
+        Owner::Unknown => false,
+    }
+}
+
+/// Unix: as on Windows, but a link higher up the path is followed.
+/// shortcut: checked by path, then listed by path; a swap in between could
+/// only show another folder's names, never contents.
+#[cfg(unix)]
+pub fn dir_checked(dir: &Path, owner: &Owner) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let uid = match owner {
+        Owner::User(uid) => *uid,
+        Owner::Machine => 0,
+        Owner::Unknown => return false,
+    };
+    fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_dir() && m.uid() == uid)
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn dir_checked(_dir: &Path, _owner: &Owner) -> bool {
+    false
+}
+
+/// A person's home folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    /// The folder name (the account name on Linux and macOS).
+    pub name: String,
+    pub path: PathBuf,
+    pub owner: Owner,
+}
+
+/// Every home folder this process can list (all of them as root/SYSTEM):
+/// `C:\Users\*`, `/Users/*`, `/home/*` and `/root`, plus the current one.
+pub fn homes() -> Vec<Home> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    let (root, skip): (Option<PathBuf>, &[&str]) = if cfg!(windows) {
+        (
+            std::env::var_os("PUBLIC").map(PathBuf::from).and_then(|p| p.parent().map(Path::to_path_buf)),
+            &["public", "default", "default user", "all users"],
+        )
+    } else if cfg!(target_os = "macos") {
+        (Some(PathBuf::from("/Users")), &["shared"])
+    } else {
+        (Some(PathBuf::from("/home")), &[])
+    };
+    if let Some(Ok(rd)) = root.map(fs::read_dir) {
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            if !skip.contains(&name.as_str()) && e.file_type().is_ok_and(|t| t.is_dir()) && fs::read_dir(e.path()).is_ok() {
+                paths.push(e.path());
+            }
+        }
+    }
+    if cfg!(target_os = "linux") && fs::read_dir("/root").is_ok() {
+        paths.push(PathBuf::from("/root"));
+    }
+    if let Some(h) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        paths.push(PathBuf::from(h));
+    }
+    // SYSTEM's own profile (the agent's USERPROFILE on Windows) is not a person.
+    paths.retain(|h| !h.file_name().is_some_and(|n| n.eq_ignore_ascii_case("systemprofile")));
+    paths.sort();
+    paths.dedup();
+    paths
+        .into_iter()
+        .map(|path| Home {
+            name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+            owner: owner_of_home(&path),
+            path,
+        })
+        .collect()
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_own_plain_files_only() {
+        let dir = std::env::temp_dir().join(format!("khandaq-userfile-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.conf");
+        fs::write(&file, "hello").unwrap();
+        std::os::unix::fs::symlink(&file, dir.join("link")).unwrap();
+        let me = owner_of_home(&dir);
+        assert_eq!(read_text(&file, &me, 100).as_deref(), Some("hello"));
+        assert_eq!(read_checked(&file, &me, 3), Got::Skip, "too big");
+        assert_eq!(read_checked(&dir.join("link"), &me, 100), Got::Link);
+        assert_eq!(read_checked(&file, &Owner::Unknown, 100), Got::Skip);
+        assert!(dir_checked(&dir, &me));
+        assert!(!dir_checked(&dir.join("link"), &me));
+        let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_own_plain_files_only() {
+        let dir = std::env::temp_dir().join(format!("khandaq-userfile-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.conf");
+        fs::write(&file, "\u{feff}hello").unwrap();
+        let f = super::super::windows::open_no_follow(&file, 0x0002_0000).unwrap();
+        let me = Owner::User(super::super::windows::owner_sid(&f).unwrap());
+        drop(f);
+        assert_eq!(read_text(&file, &me, 100).as_deref(), Some("hello"));
+        assert_eq!(read_checked(&file, &me, 3), Got::Skip, "too big");
+        assert_eq!(read_checked(&file, &Owner::Unknown, 100), Got::Skip);
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

@@ -293,3 +293,12 @@ First "AI" term in the tables; please confirm:
 - agent (an AI coding agent) → Dari ایجنت ⚠, Pashto اجنټ ⚠
 - "MCP", "hook", product names (Claude Code, Codex, Grok Build, Kiro…) are left in English.
 - `open.app:findings` "Open Findings" → باز کردن یافته‌ها / موندنې پرانیزئ (same pattern as `open.app:protection`)
+
+## Added 2026-12-14 (developer, Docker and browser checks): machine-translated, unreviewed
+
+- `check.*`, `sum.*` and `rem.*` for `sw.dev.git_credentials`, `sw.dev.pip_index`, `net.docker.tcp`,
+  `os.identity.docker_access`, `sw.browser.notifications`, and `sum.sw.browser.extensions.unsigned` / `.sideloaded`.
+- notification → Dari اطلاعیه, Pashto خبرتیا (as in `settings.notifications`); notification spam → اطلاعیه‌های مزاحم / ځوروونکې خبرتیاوې ⚠
+- client certificate → Dari سرتفیکت کلاینت ⚠, Pashto د پیرودونکي سند ⚠; socket → ساکت / ساکټ ⚠
+- package (pip) → Dari بسته, Pashto کڅوړه ⚠; package index → فهرست بسته / د کڅوړو لړلیک ⚠
+- Git, pip, Docker, `credential.helper store`, `docker-users`, `tlsverify` and menu paths stay in English.

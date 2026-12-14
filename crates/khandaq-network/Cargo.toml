@@ -11,6 +11,8 @@ khandaq-core.workspace = true
 # Per-user hive and profile enumeration (`khandaq_os::users`).
 khandaq-os.workspace = true
 khandaq-time.workspace = true
+# daemon.json and Docker Desktop settings.
+serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winreg.workspace = true

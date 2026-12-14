@@ -36,18 +36,19 @@ pub fn parse_passwd(text: &str) -> Vec<(String, PathBuf)> {
 pub fn roots_for(users: &[(String, PathBuf)]) -> Vec<Root> {
     let mut roots = Vec::new();
     for (user, home) in users {
+        let owner = khandaq_core::safe::userfile::owner_of_home(home);
         for (browser, rel) in CHROMIUM {
-            roots.push(Root::Chromium { browser, user: user.clone(), user_data: home.join(rel) });
+            roots.push(Root::Chromium { browser, user: user.clone(), user_data: home.join(rel), owner: owner.clone() });
         }
         for (browser, rel) in FIREFOX {
-            roots.push(Root::Firefox { browser, user: user.clone(), profiles: home.join(rel) });
+            roots.push(Root::Firefox { browser, user: user.clone(), profiles: home.join(rel), owner: owner.clone() });
         }
     }
     roots
 }
 
 /// The current user, plus every login account when running as root.
-fn linux_roots() -> Vec<Root> {
+pub(crate) fn linux_roots() -> Vec<Root> {
     if !cfg!(target_os = "linux") {
         return Vec::new();
     }
@@ -142,7 +143,15 @@ mod tests {
         // Not a profile: no prefs.js / extensions.json.
         fs::create_dir_all(home.join(".mozilla/firefox/Crash Reports")).unwrap();
 
-        let (exts, profiles) = crate::extensions::collect(&roots_for(&[("alice".into(), home.clone())]));
+        // The temp folder is no profile on Windows: give the roots the test account as owner.
+        let me = crate::extensions::tests::me(&ff.join("prefs.js"));
+        let mut roots = roots_for(&[("alice".into(), home.clone())]);
+        for r in &mut roots {
+            match r {
+                Root::Chromium { owner, .. } | Root::Firefox { owner, .. } => *owner = me.clone(),
+            }
+        }
+        let (exts, profiles) = crate::extensions::collect(&roots);
         let _ = fs::remove_dir_all(&home);
         assert_eq!(profiles, 2);
         let names: Vec<(&str, &str, &str)> = exts.iter().map(|e| (e.browser, e.name.as_str(), e.user.as_str())).collect();

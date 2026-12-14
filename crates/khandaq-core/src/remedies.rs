@@ -137,6 +137,12 @@ pub const LINUX_ADVICE: &[&str] = &[
 /// on every platform.
 pub const AI_PREFIX: &str = "sw.ai.";
 
+/// Developer tool, Docker and notification checks: one sentence per finding
+/// case, `rem.<summary>`, on every platform (the summary names the file, host
+/// or account to act on).
+pub const PER_CASE_CHECKS: &[&str] =
+    &["sw.dev.git_credentials", "sw.dev.pip_index", "net.docker.tcp", "os.identity.docker_access", "sw.browser.notifications"];
+
 /// The firmware group: settings only the firmware setup screen changes.
 const FIRMWARE_CHECKS: &[&str] =
     &["hw.tpm.present", "hw.tpm.ready", "hw.boot.secure_boot", "hw.boot.uefi", "hw.dma.kernel_protection", "hw.vbs.enabled"];
@@ -220,6 +226,54 @@ fn ai(f: &Finding, family: OsFamily) -> Remediation {
         _ if is_file => r.command("sh", format!("xdg-open \"$(dirname -- {})\"", sh_quote(place)), false),
         _ => r.command("sh", format!("xdg-open {}", sh_quote(place)), false),
     }
+}
+
+/// [`PER_CASE_CHECKS`]: the summary's own sentence (`rem.<summary>`; none
+/// without a summary, as for `sw.ai.*`) and a read-only command that shows the setting.
+fn per_case(f: &Finding, family: OsFamily) -> R {
+    let r = R::from_summary(Tier::Manual, f).unwrap_or_else(|| R { r: Remediation::new(Tier::Manual), key: String::new() });
+    let (win, mac) = (family == OsFamily::Windows, family == OsFamily::MacOS);
+    match f.check_id.as_str() {
+        "sw.dev.git_credentials" if win => r.ps("git config --show-origin --get-all credential.helper", false),
+        "sw.dev.git_credentials" => r.sh("git config --show-origin --get-all credential.helper", false),
+        "sw.dev.pip_index" if win => r.ps("py -m pip config debug", false),
+        "sw.dev.pip_index" => r.sh("python3 -m pip config debug", false),
+        "net.docker.tcp" if win => r.ps("Get-NetTCPConnection -State Listen -LocalPort 2375,2376 -ErrorAction SilentlyContinue", false),
+        "net.docker.tcp" if mac => r.sh("lsof -nP -iTCP:2375 -iTCP:2376 -sTCP:LISTEN", false),
+        "net.docker.tcp" => r.sh("ss -ltnp '( sport = :2375 or sport = :2376 )'", false),
+        "os.identity.docker_access" if win => r.ps("Get-LocalGroupMember -Group docker-users", false),
+        "os.identity.docker_access" => r.sh("ls -l /var/run/docker.sock ~/.docker/run/docker.sock", false),
+        // sw.browser.notifications: the browser's notification settings page.
+        _ => match notifications_page(ev(f, "browser"), family) {
+            Some(c) if win => r.ps(c, false),
+            Some(c) => r.sh(c, false),
+            // No browser named: macOS's own notification settings (a browser can be turned off there).
+            None if mac => r.sh("open x-apple.systempreferences:com.apple.Notifications-Settings.extension", false),
+            None => r.open("apps"),
+        },
+    }
+}
+
+/// The command that opens a browser's notification settings (the `browser`
+/// evidence of `sw.browser.notifications`).
+fn notifications_page(browser: Option<&str>, family: OsFamily) -> Option<&'static str> {
+    Some(match (browser?, family) {
+        ("Chrome", OsFamily::Linux) => "google-chrome chrome://settings/content/notifications",
+        ("Chromium", OsFamily::Linux) => "chromium chrome://settings/content/notifications",
+        ("Edge", OsFamily::Linux) => "microsoft-edge edge://settings/content/notifications",
+        ("Brave", OsFamily::Linux) => "brave-browser brave://settings/content/notifications",
+        ("Firefox", OsFamily::Linux) => "firefox about:preferences#privacy",
+        ("Chrome", OsFamily::MacOS) => "open -a 'Google Chrome' chrome://settings/content/notifications",
+        ("Chromium", OsFamily::MacOS) => "open -a Chromium chrome://settings/content/notifications",
+        ("Edge", OsFamily::MacOS) => "open -a 'Microsoft Edge' edge://settings/content/notifications",
+        ("Brave", OsFamily::MacOS) => "open -a 'Brave Browser' brave://settings/content/notifications",
+        ("Firefox", OsFamily::MacOS) => "open -a Firefox about:preferences#privacy",
+        ("Chrome", _) => "Start-Process chrome chrome://settings/content/notifications",
+        ("Edge", _) => "Start-Process msedge edge://settings/content/notifications",
+        ("Brave", _) => "Start-Process brave brave://settings/content/notifications",
+        ("Firefox", _) => "Start-Process firefox about:preferences#privacy",
+        _ => return None,
+    })
 }
 
 /// A PowerShell single-quoted string literal.
@@ -385,6 +439,9 @@ pub fn for_finding(f: &Finding) -> Option<Remediation> {
 pub fn for_finding_on(f: &Finding, family: OsFamily) -> Option<Remediation> {
     if f.check_id.starts_with(AI_PREFIX) {
         return Some(ai(f, family));
+    }
+    if PER_CASE_CHECKS.contains(&f.check_id.as_str()) {
+        return per_case(f, family).done();
     }
     match family {
         OsFamily::MacOS => macos::for_finding(f),

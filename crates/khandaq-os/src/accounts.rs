@@ -153,7 +153,7 @@ pub fn evaluate_admins(meta: &CheckMeta, members: &[GroupMember]) -> Vec<Finding
 }
 
 #[cfg(windows)]
-pub(crate) use live::administrator_sids;
+pub(crate) use live::{administrator_sids, group_members};
 
 #[cfg(windows)]
 mod live {
@@ -267,6 +267,13 @@ mod live {
 
     fn administrator_members() -> Result<Vec<GroupMember>, CheckError> {
         let group = administrators_group_name()?;
+        group_members(&group)?.ok_or_else(|| CheckError::Win32("the Administrators group was not found".into()))
+    }
+
+    /// Members of a local group (NUL-terminated UTF-16 name); `None` if there is no such group.
+    pub(crate) fn group_members(group: &[u16]) -> Result<Option<Vec<GroupMember>>, CheckError> {
+        const NERR_GROUP_NOT_FOUND: u32 = 2220;
+        const ERROR_NO_SUCH_ALIAS: u32 = 1376;
         let mut members = Vec::new();
         unsafe {
             let mut buf: *mut u8 = std::ptr::null_mut();
@@ -281,6 +288,9 @@ mod live {
                 &mut total,
                 None,
             );
+            if status == NERR_GROUP_NOT_FOUND || status == ERROR_NO_SUCH_ALIAS {
+                return Ok(None);
+            }
             if status != 0 {
                 return Err(CheckError::Win32(format!("NetLocalGroupGetMembers failed with status {status}")));
             }
@@ -299,7 +309,7 @@ mod live {
             }
             NetApiBufferFree(Some(buf as *const _));
         }
-        Ok(members)
+        Ok(Some(members))
     }
 }
 

@@ -1,10 +1,15 @@
 //! `sw.browser.extensions`: extensions installed in Chrome, Edge, Brave and
-//! Firefox profiles, with a warning for very broad permissions.
+//! Firefox profiles, with a warning for very broad permissions, and for
+//! Firefox add-ons that are unsigned or were put there by other software.
+//!
+//! Profile files are read with the user-file rules
+//! ([`khandaq_core::safe::userfile`]): no links, owner checked, size capped.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use khandaq_core::safe::userfile::{self, Owner};
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity};
 use serde_json::Value;
 
@@ -18,6 +23,14 @@ pub(crate) const CHROMIUM_BROWSERS: &[(&str, &str)] =
 /// to native programs, or drive the browser.
 const POWERFUL_APIS: &[&str] = &["webRequest", "webRequestBlocking", "nativeMessaging", "debugger", "proxy", "management"];
 
+/// Firefox add-on locations other software writes to (side-loading), as
+/// opposed to `app-profile`, where the user's own installs go.
+const FIREFOX_SIDELOAD: &[&str] =
+    &["app-system-share", "app-system-local", "app-system-user", "app-global", "winreg-app-user", "winreg-app-global"];
+
+/// Profile JSON files (Preferences, extensions.json, manifests) bigger than this are skipped.
+pub(crate) const MAX_PROFILE_FILE: u64 = 32 * 1024 * 1024;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Extension {
     pub browser: &'static str,
@@ -29,6 +42,10 @@ pub struct Extension {
     pub version: String,
     /// Granted (non-optional) API and host permissions.
     pub permissions: Vec<String>,
+    /// Firefox: the signature is missing or broken.
+    pub unsigned: bool,
+    /// Firefox: installed by other software, not from the browser.
+    pub sideloaded: bool,
 }
 
 /// True for host patterns covering every site: `<all_urls>`, `*://*/*`, `https://*/`.
@@ -67,16 +84,13 @@ pub fn manifest_permissions(manifest: &Value) -> Vec<String> {
 }
 
 /// Resolves `__MSG_key__` names through `_locales/<locale>/messages.json`.
-fn localized(raw: &str, ext_dir: &Path, default_locale: Option<&str>) -> String {
+fn localized(raw: &str, ext_dir: &Path, default_locale: Option<&str>, owner: &Owner) -> String {
     let Some(key) = raw.strip_prefix("__MSG_").and_then(|k| k.strip_suffix("__")) else {
         return raw.to_string();
     };
     let locales = default_locale.into_iter().chain(["en", "en_US", "en_GB"]);
     for locale in locales {
-        let Ok(text) = fs::read_to_string(ext_dir.join("_locales").join(locale).join("messages.json")) else {
-            continue;
-        };
-        let Ok(Value::Object(messages)) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')) else {
+        let Some(Value::Object(messages)) = read_json(&ext_dir.join("_locales").join(locale).join("messages.json"), owner) else {
             continue;
         };
         if let Some(msg) = messages.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).and_then(|(_, v)| v["message"].as_str()) {
@@ -86,9 +100,8 @@ fn localized(raw: &str, ext_dir: &Path, default_locale: Option<&str>) -> String 
     raw.to_string()
 }
 
-fn read_json(path: &Path) -> Option<Value> {
-    let text = fs::read_to_string(path).ok()?;
-    serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
+pub(crate) fn read_json(path: &Path, owner: &Owner) -> Option<Value> {
+    serde_json::from_str(&userfile::read_text(path, owner, MAX_PROFILE_FILE)?).ok()
 }
 
 /// `Default` and `Profile N` directories of a Chromium user-data folder.
@@ -110,7 +123,7 @@ pub(crate) fn chromium_profiles(user_data: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn chromium_extensions(browser: &'static str, user: &str, profile: &Path) -> Vec<Extension> {
+fn chromium_extensions(browser: &'static str, user: &str, profile: &Path, owner: &Owner) -> Vec<Extension> {
     let Ok(ids) = fs::read_dir(profile.join("Extensions")) else {
         return Vec::new();
     };
@@ -130,7 +143,7 @@ fn chromium_extensions(browser: &'static str, user: &str, profile: &Path) -> Vec
         }) else {
             continue;
         };
-        let Some(manifest) = read_json(&dir.join("manifest.json")) else {
+        let Some(manifest) = read_json(&dir.join("manifest.json"), owner) else {
             continue;
         };
         let raw_name = manifest["name"].as_str().unwrap_or(&id);
@@ -138,10 +151,12 @@ fn chromium_extensions(browser: &'static str, user: &str, profile: &Path) -> Vec
             browser,
             user: user.to_string(),
             profile: profile.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-            name: localized(raw_name, &dir, manifest["default_locale"].as_str()),
+            name: localized(raw_name, &dir, manifest["default_locale"].as_str(), owner),
             version: manifest["version"].as_str().unwrap_or("").to_string(),
             permissions: manifest_permissions(&manifest),
             id,
+            unsigned: false,
+            sideloaded: false,
         });
     }
     out
@@ -149,7 +164,8 @@ fn chromium_extensions(browser: &'static str, user: &str, profile: &Path) -> Vec
 
 /// Add-ons from a Firefox profile's `extensions.json`, skipping themes,
 /// dictionaries and the add-ons Firefox ships itself. Add-ons that other
-/// software side-loaded (`app-system-share`, `app-system-local`) are kept.
+/// software side-loaded (`app-system-share`, `app-system-local`, ...) are
+/// kept and marked; `signedState` 0 (missing) or -2 (broken) marks unsigned.
 pub fn firefox_addons(extensions_json: &Value, user: &str, profile: &str) -> Vec<Extension> {
     extensions_json["addons"]
         .as_array()
@@ -171,6 +187,9 @@ pub fn firefox_addons(extensions_json: &Value, user: &str, profile: &str) -> Vec
                 version: a["version"].as_str().unwrap_or("").to_string(),
                 permissions,
                 id,
+                unsigned: matches!(a["signedState"].as_i64(), Some(0 | -2)),
+                sideloaded: a["foreignInstall"].as_bool() == Some(true)
+                    || a["location"].as_str().is_some_and(|l| FIREFOX_SIDELOAD.contains(&l)),
             }
         })
         .collect()
@@ -213,9 +232,10 @@ pub(crate) fn user_dirs() -> Vec<UserDirs> {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Root {
     /// Chromium "User Data" folder holding `Default` and `Profile N`.
-    Chromium { browser: &'static str, user: String, user_data: PathBuf },
-    /// Folder whose sub-folders are Firefox profiles.
-    Firefox { browser: &'static str, user: String, profiles: PathBuf },
+    Chromium { browser: &'static str, user: String, user_data: PathBuf, owner: Owner },
+    /// Folder whose sub-folders are Firefox profiles; `profiles.ini` here or
+    /// one level up lists the rest.
+    Firefox { browser: &'static str, user: String, profiles: PathBuf, owner: Owner },
 }
 
 /// Windows browser data folders for every readable user.
@@ -225,12 +245,85 @@ fn windows_roots() -> Vec<Root> {
     }
     let mut roots = Vec::new();
     for user in user_dirs() {
+        let owner = user.local.parent().and_then(Path::parent).map_or(Owner::Unknown, userfile::owner_of_home);
         for (browser, rel) in CHROMIUM_BROWSERS {
-            roots.push(Root::Chromium { browser, user: user.name.clone(), user_data: user.local.join(rel) });
+            roots.push(Root::Chromium { browser, user: user.name.clone(), user_data: user.local.join(rel), owner: owner.clone() });
         }
-        roots.push(Root::Firefox { browser: "Firefox", user: user.name.clone(), profiles: user.roaming.join(r"Mozilla\Firefox\Profiles") });
+        roots.push(Root::Firefox {
+            browser: "Firefox",
+            user: user.name.clone(),
+            profiles: user.roaming.join(r"Mozilla\Firefox\Profiles"),
+            owner,
+        });
     }
     roots
+}
+
+/// Browser data folders on this platform.
+pub(crate) fn platform_roots() -> Vec<Root> {
+    if cfg!(windows) {
+        windows_roots()
+    } else if cfg!(target_os = "macos") {
+        crate::macos::mac_roots()
+    } else {
+        crate::linux::extensions::linux_roots()
+    }
+}
+
+/// Profile folders listed in a Firefox `profiles.ini`: (path, relative to the ini's folder).
+pub fn parse_profiles_ini(text: &str) -> Vec<(String, bool)> {
+    let mut out = Vec::new();
+    let mut section: (Option<String>, bool, bool) = (None, true, false);
+    let mut flush = |s: &mut (Option<String>, bool, bool)| {
+        if let (Some(path), relative, true) = std::mem::replace(s, (None, true, false)) {
+            out.push((path, relative));
+        }
+    };
+    for line in text.lines().map(str::trim) {
+        if let Some(name) = line.strip_prefix('[') {
+            flush(&mut section);
+            section.2 = name.to_ascii_lowercase().starts_with("profile");
+        } else if let Some((k, v)) = line.split_once('=') {
+            match k.trim() {
+                "Path" => section.0 = Some(v.trim().to_string()),
+                "IsRelative" => section.1 = v.trim() != "0",
+                _ => {}
+            }
+        }
+    }
+    flush(&mut section);
+    out
+}
+
+/// Firefox profile folders: sub-folders of `dir` that hold a profile, plus
+/// any `profiles.ini` in `dir` or its parent lists (absolute paths included).
+pub(crate) fn firefox_profiles(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
+    let is_profile = |p: &Path| p.join("prefs.js").is_file() || p.join("extensions.json").is_file();
+    let mut out: Vec<PathBuf> = Vec::new();
+    if userfile::dir_checked(dir, owner)
+        && let Ok(entries) = fs::read_dir(dir)
+    {
+        out.extend(entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && is_profile(&e.path())).map(|e| e.path()));
+    }
+    for base in [Some(dir), dir.parent()].into_iter().flatten() {
+        let Some(text) = userfile::read_text(&base.join("profiles.ini"), owner, 1024 * 1024) else { continue };
+        for (path, relative) in parse_profiles_ini(&text) {
+            let p = if relative { base.join(path.replace(['/', '\\'], std::path::MAIN_SEPARATOR_STR)) } else { PathBuf::from(path) };
+            if is_profile(&p) && !out.iter().any(|o| same_folder(o, &p)) {
+                out.push(p);
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Compares folders by their canonical form (Firefox mixes `/` and `\`).
+fn same_folder(a: &Path, b: &Path) -> bool {
+    match (a.canonicalize(), b.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
 }
 
 /// Every extension in every readable browser profile under `roots`, and
@@ -240,23 +333,20 @@ pub(crate) fn collect(roots: &[Root]) -> (Vec<Extension>, usize) {
     let mut profiles = 0;
     for root in roots {
         match root {
-            Root::Chromium { browser, user, user_data } => {
+            Root::Chromium { browser, user, user_data, owner } => {
+                if !userfile::dir_checked(user_data, owner) {
+                    continue;
+                }
                 for profile in chromium_profiles(user_data) {
                     profiles += 1;
-                    extensions.extend(chromium_extensions(browser, user, &profile));
+                    extensions.extend(chromium_extensions(browser, user, &profile, owner));
                 }
             }
-            Root::Firefox { browser, user, profiles: dir } => {
-                let Ok(entries) = fs::read_dir(dir) else {
-                    continue;
-                };
-                for profile in entries.flatten().filter(|e| {
-                    e.file_type().is_ok_and(|t| t.is_dir())
-                        && (e.path().join("prefs.js").is_file() || e.path().join("extensions.json").is_file())
-                }) {
+            Root::Firefox { browser, user, profiles: dir, owner } => {
+                for profile in firefox_profiles(dir, owner) {
                     profiles += 1;
-                    if let Some(json) = read_json(&profile.path().join("extensions.json")) {
-                        let name = profile.file_name().to_string_lossy().into_owned();
+                    if let Some(json) = read_json(&profile.join("extensions.json"), owner) {
+                        let name = profile.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                         extensions.extend(firefox_addons(&json, user, &name).into_iter().map(|mut e| {
                             e.browser = browser;
                             e
@@ -336,6 +426,34 @@ impl BrowserExtensions {
             }
             findings.push(f);
         }
+
+        for e in extensions {
+            let with = |f: Finding, sev| {
+                let mut f = f
+                    .evidence("browser", e.browser)
+                    .evidence("user", &e.user)
+                    .evidence("profile", &e.profile)
+                    .evidence("id", &e.id)
+                    .evidence("version", &e.version)
+                    .remediation("Remove it unless you know which program added it and why; check that program too.");
+                f.severity = sev;
+                f
+            };
+            if e.unsigned {
+                let f = self
+                    .meta
+                    .warn(format!("{} add-on \"{}\" is not signed", e.browser, e.name))
+                    .key("sum.sw.browser.extensions.unsigned", &[("browser", e.browser), ("name", &e.name)]);
+                findings.push(with(f, Severity::Medium));
+            }
+            if e.sideloaded {
+                let f = self
+                    .meta
+                    .warn(format!("{} add-on \"{}\" was installed by other software, not from the browser", e.browser, e.name))
+                    .key("sum.sw.browser.extensions.sideloaded", &[("browser", e.browser), ("name", &e.name)]);
+                findings.push(with(f, Severity::Low));
+            }
+        }
         findings
     }
 }
@@ -369,7 +487,7 @@ impl Check for BrowserExtensions {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use khandaq_core::Status;
     use serde_json::json;
@@ -418,6 +536,73 @@ mod tests {
         assert_eq!(broad_permissions(&addons[0].permissions), ["<all_urls>", "webRequest"]);
     }
 
+    /// The owner the test's own files have (the account running the tests).
+    pub(crate) fn me(file: &Path) -> Owner {
+        #[cfg(windows)]
+        {
+            let f = khandaq_core::safe::windows::open_no_follow(file, 0x0002_0000).unwrap();
+            Owner::User(khandaq_core::safe::windows::owner_sid(&f).unwrap())
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            Owner::User(fs::metadata(file).unwrap().uid())
+        }
+    }
+
+    #[test]
+    fn marks_unsigned_and_sideloaded_firefox_addons() {
+        let json = json!({"addons": [
+            {"id": "a@example", "type": "extension", "location": "app-profile", "signedState": 2},
+            {"id": "b@example", "type": "extension", "location": "app-profile", "signedState": 0},
+            {"id": "c@example", "type": "extension", "location": "app-system-share", "signedState": 2},
+            {"id": "d@example", "type": "extension", "location": "app-profile", "foreignInstall": true, "signedState": -2}
+        ]});
+        let a = firefox_addons(&json, "alice", "p");
+        let flags: Vec<(bool, bool)> = a.iter().map(|e| (e.unsigned, e.sideloaded)).collect();
+        assert_eq!(flags, [(false, false), (true, false), (false, true), (true, true)]);
+        let out = BrowserExtensions::new().findings(&a);
+        let keys: Vec<(&str, Severity)> = out
+            .iter()
+            .filter(|f| f.status == Status::Warn)
+            .map(|f| (f.summary_key.as_ref().map_or("", |m| m.key.as_str()), f.severity))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                ("sum.sw.browser.extensions.unsigned", Severity::Medium),
+                ("sum.sw.browser.extensions.sideloaded", Severity::Low),
+                ("sum.sw.browser.extensions.unsigned", Severity::Medium),
+                ("sum.sw.browser.extensions.sideloaded", Severity::Low),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_profiles_ini() {
+        let ini = "[General]\nStartWithLastProfile=1\n\n[Profile1]\nName=work\nIsRelative=0\nPath=/data/ff/work\n\n\
+                   [Profile0]\nName=default\nIsRelative=1\nPath=Profiles/abc.default-release\nDefault=1\n\n\
+                   [Install4F96D1932A9F858E]\nDefault=Profiles/abc.default-release\n";
+        assert_eq!(parse_profiles_ini(ini), [("/data/ff/work".to_string(), false), ("Profiles/abc.default-release".to_string(), true)]);
+    }
+
+    #[test]
+    fn finds_profiles_listed_in_profiles_ini() {
+        let base = std::env::temp_dir().join(format!("khandaq-ffini-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let elsewhere = base.join("elsewhere");
+        fs::create_dir_all(base.join("Firefox/Profiles/x.default")).unwrap();
+        fs::create_dir_all(&elsewhere).unwrap();
+        fs::write(base.join("Firefox/Profiles/x.default/prefs.js"), "").unwrap();
+        fs::write(elsewhere.join("prefs.js"), "").unwrap();
+        let ini = format!("[Profile0]\nIsRelative=1\nPath=Profiles/x.default\n[Profile1]\nIsRelative=0\nPath={}\n", elsewhere.display());
+        fs::write(base.join("Firefox/profiles.ini"), ini).unwrap();
+        let owner = me(&base.join("Firefox/profiles.ini"));
+        let found = firefox_profiles(&base.join("Firefox/Profiles"), &owner);
+        let _ = fs::remove_dir_all(&base);
+        assert_eq!(found.len(), 2, "{found:?}");
+    }
+
     #[test]
     fn findings_list_profiles_and_warn_on_broad() {
         let ext = |id: &str, permissions: &[&str]| Extension {
@@ -428,6 +613,8 @@ mod tests {
             name: id.to_uppercase(),
             version: "1.0".into(),
             permissions: perms(permissions),
+            unsigned: false,
+            sideloaded: false,
         };
         let check = BrowserExtensions::new();
         let out = check.findings(&[ext("aaa", &["storage"]), ext("bbb", &["<all_urls>", "debugger"])]);
@@ -444,9 +631,10 @@ mod tests {
         let loc = dir.join("_locales").join("en");
         fs::create_dir_all(&loc).unwrap();
         fs::write(loc.join("messages.json"), r#"{"AppName": {"message": "Real Name"}}"#).unwrap();
-        assert_eq!(localized("__MSG_appName__", &dir, None), "Real Name");
-        assert_eq!(localized("__MSG_missing__", &dir, None), "__MSG_missing__");
-        assert_eq!(localized("Plain", &dir, None), "Plain");
+        let me = me(&dir.join("_locales/en/messages.json"));
+        assert_eq!(localized("__MSG_appName__", &dir, None, &me), "Real Name");
+        assert_eq!(localized("__MSG_missing__", &dir, None, &me), "__MSG_missing__");
+        assert_eq!(localized("Plain", &dir, None, &me), "Plain");
         fs::remove_dir_all(&dir).unwrap();
     }
 }

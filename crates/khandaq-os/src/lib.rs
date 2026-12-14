@@ -32,6 +32,7 @@ mod crypto;
 mod dc;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod defender;
+mod docker_access;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod hardening;
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -77,6 +78,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(hardening::checks());
     checks.extend(accounts::checks());
     checks.extend(identity::checks());
+    checks.extend(docker_access::checks());
     checks.extend(persistence::checks());
     checks.extend(autoruns::checks());
     checks.extend(dc::checks());
