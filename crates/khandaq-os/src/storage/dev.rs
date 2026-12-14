@@ -13,7 +13,7 @@ use khandaq_core::safe::userfile::{self, Owner};
 use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding, Severity};
 
 use super::places::{self, CURRENT_OS, Places, Roots, applies, expand, is_user_path};
-use super::walk::{Limits, Usage, Walker, days_since};
+use super::walk::{self, Limits, Usage, Walker, days_since};
 use super::{CACHES_WARN, gb};
 use crate::util::with_severity;
 
@@ -35,6 +35,8 @@ pub struct Item {
     pub self_cleans: Option<String>,
     /// `false`: its size is not what the clean command frees (a disk image).
     pub offer: bool,
+    /// Measured in this scan; a size from the cache has an old "newest change".
+    pub fresh: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +50,8 @@ pub enum Offer {
     Small,
     /// Reported with its command, never counted as reclaimable.
     ReportOnly,
+    /// Size from an earlier scan: offered once measured again.
+    Cached,
 }
 
 pub fn offer(i: &Item, now: SystemTime) -> Offer {
@@ -58,6 +62,8 @@ pub fn offer(i: &Item, now: SystemTime) -> Offer {
         Offer::ReportOnly
     } else if !i.usage.complete {
         Offer::Partial
+    } else if !i.fresh {
+        Offer::Cached
     } else if i.usage.newest.is_none() || idle < i.idle_days {
         Offer::InUse(idle)
     } else if i.usage.reclaimable < i.min_bytes {
@@ -123,6 +129,7 @@ fn describe(i: &Item, now: SystemTime) -> String {
         Offer::SelfCleans => i.self_cleans.clone().unwrap_or_default(),
         Offer::Small => "small: not offered".into(),
         Offer::ReportOnly => format!("not counted as reclaimable; {}", i.clean),
+        Offer::Cached => "size from an earlier scan: offered once measured again".into(),
     };
     format!("{}: {size}, {why}", i.label)
 }
@@ -141,8 +148,11 @@ fn measure(meta: &CheckMeta) -> Finding {
     let mut w = Walker::new(Limits::for_check());
     let mut items = Vec::new();
     let mut unmeasured = 0;
-    let mut targets: Vec<(Option<&str>, PathBuf)> = vec![(None, PathBuf::new())];
-    targets.extend(homes.iter().map(|h| (Some(h.name.as_str()), h.path.clone())));
+    // Who may own a root: the user for their own folders; anyone with a home,
+    // or root/an administrator, for machine-wide ones (`C:\dev` is made by a person).
+    let everyone: Vec<Owner> = homes.iter().map(|h| h.owner.clone()).chain([Owner::Machine]).collect();
+    let mut targets: Vec<(Option<&str>, PathBuf, Vec<Owner>)> = vec![(None, PathBuf::new(), everyone)];
+    targets.extend(homes.iter().map(|h| (Some(h.name.as_str()), h.path.clone(), vec![h.owner.clone(), Owner::Machine])));
     // Places holding hard links last: on Windows each of their files costs an
     // open, and the order changes only where shared bytes are shown, never
     // the totals or what comes back.
@@ -150,16 +160,16 @@ fn measure(meta: &CheckMeta) -> Finding {
     caches.sort_by_key(|c| c.links);
     let mut folders = Vec::new();
     for root in &data.projects.roots {
-        for (user, home) in &targets {
+        for (user, home, owners) in &targets {
             if is_user_path(root) != user.is_some() {
                 continue;
             }
-            if let Some(dir) = expand(root, CURRENT_OS, user.map(|_| home.as_path()), &roots) {
+            if let Some(dir) = expand(root, CURRENT_OS, user.map(|_| home.as_path()), &roots).filter(|d| walk::owned_by(d, owners)) {
                 find_build_folders(&mut w, data, &dir, &mut folders);
             }
         }
     }
-    let linked = |(p, i): &(PathBuf, usize)| data.projects.folders[*i].links_if.as_ref().is_some_and(|m| p.join(m).exists());
+    let linked = |(p, i): &(PathBuf, usize)| data.projects.folders[*i].links_if.as_ref().is_some_and(|m| walk::present(&p.join(m)));
     folders.sort_by_key(|f| (linked(f), f.0.clone()));
     folders.dedup();
     for (path, i) in folders.iter().filter(|f| !linked(f)) {
@@ -167,13 +177,16 @@ fn measure(meta: &CheckMeta) -> Finding {
     }
     for c in caches {
         for path in &c.paths {
-            for (user, home) in &targets {
+            for (user, home, owners) in &targets {
                 if is_user_path(path) != user.is_some() {
                     continue;
                 }
                 let Some(dir) = expand(path, CURRENT_OS, user.map(|_| home.as_path()), &roots) else { continue };
+                if !walk::owned_by(&dir, owners) {
+                    continue;
+                }
                 if w.exhausted() {
-                    unmeasured += usize::from(dir.is_dir());
+                    unmeasured += 1;
                     continue;
                 }
                 if let Some(usage) = w.measure(&dir, c.links) {
@@ -187,6 +200,7 @@ fn measure(meta: &CheckMeta) -> Finding {
                         min_bytes: CACHE_MIN,
                         self_cleans: c.self_cleans.clone(),
                         offer: c.offer,
+                        fresh: true,
                     });
                 }
             }
@@ -203,9 +217,13 @@ fn measure_folder(w: &mut Walker, data: &Places, path: &Path, i: usize, links: b
     let b = &data.projects.folders[i];
     let usage = if links {
         // Hard-link folders depend on what else was measured this run: never from the cache.
-        if w.exhausted() { None } else { w.measure(path, true) }
+        if w.exhausted() { None } else { w.measure(path, true).map(|u| (u, true)) }
     } else {
         w.measure_cached(path, FOLDER_TTL)
+    };
+    let (usage, fresh) = match usage {
+        Some((u, fresh)) => (Some(u), fresh),
+        None => (None, false),
     };
     if usage.is_none() && w.exhausted() {
         *unmeasured += 1;
@@ -220,6 +238,7 @@ fn measure_folder(w: &mut Walker, data: &Places, path: &Path, i: usize, links: b
             min_bytes: b.min_mb << 20,
             self_cleans: None,
             offer: true,
+            fresh,
         });
     }
 }
@@ -248,8 +267,8 @@ fn find_build_folders(w: &mut Walker, data: &Places, root: &Path, out: &mut Vec<
 
 fn is_build_folder(b: &places::BuildFolder, name: &str, path: &Path) -> bool {
     b.name.eq_ignore_ascii_case(name)
-        && b.marker.as_ref().is_none_or(|m| path.join(m).is_file())
-        && b.sibling.as_ref().is_none_or(|s| path.parent().is_some_and(|d| d.join(s).is_file()))
+        && b.marker.as_ref().is_none_or(|m| walk::is_file(&path.join(m)))
+        && b.sibling.as_ref().is_none_or(|s| path.parent().is_some_and(|d| walk::is_file(&d.join(s))))
 }
 
 /// Containers whose `config.v2.json` says they are not running (Docker's own
@@ -291,6 +310,7 @@ mod tests {
             min_bytes: GB,
             self_cleans: None,
             offer: true,
+            fresh: true,
         }
     }
 
@@ -307,6 +327,8 @@ mod tests {
         assert_eq!(offer(&cargo, now), Offer::SelfCleans);
         let image = Item { offer: false, ..item("d", 20 * GB, 20 * GB, 30, true, now) };
         assert_eq!(offer(&image, now), Offer::ReportOnly);
+        let old = Item { fresh: false, ..item("t", 4 * GB, 4 * GB, 120, true, now) };
+        assert_eq!(offer(&old, now), Offer::Cached);
         cargo.usage.newest = None;
         cargo.self_cleans = None;
         assert_eq!(offer(&cargo, now), Offer::InUse(0));

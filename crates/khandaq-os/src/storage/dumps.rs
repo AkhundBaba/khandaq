@@ -13,7 +13,7 @@ use khandaq_core::safe::userfile;
 use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding, Severity};
 
 use super::places::{self, CURRENT_OS, DumpKind, DumpPlace, Roots, applies, expand, is_user_path};
-use super::walk::{Limits, Walker, days_since, name_matches};
+use super::walk::{self, Limits, Walker, days_since, name_matches};
 use super::{gb, sys};
 use crate::util::with_severity;
 
@@ -27,14 +27,16 @@ pub struct Dump {
     pub modified: Option<SystemTime>,
 }
 
-/// Kernel memory and the hibernation file hold the most (every process's
-/// secrets); one process's dump less. An encrypted drive keeps them from
-/// anyone who takes the disk, so they are Low there; unknown counts as Medium.
+/// Kernel memory holds the most (every process's secrets); one process's
+/// dump less. The hibernation file is Medium: Fast Startup keeps one on most
+/// Windows PCs, and the drive-encryption check already reports the drive at
+/// High. An encrypted drive keeps them from anyone who takes the disk, so
+/// they are Low there; unknown counts as Medium.
 pub fn severity(kind: DumpKind, encrypted: Option<bool>) -> Severity {
     match (encrypted, kind) {
         (Some(true), _) => Severity::Low,
-        (None, _) | (Some(false), DumpKind::User) => Severity::Medium,
-        (Some(false), _) => Severity::High,
+        (Some(false), DumpKind::Kernel) => Severity::High,
+        _ => Severity::Medium,
     }
 }
 
@@ -74,6 +76,7 @@ pub fn evaluate_dumps(meta: &CheckMeta, dumps: &[Dump], encrypted: Option<bool>,
             meta.fail(format!("The hibernation file ({size}) holds a copy of memory on a drive that is not known to be encrypted"))
                 .key("sum.os.storage.dumps.hibernation", &[("size", &size)])
                 .evidence("hibernation_file", h.path.display())
+                .evidence("drive_encryption_check", "os.bitlocker.os_volume, os.encryption.root_volume")
                 .remediation(advice.hibernation),
             severity(DumpKind::Hibernation, encrypted),
         ));
@@ -131,7 +134,11 @@ pub fn dumps(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, Chec
     let mut places: Vec<(PathBuf, DumpPlace)> = Vec::new();
     for p in places::places().dumps.iter().filter(|p| applies(&p.os, CURRENT_OS)) {
         if is_user_path(&p.path) {
-            places.extend(homes.iter().filter_map(|h| Some((expand(&p.path, CURRENT_OS, Some(&h.path), &roots)?, p.clone()))));
+            // A user's folder only when that user (or the system, as WER's own) owns it.
+            let mine = |h: &userfile::Home, d: &PathBuf| walk::owned_by(d, &[h.owner.clone(), userfile::Owner::Machine]);
+            places.extend(
+                homes.iter().filter_map(|h| Some((expand(&p.path, CURRENT_OS, Some(&h.path), &roots).filter(|d| mine(h, d))?, p.clone()))),
+            );
         } else if let Some(dir) = expand(&p.path, CURRENT_OS, None, &roots) {
             places.push((dir, p.clone()));
         }
@@ -144,7 +151,9 @@ pub fn dumps(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, Chec
     }
     found.sort_by(|a, b| a.path.cmp(&b.path));
     found.dedup_by(|a, b| a.path == b.path);
-    Ok(evaluate_dumps(meta, &found, sys::system_drive_encrypted(meta), &sys::DUMP_ADVICE, SystemTime::now()))
+    // The encryption probe can take seconds (WMI, lsblk): only when there is something to judge.
+    let encrypted = if found.is_empty() { None } else { sys::system_drive_encrypted(meta) };
+    Ok(evaluate_dumps(meta, &found, encrypted, &sys::DUMP_ADVICE, SystemTime::now()))
 }
 
 #[cfg(test)]
@@ -168,7 +177,7 @@ mod tests {
     #[test]
     fn severity_follows_kind_and_encryption() {
         assert_eq!(severity(DumpKind::Kernel, Some(false)), Severity::High);
-        assert_eq!(severity(DumpKind::Hibernation, Some(false)), Severity::High);
+        assert_eq!(severity(DumpKind::Hibernation, Some(false)), Severity::Medium);
         assert_eq!(severity(DumpKind::User, Some(false)), Severity::Medium);
         assert_eq!(severity(DumpKind::Kernel, None), Severity::Medium);
         assert_eq!(severity(DumpKind::Kernel, Some(true)), Severity::Low);

@@ -83,7 +83,7 @@ pub enum StoreKind {
     Cache,
     /// Local models: reported with the runner's own remove command.
     Models,
-    /// Git worktrees agents made: offered only when finished and safe.
+    /// Git worktrees agents made: offered only when they look finished, with `git worktree remove`.
     Worktrees,
 }
 

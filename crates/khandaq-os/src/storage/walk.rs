@@ -171,13 +171,13 @@ impl Walker {
     /// results younger than `ttl`. A cached folder costs nothing, so a scan
     /// that runs out of time leaves the rest for the next one. `None` also
     /// when out of time.
-    pub fn measure_cached(&mut self, dir: &Path, ttl: Duration) -> Option<Usage> {
+    pub fn measure_cached(&mut self, dir: &Path, ttl: Duration) -> Option<(Usage, bool)> {
         static SIZES: LazyLock<Mutex<HashMap<PathBuf, (Instant, Usage)>>> = LazyLock::new(Mutex::default);
         let sizes = || SIZES.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, u)) = sizes().get(dir)
             && at.elapsed() < ttl
         {
-            return Some(u.clone());
+            return Some((u.clone(), false));
         }
         if self.exhausted() {
             return None;
@@ -188,11 +188,15 @@ impl Walker {
             map.retain(|_, (at, _)| at.elapsed() < ttl);
             map.insert(dir.to_path_buf(), (Instant::now(), u.clone()));
         }
-        Some(u)
+        Some((u, true))
     }
 
-    /// Entries of one folder (no links), counted against the limits.
+    /// Entries of one folder (no links), counted against the limits. A
+    /// `dir` that is itself a link or junction is not listed.
     pub fn list(&mut self, dir: &Path) -> Vec<(PathBuf, std::fs::Metadata)> {
+        if !is_dir(dir) {
+            return Vec::new();
+        }
         let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
         let mut out = Vec::new();
         for e in rd.flatten() {
@@ -243,6 +247,33 @@ fn file_id(path: &Path) -> Option<((u64, u64), u64)> {
     unsafe { GetFileInformationByHandle(HANDLE(f.as_raw_handle()), &mut info) }.ok()?;
     let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
     Some(((u64::from(info.dwVolumeSerialNumber), index), u64::from(info.nNumberOfLinks)))
+}
+
+// Paths under a user's control are probed without following links:
+// `Path::exists`, `is_file` and `is_dir` follow them, and a link to a network
+// share would make the SYSTEM agent connect out with the machine account.
+
+/// Something is at `p`, a link included (never followed).
+pub fn present(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok()
+}
+
+/// A real file at `p`, not a link.
+pub fn is_file(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file())
+}
+
+/// A real folder at `p`, not a link or junction.
+pub fn is_dir(p: &Path) -> bool {
+    std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir())
+}
+
+/// Whether a folder may be walked for one of `owners`: a real folder owned
+/// by one of them (`safe::userfile::dir_checked`; on Windows also no link
+/// anywhere on the path), so one user's settings cannot make the agent list
+/// another user's folders.
+pub fn owned_by(dir: &Path, owners: &[khandaq_core::safe::userfile::Owner]) -> bool {
+    owners.iter().any(|o| khandaq_core::safe::userfile::dir_checked(dir, o))
 }
 
 /// Whole days from `then` to `now` (0 when `then` is later or unknown).
@@ -304,6 +335,24 @@ mod tests {
     }
 
     #[test]
+    fn probes_never_follow_links() {
+        let dir = std::env::temp_dir().join(format!("khandaq-probe-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = dir.join(".env");
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(dir.join("missing"), &link).is_ok();
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_file(dir.join("missing"), &link).is_ok();
+        // Creating links needs Developer Mode or admin on Windows; skip the link part without it.
+        if made {
+            assert!(!link.exists(), "a dangling link looks absent to exists()");
+            assert!(present(&link) && !is_file(&link) && !is_dir(&link));
+        }
+        assert!(is_dir(&dir) && !is_file(&dir) && !present(&dir.join("nothing")));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn patterns() {
         assert!(name_matches("*.dmp", "App.12.DMP"));
         assert!(name_matches("core*", "core.1234"));
@@ -338,11 +387,12 @@ mod tests {
         assert!(!w.measure(&dir, false).unwrap().complete);
         assert!(w.exhausted());
         // A complete result is reused, even by a walker that is out of time; a partial one is not kept.
-        let full = Walker::new(Limits::for_check()).measure_cached(&dir, Duration::from_secs(60)).unwrap();
-        assert_eq!(w.measure_cached(&dir, Duration::from_secs(60)), Some(full));
+        let (full, fresh) = Walker::new(Limits::for_check()).measure_cached(&dir, Duration::from_secs(60)).unwrap();
+        assert!(fresh);
+        assert_eq!(w.measure_cached(&dir, Duration::from_secs(60)), Some((full, false)));
         let sub = dir.join("a");
         let mut shallow = Walker::new(Limits { max_depth: 0, ..Limits::for_check() });
-        assert!(!shallow.measure_cached(&sub, Duration::from_secs(60)).unwrap().complete);
+        assert!(!shallow.measure_cached(&sub, Duration::from_secs(60)).unwrap().0.complete);
         assert_eq!(w.measure_cached(&sub, Duration::from_secs(60)), None);
         std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(Walker::new(Limits::for_check()).measure(&dir, false), None);

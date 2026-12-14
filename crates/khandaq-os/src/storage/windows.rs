@@ -68,9 +68,16 @@ pub fn extra_dump_places() -> Vec<(PathBuf, DumpPlace)> {
     {
         out.push((dir, place(vec![name], DumpKind::Kernel)));
     }
-    let folder = win::string(&hklm, r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps", "DumpFolder");
-    if let Some(dir) = folder.and_then(|s| expand_registry_path(&s, &roots)) {
-        out.push((dir, place(vec!["*.dmp".into()], DumpKind::User)));
+    // The global folder, then each application's own (`LocalDumps\<app>.exe`).
+    const LOCAL_DUMPS: &str = r"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps";
+    let mut keys = vec![LOCAL_DUMPS.to_string()];
+    if let Ok(k) = hklm.open_subkey(LOCAL_DUMPS) {
+        keys.extend(k.enum_keys().flatten().take(100).map(|app| format!(r"{LOCAL_DUMPS}\{app}")));
+    }
+    for key in keys {
+        if let Some(dir) = win::string(&hklm, &key, "DumpFolder").and_then(|s| expand_registry_path(&s, &roots)) {
+            out.push((dir, place(vec!["*.dmp".into()], DumpKind::User)));
+        }
     }
     out
 }

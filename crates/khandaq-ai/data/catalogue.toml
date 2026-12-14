@@ -787,8 +787,9 @@ bind = true
 # What each tool keeps on disk, per user. `kind`: transcripts and memory are
 # only reported, never offered for cleanup; logs and cache are offered when
 # untouched for a while; models are listed with the runner's own remove
-# command; worktrees are offered only when finished and safe (no changes,
-# pushed, not locked, no .env). `clean` is the tool's own way to remove it,
+# command; worktrees are offered only when they look finished (no edits
+# after the last commit or index update, pushed, not locked, no .env*),
+# always with git worktree remove, which refuses one with changes. `clean` is the tool's own way to remove it,
 # `self_cleans` what it already removes by itself, `retention` the setting
 # that makes it keep less (preferred over cleaning). Paths as above;
 # `project` is a folder inside every project the tools' indexes list.
@@ -810,7 +811,7 @@ self_cleans = "Claude Code removes these with old transcripts (cleanupPeriodDays
 tool = "Claude Code"
 kind = "worktrees"
 project = ".claude/worktrees"
-clean = "git worktree remove <folder> (git refuses if it still has changes)"
+clean = "git worktree remove <folder> (never --force; git refuses a worktree with changes)"
 
 [[storage]]
 tool = "Codex"
@@ -827,7 +828,7 @@ clean = "delete old files in ~/.codex/log while Codex is closed"
 tool = "Codex"
 kind = "worktrees"
 paths = ["~/.codex/worktrees"]
-clean = "remove finished tasks in the Codex app, or git worktree remove <folder>"
+clean = "git worktree remove <folder> (never --force; git refuses a worktree with changes)"
 
 # Grok Build keeps Cursor's layout under its new name (unverified paths for Grok Build).
 [[storage]]
@@ -845,7 +846,7 @@ clean = "delete the logs folder while the app is closed"
 tool = "Grok Build / Cursor"
 kind = "worktrees"
 paths = ["~/.cursor/worktrees"]
-clean = "git worktree remove <folder>"
+clean = "git worktree remove <folder> (never --force; git refuses a worktree with changes)"
 
 [[storage]]
 tool = "GitHub Copilot"

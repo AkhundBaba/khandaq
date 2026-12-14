@@ -6,10 +6,12 @@
 //! Report only; Al-Khandaq deletes nothing. Transcripts and memories are
 //! never offered for cleanup: the report names the tool's own retention
 //! setting instead (Claude Code's `cleanupPeriodDays`). A worktree is offered
-//! (with `git worktree remove`, which itself refuses a worktree with changes)
-//! only when its git state was read and shows no edits since the last
-//! commit, its commit is on a remote branch, it is not locked, holds no
-//! `.env`, and nothing in it changed for two weeks. Git is never run: the
+//! as "looks finished" (always with `git worktree remove`, never `--force`:
+//! git itself refuses a worktree with changes or untracked files) only when
+//! its git state was read and no edit is newer than both the index and the
+//! reflog (`git status` rewrites the index, never the reflog), its commit is
+//! on a remote branch, it is not locked, holds no `.env*`, and nothing in it
+//! changed for two weeks. Git is never run: the
 //! agent would run it as SYSTEM/root on a user's repository config.
 
 use std::collections::BTreeMap;
@@ -18,10 +20,10 @@ use std::time::{Duration, SystemTime};
 
 use khandaq_core::safe::userfile::{self, Owner};
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity, Targets};
-use khandaq_os::storage::walk::{Limits, Usage, Walker, days_since};
+use khandaq_os::storage::walk::{self, Limits, Usage, Walker, days_since};
 use khandaq_os::storage::{CACHES_WARN, gb};
 
-use crate::catalogue::{Catalogue, Format, Os, StoreKind, applies, existing, expand};
+use crate::catalogue::{Catalogue, Format, Os, StoreKind, applies, expand};
 use crate::scan::{self, User};
 
 const GB: u64 = 1 << 30;
@@ -80,17 +82,26 @@ pub struct Worktree {
     pub path: PathBuf,
     /// `newest` leaves out build output.
     pub usage: Usage,
+    /// When git last wrote the index. `git status` rewrites it too, so it is
+    /// only one of two clocks.
     pub index_written: Option<SystemTime>,
+    /// When the reflog (`logs/HEAD`) last moved: commits, checkouts and
+    /// resets, never `git status`.
+    pub reflog_written: Option<SystemTime>,
     /// `None`: git state not readable.
     pub pushed: Option<bool>,
     pub locked: bool,
+    /// A top-level `.env*` or `.dev.vars`: git ignores these, so
+    /// `git worktree remove` would delete secrets that exist nowhere else.
     pub env_file: bool,
     pub clean: String,
 }
 
 pub fn worktree_verdict(w: &Worktree, now: SystemTime) -> Result<(), Keep> {
     let idle = days_since(w.usage.newest, now);
-    let (Some(index), Some(pushed)) = (w.index_written, w.pushed) else { return Err(Keep::Unreadable) };
+    let (Some(index), Some(reflog), Some(pushed)) = (w.index_written, w.reflog_written, w.pushed) else {
+        return Err(Keep::Unreadable);
+    };
     if !w.usage.complete {
         Err(Keep::Partial)
     } else if w.locked {
@@ -99,12 +110,27 @@ pub fn worktree_verdict(w: &Worktree, now: SystemTime) -> Result<(), Keep> {
         Err(Keep::EnvFile)
     } else if w.usage.newest.is_none() || idle < WORKTREE_IDLE_DAYS {
         Err(Keep::Recent(idle))
-    } else if w.usage.newest.is_some_and(|n| n > index) {
+    } else if w.usage.newest.is_some_and(|n| n > index || n > reflog) {
         Err(Keep::Changes)
     } else if !pushed {
         Err(Keep::Unpushed)
     } else {
         Ok(())
+    }
+}
+
+/// Whether a top-level name is a secrets file git leaves untracked.
+pub fn is_env_name(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.starts_with(".env") || n == ".dev.vars"
+}
+
+/// Any such file (or a link with such a name) at the top of `wt`;
+/// unreadable counts as yes.
+fn has_env_file(wt: &Path) -> bool {
+    match std::fs::read_dir(wt) {
+        Ok(rd) => rd.flatten().any(|e| is_env_name(&e.file_name().to_string_lossy())),
+        Err(_) => true,
     }
 }
 
@@ -173,10 +199,10 @@ pub fn evaluate(meta: &CheckMeta, items: &[Item], worktrees: &[Worktree], now: S
         let list = stale.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>().join(", ");
         let advice: Vec<String> = stale.iter().map(|w| format!("{}: {}", w.path.display(), w.clean)).collect();
         out.push(
-            meta.warn(format!("Finished agent worktrees take {size}: {list}"))
+            meta.warn(format!("Agent worktrees that look finished take {size}: {list}"))
                 .key("sum.os.storage.ai.worktrees", &[("size", &size), ("list", &list)])
                 .remediation(format!(
-                    "Each has no changes since its last commit, its commit is on a remote branch, and nothing in it changed for two weeks. Remove it with the tool or git, not by deleting the folder: {}",
+                    "Each looks finished: no edits after its last commit or index update, its commit is on a remote branch, and nothing in it changed for two weeks. Al-Khandaq cannot see every change, so remove each with git worktree remove <folder> (never --force): git itself refuses a worktree with changes or untracked files. {}",
                     advice.join("; ")
                 )),
         );
@@ -196,13 +222,13 @@ pub fn evaluate(meta: &CheckMeta, items: &[Item], worktrees: &[Worktree], now: S
     let summary = shown.iter().take(SHOW_MAX).fold(summary, |f, i| f.evidence(i.path.display().to_string(), describe(i, now)));
     let summary = worktrees.iter().take(SHOW_MAX).fold(summary, |f, w| {
         let why = match worktree_verdict(w, now) {
-            Ok(()) => format!("finished; {}", w.clean),
+            Ok(()) => format!("looks finished; {}", w.clean),
             Err(Keep::Unreadable) => "kept: git state not readable".into(),
             Err(Keep::Partial) => "kept: only partly measured".into(),
             Err(Keep::Locked) => "kept: locked".into(),
-            Err(Keep::EnvFile) => "kept: holds a .env file".into(),
+            Err(Keep::EnvFile) => "kept: holds a .env file (or could not be listed)".into(),
             Err(Keep::Recent(d)) => format!("kept: edited {d} days ago"),
-            Err(Keep::Changes) => "kept: has changes since its last commit".into(),
+            Err(Keep::Changes) => "kept: edited after its last commit or index update".into(),
             Err(Keep::Unpushed) => "kept: its commit is not on a remote branch".into(),
         };
         f.evidence(w.path.display().to_string(), format!("{} worktree ({}): {}, {why}", w.tool, w.user, gb(w.usage.bytes)))
@@ -295,6 +321,14 @@ pub fn pushed(head_commit: &str, remote_tips: &[String]) -> bool {
     remote_tips.iter().any(|t| t.eq_ignore_ascii_case(head_commit))
 }
 
+#[derive(Debug, Clone, Copy)]
+struct GitState {
+    index: Option<SystemTime>,
+    reflog: Option<SystemTime>,
+    pushed: bool,
+    locked: bool,
+}
+
 struct Git<'a> {
     owner: &'a Owner,
 }
@@ -304,8 +338,8 @@ impl Git<'_> {
         userfile::read_text(p, self.owner, READ_CAP)
     }
 
-    /// (index written, HEAD on a remote, locked) for one worktree.
-    fn state(&self, w: &mut Walker, wt: &Path) -> Option<(Option<SystemTime>, bool, bool)> {
+    /// (index written, reflog written, HEAD on a remote, locked) for one worktree.
+    fn state(&self, w: &mut Walker, wt: &Path) -> Option<GitState> {
         let gitdir = normalize(&parse_gitfile(&self.read(&wt.join(".git"))?, wt)?);
         let common = match self.read(&gitdir.join("commondir")) {
             Some(c) => normalize(&gitdir.join(c.trim())),
@@ -335,8 +369,13 @@ impl Git<'_> {
                 }
             }
         }
-        let index = std::fs::symlink_metadata(gitdir.join("index")).ok().filter(|m| m.is_file()).and_then(|m| m.modified().ok());
-        Some((index, pushed(&commit, &tips), gitdir.join("locked").exists()))
+        let written = |p: PathBuf| std::fs::symlink_metadata(p).ok().filter(|m| m.is_file()).and_then(|m| m.modified().ok());
+        Some(GitState {
+            index: written(gitdir.join("index")),
+            reflog: written(gitdir.join("logs").join("HEAD")),
+            pushed: pushed(&commit, &tips),
+            locked: walk::present(&gitdir.join("locked")),
+        })
     }
 }
 
@@ -398,13 +437,7 @@ fn measure(cat: &Catalogue, users: &[User]) -> (Vec<Item>, Vec<Worktree>) {
         let git = Git { owner: &owner };
         let projects = if user.home.is_some() { projects(cat, user, &owner) } else { Vec::new() };
         for s in cat.storage.iter().filter(|s| applies(&s.os, Os::CURRENT)) {
-            let mut dirs: Vec<PathBuf> = s
-                .paths
-                .iter()
-                .filter(|p| scan::mine(p, user))
-                .filter_map(|p| expand(p, &env))
-                .flat_map(|p| existing(&p).into_iter().map(|(p, _)| p))
-                .collect();
+            let mut dirs: Vec<PathBuf> = s.paths.iter().filter(|p| scan::mine(p, user)).filter_map(|p| expand(p, &env)).collect();
             if let Some(rel) = &s.project {
                 for p in &projects {
                     let d = worktree_folder(p, rel);
@@ -417,6 +450,10 @@ fn measure(cat: &Catalogue, users: &[User]) -> (Vec<Item>, Vec<Worktree>) {
                 if w.exhausted() {
                     break;
                 }
+                // A user's folders (and project folders from a user's own index) only when that user owns them.
+                if user.home.is_some() && !walk::owned_by(&dir, &[owner.clone(), Owner::Machine]) {
+                    continue;
+                }
                 if s.kind == StoreKind::Worktrees {
                     for wt in find_worktrees(&mut w, &dir) {
                         let Some(usage) = w.measure_with(&wt, false, BUILD_DIRS) else { continue };
@@ -424,10 +461,11 @@ fn measure(cat: &Catalogue, users: &[User]) -> (Vec<Item>, Vec<Worktree>) {
                         worktrees.push(Worktree {
                             tool: s.tool.clone(),
                             user: user.name.clone(),
-                            env_file: wt.join(".env").exists(),
-                            index_written: state.and_then(|s| s.0),
-                            pushed: state.map(|s| s.1),
-                            locked: state.is_some_and(|s| s.2),
+                            env_file: has_env_file(&wt),
+                            index_written: state.and_then(|s| s.index),
+                            reflog_written: state.and_then(|s| s.reflog),
+                            pushed: state.map(|s| s.pushed),
+                            locked: state.is_some_and(|s| s.locked),
                             path: wt,
                             usage,
                             clean: s.clean.clone(),
@@ -463,6 +501,7 @@ fn projects(cat: &Catalogue, user: &User, owner: &Owner) -> Vec<PathBuf> {
     for p in cat.tools.iter().filter_map(|t| t.projects.as_ref()) {
         let format = if p.index.ends_with(".toml") { Format::Toml } else { Format::Json };
         let Some(index) =
+            // `~/.claude.json` holds every project's history and grows past the scanner's config cap; 64 MiB still bounds it.
             expand(&p.index, &env).and_then(|i| userfile::read_text(&i, owner, 64 << 20)).and_then(|t| scan::parse(format, &t))
         else {
             continue;
@@ -529,6 +568,7 @@ mod tests {
             path: PathBuf::from("/home/ann/dev/app/.claude/worktrees/task"),
             usage: usage(3 * GB, idle, true),
             index_written: Some(now() - DAY * (idle + 1)),
+            reflog_written: Some(now() - DAY * (idle + 1)),
             pushed: Some(true),
             locked: false,
             env_file: false,
@@ -542,7 +582,12 @@ mod tests {
         let mut w = wt(30);
         // Index written after the last edit: committed.
         w.index_written = Some(n - DAY * 20);
+        w.reflog_written = Some(n - DAY * 20);
         assert_eq!(worktree_verdict(&w, n), Ok(()));
+        // `git status` after an uncommitted edit rewrote the index, but the reflog did not move.
+        let status_after_edit = Worktree { index_written: Some(n - DAY * 15), reflog_written: Some(n - DAY * 40), ..w.clone() };
+        assert_eq!(worktree_verdict(&status_after_edit, n), Err(Keep::Changes));
+        assert_eq!(worktree_verdict(&Worktree { reflog_written: None, ..w.clone() }, n), Err(Keep::Unreadable));
         let edited_after_commit = Worktree { index_written: Some(n - DAY * 40), ..w.clone() };
         assert_eq!(worktree_verdict(&edited_after_commit, n), Err(Keep::Changes));
         assert_eq!(worktree_verdict(&Worktree { pushed: Some(false), ..w.clone() }, n), Err(Keep::Unpushed));
@@ -552,6 +597,28 @@ mod tests {
         assert_eq!(worktree_verdict(&Worktree { env_file: true, ..w.clone() }, n), Err(Keep::EnvFile));
         assert_eq!(worktree_verdict(&Worktree { usage: usage(GB, 3, true), ..w.clone() }, n), Err(Keep::Recent(3)));
         assert_eq!(worktree_verdict(&Worktree { usage: usage(GB, 30, false), ..w }, n), Err(Keep::Partial));
+    }
+
+    #[test]
+    fn env_files_of_any_flavour_keep_a_worktree() {
+        for n in [".env", ".env.local", ".ENV.production", ".dev.vars"] {
+            assert!(is_env_name(n), "{n}");
+        }
+        assert!(!is_env_name("env.md") && !is_env_name(".envrc.example.md".trim_start_matches('.')));
+        let wt = std::env::temp_dir().join(format!("khandaq-wt-{}", std::process::id()));
+        std::fs::create_dir_all(&wt).unwrap();
+        assert!(!has_env_file(&wt));
+        // A dangling link named .env.local counts: names are read, links never followed.
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(wt.join("missing"), wt.join(".env.local")).is_ok();
+        #[cfg(windows)]
+        let made = std::os::windows::fs::symlink_file(wt.join("missing"), wt.join(".env.local")).is_ok();
+        if !made {
+            std::fs::write(wt.join(".env.local"), "").unwrap();
+        }
+        assert!(has_env_file(&wt));
+        std::fs::remove_dir_all(&wt).unwrap();
+        assert!(has_env_file(&wt), "an unreadable worktree is kept");
     }
 
     #[test]
@@ -623,6 +690,7 @@ mod tests {
         let n = now();
         let mut finished = wt(30);
         finished.index_written = Some(n - DAY * 20);
+        finished.reflog_written = Some(n - DAY * 20);
         let busy = wt(1);
         let fs = evaluate(&m, &[item(StoreKind::Logs, 3 * GB, 30), item(StoreKind::Cache, GB, 1)], &[finished, busy], n);
         // Summary first: 3 GB of idle logs and a 3 GB finished worktree; the recent cache and worktree are not counted.
