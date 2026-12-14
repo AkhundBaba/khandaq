@@ -127,15 +127,22 @@ fn quoted(b: &[u8]) -> Item {
     }
 }
 
-/// Names come from the file: cut short, with no control, bidi or invisible character.
-fn shown(s: &str) -> String {
-    crate::text::plain_name(s, 80)
+/// Names come from the file: no control, bidi or invisible character. Kept
+/// whole (at most [`MAX_NAME`] per part) for the danger match; the report
+/// shortens them for display only.
+fn plain(s: &str) -> String {
+    crate::text::plain_name(s, MAX_NAME)
 }
 
 /// Records one import; `false` once more than [`MAX_GLOBALS`] distinct ones were seen.
+/// A part longer than [`MAX_NAME`] is not cut (its tail could be the dangerous
+/// part): the import counts as unresolved.
 fn add(out: &mut Imports, seen: &mut HashSet<String>, module: &[u8], name: &[u8]) -> bool {
-    let cut = |b: &[u8]| String::from_utf8_lossy(&b[..b.len().min(MAX_NAME)]).into_owned();
-    let g = format!("{}.{}", shown(&cut(module)), shown(&cut(name)));
+    if module.len() > MAX_NAME || name.len() > MAX_NAME {
+        out.unresolved += 1;
+        return true;
+    }
+    let g = format!("{}.{}", plain(&String::from_utf8_lossy(module)), plain(&String::from_utf8_lossy(name)));
     if seen.insert(g.clone()) {
         if seen.len() > MAX_GLOBALS {
             return false;
@@ -616,6 +623,24 @@ mod tests {
         }
         p.push(b'.');
         assert_eq!((imports(&p).end, imports(&p).globals.len()), (End::Done, 1));
+    }
+
+    /// A long dotted path keeps its dangerous tail for the match.
+    #[test]
+    fn long_dotted_names_are_matched_whole() {
+        let name = format!("{}os.system", "nn.modules.module.torch.".repeat(4));
+        assert!(name.len() > 80);
+        let mut p = vec![0x80, 4, 0x8c, 5];
+        p.extend_from_slice(b"torch");
+        p.extend_from_slice(&[0x8c, name.len() as u8]);
+        p.extend_from_slice(name.as_bytes());
+        p.extend_from_slice(&[0x93, b'.']);
+        let got = imports(&p);
+        assert_eq!(dangerous(&got.globals, &list()).len(), 1);
+        // A part past MAX_NAME is not cut but counted as computed.
+        let long = format!("cglob\n{}os.system\n.", "a.".repeat(200));
+        let got = imports(long.as_bytes());
+        assert_eq!((got.globals.len(), got.unresolved), (0, 1));
     }
 
     #[test]

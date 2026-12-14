@@ -28,8 +28,15 @@ const MAX_MEMBERS: usize = 4;
 /// The whole check, every user. Checked between files: the work on one file is linear in
 /// [`MAX_PICKLE`] (see `pickle.rs`), so one file cannot run long.
 const TIME_BUDGET: Duration = Duration::from_secs(120);
-/// Imports listed in evidence.
+/// Imports listed in evidence, each cut to [`SHOWN_CHARS`] characters.
 const SHOWN_IMPORTS: usize = 10;
+const SHOWN_CHARS: usize = 80;
+
+/// An import name shortened for the report, keeping its end (the part that names the function).
+fn short(g: &str) -> String {
+    let n = g.chars().count();
+    if n <= SHOWN_CHARS { g.to_string() } else { format!("…{}", g.chars().skip(n - (SHOWN_CHARS - 1)).collect::<String>()) }
+}
 
 /// What one model file turned out to be.
 #[derive(Debug, Clone, PartialEq)]
@@ -292,10 +299,11 @@ impl AiModels {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let mut f = match v {
                     Verdict::Dangerous(imports) => {
-                        let mut shown: Vec<&str> = imports.iter().take(SHOWN_IMPORTS).map(String::as_str).collect();
+                        // Names are matched whole and only shortened here, for display.
+                        let mut shown: Vec<String> = imports.iter().take(SHOWN_IMPORTS).map(|g| short(g)).collect();
                         let more = format!("+{}", imports.len().saturating_sub(SHOWN_IMPORTS));
                         if imports.len() > SHOWN_IMPORTS {
-                            shown.push(&more);
+                            shown.push(more);
                         }
                         let mut f = self
                             .meta
@@ -466,6 +474,18 @@ mod tests {
         z64.extend_from_slice(b"PK\x05\x06\0\0\0\0\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\xff\0\0");
         assert!(!small_directory(&mut Cursor::new(z64)));
         assert!(small_directory(&mut Cursor::new(torch_zip(&harmless(), false))));
+    }
+
+    #[test]
+    fn long_imports_are_shortened_for_display_only() {
+        let long = format!("torch.{}os.system", "nn.modules.module.torch.".repeat(4));
+        let shown = short(&long);
+        assert!(shown.chars().count() <= SHOWN_CHARS && shown.ends_with(".os.system"));
+        assert_eq!(short("os.system"), "os.system");
+        let c = AiModels::new();
+        let t =
+            Tally { user: "alice".into(), flagged: vec![(PathBuf::from("/m/x.pt"), Verdict::Dangerous(vec![long]))], ..Default::default() };
+        assert!(c.findings(&[t])[1].evidence["imports"].ends_with(".os.system"));
     }
 
     #[test]
