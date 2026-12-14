@@ -395,6 +395,12 @@
     <SetProperty Id="DeleteQuarantine" Value="&quot;[#AgentExe]&quot; service delete-quarantine" Before="DeleteQuarantine" Sequence="execute"
                  Condition="QUARANTINE_ACTION = &quot;delete&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     <CustomAction Id="DeleteQuarantine" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- On every real uninstall, after the service stopped (it would plant
+         them again): the ransomware canaries and decoy credential files in
+         each home folder go; a decoy someone changed stays. -->
+    <SetProperty Id="RemoveDecoys" Value="&quot;[#AgentExe]&quot; service remove-decoys" Before="RemoveDecoys" Sequence="execute"
+                 Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    <CustomAction Id="RemoveDecoys" BinaryRef="Wix4UtilCA_X64" DllEntry="WixQuietExec" Execute="deferred" Impersonate="no" Return="ignore" />
 
     <!-- Before the service first starts: `khandaq-agent service prepare-data`
          (as SYSTEM, deferred, no impersonation) does what the service does at
@@ -417,7 +423,8 @@
       <Custom Action="PrepareDataFolder" Before="StartServices" Condition="NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="RestoreQuarantine" After="StopServices" Condition="QUARANTINE_ACTION = &quot;restore&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="DeleteQuarantine" After="RestoreQuarantine" Condition="QUARANTINE_ACTION = &quot;delete&quot; AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
-      <Custom Action="UnregisterUserShell" After="DeleteQuarantine" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
+      <Custom Action="RemoveDecoys" After="DeleteQuarantine" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="UnregisterUserShell" After="RemoveDecoys" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
       <Custom Action="PurgeAgent" After="UnregisterUserShell" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="PurgeUserData" After="PurgeAgent" Condition="PURGE_DATA = 1 AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT UserSID=&quot;S-1-5-18&quot;" />
     </InstallExecuteSequence>

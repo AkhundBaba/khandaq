@@ -451,7 +451,7 @@ impl State {
                 }
                 if let (Some(o), Some(name)) = (get(&props, "FileObject").and_then(Val::u), get(&props, "FileName").and_then(Val::s)) {
                     let dos = self.devices.to_dos(name);
-                    if !self.watch.is_empty() && self.watch.hit(&dos.to_lowercase()) {
+                    if !self.watch.is_empty() && self.watch.hit(&dos) {
                         self.em.send(Event::new(Category::FileAccess, Source::Etw, pid).with("TargetFilename", dos.clone()));
                     }
                     if !ignored(&dos, &self.own_dirs) {

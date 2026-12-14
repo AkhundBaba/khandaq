@@ -59,20 +59,32 @@ impl Emitter {
 
 /// Which file opens to forward as `file_access` events: paths holding one of
 /// the rules' needles (lowercase), and the decoy files (as they are on disk).
+/// Both are compiled into one case-insensitive pattern: ETW asks this for
+/// every file opened on the machine, so it must not allocate.
 #[derive(Debug, Clone, Default)]
 pub struct ReadWatch {
     pub needles: Vec<String>,
     pub files: Vec<String>,
+    pattern: Option<regex::Regex>,
 }
 
 impl ReadWatch {
-    pub fn is_empty(&self) -> bool {
-        self.needles.is_empty() && self.files.is_empty()
+    pub fn new(needles: Vec<String>, files: Vec<String>) -> Self {
+        let parts: Vec<String> =
+            needles.iter().map(|n| regex::escape(n)).chain(files.iter().map(|f| format!("^{}$", regex::escape(f)))).collect();
+        let pattern = (!parts.is_empty())
+            .then(|| regex::RegexBuilder::new(&parts.join("|")).case_insensitive(true).size_limit(1 << 22).build())
+            .and_then(|r| r.map_err(|e| tracing::warn!(error = %e, "file opens will not be watched")).ok());
+        Self { needles, files, pattern }
     }
 
-    /// `lower` is the opened path, lowercased.
-    pub fn hit(&self, lower: &str) -> bool {
-        self.needles.iter().any(|n| lower.contains(n.as_str())) || self.files.iter().any(|f| f.to_lowercase() == lower)
+    pub fn is_empty(&self) -> bool {
+        self.pattern.is_none()
+    }
+
+    /// Whether the opened `path` (any case) is watched.
+    pub fn hit(&self, path: &str) -> bool {
+        self.pattern.as_ref().is_some_and(|p| p.is_match(path))
     }
 }
 
@@ -150,9 +162,11 @@ mod tests {
 
     #[test]
     fn read_watch_matches_needles_and_decoys_whatever_their_case() {
-        let w = ReadWatch { needles: vec![r"\.ssh\".into()], files: vec![r"C:\Users\Alex\.aws\credentials".into()] };
+        let w = ReadWatch::new(vec![r"\.ssh\".into()], vec![r"C:\Users\Alex\.aws\credentials".into()]);
         assert!(w.hit(r"c:\users\alex\.ssh\id_rsa"));
+        assert!(w.hit(r"C:\Users\Alex\.SSH\id_rsa"));
         assert!(w.hit(r"c:\users\alex\.aws\credentials"));
+        assert!(!w.hit(r"c:\users\alex\.aws\credentials.bak"), "decoys match whole paths");
         assert!(!w.hit(r"c:\users\alex\.aws\config"));
         assert!(!w.hit(r"c:\users\alex\documents\a.txt"));
         assert!(ReadWatch::default().is_empty() && !w.is_empty());

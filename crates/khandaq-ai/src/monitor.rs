@@ -4,12 +4,15 @@
 //! starts.
 //!
 //! Reuses the checks' own readers (`scan::tools`, `scan::docs`,
-//! `mcp::servers`, the catalogue's setting rules, the tunnel matcher) and
-//! compares each poll with the one before, so each change is reported once.
-//! What is there when the monitor starts is the baseline; the checks report it.
+//! `mcp::servers`, the catalogue's setting rules, the tunnel matcher), so
+//! each change is reported once. What is there when the monitor starts is the
+//! baseline; the checks report it. A file item is reported the first time it
+//! is seen since then (a config file unreadable for one poll does not make
+//! everything in it new again); a tunnel is one process, by pid and start
+//! time, with the agent it had when first seen.
 //! Files are read every 5 minutes, processes every 30 seconds.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
 use khandaq_core::{CheckContext, CheckError, Domain, EventSink, Finding, Monitor, MonitorMeta, Severity, Status, StopToken, Targets};
@@ -58,26 +61,42 @@ pub fn tunnel_items(procs: &HashMap<u32, Proc>, net: &Network, tunnel: &dyn Fn(&
         .collect()
 }
 
-/// The previous poll of each kind; `None` until the baseline is taken.
+/// What has been seen; `None` until the baseline is taken.
 #[derive(Debug, Default)]
 pub struct Watch {
+    /// Every file item seen since the monitor started.
     files: Option<BTreeSet<Item>>,
-    tunnels: Option<BTreeSet<Item>>,
-}
-
-fn diff(prev: &mut Option<BTreeSet<Item>>, now: BTreeSet<Item>) -> Vec<Item> {
-    let new = prev.as_ref().map(|p| now.difference(p).cloned().collect()).unwrap_or_default();
-    *prev = Some(now);
-    new
+    /// Running tunnels by (pid, start), as first seen.
+    tunnels: Option<BTreeMap<(u32, u64), Item>>,
 }
 
 impl Watch {
     pub fn files(&mut self, now: BTreeSet<Item>) -> Vec<Item> {
-        diff(&mut self.files, now)
+        match &mut self.files {
+            None => {
+                self.files = Some(now);
+                Vec::new()
+            }
+            Some(seen) => now.into_iter().filter(|i| seen.insert(i.clone())).collect(),
+        }
     }
 
     pub fn tunnels(&mut self, now: BTreeSet<Item>) -> Vec<Item> {
-        diff(&mut self.tunnels, now)
+        let baseline = self.tunnels.is_none();
+        let mut prev = self.tunnels.take().unwrap_or_default();
+        let (mut next, mut new) = (BTreeMap::new(), Vec::new());
+        for item in now {
+            let Item::Tunnel { pid, start, .. } = item else { continue };
+            let kept = prev.remove(&(pid, start)).unwrap_or_else(|| {
+                if !baseline {
+                    new.push(item.clone());
+                }
+                item
+            });
+            next.insert((pid, start), kept);
+        }
+        self.tunnels = Some(next);
+        new
     }
 }
 
@@ -213,6 +232,9 @@ mod tests {
         assert!(w.files(file_items(&cat, &[found("Aider"), found("Goose")], std::slice::from_ref(&changed))).is_empty(), "no repeats");
         let f = to_finding(&AiChanges::new().meta, &new[2]);
         assert_eq!((f.severity, f.status), (Severity::High, Status::Fail));
+        // The config file could not be read for one poll: what it holds is not new when it comes back.
+        assert!(w.files(file_items(&cat, &[found("Aider"), found("Goose")], &[])).is_empty());
+        assert!(w.files(file_items(&cat, &[found("Aider"), found("Goose")], std::slice::from_ref(&changed))).is_empty(), "no flap");
     }
 
     #[test]
@@ -227,6 +249,9 @@ mod tests {
         let new = w.tunnels(tunnel_items(&procs, net, &tunnel));
         assert_eq!(new, vec![Item::Tunnel { pid: 2, start: 200, tunnel: "ngrok".into(), agent: Some("claude".into()) }]);
         assert!(w.tunnels(tunnel_items(&procs, net, &tunnel)).is_empty(), "still running: no repeat");
+        // The agent exits; the tunnel it started is the same tunnel, not a new one without an agent.
+        procs.remove(&1);
+        assert!(w.tunnels(tunnel_items(&procs, net, &tunnel)).is_empty(), "the agent leaving is no new tunnel");
         // The tunnel exits and pid 2 is reused by a new one whose recorded parent pid now belongs to a later process.
         procs.insert(1, proc("explorer", "explorer", None, 300));
         procs.insert(2, proc("ngrok", "ngrok tcp 22", Some(1), 250));

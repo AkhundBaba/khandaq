@@ -749,8 +749,9 @@ impl Rule {
     /// keyword-only rule gives none.
     pub fn text_needles(&self, field: &str) -> Vec<String> {
         let mut out = Vec::new();
-        // `filter*` selections are what the rule excludes, not what it looks for.
-        for (_, s) in self.selections.iter().filter(|(n, _)| !n.starts_with("filter")) {
+        // `filter*` selections are what the rule excludes and `scope*` ones only narrow
+        // another selection, so neither is what it looks for.
+        for (_, s) in self.selections.iter().filter(|(n, _)| !n.starts_with("filter") && !n.starts_with("scope")) {
             let Selection::Groups(gs) = s else { continue };
             for m in gs.iter().flatten().filter(|f| f.field.eq_ignore_ascii_case(field)).flat_map(|f| &f.matchers) {
                 if let Matcher::Text { mode, needle, .. } = m {

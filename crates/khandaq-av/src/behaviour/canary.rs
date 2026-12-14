@@ -15,9 +15,12 @@
 //! credentials file and a fake `.env` in each home folder, plainly marked as
 //! fake for a person but shaped like real keys for a scraper. Nothing
 //! legitimate reads them, so any process that opens one is reported, with
-//! its AI agent ancestry. Only files that do not exist yet are created (a
-//! person's own `~/.aws/credentials` is never touched), through link-safe
-//! handles, owned by the home's owner. What was created is recorded in
+//! its AI agent ancestry. The AWS decoy holds only a named profile, never
+//! `[default]`: the shared credentials file comes before instance roles and
+//! SSO, so a default profile would make every `aws` call sign with the fake
+//! key. Only files that do not exist yet are created (a person's own
+//! `~/.aws/credentials` is never touched), not in `/root`, through link-safe
+//! handles, in folders owned by the home's owner. What was created is recorded in
 //! `decoys.json`; removing them deletes only unchanged decoys and the
 //! folders made for them, so the home is left as it was.
 
@@ -215,10 +218,13 @@ const DECOYS: &[Spec] =
 
 const DECOY_NOTE: &str = "# Al-Khandaq decoy: not a real key. Any program that reads this file is reported.";
 
+/// The decoy's AWS profile: worth stealing, and never picked by default.
+const AWS_PROFILE: &str = "prod-admin-backup";
+
 // Key prefixes are split so secret scanners do not flag this source file.
 fn aws_text() -> String {
     format!(
-        "{DECOY_NOTE}\n[default]\naws_access_key_id = {}KHANDAQDECOYFAKE\naws_secret_access_key = KhandaqDecoy0NotARealSecret0ReportIfRead\n",
+        "{DECOY_NOTE}\n[{AWS_PROFILE}]\naws_access_key_id = {}KHANDAQDECOYFAKE\naws_secret_access_key = KhandaqDecoy0NotARealSecret0ReportIfRead\n",
         ["AK", "IA"].concat()
     )
 }
@@ -264,8 +270,11 @@ fn save_decoys(list: &[Decoy]) {
 
 /// A file's bytes, read without following a link.
 fn read_safely(path: &Path) -> Option<Vec<u8>> {
+    read_from(&mut crate::safefs::Removal::open(path).ok()?)
+}
+
+fn read_from(r: &mut crate::safefs::Removal) -> Option<Vec<u8>> {
     use std::io::Read;
-    let mut r = crate::safefs::Removal::open(path).ok()?;
     let mut b = Vec::new();
     r.file().take(64 * 1024).read_to_end(&mut b).ok()?;
     Some(b)
@@ -282,6 +291,9 @@ pub fn plant_decoys_in(homes: &[PathBuf], planted: &[Decoy]) -> Vec<Decoy> {
             let sha = crate::engine::sha256_hex(text.as_bytes());
             let path = spec.dirs.iter().fold(home.clone(), |p, d| p.join(d)).join(spec.name);
             let ours = planted.iter().find(|d| d.path == path);
+            if spec.name == "credentials" && names_decoy_profile(home) {
+                continue;
+            }
             if std::fs::symlink_metadata(&path).is_ok() {
                 // Kept only while it is still the decoy; anything else there is a person's file.
                 if let Some(d) = ours.filter(|d| read_safely(&path).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256)) {
@@ -303,6 +315,12 @@ pub fn plant_decoys_in(homes: &[PathBuf], planted: &[Decoy]) -> Vec<Decoy> {
     out
 }
 
+/// A `~/.aws/config` that already names the decoy's profile: a credentials
+/// file would change how that profile resolves, so none is planted.
+fn names_decoy_profile(home: &Path) -> bool {
+    read_safely(&home.join(".aws").join("config")).is_some_and(|b| String::from_utf8_lossy(&b).contains(AWS_PROFILE))
+}
+
 fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Result<Vec<PathBuf>> {
     use std::io::Write;
     let mut dest = crate::safefs::Destination::open(home, Some(owner))?;
@@ -317,7 +335,10 @@ fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Re
                 made.push(at.clone());
             }
         }
-        dest.create_owned(std::ffi::OsStr::new(spec.name), owner)?.write_all(bytes)
+        let mut f = dest.create_owned(std::ffi::OsStr::new(spec.name), owner)?;
+        #[cfg(windows)]
+        not_indexed(&f);
+        f.write_all(bytes)
     })();
     if let Err(e) = result {
         made.iter().rev().for_each(|d| _ = std::fs::remove_dir(d));
@@ -331,8 +352,11 @@ fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Re
 pub fn remove_decoys_in(planted: &[Decoy]) -> Vec<Decoy> {
     let mut kept = Vec::new();
     for d in planted {
-        let same = read_safely(&d.path).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256);
-        if same && let Ok(r) = crate::safefs::Removal::open(&d.path) {
+        // Checked and removed through one handle, so the file removed is the file checked.
+        let checked = crate::safefs::Removal::open(&d.path)
+            .ok()
+            .and_then(|mut r| read_from(&mut r).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256).then_some(r));
+        if let Some(r) = checked {
             if let Err(e) = r.remove() {
                 tracing::warn!(path = %d.path.display(), error = %e, "could not remove a decoy");
                 kept.push(d.clone());
@@ -349,10 +373,28 @@ pub fn remove_decoys_in(planted: &[Decoy]) -> Vec<Decoy> {
 
 /// Plants (or repairs) the decoys in every home and records them.
 pub fn plant_decoys() -> Vec<Decoy> {
-    let homes: Vec<PathBuf> = khandaq_core::safe::userfile::homes().into_iter().map(|h| h.path).collect();
+    // Not root's: its jobs (backups, deploys) are the ones a surprise file could break.
+    let homes: Vec<PathBuf> = khandaq_core::safe::userfile::homes()
+        .into_iter()
+        .filter(|h| h.path != Path::new("/root") && owned_by_its_account(h))
+        .map(|h| h.path)
+        .collect();
     let list = plant_decoys_in(&homes, &planted_decoys());
     save_decoys(&list);
     list
+}
+
+/// Windows: only a home its own account owns. One owned by SYSTEM or
+/// Administrators would pass the folder-owner checks for the wrong account.
+#[cfg(windows)]
+fn owned_by_its_account(h: &khandaq_core::safe::userfile::Home) -> bool {
+    use khandaq_core::safe::userfile::Owner;
+    matches!(&h.owner, Owner::User(sid) if crate::safefs::dir_owner(&h.path).is_ok_and(|o| o.eq_ignore_ascii_case(sid)))
+}
+
+#[cfg(not(windows))]
+fn owned_by_its_account(_: &khandaq_core::safe::userfile::Home) -> bool {
+    true
 }
 
 /// Removes every recorded decoy (the setting was turned off).
@@ -386,6 +428,26 @@ fn hide(path: &Path) {
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     // SAFETY: `wide` is a NUL-terminated UTF-16 path that outlives the call.
     let _ = unsafe { SetFileAttributesW(windows::core::PCWSTR(wide.as_ptr()), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED) };
+}
+
+/// Keeps Windows Search from opening the decoy (it would be reported).
+#[cfg(windows)]
+fn not_indexed(f: &std::fs::File) {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, FILE_BASIC_INFO, FileBasicInfo, SetFileInformationByHandle,
+    };
+    // Zero times mean "leave unchanged".
+    let info = FILE_BASIC_INFO { FileAttributes: FILE_ATTRIBUTE_NOT_CONTENT_INDEXED.0, ..Default::default() };
+    // SAFETY: the handle is open for writing and `info` outlives the call.
+    let _ = unsafe {
+        SetFileInformationByHandle(
+            windows::Win32::Foundation::HANDLE(f.as_raw_handle()),
+            FileBasicInfo,
+            std::ptr::from_ref(&info).cast(),
+            std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    };
 }
 
 #[cfg(windows)]
@@ -456,6 +518,8 @@ mod tests {
         assert_eq!(std::fs::read(used.join(".aws/credentials")).unwrap(), b"[work]\nreal = 1\n");
         assert_eq!(planted[0].made_dirs, vec![fresh.join(".aws")]);
         let aws = std::fs::read_to_string(&paths[0]).unwrap();
+        // Never a default profile: it would come before instance roles and SSO.
+        assert!(!aws.lines().any(|l| l.trim().eq_ignore_ascii_case("[default]")) && aws.contains("[prod-admin-backup]"));
         assert!(aws.starts_with(DECOY_NOTE) && aws.contains("aws_access_key_id = AKIAKHANDAQDECOYFAKE"));
         let secret = aws.lines().find_map(|l| l.strip_prefix("aws_secret_access_key = ")).unwrap();
         assert_eq!(secret.len(), 40, "shaped like a real secret key");
@@ -477,6 +541,18 @@ mod tests {
         std::fs::remove_file(&paths[1]).unwrap();
         std::fs::remove_dir(paths[1].parent().unwrap()).unwrap();
         assert_eq!(listing(dir.path()), before, "undo restores the homes exactly");
+    }
+
+    #[test]
+    fn no_aws_decoy_where_the_config_already_names_its_profile() {
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(home.join(".aws")).unwrap();
+        std::fs::write(home.join(".aws/config"), b"[profile prod-admin-backup]\nregion = eu-west-1\n").unwrap();
+        let planted = plant_decoys_in(std::slice::from_ref(&home), &[]);
+        assert_eq!(planted.iter().map(|d| d.path.clone()).collect::<Vec<_>>(), vec![home.join(".khandaq-decoy/.env")]);
+        assert!(!home.join(".aws/credentials").exists());
+        remove_decoys_in(&planted);
     }
 
     #[cfg(unix)]

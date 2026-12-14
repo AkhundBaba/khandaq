@@ -4,8 +4,11 @@
 # `AgentName` and `AgentProcessId` are set by the engine when the process, or
 # one of its parents, is an AI agent from the khandaq-ai catalogue (see
 # behaviour/mod.rs). Every rule here needs `AgentName` and carries the tag
-# `khandaq.ai-agent`: when one matches, other rules' hits on the same event
-# are dropped. Agents are reported, never blocked: these rules alert, and only
+# `khandaq.ai-agent`: when one matches, other rules' hits of the same or a
+# lower level on the same event are dropped (recovery rules always stay).
+# `AgentName|exists: true` is Al-Khandaq's matcher, not standard pySigma:
+# drop that selection when exporting these rules. `filter*` and `scope*`
+# selections are not used to choose which file opens reach the engine. Agents are reported, never blocked: these rules alert, and only
 # a process the agent started can be stopped (when `stop_on_rules` is on).
 # OWASP Top 10 for Agentic Applications 2026: ASI02 Tool Misuse, ASI03
 # Identity and Privilege Abuse, ASI05 Unexpected Code Execution, ASI10 Rogue Agents.
@@ -94,6 +97,26 @@ logsource:
 detection:
     selection_agent:
         AgentName|exists: true
+    # Real browser profiles only: Electron and WebView2 apps (some of them
+    # agents) keep their own `Network\Cookies` and read it at every start.
+    scope_profile:
+        TargetFilename|contains:
+            - '\Google\Chrome\User Data\'
+            - '\Chromium\User Data\'
+            - '\Microsoft\Edge\User Data\'
+            - '\BraveSoftware\'
+            - '\Vivaldi\User Data\'
+            - '\Opera Software\'
+            - '\Mozilla\Firefox\Profiles\'
+            - '/.config/google-chrome/'
+            - '/.config/chromium/'
+            - '/.config/microsoft-edge/'
+            - '/.config/BraveSoftware/'
+            - '/.mozilla/firefox/'
+            - '/Library/Application Support/Google/Chrome/'
+            - '/Library/Application Support/Microsoft Edge/'
+            - '/Library/Application Support/BraveSoftware/'
+            - '/Library/Application Support/Firefox/Profiles/'
     selection_store:
         TargetFilename|endswith:
             - '\Network\Cookies'
@@ -115,12 +138,13 @@ detection:
             - '\brave.exe'
             - '\opera.exe'
             - '\vivaldi.exe'
+            - '\msedgewebview2.exe'
             - '/chrome'
             - '/chromium'
             - '/firefox'
             - '/msedge'
             - '/brave'
-    condition: all of selection_* and not filter_browsers
+    condition: all of selection_* and scope_profile and not filter_browsers
 falsepositives:
     - Browser automation an agent runs against your real profile on purpose
 level: high
@@ -299,18 +323,39 @@ detection:
         CommandLine|contains:
             - 'curl '
             - 'wget '
+    # A shell or Python reading the download as its program: not `| sha256sum`,
+    # `| python3 -m json.tool` or `| sudo tee`.
     sh_run:
         CommandLine|contains:
+            - '| sh '
+            - '|sh '
+            - '| sh"'
+            - "| sh'"
+            - '| bash '
+            - '|bash '
+            - '| bash"'
+            - "| bash'"
+            - '| zsh '
+            - '|zsh '
+            - '| sudo sh'
+            - '| sudo bash'
+            - '| sudo -E sh'
+            - '| sudo -E bash'
+            - '| python - '
+            - '| python3 - '
+    sh_run_end:
+        CommandLine|endswith:
             - '| sh'
             - '|sh'
             - '| bash'
             - '|bash'
             - '| zsh'
             - '|zsh'
-            - '| sudo '
             - '| python'
-            - '|python'
-    condition: selection_agent and ((ps_download and ps_run) or (sh_download and sh_run))
+            - '| python3'
+            - '| python -'
+            - '| python3 -'
+    condition: selection_agent and ((ps_download and ps_run) or (sh_download and 1 of sh_run*))
 falsepositives:
     - Install scripts of developer tools (rustup, Homebrew) the agent was asked to run
 level: medium

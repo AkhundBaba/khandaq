@@ -33,12 +33,16 @@
 //! `khandaq-ai`'s catalogue, handed in by the service through
 //! [`set_agent_matcher`]). Rules tagged `khandaq.ai-agent`
 //! (`rules/sigma/khandaq/khandaq-ai-agents.yml`) test that field; when one
-//! matches, other rules' hits on the same event are dropped as duplicates.
-//! Any other rule hit under an agent is raised one level and names the
-//! agent. Agents are never blocked outright: a raised level never stops
-//! anything, and the agent process itself is never suspended (only a
-//! process it started, when `stop_on_rules` asks for that). Reads of the
-//! opt-in decoy credentials ([`canary::Decoy`]) are reported, never stopped.
+//! matches, other rules' hits of the same or a lower level on the same event
+//! are dropped as duplicates (recovery rules stay). Any other rule hit under
+//! an agent is raised one level and names the agent. Agents are never
+//! blocked outright: a raised level never stops anything, and no rule ever
+//! suspends the agent process itself (only a process it started, when
+//! `stop_on_rules` asks for that; the ransomware verdicts are not rules and
+//! still contain whoever encrypts). Reads of the opt-in decoy credentials
+//! ([`canary::Decoy`]) are reported, never stopped: High when an AI agent is
+//! above the reader or it is unsigned, Medium for another signed program,
+//! and not at all for Al-Khandaq's own programs.
 
 pub mod canary;
 pub mod contain;
@@ -152,6 +156,10 @@ pub trait Effects {
     fn excluded(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether the program is one of Al-Khandaq's own installed programs (its hash list).
+    fn own_program(&mut self, _image: &str) -> bool {
+        false
+    }
 }
 
 /// The real side effects.
@@ -182,6 +190,10 @@ impl Effects for System {
 
     fn excluded(&mut self, image: &str) -> bool {
         excluded_by_settings(image)
+    }
+
+    fn own_program(&mut self, image: &str) -> bool {
+        !image.is_empty() && crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha))
     }
 }
 
@@ -382,9 +394,10 @@ impl Engine {
 
     fn on_rules(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) {
         let mut hits: Vec<Rule> = self.rules.matches(e).cloned().collect();
-        if hits.iter().any(is_agent_rule) {
-            // The agent rule says the same thing, with the agent: one alert, not two.
-            hits.retain(is_agent_rule);
+        if let Some(top) = hits.iter().filter(|r| is_agent_rule(r)).map(|r| r.level).max() {
+            // The agent rule says the same thing, with the agent: one alert, not two. Recovery
+            // rules (which may stop) and anything more serious stay.
+            hits.retain(|r| is_agent_rule(r) || is_recovery_rule(r) || r.level > top);
         }
         let agent = e.get("AgentName").map(str::to_string);
         let agent_pid: Option<u32> = e.get("AgentProcessId").and_then(|p| p.parse().ok());
@@ -511,9 +524,16 @@ impl Engine {
         if self.seen.get(&key).is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
             return true;
         }
+        // Our own scan worker walks the homes; signed (or listed) by us, it is no scraper.
+        let signer = fx.signer(&image);
+        if signer.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(crate::trust::OWN_PUBLISHER)) || fx.own_program(&image) {
+            return true;
+        }
         self.seen.insert(key, Instant::now());
+        // A signed reader with no AI agent above it is likely another security, backup or indexing tool.
+        let level = if e.get("AgentName").is_some() || signer.is_none() { "high" } else { "medium" };
         let mut d =
-            self.detection(e.pid, Kind::Decoy, "Decoy credential file read", "high", &format!("read the decoy credential file {target}"));
+            self.detection(e.pid, Kind::Decoy, "Decoy credential file read", level, &format!("read the decoy credential file {target}"));
         d.summary_key = Some(khandaq_core::Message { key: "bh.sum.decoy".into(), args: [("file".to_string(), target.to_string())].into() });
         d.rule_author = "Al-Khandaq".into();
         d.rule_license = "GPL-3.0-only".into();
@@ -888,7 +908,7 @@ pub fn run_engine(
     let mut engine = Engine::new(cfg, rules);
     engine.decoys = decoys.iter().map(|d| d.path.display().to_string().to_lowercase()).collect();
     let files = decoys.iter().map(|d| d.path.display().to_string()).collect();
-    let watch = sources::ReadWatch { needles: engine.rules.read_needles(), files };
+    let watch = sources::ReadWatch::new(engine.rules.read_needles(), files);
     engine.tracker.set_canaries(status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone()));
     // The lists only, not the whole YARA engine (compiling rules is costly).
     let iocs = crate::ioc::IocSet::load_with(crate::content::active_iocs(&crate::content::content_dir()).as_deref(), &config::iocs_dir());

@@ -326,16 +326,17 @@ fn fanotify_loop(fd: OwnedFd, em: &Emitter, stop: &StopToken, writers: &LastWrit
                 let path = std::fs::read_link(format!("/proc/self/fd/{}", m.fd)).ok();
                 // SAFETY: the event fd is ours to close.
                 unsafe { libc::close(m.fd) };
-                if m.mask & libc::FAN_OPEN != 0 {
-                    if let Some(path) = path.filter(|p| m.pid != me && watch.hit(&p.to_string_lossy().to_lowercase()))
-                        && !em.send(
-                            Event::new(Category::FileAccess, Source::Fanotify, m.pid as u32)
-                                .with("TargetFilename", path.display().to_string()),
-                        )
-                    {
-                        return;
-                    }
-                } else if let Some(path) = path
+                // One record can carry both an open and a close-after-write (merged events).
+                if m.mask & libc::FAN_OPEN != 0
+                    && let Some(p) = path.as_ref().filter(|p| m.pid != me && watch.hit(&p.to_string_lossy()))
+                    && !em.send(
+                        Event::new(Category::FileAccess, Source::Fanotify, m.pid as u32).with("TargetFilename", p.display().to_string()),
+                    )
+                {
+                    return;
+                }
+                if m.mask & libc::FAN_CLOSE_WRITE != 0
+                    && let Some(path) = path
                     && m.pid != me
                     && homes.iter().any(|h| path.starts_with(h))
                 {
@@ -577,7 +578,7 @@ mod tests {
         }
         let decoy = home.join(".khandaq-decoy/.env").display().to_string();
         let needles = ["/.ssh/", "/.aws/", "/.config/gcloud/", "/../etc/", "/cookies", "\\.ssh\\"].map(String::from).to_vec();
-        let watch = super::super::ReadWatch { needles, files: vec![decoy] };
+        let watch = super::super::ReadWatch::new(needles, vec![decoy]);
         let dirs = read_dirs(std::slice::from_ref(&home), &watch);
         // `.aws` does not exist; `..`, file names and Windows needles are not folders.
         assert_eq!(dirs, vec![home.join(".config/gcloud"), home.join(".khandaq-decoy"), home.join(".ssh")]);

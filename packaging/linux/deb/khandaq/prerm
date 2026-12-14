@@ -14,6 +14,8 @@ if [ "$1" = remove ]; then
         pkill -x khandaq-tray >/dev/null 2>&1 || true
         pkill -x khandaq-app >/dev/null 2>&1 || true
     fi
+    # Canaries and decoy credential files in every home (a changed decoy stays).
+    /usr/bin/khandaq-agent service remove-decoys || echo "Al-Khandaq: some decoy files could not be removed." >&2
     # After the service stopped: it would quarantine restored files again.
     case "${KHANDAQ_QUARANTINE_ACTION:-keep}" in
         restore) /usr/bin/khandaq-agent service restore-quarantine || echo "Al-Khandaq: some quarantined files could not be restored." >&2 ;;

@@ -363,6 +363,17 @@ fn an_agent_rule_replaces_the_general_one_on_the_same_event() {
 }
 
 #[test]
+fn a_recovery_rule_still_reports_beside_an_agent_rule() {
+    let (mut e, mut fx) = (agent_engine(), Fake::default());
+    start_at(&mut e, &mut fx, 200, 100, CLAUDE, "claude", 1);
+    let line = "powershell -c Set-MpPreference -DisableRealtimeMonitoring $true; Get-WmiObject Win32_ShadowCopy | % { $_.Delete() }";
+    let out = start_at(&mut e, &mut fx, 300, 200, r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", line, 2);
+    let kinds: Vec<(Kind, &str)> = out.detections.iter().map(|d| (d.kind, d.title.as_str())).collect();
+    assert!(kinds.iter().any(|(k, t)| *k == Kind::Rule && t.starts_with("AI Agent Turns Off")), "{kinds:?}");
+    assert!(kinds.iter().any(|(k, _)| *k == Kind::Recovery), "the recovery rule is not dropped: {kinds:?}");
+}
+
+#[test]
 fn a_reused_parent_id_is_not_taken_for_the_agent() {
     let (mut e, mut fx) = (agent_engine(), Fake::default());
     // pid 300 was running before the engine started; its parent 200 exited and the id now belongs to an agent started later.
@@ -422,4 +433,31 @@ fn a_decoy_read_is_reported_once_with_its_agent_and_never_stopped() {
     assert!(open(&mut e, &mut fx, 500, decoy).detections.is_empty());
     // Other files are not decoys.
     assert!(open(&mut e, &mut fx, 400, r"C:\Users\a\notes.txt").detections.is_empty());
+}
+
+#[test]
+fn a_decoy_read_is_graded_by_who_reads_it() {
+    let (mut e, mut fx) = (agent_engine(), Fake::default());
+    let decoy = r"C:\Users\a\.aws\credentials";
+    e.decoys = vec![decoy.to_lowercase()];
+    let level = |e: &mut Engine, fx: &mut Fake, pid| open(e, fx, pid, decoy).detections.first().map(|d| d.level.clone());
+    // Al-Khandaq's own scan worker, signed by its publisher: not reported.
+    let worker = r"C:\Program Files\Al-Khandaq\scan-worker.exe";
+    fx.signers.insert(worker.into(), crate::trust::OWN_PUBLISHER.into());
+    start_at(&mut e, &mut fx, 600, 100, worker, "scan-worker.exe", 1);
+    assert_eq!(level(&mut e, &mut fx, 600), None);
+    // Another signed tool with no agent above it: medium.
+    let indexer = r"C:\Windows\System32\SearchIndexer.exe";
+    fx.signers.insert(indexer.into(), "Microsoft Windows".into());
+    start_at(&mut e, &mut fx, 601, 100, indexer, "SearchIndexer.exe", 2);
+    assert_eq!(level(&mut e, &mut fx, 601).as_deref(), Some("medium"));
+    // Unsigned: high.
+    start_at(&mut e, &mut fx, 602, 100, r"C:\Users\a\Downloads\grab.exe", "grab.exe", 3);
+    assert_eq!(level(&mut e, &mut fx, 602).as_deref(), Some("high"));
+    // Signed, but started by an AI agent: high.
+    let node = r"C:\Program Files\nodejs\node.exe";
+    fx.signers.insert(node.into(), "OpenJS Foundation".into());
+    start_at(&mut e, &mut fx, 200, 100, CLAUDE, "claude", 4);
+    start_at(&mut e, &mut fx, 603, 200, node, "node.exe", 5);
+    assert_eq!(level(&mut e, &mut fx, 603).as_deref(), Some("high"));
 }

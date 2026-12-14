@@ -189,6 +189,10 @@ enum ServiceAction {
     RestoreQuarantine,
     /// Permanently delete every quarantined file.
     DeleteQuarantine,
+    /// Remove the ransomware canaries and the decoy credential files from
+    /// every home folder (a decoy someone changed stays). For uninstallers,
+    /// after the service has stopped (it would plant them again).
+    RemoveDecoys,
     /// Service entry point; only the service manager (SCM, systemd or launchd) should run this.
     #[command(hide = true)]
     Run,
@@ -520,6 +524,7 @@ fn service_command(action: ServiceAction) -> ExitCode {
         ServiceAction::PrepareData => return prepare_data(),
         ServiceAction::RestoreQuarantine => return restore_quarantine(),
         ServiceAction::DeleteQuarantine => return delete_quarantine(),
+        ServiceAction::RemoveDecoys => return remove_decoys(),
         #[cfg(windows)]
         ServiceAction::Purge => return purge(),
         #[cfg(windows)]
@@ -584,6 +589,23 @@ fn restore_quarantine() -> ExitCode {
     }
     println!("{} restored, {} left in {}", done.restored.len(), done.failed.len(), store.root().display());
     if done.failed.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}
+
+/// `service remove-decoys`: see `ServiceAction::RemoveDecoys`.
+#[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+fn remove_decoys() -> ExitCode {
+    if !khandaq_core::platform::is_elevated() {
+        eprintln!("error: removing decoys needs an elevated (administrator) prompt or root");
+        return ExitCode::FAILURE;
+    }
+    use khandaq_av::behaviour::canary;
+    canary::remove(&canary::folders());
+    canary::remove_decoys();
+    let left = canary::planted_decoys();
+    for d in &left {
+        eprintln!("not removed {}", d.path.display());
+    }
+    if left.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
 /// `service delete-quarantine`: goes on after a failure, like `purge`.
