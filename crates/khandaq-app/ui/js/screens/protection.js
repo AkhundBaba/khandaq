@@ -278,7 +278,7 @@ function behaviourCard(ctx, s) {
   const form = h("form", { class: "stack gap-2" },
     managedNote(ctx, Object.values(BH_MANAGED)),
     inline(f.on, t("bh.enabled")), inline(f.learn, t("bh.learning", { days: Math.max(c.learning_days || 0, 3) })),
-    inline(f.canaries, t("bh.canaries_on")), inline(f.decoys, t("bh.decoys_on")), inline(f.stop, t("bh.stop_ransomware")), inline(f.rules, t("bh.stop_rules")),
+    inline(f.canaries, t("bh.canaries_on")), inline(f.decoys, t("bh.decoys_on")), h("span", { class: "tiny muted" }, t("bh.decoys_note")), inline(f.stop, t("bh.stop_ransomware")), inline(f.rules, t("bh.stop_rules")),
     inline(f.mem, t("bh.memory")), inline(f.net, t("bh.network")), inline(f.block, t("bh.block_c2")),
     h("button", { class: "rs-btn rs-btn-primary self-start", type: "submit" }, t("av.settings_save"), " ", diamond()));
   form.addEventListener("submit", (e) => {

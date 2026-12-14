@@ -193,7 +193,24 @@ impl Effects for System {
     }
 
     fn own_program(&mut self, image: &str) -> bool {
-        !image.is_empty() && crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha))
+        // The answer per program, kept while its size and time are the same: the scan worker is not hashed at every read.
+        type Own = HashMap<String, (u64, Option<std::time::SystemTime>, bool)>;
+        static SEEN: std::sync::Mutex<Option<Own>> = std::sync::Mutex::new(None);
+        let Ok(m) = std::fs::metadata(image) else { return false };
+        let stamp = (m.len(), m.modified().ok());
+        let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let seen = seen.get_or_insert_with(HashMap::new);
+        if let Some(&(len, at, own)) = seen.get(image)
+            && (len, at) == stamp
+        {
+            return own;
+        }
+        let own = crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha));
+        if seen.len() > 1_000 {
+            seen.clear();
+        }
+        seen.insert(image.to_string(), (stamp.0, stamp.1, own));
+        own
     }
 }
 
@@ -531,7 +548,9 @@ impl Engine {
         }
         self.seen.insert(key, Instant::now());
         // A signed reader with no AI agent above it is likely another security, backup or indexing tool.
-        let level = if e.get("AgentName").is_some() || signer.is_none() { "high" } else { "medium" };
+        // Linux signs nothing, so there only an agent above the reader makes it High (not rsync or tar).
+        let unsigned = signer.is_none() && !cfg!(target_os = "linux");
+        let level = if e.get("AgentName").is_some() || unsigned { "high" } else { "medium" };
         let mut d =
             self.detection(e.pid, Kind::Decoy, "Decoy credential file read", level, &format!("read the decoy credential file {target}"));
         d.summary_key = Some(khandaq_core::Message { key: "bh.sum.decoy".into(), args: [("file".to_string(), target.to_string())].into() });
@@ -896,7 +915,8 @@ pub fn run_engine(
         None => Vec::new(),
     };
     status.canaries = canary::plant(&folders);
-    let decoys = match (cfg.decoys, simulated) {
+    // macOS reports no file reads (see `sources`), so a decoy there would catch nothing.
+    let decoys = match (cfg.decoys && !cfg!(target_os = "macos"), simulated) {
         (true, false) => canary::plant_decoys(),
         // Turned off while the service was stopped: undo what is still recorded.
         (false, false) => {

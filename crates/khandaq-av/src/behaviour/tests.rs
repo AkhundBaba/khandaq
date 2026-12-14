@@ -451,9 +451,9 @@ fn a_decoy_read_is_graded_by_who_reads_it() {
     fx.signers.insert(indexer.into(), "Microsoft Windows".into());
     start_at(&mut e, &mut fx, 601, 100, indexer, "SearchIndexer.exe", 2);
     assert_eq!(level(&mut e, &mut fx, 601).as_deref(), Some("medium"));
-    // Unsigned: high.
+    // Unsigned: high, except on Linux, which signs nothing (rsync and tar backups are medium there).
     start_at(&mut e, &mut fx, 602, 100, r"C:\Users\a\Downloads\grab.exe", "grab.exe", 3);
-    assert_eq!(level(&mut e, &mut fx, 602).as_deref(), Some("high"));
+    assert_eq!(level(&mut e, &mut fx, 602).as_deref(), Some(if cfg!(target_os = "linux") { "medium" } else { "high" }));
     // Signed, but started by an AI agent: high.
     let node = r"C:\Program Files\nodejs\node.exe";
     fx.signers.insert(node.into(), "OpenJS Foundation".into());

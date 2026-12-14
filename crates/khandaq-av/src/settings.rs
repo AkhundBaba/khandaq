@@ -134,7 +134,9 @@ impl Action for SetSettings {
         if new.behaviour.decoys && !old.behaviour.decoys {
             warnings.push(
                 "Decoy credential files (~/.aws/credentials where none exists, ~/.khandaq-decoy/.env) will be created in each person's \
-                 home folder. Programs that read them are reported. Turning this off removes them again."
+                 home folder (not on macOS, where file reads are not watched). Programs that read them are reported. Tools set to \
+                 use every AWS profile (such as Steampipe or CloudQuery with profile = '*') will get a sign-in error for the decoy \
+                 profile prod-admin-backup. Turning this off removes them again."
                     .into(),
             );
         }

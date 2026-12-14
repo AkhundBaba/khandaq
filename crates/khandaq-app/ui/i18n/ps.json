@@ -3528,6 +3528,7 @@
   "bh.sum.decoy": "د غولوونکي پېژند فایل {file} یې ولوست",
   "bh.kind.decoy": "غولوونکې پېژندنې",
   "bh.decoys_on": "د هر چا په کور فولدر کې غولوونکي پېژند فایلونه (جعلي AWS کیلي او .env) کېږدئ او هر هغه پروګرام راپور کړئ چې دوی لولي",
+  "bh.decoys_note": "جعلي AWS کیلي په خپل جلا پروفایل، prod-admin-backup، کې ده. هغه وسایل چې د ټولو AWS پروفایلونو د کارولو لپاره تنظیم شوي (لکه Steampipe یا CloudQuery د profile = '*' سره) به د هغې لپاره د ننوتلو تېروتنه وښيي. په macOS کې نشته، ځکه چې هلته د فایلونو لوستل نه څارل کېږي.",
   "sum.sw.ai.changes.tool": "{tool} د {user} لپاره نصب شو",
   "sum.sw.ai.changes.mcp": "{tool} ({user}): د {server} په نوم MCP سرور اضافه شو",
   "sum.sw.ai.changes.unsafe": "{tool} ({user}): د خوندیتوب تنظیم {setting} بند شو",

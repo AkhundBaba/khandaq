@@ -3528,6 +3528,7 @@
   "bh.sum.decoy": "read the decoy credential file {file}",
   "bh.kind.decoy": "Decoy credentials",
   "bh.decoys_on": "Plant decoy credential files (a fake AWS key and .env) in each home folder and report any program that reads them",
+  "bh.decoys_note": "The fake AWS key is in its own profile, prod-admin-backup. Tools set to use every AWS profile (such as Steampipe or CloudQuery with profile = '*') will show a sign-in error for it. Not on macOS, where file reads are not watched.",
   "sum.sw.ai.changes.tool": "{tool} was installed for {user}",
   "sum.sw.ai.changes.mcp": "{tool} ({user}): MCP server {server} was added",
   "sum.sw.ai.changes.unsafe": "{tool} ({user}): the safety setting {setting} was turned off",

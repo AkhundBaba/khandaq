@@ -334,3 +334,6 @@ New terms; please confirm:
 - safety setting → Dari تنظیم مصونیتی ⚠, Pashto د خوندیتوب تنظیم ⚠; turned off → غیرفعال شد / بند شو
 - home folder → Dari فولدر خانه ⚠, Pashto کور فولدر ⚠
 - `AWS`, `.env`, `MCP` and agent and product names are left in English.
+- Later the same day, `bh.decoys_note` (the decoy AWS profile, tools that use every profile, not on macOS):
+  profile → Dari پروفایل ⚠, Pashto پروفایل ⚠; sign-in error → خطای ورود / د ننوتلو تېروتنه ⚠; watched (file reads) →
+  دیده نمی‌شود / نه څارل کېږي ⚠. `prod-admin-backup`, `profile = '*'`, Steampipe and CloudQuery stay in English.
