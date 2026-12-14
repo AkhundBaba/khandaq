@@ -14,6 +14,15 @@ Versions follow [semantic versioning](https://semver.org/).
   installed from a file or from publishers removed as malware; `sw.ai.models`
   counts model files and reads pickle-based ones, without loading them, for
   imports that would run code when a program opens them.
+- New AI network checks on Windows, Linux and macOS (`net.ai.servers`,
+  `net.ai.openclaw`, `net.ai.env`, `net.ai.tunnels`): local AI servers such as
+  Ollama, LM Studio, Jupyter, ComfyUI or an MCP server that other devices can
+  reach (higher when they have no login); OpenClaw older than the fix for
+  CVE-2026-25253 or with its gateway open beyond this computer; AI API address
+  variables set for the whole machine or an account that send traffic to
+  another server (variable and host only); and tunnels such as ngrok or
+  cloudflared that an AI agent started. bore, zrok and the dev tunnels command
+  line are now recognised as remote-access tunnels too. Everything is read-only.
 - New checks for AI coding agents on Windows, Linux and macOS (`sw.ai.tools`,
   `sw.ai.config`, `sw.ai.mcp`, `sw.ai.skills`): which agents, harnesses and
   local model runners are installed for each user (Claude Code, Codex, Grok

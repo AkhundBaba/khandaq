@@ -17,6 +17,7 @@ mod config;
 mod extensions;
 mod mcp;
 mod models;
+pub mod net;
 pub mod pickle;
 mod rules;
 pub mod scan;
@@ -34,6 +35,10 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(rules::AiRules::new()),
         Box::new(extensions::AiExtensions::new()),
         Box::new(models::AiModels::new()),
+        Box::new(net::AiServers::new()),
+        Box::new(net::AiOpenClaw::new()),
+        Box::new(net::AiEnv::new()),
+        Box::new(net::AiTunnels::new()),
     ]
 }
 
@@ -97,6 +102,38 @@ mod tests {
             }
             for id in ["tools", "config", "mcp", "skills", "rules", "extensions", "models"] {
                 assert!(map.contains_key(&format!("check.sw.ai.{id}")), "{lang}: check.sw.ai.{id}");
+            }
+            // `net.ai.*`: problem cases need a remedy sentence too.
+            let net_problems = [
+                "servers.open",
+                "servers.open_noauth",
+                "servers.mcp",
+                "openclaw.vulnerable",
+                "openclaw.exposed",
+                "openclaw.exposed_noauth",
+                "env.host",
+                "env.http",
+                "env.bind_all",
+                "tunnels.agent",
+            ];
+            let net_info = [
+                "servers.none",
+                "openclaw.ok",
+                "openclaw.unknown",
+                "openclaw.none",
+                "env.none",
+                "env.none_one",
+                "tunnels.running",
+                "tunnels.none",
+            ];
+            for k in net_problems.iter().chain(&net_info) {
+                assert!(map.contains_key(&format!("sum.net.ai.{k}")), "{lang}: sum.net.ai.{k}");
+            }
+            for k in net_problems {
+                assert!(map.contains_key(&format!("rem.net.ai.{k}")), "{lang}: rem.net.ai.{k}");
+            }
+            for id in ["servers", "openclaw", "env", "tunnels"] {
+                assert!(map.contains_key(&format!("check.net.ai.{id}")), "{lang}: check.net.ai.{id}");
             }
         }
         // Rule cases from the catalogue map onto the keys above.

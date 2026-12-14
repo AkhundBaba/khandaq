@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
-use crate::catalogue::{self, Catalogue, ConfigFile, Env, Format, Os, Projects, Tool, applies, existing, expand, is_user_path};
+use crate::catalogue::{self, Catalogue, ConfigFile, Env, Format, Location, Os, Projects, Tool, applies, existing, expand, is_user_path};
 
 /// Config files larger than this are skipped (`~/.claude.json` is the biggest, a few MB at most).
 const MAX_CONFIG: u64 = 16 * 1024 * 1024;
@@ -198,6 +198,7 @@ fn wanted<'a>(tool: &'a Tool, file: &'a ConfigFile) -> Vec<&'a str> {
     let mut keys: Vec<&str> = file.mcp.iter().chain(&tool.hooks).chain(&tool.base_url).map(String::as_str).collect();
     keys.extend(tool.rules.iter().map(|r| r.key.as_str()));
     keys.extend(tool.projects.as_ref().map(|p| p.key.as_str()));
+    keys.extend(tool.gateway.iter().flat_map(|g| [g.bind_key.as_str(), g.auth_key.as_str()]));
     keys
 }
 
@@ -353,6 +354,29 @@ pub(crate) fn read_text(path: &Path, owner: &Owner, cap: u64) -> Outcome {
         Ok(_) => Outcome::Text(text),
         Err(_) => Outcome::Unreadable,
     }
+}
+
+/// (user, path, text) of every file at `locations` that exists: per-user
+/// paths for each user, machine-wide ones once, with the owner checks of
+/// [`read_checked`]. A `*` in the last segment lists that folder.
+pub fn texts(locations: &[Location], users: &[User]) -> Vec<(String, PathBuf, String)> {
+    let mut out = Vec::new();
+    for user in users {
+        let env = env_for(user);
+        let owner = owner_of(user);
+        for loc in locations.iter().filter(|l| applies(&l.os, env.os) && mine(&l.path, user)) {
+            let Some(p) = expand(&loc.path, &env) else { continue };
+            if p.file_name().is_some_and(|n| n.to_string_lossy().contains('*')) && !p.parent().is_some_and(|d| dir_checked(d, &owner)) {
+                continue;
+            }
+            for (path, _) in existing(&p) {
+                if let Outcome::Text(text) = read_checked(&path, &owner) {
+                    out.push((user.name.clone(), path, text));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// A config file that exists but was not read: (tool, user, path and why).

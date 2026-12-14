@@ -303,3 +303,15 @@ New terms; please confirm:
 - editor extension → Dari اکستنشن (as for browser extensions) ⚠, Pashto غځونه ⚠; marketplace → مارکیت / مارکېټ ⚠
 - model file → Dari فایل مدل ⚠, Pashto د ماډل فایل ⚠; load (a model) → بار کردن / لوډ کول ⚠
 - `safetensors`, `GGUF` and `.vsix` are left in English.
+## Added 2026-12-14 (AI network checks, `net.ai.*`): machine-translated, unreviewed ⚠
+
+32 keys: `check.net.ai.*`, `sum.net.ai.*` (with the `_one` form of `env.none`) and `rem.net.ai.*`.
+New terms; please confirm:
+- listen (a server waiting for connections) → Dari گوش‌به‌زنگ ⚠, Pashto اورېدونکی ⚠
+- accepts connections → Dari اتصال می‌پذیرد ⚠, Pashto اړیکې مني ⚠
+- login (no login) → Dari ورود ⚠, Pashto ننوتل ⚠
+- gateway → Dari گیت‌وی ⚠, Pashto ګېټوې ⚠
+- tunnel → Dari تونل ⚠, Pashto تونل ⚠; started (a tunnel) → روشن کرده / چالان کړی ⚠
+- environment (variables) → Dari محیط / منبع محیطی ⚠, Pashto چاپېریال / چاپېریالي سرچینه ⚠
+- unencrypted → Dari بدون رمزگذاری, Pashto بې کوډه (as in `sw.ai.config.base_url_http`)
+- `MCP`, `API`, `loopback`, `bind`, `https`, `127.0.0.1` and product names (Ollama, OpenClaw, ngrok…) are left in English.

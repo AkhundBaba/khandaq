@@ -228,6 +228,7 @@ static RULES: &[(&str, &[&str])] = &[
     ("net.proxy.", &["nist:DE.CM-09", "iso:A.8.20", "ce:CE.SC"]),
     ("net.hosts.", &["nist:DE.CM-09", "iso:A.8.20", "ce:CE.MP"]),
     ("net.certs.", &["nist:PR.DS-02", "iso:A.8.24", "ce:CE.SC"]),
+    ("net.ai.", &["cis:4.1", "nist:PR.IR-01", "nist:PR.PS-05", "iso:A.8.20", "ce:CE.FW", "ce:CE.SC"]),
     ("net.router.", &["cis:4.1", "nist:PR.IR-01", "iso:A.8.20", "ce:CE.FW"]),
 ];
 
