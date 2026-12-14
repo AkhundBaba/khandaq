@@ -98,6 +98,7 @@ pub(crate) mod live {
     use crate::macos::run_tool;
 
     /// Listening sockets from `netstat`, or the finding that says why not.
+    #[allow(clippy::result_large_err)] // A finding is what callers return anyway.
     pub(crate) fn listeners(meta: &CheckMeta) -> Result<Vec<Listener>, Finding> {
         let mut listeners = Vec::new();
         for proto in ["tcp", "udp"] {
