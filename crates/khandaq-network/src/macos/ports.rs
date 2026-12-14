@@ -104,6 +104,7 @@ pub(crate) mod live {
         }
     }
 
+    #[allow(clippy::result_large_err)] // A finding is what callers return anyway.
     pub(crate) fn listeners(meta: &CheckMeta) -> Result<Vec<Listener>, Finding> {
         let mut listeners = Vec::new();
         for proto in ["tcp", "udp"] {
