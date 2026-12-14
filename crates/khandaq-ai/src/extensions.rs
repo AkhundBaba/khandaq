@@ -14,8 +14,9 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 use serde_json::Value;
 
 use crate::catalogue::{Catalogue, Extensions, expand};
-use crate::scan::{self, Outcome, Owner, User};
+use crate::scan::{self, Owner, User};
 use crate::text::plain_name;
+use khandaq_core::safe::userfile;
 
 /// `extensions.json` lists every extension once; a few hundred KB at most.
 const MAX_INDEX: u64 = 8 * 1024 * 1024;
@@ -168,7 +169,7 @@ fn folders(cat: &Catalogue, user: &User, owner: &Owner) -> Vec<Folder> {
         if !scan::dir_checked(&dir, owner) {
             continue;
         }
-        let Outcome::Text(text) = scan::read_text(&dir.join("extensions.json"), owner, MAX_INDEX) else { continue };
+        let Some(text) = userfile::read_text(&dir.join("extensions.json"), owner, MAX_INDEX) else { continue };
         let Some(v) = scan::parse(crate::catalogue::Format::Json, &text) else { continue };
         out.push(Folder { editor: editor.name.clone(), user: user.name.clone(), path: dir, installed: parse_index(&v) });
     }

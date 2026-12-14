@@ -7,8 +7,8 @@
 //! it belongs to the user whose home it is (or to root or an administrator
 //! for machine-wide files). Every check runs on the opened handle.
 //!
-//! The same rules as `khandaq-ai`'s scanner (`scan.rs`), shared here for the
-//! other crates.
+//! The one copy of these rules: `khandaq-ai`, `khandaq-software` and
+//! `khandaq-network` all read users' files through here.
 
 use std::fs;
 use std::io::Read;

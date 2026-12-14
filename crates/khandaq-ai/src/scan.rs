@@ -3,7 +3,6 @@
 //! in the check modules and work on what this returns.
 
 use std::fs;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
@@ -92,7 +91,7 @@ pub struct Found {
 /// someone else gives no version, and the tool is still listed.
 fn read_version(spec: &str, path: &Path, glob: Option<&str>, owner: &Owner) -> Option<String> {
     if let Some(key) = spec.strip_prefix("json:") {
-        let Outcome::Text(text) = read_checked(path, owner) else { return None };
+        let text = read_checked(path, owner).text()?;
         let v: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()?;
         return v.get(key)?.as_str().map(str::to_string);
     }
@@ -202,158 +201,19 @@ fn wanted<'a>(tool: &'a Tool, file: &'a ConfigFile) -> Vec<&'a str> {
     keys
 }
 
-/// Who must own a config file for the agent to read it.
-///
-/// The agent runs as root or SYSTEM, and project folders come from a user's
-/// own config, so a user could point it at (or link to) someone else's file.
-/// A file is read only when it is reached without a link in its last name
-/// (anywhere on the path on Windows), is a regular file on a disk, and the
-/// open handle says it belongs to the user whose home listed it, or to root
-/// or an administrator for machine-wide files. All checks run on the handle.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Owner {
-    /// The account whose home this is: its SID (Windows) or uid (Unix).
-    #[cfg(windows)]
-    User(String),
-    #[cfg(unix)]
-    User(u32),
-    /// Machine-wide files: root, SYSTEM, Administrators or TrustedInstaller.
-    Machine,
-    /// The account could not be determined: nothing of it is read.
-    Unknown,
-}
+pub use khandaq_core::safe::userfile::Owner;
+use khandaq_core::safe::userfile::{self, Got};
+pub(crate) use khandaq_core::safe::userfile::{dir_checked, open_checked};
 
-/// The owner a user's files must have. Windows takes the account SID from
-/// `ProfileList` (the profile folder itself belongs to SYSTEM, and the owner
-/// of NTUSER.DAT is not reliable); Unix takes the owner of the home folder.
+/// The owner a user's files must have (see `khandaq_core::safe::userfile`);
+/// machine-wide files belong to root or an administrator.
 pub fn owner_of(user: &User) -> Owner {
-    let Some(home) = &user.home else { return Owner::Machine };
-    #[cfg(windows)]
-    let id = khandaq_core::safe::windows::profile_sid(home);
-    #[cfg(unix)]
-    let id = {
-        use std::os::unix::fs::MetadataExt;
-        fs::metadata(home).ok().map(|m| m.uid())
-    };
-    id.map_or(Owner::Unknown, Owner::User)
-}
-
-/// What reading one config file found.
-#[derive(Debug, PartialEq)]
-pub(crate) enum Outcome {
-    Text(String),
-    /// There, allowed, but not readable as text.
-    Unreadable,
-    /// A link or a special file where a config file should be: not read.
-    Link,
-    /// Missing, too big, or belonging to someone else: skipped silently.
-    Skip,
-}
-
-#[cfg(windows)]
-pub(crate) fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
-    use khandaq_core::safe::windows as w;
-    // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
-    const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
-    if *owner == Owner::Unknown {
-        return Err(Outcome::Skip);
-    }
-    let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
-    // Opens the name itself (never a link's target), with identification-only
-    // impersonation in case the path still reaches a pipe.
-    let f = w::open_no_follow(&path, READ).map_err(|_| Outcome::Skip)?;
-    // A regular file on a disk whose real path is the one asked for: no
-    // junction, symlink or object-manager link anywhere on the way.
-    w::verify_file(&f, &path).map_err(|_| Outcome::Link)?;
-    let sid = w::owner_sid(&f).map_err(|_| Outcome::Skip)?;
-    let allowed = match owner {
-        Owner::User(user) => *user == sid,
-        _ => w::is_admin_sid(&sid),
-    };
-    if allowed { Ok(f) } else { Err(Outcome::Skip) }
-}
-
-/// Unix: `O_NOFOLLOW` refuses a link as the last name, `O_NOCTTY` keeps a pty
-/// from becoming the agent's terminal, `O_NONBLOCK` keeps a FIFO from hanging
-/// the scan. Links higher up are followed: the last names are fixed, users
-/// cannot make device nodes, and the owner check stops other users' files.
-#[cfg(unix)]
-pub(crate) fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Outcome> {
-    use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
-    #[cfg(target_os = "linux")]
-    const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
-    // macOS and the BSDs: O_NONBLOCK, O_NOCTTY, O_NOFOLLOW, ELOOP.
-    #[cfg(not(target_os = "linux"))]
-    const FLAGS: (i32, i32, i32, i32) = (0x0004, 0x20000, 0x0100, 62);
-    let (nonblock, noctty, nofollow, eloop) = FLAGS;
-    let uid = match owner {
-        Owner::User(uid) => *uid,
-        Owner::Machine => 0,
-        Owner::Unknown => return Err(Outcome::Skip),
-    };
-    let f = fs::OpenOptions::new()
-        .read(true)
-        .custom_flags(nonblock | noctty | nofollow)
-        .open(path)
-        .map_err(|e| if e.raw_os_error() == Some(eloop) { Outcome::Link } else { Outcome::Skip })?;
-    let m = f.metadata().map_err(|_| Outcome::Skip)?;
-    if !m.is_file() {
-        return Err(Outcome::Link);
-    }
-    if m.uid() == uid { Ok(f) } else { Err(Outcome::Skip) }
-}
-
-/// Whether a folder from a user-controlled path may be listed: a real folder
-/// (not itself a link or junction; on Windows no link anywhere on the path)
-/// owned by `owner`, or by root or an administrator for machine-wide folders.
-/// Only names are read below it, and entries are never followed
-/// (`DirEntry::file_type` does not follow links), so only the top needs this.
-#[cfg(windows)]
-pub(crate) fn dir_checked(dir: &Path, owner: &Owner) -> bool {
-    use khandaq_core::safe::windows as w;
-    let dir = PathBuf::from(dir.to_string_lossy().replace('/', "\\"));
-    let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
-    match owner {
-        Owner::User(user) => *user == sid,
-        Owner::Machine => w::is_admin_sid(&sid),
-        Owner::Unknown => false,
-    }
-}
-
-/// Unix: as on Windows, but a link higher up the path is followed (as for
-/// config files). shortcut: checked by path, then listed by path; a swap in
-/// between could only show another folder's names, never contents. Use an
-/// fd-based listing (openat + fdopendir) if names ever become sensitive.
-#[cfg(unix)]
-pub(crate) fn dir_checked(dir: &Path, owner: &Owner) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    let uid = match owner {
-        Owner::User(uid) => *uid,
-        Owner::Machine => 0,
-        Owner::Unknown => return false,
-    };
-    fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_dir() && m.uid() == uid)
+    user.home.as_deref().map_or(Owner::Machine, userfile::owner_of_home)
 }
 
 /// Reads a config file that [`open_checked`] allows, up to [`MAX_CONFIG`].
-fn read_checked(path: &Path, owner: &Owner) -> Outcome {
-    read_text(path, owner, MAX_CONFIG)
-}
-
-/// Reads a text file that [`open_checked`] allows, if it is at most `cap` bytes.
-pub(crate) fn read_text(path: &Path, owner: &Owner, cap: u64) -> Outcome {
-    let mut f = match open_checked(path, owner) {
-        Ok(f) => f,
-        Err(r) => return r,
-    };
-    if f.metadata().map_or(true, |m| m.len() > cap) {
-        return Outcome::Skip;
-    }
-    let mut text = String::new();
-    match f.read_to_string(&mut text) {
-        Ok(_) => Outcome::Text(text),
-        Err(_) => Outcome::Unreadable,
-    }
+fn read_checked(path: &Path, owner: &Owner) -> Got {
+    userfile::read_checked(path, owner, MAX_CONFIG)
 }
 
 /// (user, path, text) of every file at `locations` that exists: per-user
@@ -370,7 +230,7 @@ pub fn texts(locations: &[Location], users: &[User]) -> Vec<(String, PathBuf, St
                 continue;
             }
             for (path, _) in existing(&p) {
-                if let Outcome::Text(text) = read_checked(&path, &owner) {
+                if let Some(text) = read_checked(&path, &owner).text() {
                     out.push((user.name.clone(), path, text));
                 }
             }
@@ -412,29 +272,14 @@ pub fn docs(cat: &Catalogue, users: &[User]) -> (Vec<Doc>, Vec<Unreadable>) {
 }
 
 fn read_index(projects: &Projects, index: &Path, owner: &Owner) -> Option<Value> {
-    let Outcome::Text(text) = read_checked(index, owner) else { return None };
+    let text = read_checked(index, owner).text()?;
     parse(if projects.index.ends_with(".toml") { Format::Toml } else { Format::Json }, &text)
 }
 
 /// The absolute project folders an index lists (at most [`MAX_PROJECTS`]).
 fn project_dirs(projects: &Projects, index: &Value) -> Vec<PathBuf> {
     let dirs = index.get(&projects.key).and_then(Value::as_object).into_iter().flatten().map(|(k, _)| PathBuf::from(k));
-    dirs.filter(|d| local_path(d)).take(MAX_PROJECTS).collect()
-}
-
-/// An absolute path on a local drive. On Windows only `C:\...` forms count:
-/// opening (even probing) a UNC or WebDAV path such as `\\host\share` makes
-/// the agent connect out and authenticate as the machine account before any
-/// owner check, and `\\?\` or `\\.\` paths reach devices. The index is
-/// written by the user, so these are dropped unread.
-fn local_path(p: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        use std::path::{Component, Prefix};
-        matches!(p.components().next(), Some(Component::Prefix(x)) if matches!(x.kind(), Prefix::Disk(_))) && p.is_absolute()
-    }
-    #[cfg(not(windows))]
-    p.is_absolute()
+    dirs.filter(|d| userfile::local_path(d)).take(MAX_PROJECTS).collect()
 }
 
 /// Every project folder any tool's index lists for `user`, once each. Files
@@ -468,14 +313,13 @@ fn read_doc(
         return;
     }
     let text = match read_checked(&path, owner) {
-        Outcome::Text(t) => Some(t),
-        Outcome::Unreadable => None,
-        Outcome::Link => {
+        Got::Bytes(b) => String::from_utf8(b).ok(),
+        Got::Link => {
             let shown = format!("{} (not read: a link or special file)", path.display());
             unreadable.push((tool.name.clone(), user.name.clone(), shown));
             return;
         }
-        Outcome::Skip => return,
+        Got::Skip => return,
     };
     match text.and_then(|t| parse(file.format, &t)).map(|v| keep(&v, &wanted(tool, file))) {
         Some(value) => docs.push(Doc {
@@ -872,8 +716,8 @@ pub(crate) mod tests {
         let file = real.join(".mcp.json");
         fs::write(&file, body).unwrap();
         let owner = me(&file);
-        assert_eq!(read_checked(&file, &owner), Outcome::Text(body.to_string()));
-        assert_eq!(read_checked(&real.join("missing.json"), &owner), Outcome::Skip);
+        assert_eq!(read_checked(&file, &owner), Got::Bytes(body.into()));
+        assert_eq!(read_checked(&real.join("missing.json"), &owner), Got::Skip);
         // Someone else's account: the same file is not read.
         #[cfg(windows)]
         let other = Owner::User("S-1-5-21-1111111111-2222222222-3333333333-1001".into());
@@ -882,11 +726,11 @@ pub(crate) mod tests {
             Owner::User(u) => u + 1,
             _ => unreachable!(),
         });
-        assert_eq!(read_checked(&file, &other), Outcome::Skip);
-        assert_eq!(read_checked(&file, &Owner::Unknown), Outcome::Skip);
+        assert_eq!(read_checked(&file, &other), Got::Skip);
+        assert_eq!(read_checked(&file, &Owner::Unknown), Got::Skip);
         // Machine-wide files must belong to root or an administrator, not to this user.
         if !khandaq_core::platform::is_elevated() {
-            assert_eq!(read_checked(&file, &Owner::Machine), Outcome::Skip);
+            assert_eq!(read_checked(&file, &Owner::Machine), Got::Skip);
         }
     }
 
@@ -983,11 +827,11 @@ pub(crate) mod tests {
         let link = home.0.join("link");
         link_dir(&real, &link);
         assert!(link.join(".mcp.json").exists());
-        assert_eq!(read_checked(&link.join(".mcp.json"), &owner), Outcome::Link);
+        assert_eq!(read_checked(&link.join(".mcp.json"), &owner), Got::Link);
         // And a junction to a system folder the user can name.
         let sys = home.0.join("sys");
         link_dir(Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())), &sys);
-        assert_eq!(read_checked(&sys.join("win.ini"), &owner), Outcome::Link);
+        assert_eq!(read_checked(&sys.join("win.ini"), &owner), Got::Link);
     }
 
     /// Windows: the account comes from ProfileList, never from who owns
@@ -1019,20 +863,20 @@ pub(crate) mod tests {
         fs::write(&real, b"{}").unwrap();
         let owner = me(&real);
         std::os::unix::fs::symlink(&real, home.0.join(".mcp.json")).unwrap();
-        assert_eq!(read_checked(&home.0.join(".mcp.json"), &owner), Outcome::Link);
+        assert_eq!(read_checked(&home.0.join(".mcp.json"), &owner), Got::Link);
         std::os::unix::fs::symlink("/etc/passwd", home.0.join("settings.json")).unwrap();
-        assert_eq!(read_checked(&home.0.join("settings.json"), &owner), Outcome::Link);
+        assert_eq!(read_checked(&home.0.join("settings.json"), &owner), Got::Link);
         let fifo = home.0.join("config.toml");
         let made = std::process::Command::new("mkfifo").arg(&fifo).status().is_ok_and(|s| s.success());
         if made {
-            assert_eq!(read_checked(&fifo, &owner), Outcome::Link);
+            assert_eq!(read_checked(&fifo, &owner), Got::Link);
         }
         // A folder link higher up is followed; the owner check still applies.
         let dir = home.0.join("project");
         fs::create_dir(&dir).unwrap();
         fs::write(dir.join(".mcp.json"), b"{}").unwrap();
         link_dir(&dir, &home.0.join("linked"));
-        assert_eq!(read_checked(&home.0.join("linked").join(".mcp.json"), &owner), Outcome::Text("{}".into()));
+        assert_eq!(read_checked(&home.0.join("linked").join(".mcp.json"), &owner), Got::Bytes(b"{}".to_vec()));
     }
 
     /// Project folders from a user's index: no network or device paths, even before any check.
