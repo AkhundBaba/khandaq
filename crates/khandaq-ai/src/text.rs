@@ -10,6 +10,12 @@ use crate::catalogue::Patterns;
 const MAX_SHOWN: usize = 240;
 
 /// Lowercase with `\` read as `/`, for path pattern matching.
+/// A name read from a user's file, made safe to show: letters, digits and
+/// `. _ - @ /` only (no control, bidi or invisible characters), cut to `max` characters.
+pub fn plain_name(s: &str, max: usize) -> String {
+    s.chars().filter(|c| c.is_alphanumeric() || matches!(c, '.' | '_' | '-' | '@' | '/')).take(max).collect()
+}
+
 pub fn norm(s: &str) -> String {
     s.to_lowercase().replace('\\', "/")
 }

@@ -491,6 +491,145 @@ config = [
   { path = "~/.lmstudio/mcp.json", format = "json", mcp = ["mcpServers"] },
 ]
 
+# ------------------------------------------------- Agent instruction files
+
+# Files agents load into their instructions on their own (`sw.ai.rules`).
+# `user`: catalogue paths; `project`: paths inside each project folder the
+# agents' own configs list (as for `projects` above). A folder means the files
+# in it (two levels at most). Every file is scanned for hidden characters.
+[rules_files]
+user = [
+  "~/.claude/CLAUDE.md",
+  "~/.claude/rules",
+  "~/.codex/AGENTS.md",
+  "~/.codex/AGENTS.override.md",
+  "~/.gemini/GEMINI.md",
+  "~/.qwen/QWEN.md",
+  "~/.copilot/copilot-instructions.md",
+  "~/.config/opencode/AGENTS.md",
+  "~/.codeium/windsurf/memories/global_rules.md",
+  "~/.kiro/steering",
+  "~/.roo/rules",
+  "~/.kilocode/rules",
+  "~/Documents/Cline/Rules",
+  "~/.openclaw/workspace/AGENTS.md",
+  "%VSCODE_USER%/prompts",
+]
+project = [
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  ".claude/CLAUDE.md",
+  ".claude/rules",
+  "AGENTS.md",
+  "AGENTS.override.md",
+  "GEMINI.md",
+  "QWEN.md",
+  # Cursor rules, still read by Grok Build.
+  ".cursorrules",
+  ".cursor/rules",
+  ".windsurfrules",
+  ".windsurf/rules",
+  ".github/copilot-instructions.md",
+  ".github/instructions",
+  # Cline: a file or a folder.
+  ".clinerules",
+  ".roo/rules",
+  ".kilocode/rules",
+  ".kiro/steering",
+]
+# Read in every loose skill folder `sw.ai.skills` finds.
+skill_file = "SKILL.md"
+
+# Characters a reviewer cannot see. Hex code points or ranges. Context rules
+# in code: one zero-width joiner or non-joiner between two non-ASCII letters
+# (Dari and Pashto words, emoji) is normal, as is one variation selector after
+# a visible character and the tag run of a subdivision flag emoji. Left-to-
+# right and right-to-left marks (200E, 200F, 061C) are not listed: they are
+# normal in Dari and Pashto text and only move neutral characters.
+[hidden_unicode]
+bidi = ["202A-202E", "2066-2069"]
+zero_width = ["200B-200D", "2060", "FEFF"]
+tags = ["E0000-E007F"]
+selectors = ["FE00-FE0F", "E0100-E01EF"]
+other = ["00AD", "034F", "115F-1160", "17B4-17B5", "180B-180E", "2061-2064", "206A-206F", "3164", "FFA0", "FFF9-FFFB", "1D173-1D17A"]
+
+# ------------------------------------------------------- Editor extensions
+
+# VS Code and its forks keep `extensions.json` in the extensions folder;
+# `metadata.source` is "gallery" (Marketplace or Open VSX) or "vsix" (a
+# file installed by hand). `sw.ai.extensions` lists the `ai` extensions
+# and flags sideloads and `deny_publishers`.
+[extensions]
+editors = [
+  { id = "vscode", name = "VS Code", path = "~/.vscode/extensions" },
+  { id = "vscode-insiders", name = "VS Code Insiders", path = "~/.vscode-insiders/extensions" },
+  { id = "vscodium", name = "VSCodium", path = "~/.vscode-oss/extensions" },
+  # Unverified folder name, following ~/.grok/config.toml.
+  { id = "grok-build", name = "Grok Build", path = "~/.grok/extensions" },
+  # Cursor's folder, still used by Grok Build after the rename: named for both.
+  { id = "cursor", name = "Cursor / Grok Build", path = "~/.cursor/extensions" },
+  { id = "windsurf", name = "Windsurf", path = "~/.windsurf/extensions" },
+  { id = "antigravity", name = "Antigravity", path = "~/.antigravity/extensions" },
+  { id = "kiro", name = "Kiro", path = "~/.kiro/extensions" },
+]
+ai = [
+  { id = "github.copilot", name = "GitHub Copilot" },
+  { id = "github.copilot-chat", name = "GitHub Copilot Chat" },
+  { id = "anthropic.claude-code", name = "Claude Code" },
+  { id = "openai.chatgpt", name = "OpenAI Codex" },
+  { id = "saoudrizwan.claude-dev", name = "Cline" },
+  { id = "rooveterinaryinc.roo-cline", name = "Roo Code" },
+  { id = "kilocode.kilo-code", name = "Kilo Code" },
+  { id = "continue.continue", name = "Continue" },
+  { id = "google.geminicodeassist", name = "Gemini Code Assist" },
+  { id = "google.gemini-cli-vscode-ide-companion", name = "Gemini CLI Companion" },
+  { id = "amazonwebservices.amazon-q-vscode", name = "Amazon Q" },
+  { id = "sourcegraph.cody-ai", name = "Cody" },
+  { id = "codeium.codeium", name = "Windsurf Plugin (Codeium)" },
+  { id = "tabnine.tabnine-vscode", name = "Tabnine" },
+  { id = "codium.codium", name = "Qodo Gen" },
+  { id = "augment.vscode-augment", name = "Augment Code" },
+  { id = "sst-dev.opencode", name = "OpenCode" },
+]
+# Publishers whose extensions were removed as malware (public reports).
+deny_publishers = [
+  { publisher = "bigblack", note = "Codo AI and Bitcoin Black extensions, infostealer; removed from the Marketplace Dec 2025" },
+  { publisher = "suspublisher18", note = "susvsex extension with ransomware code; removed Nov 2025" },
+  { publisher = "clawdbot", note = "Fake \"ClawdBot Agent - AI Coding Assistant\" extension, remote access malware; removed Jan 2026" },
+]
+
+# ------------------------------------------------------------ Model files
+
+# Model caches per user (`sw.ai.models`). Pickle files can run code when a
+# program loads them; the check reads their opcodes and never loads them.
+[models]
+dirs = [
+  "~/.cache/huggingface/hub",
+  "~/.cache/torch/hub",
+  "~/.ollama/models",
+  "~/.lmstudio/models",
+  "~/.cache/lm-studio/models",
+  "~/ComfyUI/models",
+  "~/Documents/ComfyUI/models",
+  "~/stable-diffusion-webui/models",
+  "~/models",
+]
+pickle_ext = ["pkl", "pickle", "pt", "pth", "bin", "ckpt", "joblib"]
+safe_ext = ["safetensors", "gguf"]
+# Hugging Face keeps the files under blobs/<hash>, linked from snapshots/.
+sniff_dirs = ["blobs"]
+dangerous = [
+  "os", "posix", "nt", "subprocess", "pty", "shutil", "sys", "socket", "ssl", "runpy",
+  "importlib", "ctypes", "marshal", "code", "codeop", "pdb", "webbrowser", "commands",
+  "multiprocessing", "asyncio", "signal", "pickle", "_pickle", "dill", "cloudpickle",
+  "http", "urllib", "urllib2", "requests", "ftplib", "smtplib", "telnetlib", "httplib",
+  "builtins.exec", "builtins.eval", "builtins.compile", "builtins.__import__", "builtins.getattr",
+  "builtins.setattr", "builtins.delattr", "builtins.open", "builtins.breakpoint", "builtins.globals",
+  "builtins.input",
+  "__builtin__.exec", "__builtin__.eval", "__builtin__.compile", "__builtin__.__import__", "__builtin__.getattr",
+  "__builtin__.setattr", "__builtin__.open", "__builtin__.execfile", "__builtin__.file",
+  "operator.attrgetter", "operator.methodcaller", "types.CodeType", "types.FunctionType",
+]
 # ----------------------------------------------- Network exposure (net.ai.*)
 
 [network]

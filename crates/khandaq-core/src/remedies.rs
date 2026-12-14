@@ -1646,6 +1646,9 @@ mod tests {
             "net.ai.openclaw",
             "net.ai.env",
             "net.ai.tunnels",
+            "sw.ai.rules",
+            "sw.ai.extensions",
+            "sw.ai.models",
         ] {
             assert!(covers_on(id, OsFamily::Windows) && covers_on(id, OsFamily::MacOS), "{id}");
         }
@@ -1669,5 +1672,20 @@ mod tests {
         assert_eq!(cmds(OsFamily::MacOS), [r"open -R '/home/alice/it'\''s/.mcp.json'"]);
         let skills = for_finding_on(&finding("sw.ai.skills", &[("folder", "/home/alice/.claude/skills")]), OsFamily::Linux).unwrap();
         assert_eq!(commands(&skills).iter().map(|c| c.to_string()).collect::<Vec<_>>(), ["xdg-open '/home/alice/.claude/skills'"]);
+        // A model file and an extensions folder open where they are.
+        let model = finding("sw.ai.models", &[("file", "/home/alice/models/x.pt")])
+            .key("sum.sw.ai.models.dangerous", &[("file", "x.pt"), ("user", "alice")]);
+        let r = for_finding_on(&model, OsFamily::Linux).unwrap();
+        assert_eq!(text_keys(&r).keys().collect::<Vec<_>>(), ["rem.sw.ai.models.dangerous"]);
+        assert_eq!(
+            commands(&r).iter().map(|c| c.to_string()).collect::<Vec<_>>(),
+            [r#"xdg-open "$(dirname -- '/home/alice/models/x.pt')""#]
+        );
+        let ext =
+            for_finding_on(&finding("sw.ai.extensions", &[("folder", r"C:\Users\alice\.vscode\extensions")]), OsFamily::Windows).unwrap();
+        assert_eq!(
+            commands(&ext).iter().map(|c| c.to_string()).collect::<Vec<_>>(),
+            [r"Invoke-Item -LiteralPath 'C:\Users\alice\.vscode\extensions'"]
+        );
     }
 }

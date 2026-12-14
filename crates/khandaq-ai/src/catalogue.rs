@@ -27,11 +27,91 @@ pub struct Catalogue {
     #[serde(default, rename = "known_bad_mcp")]
     pub known_bad: Vec<KnownBad>,
     #[serde(default)]
+    pub rules_files: RulesFiles,
+    #[serde(default)]
+    pub hidden_unicode: HiddenUnicode,
+    #[serde(default)]
+    pub extensions: Extensions,
+    #[serde(default)]
+    pub models: Models,
+    #[serde(default)]
     pub network: Network,
     #[serde(default, rename = "ai_server")]
     pub servers: Vec<AiServer>,
     #[serde(default, rename = "env_override")]
     pub env: Vec<EnvVar>,
+}
+
+/// Instruction files agents load on their own (`sw.ai.rules`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RulesFiles {
+    /// Catalogue paths per user; a folder means the files directly in it.
+    pub user: Vec<String>,
+    /// Paths inside each project folder the agents' configs list.
+    pub project: Vec<String>,
+    /// The file inside each loose skill folder.
+    pub skill_file: String,
+}
+
+/// Code point ranges (`"202A-202E"` or `"2066"`, hex) per kind of hidden character.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenUnicode {
+    pub bidi: Vec<String>,
+    pub zero_width: Vec<String>,
+    pub tags: Vec<String>,
+    pub selectors: Vec<String>,
+    pub other: Vec<String>,
+}
+
+/// Editor extensions (`sw.ai.extensions`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extensions {
+    pub editors: Vec<Editor>,
+    pub ai: Vec<AiExtension>,
+    pub deny_publishers: Vec<DenyPublisher>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Editor {
+    pub id: String,
+    pub name: String,
+    /// The extensions folder, holding `extensions.json`.
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AiExtension {
+    /// `publisher.name`, lowercase.
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DenyPublisher {
+    /// Lowercase.
+    pub publisher: String,
+    pub note: String,
+}
+
+/// Model caches and what is risky in them (`sw.ai.models`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Models {
+    pub dirs: Vec<String>,
+    /// Extensions that may hold a pickle (lowercase, no dot).
+    pub pickle_ext: Vec<String>,
+    /// Safe formats: counted, never parsed beyond their magic.
+    pub safe_ext: Vec<String>,
+    /// Folders whose files have no extension and are sniffed (Hugging Face `blobs`).
+    pub sniff_dirs: Vec<String>,
+    /// `module` (and its submodules) or `module.name` a pickle must not import.
+    pub dangerous: Vec<String>,
 }
 
 /// Process and file patterns of the `net.ai.*` checks.

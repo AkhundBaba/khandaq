@@ -3091,6 +3091,7 @@ dependencies = [
  "toml 1.2.0+spec-1.1.0",
  "winreg",
  "yaml-rust2",
+ "zip",
 ]
 
 [[package]]
