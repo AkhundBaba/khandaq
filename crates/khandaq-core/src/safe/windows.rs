@@ -619,6 +619,12 @@ pub fn open_no_follow(path: &Path, access: u32) -> io::Result<File> {
     open(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING)
 }
 
+/// [`open_no_follow`] for writing: others may read but not write while the
+/// handle is open (a writer already in it gives a sharing violation, 32).
+pub fn open_no_follow_exclusive(path: &Path, access: u32) -> io::Result<File> {
+    open(path, access, FILE_SHARE_READ, OPEN_EXISTING)
+}
+
 /// Turns the existing empty folder `dir` into a junction to `target`, as any
 /// user may do to a folder they can write. Only for tests that reproduce
 /// link races against the code above.

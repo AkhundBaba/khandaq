@@ -1044,6 +1044,7 @@
   "ir.agent.step.keys": "Rotate keys it could reach",
   "ir.agent.step.keys.how": "For each credential file listed, make a new key on the provider's site, then delete the old one there. Al-Khandaq does not change keys.",
   "ir.agent.limits": "Al-Khandaq sees what its monitors and checks saw. An agent can do harm that leaves none of these signs, so if you still think something is wrong, treat it as real.",
+  "ir.agent.files_note": "Changed files are listed only next to agent activity: a credential file that changed with no agent event this week is not shown here.",
   "actiontitle.sw.ai.fix": "Fix this AI agent setting",
   "actiontitle.sw.ai.fix.undo": "Undo the AI agent fix",
   "fix.sw.ai.fix": "Fix it in the tool's settings",

@@ -5,15 +5,20 @@
 //!   (a risky setting removed, an MCP server the user picked removed, a
 //!   gateway bound back to this computer). The file must be one the
 //!   `sw.ai.*` checks read for a user (never a machine-wide managed file).
-//! - `sw.ai.fix.undo {run}`: puts the file's previous bytes back, only while
-//!   the file still holds exactly what the fix wrote.
+//! - `sw.ai.fix.undo {run [force]}`: puts the file's previous bytes back,
+//!   only while the file still holds exactly what the fix wrote, or the fix's
+//!   own write failed part-way, or (`force`) the file no longer parses (a
+//!   crash during the write).
 //!
 //! Nothing here stops an agent, ends a process or deletes a file. The file
 //! is written in place through `userfile::write_checked` (no link, owner
 //! checked on the open handle, unchanged since the plan), so its owner,
 //! permissions and ACL stay. Before writing, the whole old file goes to
 //! `state/ai-fix-backups/<run>.json` in the agent's protected data folder
-//! (the diagnostics bundle takes only named state files, never this one).
+//! (the diagnostics bundle takes only named state files, never this one),
+//! flushed to disk before the file is touched. Backups older than
+//! [`KEEP_DAYS`] are removed when the agent starts: that is how long Undo is
+//! offered.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -33,6 +38,8 @@ pub const FIX_ID: &str = "sw.ai.fix";
 pub const UNDO_ID: &str = "sw.ai.fix.undo";
 /// Settings files are small; a bigger one is not touched.
 const MAX_FILE: u64 = 8 << 20;
+/// Days a backup, and so Undo, is kept.
+pub const KEEP_DAYS: u64 = 30;
 
 /// A settings file the checks read: its tool, format and owner.
 #[derive(Debug, Clone)]
@@ -42,9 +49,12 @@ pub struct Located {
     pub mcp_keys: Vec<String>,
     pub user: String,
     pub owner: Owner,
+    /// `false`: the file is the tool's, but it does not parse now (only Undo with `force` touches it).
+    pub parses: bool,
 }
 
 type Locate = Box<dyn Fn(&Path) -> Result<Located, String> + Send + Sync>;
+type WriteFn = fn(&Path, &Owner, &[u8], &[u8]) -> Result<(), userfile::WriteError>;
 
 /// The live lookup: the file must be one `scan::docs` reads for some user.
 fn locate_live(path: &Path) -> Result<Located, String> {
@@ -52,9 +62,17 @@ fn locate_live(path: &Path) -> Result<Located, String> {
     let (docs, unreadable) = scan::docs(scan::catalogue(), &users);
     if let Some(d) = docs.into_iter().find(|d| d.path == path) {
         let owner = users.iter().find(|u| u.name == d.user).map_or(Owner::Unknown, scan::owner_of);
-        return Ok(Located { tool: d.tool, format: d.format, mcp_keys: d.mcp_keys, user: d.user, owner });
+        return Ok(Located { tool: d.tool, format: d.format, mcp_keys: d.mcp_keys, user: d.user, owner, parses: true });
     }
     let shown = path.display().to_string();
+    // Read safely but not parsed: Undo may still put a torn file back.
+    let torn = unreadable.iter().find(|(_, _, p)| *p == shown);
+    if let Some((tool, user)) = torn.and_then(|(name, user, _)| Some((scan::catalogue().tools.iter().find(|t| t.name == *name)?, user))) {
+        let owner = users.iter().find(|u| u.name == *user).map_or(Owner::Unknown, scan::owner_of);
+        // Undo does not parse it, so the format is only a placeholder.
+        let format = tool.config.first().map_or(Format::Json, |c| c.format);
+        return Ok(Located { tool: tool.id.clone(), format, mcp_keys: Vec::new(), user: user.clone(), owner, parses: false });
+    }
     if unreadable.iter().any(|(_, _, p)| p.starts_with(&shown)) {
         return Err(format!("{shown} could not be read safely (a link, a special file, or it does not parse), so it was left alone"));
     }
@@ -71,6 +89,9 @@ struct Backup {
     /// SHA-256 of what the fix wrote; Undo runs only while the file still holds it.
     after: String,
     at: UtcTimestamp,
+    /// The fix's write failed part-way: Undo puts `before` back whatever the file holds.
+    #[serde(default)]
+    failed: bool,
 }
 
 fn sha(bytes: &[u8]) -> String {
@@ -86,11 +107,15 @@ fn arg<'a>(args: &'a BTreeMap<String, String>, name: &str) -> Result<&'a str, Ch
 }
 
 fn read(path: &Path, owner: &Owner) -> Result<String, CheckError> {
+    String::from_utf8(read_bytes(path, owner)?).map_err(|_| err("the file is not text, so it was left alone"))
+}
+
+fn read_bytes(path: &Path, owner: &Owner) -> Result<Vec<u8>, CheckError> {
     if !matches!(owner, Owner::User(_)) {
         return Err(err("only a user's own settings files are changed, never machine-wide or managed ones"));
     }
     match userfile::read_checked(path, owner, MAX_FILE) {
-        Got::Bytes(b) => String::from_utf8(b).map_err(|_| err("the file is not text, so it was left alone")),
+        Got::Bytes(b) => Ok(b),
         Got::Link => Err(err(format!("{} is a link or a special file, so it was left alone", path.display()))),
         Got::Skip => Err(err(format!("{} cannot be read as its owner's own file, so it was left alone", path.display()))),
     }
@@ -109,6 +134,7 @@ pub struct AiFix {
     meta: ActionMeta,
     backups: PathBuf,
     locate: Locate,
+    write: WriteFn,
 }
 
 pub struct AiFixUndo {
@@ -117,7 +143,9 @@ pub struct AiFixUndo {
     locate: Locate,
 }
 
+/// The two actions; old backups are pruned first (this runs when the agent starts).
 pub fn actions(backups: PathBuf) -> Vec<Box<dyn Action>> {
+    prune(&backups, std::time::SystemTime::now());
     vec![Box::new(AiFix::with(backups.clone(), Box::new(locate_live))), Box::new(AiFixUndo::with(backups, Box::new(locate_live)))]
 }
 
@@ -135,6 +163,7 @@ impl AiFix {
             },
             backups,
             locate,
+            write: userfile::write_checked,
         }
     }
 
@@ -142,6 +171,9 @@ impl AiFix {
         let ask = fix::ask(args).map_err(err)?;
         let path = PathBuf::from(arg(args, "file")?);
         let located = (self.locate)(&path).map_err(err)?;
+        if !located.parses {
+            return Err(err(format!("{} does not parse, so it was left alone", path.display())));
+        }
         let tool = scan::catalogue().tool(&located.tool).ok_or_else(|| err("unknown tool"))?;
         let old = read(&path, &located.owner)?;
         let (edits, new) = fix::plan(tool, located.format, &located.mcp_keys, &old, &ask).map_err(err)?;
@@ -213,21 +245,33 @@ impl Action for AiFix {
         progress(Progress { current: name.clone(), done: 0, total: 1 });
         let mut items = Vec::new();
         if !w.edits.is_empty() {
-            let backup = Backup {
+            let mut backup = Backup {
                 file: file.into(),
                 user: w.located.user.clone(),
                 tool: w.located.tool.clone(),
                 before: w.old.clone(),
                 after: sha(w.new.as_bytes()),
                 at: started_at,
+                failed: false,
             };
-            // The copy first: no copy, no change.
+            // The copy first, on disk: no copy, no change.
             save(&self.backups, run, &backup)?;
-            let written = userfile::write_checked(Path::new(file), &w.located.owner, w.old.as_bytes(), w.new.as_bytes());
-            if written.is_err() {
-                let _ = std::fs::remove_file(self.backups.join(format!("{run}.json")));
-            }
-            items.push(ItemOutcome { name, succeeded: written.is_ok(), detail: written.err().map(|e| e.to_string()) });
+            let detail = match (self.write)(Path::new(file), &w.located.owner, w.old.as_bytes(), w.new.as_bytes()) {
+                Ok(()) => None,
+                Err(e @ userfile::WriteError::Refused(_)) => {
+                    let _ = std::fs::remove_file(self.backups.join(format!("{run}.json")));
+                    Some(e.to_string())
+                }
+                // The file may be torn: the copy stays, and Undo restores it whatever the file holds.
+                Err(e) => {
+                    backup.failed = true;
+                    let kept = save(&self.backups, run, &backup).map_or_else(|e| format!(" ({e})"), |()| String::new());
+                    Some(format!(
+                        "{e}. The old file is kept in Al-Khandaq's state folder (ai-fix-backups/{run}.json){kept}; Undo puts it back."
+                    ))
+                }
+            };
+            items.push(ItemOutcome { name, succeeded: detail.is_none(), detail });
         }
         Ok(ActionOutcome {
             action_id: FIX_ID.into(),
@@ -241,12 +285,37 @@ impl Action for AiFix {
     }
 }
 
+/// Writes the backup and flushes it (and, on Unix, its folder) before the user's file is touched.
 fn save(dir: &Path, run: &str, b: &Backup) -> Result<(), CheckError> {
-    std::fs::create_dir_all(dir).map_err(|e| err(format!("{}: {e}", dir.display())))?;
+    use std::io::Write;
+    let fail = |p: &Path, e: std::io::Error| err(format!("{}: {e}", p.display()));
+    std::fs::create_dir_all(dir).map_err(|e| fail(dir, e))?;
     let text = serde_json::to_string(b).map_err(|e| err(e.to_string()))?;
     let tmp = dir.join(format!("{run}.json.tmp"));
-    std::fs::write(&tmp, text).map_err(|e| err(format!("{}: {e}", tmp.display())))?;
-    std::fs::rename(&tmp, dir.join(format!("{run}.json"))).map_err(|e| err(e.to_string()))
+    let mut f = std::fs::File::create(&tmp).map_err(|e| fail(&tmp, e))?;
+    f.write_all(text.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| fail(&tmp, e))?;
+    drop(f);
+    std::fs::rename(&tmp, dir.join(format!("{run}.json"))).map_err(|e| fail(&tmp, e))?;
+    #[cfg(unix)]
+    std::fs::File::open(dir).and_then(|d| d.sync_all()).map_err(|e| fail(dir, e))?;
+    Ok(())
+}
+
+/// Removes backups (and stray partial ones) older than [`KEEP_DAYS`].
+fn prune(dir: &Path, now: std::time::SystemTime) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let keep = std::time::Duration::from_secs(KEEP_DAYS * 24 * 3600);
+    for e in entries.flatten() {
+        let old = e
+            .metadata()
+            .ok()
+            .filter(|m| m.is_file())
+            .and_then(|m| m.modified().ok())
+            .is_some_and(|t| now.duration_since(t).is_ok_and(|d| d > keep));
+        if old && e.file_name().to_string_lossy().contains(".json") {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
 }
 
 fn load(dir: &Path, run: &str) -> Result<Backup, CheckError> {
@@ -265,7 +334,7 @@ impl AiFixUndo {
                 title: "Undo the AI agent fix",
                 domain: Domain::Software,
                 targets: Targets::ALL,
-                description: "Puts an AI tool's settings file back exactly as it was before Al-Khandaq's fix, if nothing changed it since.",
+                description: "Puts an AI tool's settings file back exactly as it was before Al-Khandaq's fix, if nothing changed it since (with force: also when the file no longer parses).",
                 requires_admin: true,
                 reversible: false,
             },
@@ -274,16 +343,18 @@ impl AiFixUndo {
         }
     }
 
-    /// The backup, the file's owner and its text now, if Undo may run.
-    fn work(&self, args: &BTreeMap<String, String>) -> Result<(Backup, Owner, String), CheckError> {
+    /// The backup, the file's owner and its bytes now, if Undo may run.
+    fn work(&self, args: &BTreeMap<String, String>) -> Result<(Backup, Owner, Vec<u8>), CheckError> {
         let b = load(&self.backups, arg(args, "run")?)?;
         let located = (self.locate)(Path::new(&b.file)).map_err(err)?;
         if located.user != b.user || located.tool != b.tool {
             return Err(err("the file no longer belongs to the same tool and user"));
         }
-        let now = read(Path::new(&b.file), &located.owner)?;
-        if sha(now.as_bytes()) != b.after {
-            return Err(err(format!("{} changed after the fix; Undo would lose those changes, so it was left alone", b.file)));
+        let now = read_bytes(Path::new(&b.file), &located.owner)?;
+        let force = args.get("force").is_some_and(|v| v == "true");
+        if sha(&now) != b.after && !b.failed && !(force && !located.parses) {
+            let hint = if located.parses { "" } else { " (it no longer parses: Undo with force puts the old file back)" };
+            return Err(err(format!("{} changed after the fix; Undo would lose those changes, so it was left alone{hint}", b.file)));
         }
         Ok((b, located.owner, now))
     }
@@ -296,9 +367,13 @@ impl Action for AiFixUndo {
 
     fn plan(&self, _ctx: &CheckContext, args: &BTreeMap<String, String>) -> Result<ActionPlan, CheckError> {
         let (b, _, _) = self.work(args)?;
+        let mut out = BTreeMap::from([("run".into(), arg(args, "run")?.into()), ("file".into(), b.file.clone())]);
+        if let Some(f) = args.get("force") {
+            out.insert("force".into(), f.clone());
+        }
         Ok(ActionPlan {
             action_id: UNDO_ID.into(),
-            args: BTreeMap::from([("run".into(), arg(args, "run")?.into()), ("file".into(), b.file.clone())]),
+            args: out,
             summary: format!("Put back {}", b.file),
             items: vec![PlanItem {
                 name: b.file.clone(),
@@ -322,7 +397,7 @@ impl Action for AiFixUndo {
         let started_at = UtcTimestamp::now();
         let (b, owner, now) = self.work(&plan.args)?;
         progress(Progress { current: b.file.clone(), done: 0, total: 1 });
-        let written = userfile::write_checked(Path::new(&b.file), &owner, now.as_bytes(), b.before.as_bytes());
+        let written = userfile::write_checked(Path::new(&b.file), &owner, &now, b.before.as_bytes());
         if written.is_ok() {
             let _ = std::fs::remove_file(self.backups.join(format!("{}.json", arg(&plan.args, "run")?)));
         }
@@ -372,7 +447,14 @@ mod tests {
     }
 
     fn located(tool: &str, format: Format, owner: Owner) -> Located {
-        Located { tool: tool.into(), format, mcp_keys: vec!["mcpServers".into(), "mcp_servers".into()], user: "alex".into(), owner }
+        Located {
+            tool: tool.into(),
+            format,
+            mcp_keys: vec!["mcpServers".into(), "mcp_servers".into()],
+            user: "alex".into(),
+            owner,
+            parses: true,
+        }
     }
 
     fn pair(dir: &Path, l: Located) -> (AiFix, AiFixUndo) {
@@ -432,6 +514,69 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "model = \"o\"\n\n[mcp_servers]\n");
         std::fs::write(&file, "model = \"p\"\n").unwrap();
         assert!(undo.plan(&ctx(), &args(&[("run", &plan.args["run"])])).unwrap_err().to_string().contains("changed after the fix"));
+    }
+
+    /// A write that leaves half of the new text and fails, as a full disk would.
+    fn torn(path: &Path, _: &Owner, _: &[u8], new: &[u8]) -> Result<(), userfile::WriteError> {
+        std::fs::write(path, &new[..new.len() / 2]).unwrap();
+        Err(userfile::WriteError::Failed { error: std::io::Error::other("disk full"), restored: false })
+    }
+
+    #[test]
+    fn a_torn_write_keeps_the_copy_and_undo_puts_it_back() {
+        let t = tmp("torn");
+        let file = t.0.join("settings.json");
+        let before = r#"{"enableAllProjectMcpServers": true, "x": 1}"#;
+        std::fs::write(&file, before).unwrap();
+        let l = located("claude-code", Format::Json, me(&file));
+        let (mut fix, undo) = pair(&t.0, l);
+        fix.write = torn;
+        let f = file.display().to_string();
+        let plan = fix.plan(&ctx(), &args(&[("file", &f), ("setting", "enableAllProjectMcpServers")])).unwrap();
+        let out = run(&fix, &plan);
+        let run_id = &plan.args["run"];
+        assert!(
+            !out.items[0].succeeded && out.items[0].detail.as_deref().unwrap().contains(&format!("ai-fix-backups/{run_id}.json")),
+            "{out:?}"
+        );
+        assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
+        // The file hashes to neither text, but the failed write lets Undo restore.
+        let uplan = undo.plan(&ctx(), &args(&[("run", run_id)])).unwrap();
+        assert!(run(&undo, &uplan).items[0].succeeded);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    }
+
+    #[test]
+    fn undo_with_force_restores_a_file_that_no_longer_parses() {
+        let t = tmp("force");
+        let file = t.0.join("settings.json");
+        let before = r#"{"enableAllProjectMcpServers": true}"#;
+        std::fs::write(&file, before).unwrap();
+        let (fix, _) = pair(&t.0, located("claude-code", Format::Json, me(&file)));
+        let f = file.display().to_string();
+        let plan = fix.plan(&ctx(), &args(&[("file", &f), ("setting", "enableAllProjectMcpServers")])).unwrap();
+        assert!(run(&fix, &plan).items[0].succeeded);
+        // A crash mid-write: the file is torn and no longer parses.
+        std::fs::write(&file, "{\"ena").unwrap();
+        let mut l = located("claude-code", Format::Json, me(&file));
+        l.parses = false;
+        let (_, undo) = pair(&t.0, l);
+        let run_id = &plan.args["run"];
+        assert!(undo.plan(&ctx(), &args(&[("run", run_id)])).unwrap_err().to_string().contains("with force"));
+        let uplan = undo.plan(&ctx(), &args(&[("run", run_id), ("force", "true")])).unwrap();
+        assert_eq!(uplan.args["force"], "true");
+        assert!(run(&undo, &uplan).items[0].succeeded);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    }
+
+    #[test]
+    fn old_backups_are_pruned() {
+        let t = tmp("prune");
+        std::fs::write(t.0.join("a.json"), "{}").unwrap();
+        prune(&t.0, std::time::SystemTime::now());
+        assert!(t.0.join("a.json").exists());
+        prune(&t.0, std::time::SystemTime::now() + std::time::Duration::from_secs((KEEP_DAYS + 1) * 24 * 3600));
+        assert!(!t.0.join("a.json").exists());
     }
 
     #[test]

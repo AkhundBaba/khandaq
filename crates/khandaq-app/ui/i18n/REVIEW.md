@@ -351,7 +351,7 @@ New terms; please confirm:
 
 ## Added 2026-12-15 (AI agent fixes and "My AI agent did something"): machine-translated, unreviewed ⚠
 
-33 keys: `ir.card_agent`, `ir.agent.*`, `actiontitle.sw.ai.fix`, `actiontitle.sw.ai.fix.undo`, `fix.sw.ai.fix`,
+34 keys: `ir.card_agent`, `ir.agent.*` (with `ir.agent.files_note`, added after review), `actiontitle.sw.ai.fix`, `actiontitle.sw.ai.fix.undo`, `fix.sw.ai.fix`,
 `setting.win.ai_ollama_host` and its `.compat`. New terms; please confirm:
 - AI agent check → Dari بررسی ایجنت هوش مصنوعی ⚠, Pashto د مصنوعي ځیرکتیا د اجنټ کتنه ⚠
 - rotate keys → Dari کلیدها را عوض کنید ⚠, Pashto کلیلونه بدل کړئ ⚠; provider → فراهم‌کننده / برابروونکی ⚠

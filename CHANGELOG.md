@@ -9,7 +9,8 @@ Versions follow [semantic versioning](https://semver.org/).
   turn an agent's approval or sandbox bypass back off in the tool's own
   settings file, remove an MCP server you pick, bind the OpenClaw gateway back
   to this computer, and on Windows keep Ollama on this computer only. Only that
-  setting changes (comments and layout stay); Undo puts the file back exactly.
+  setting changes (comments and layout stay); Undo puts the file back exactly
+  and is offered for 30 days, also after a write that failed part-way.
   A new "My AI agent did something" view (on the "I think I've been hacked"
   page and `khandaq agent-triage`) shows what AI agents were seen doing this
   week, which agent transcripts and credential files changed (names and times

@@ -6,10 +6,11 @@
 //! Links are never followed; folders must pass `userfile::dir_checked`.
 
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use khandaq_core::expert::triage::FileMark;
 use khandaq_core::safe::userfile;
+use khandaq_os::storage::walk::{Limits, Walker};
 use khandaq_time::UtcTimestamp;
 
 use crate::catalogue::{Catalogue, StoreKind, applies, existing, expand};
@@ -25,28 +26,23 @@ fn stamp(t: SystemTime) -> Option<UtcTimestamp> {
 }
 
 /// Files under `dir` changed at or after `since`: (count, earliest, latest).
-/// Links are listed, never followed. Stops after [`MAX_ENTRIES`].
+/// Walked with the storage walker, which never follows a link or junction.
+/// Stops after [`MAX_ENTRIES`] entries or [`MAX_DEPTH`] levels.
 pub fn changed(dir: &Path, since: SystemTime) -> Option<(usize, SystemTime, SystemTime)> {
-    let (mut seen, mut out): (usize, Option<(usize, SystemTime, SystemTime)>) = (0, None);
+    let limits = Limits { deadline: Instant::now() + Duration::from_secs(5), max_entries: MAX_ENTRIES, max_depth: MAX_DEPTH };
+    let mut walker = Walker::new(limits);
+    let mut out: Option<(usize, SystemTime, SystemTime)> = None;
     let mut stack = vec![(dir.to_path_buf(), 0)];
     while let Some((d, depth)) = stack.pop() {
-        let Ok(entries) = std::fs::read_dir(&d) else { continue };
-        for e in entries.flatten() {
-            seen += 1;
-            if seen > MAX_ENTRIES {
-                return out;
+        for (path, m) in walker.list(&d) {
+            if m.is_dir() && depth < MAX_DEPTH {
+                stack.push((path, depth + 1));
+            } else if let Some(t) = m.modified().ok().filter(|t| m.is_file() && *t >= since) {
+                out = Some(out.map_or((1, t, t), |(n, a, z)| (n + 1, a.min(t), z.max(t))));
             }
-            let Ok(t) = e.file_type() else { continue };
-            if t.is_dir() && depth < MAX_DEPTH {
-                stack.push((e.path(), depth + 1));
-            } else if t.is_file()
-                && let Some(m) = e.metadata().ok().and_then(|m| m.modified().ok()).filter(|m| *m >= since)
-            {
-                out = Some(match out {
-                    None => (1, m, m),
-                    Some((n, a, z)) => (n + 1, a.min(m), z.max(m)),
-                });
-            }
+        }
+        if walker.exhausted() {
+            break;
         }
     }
     out
@@ -87,7 +83,10 @@ pub fn files(cat: &Catalogue, users: &[User], since: SystemTime) -> Vec<FileMark
             if !p.parent().is_some_and(|d| userfile::dir_checked(d, &owner)) {
                 continue;
             }
-            for (path, _) in existing(&p) {
+            // A plain name is only looked at, never opened (`exists` would follow a link to a share).
+            let found =
+                if p.file_name().is_some_and(|n| n.to_string_lossy().contains('*')) { existing(&p) } else { vec![(p.clone(), None)] };
+            for (path, _) in found {
                 if let Some(m) = file_changed(&path, since).and_then(|t| mark("credentials", None, &path, (1, t, t))) {
                     out.push(m);
                 }
@@ -100,7 +99,6 @@ pub fn files(cat: &Catalogue, users: &[User], since: SystemTime) -> Vec<FileMark
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
 
     #[test]
     fn counts_recent_files_and_never_follows_links() {
@@ -120,7 +118,17 @@ mod tests {
         {
             std::os::unix::fs::symlink(dir.join("b.jsonl"), dir.join("link")).unwrap();
             assert!(file_changed(&dir.join("link"), before).is_none());
+            std::os::unix::fs::symlink(dir.join("proj"), dir.join("dirlink")).unwrap();
         }
+        // A junction to a folder full of files adds nothing.
+        #[cfg(windows)]
+        {
+            std::fs::create_dir(dir.join("dirlink")).unwrap();
+            khandaq_core::safe::windows::set_mount_point(&dir.join("dirlink"), &dir.join("proj")).unwrap();
+        }
+        assert_eq!(changed(&dir, before).unwrap().0, 2);
+        #[cfg(windows)]
+        let _ = std::fs::remove_dir(dir.join("dirlink"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

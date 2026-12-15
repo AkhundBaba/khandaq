@@ -105,7 +105,8 @@ function agentTriage(ctx) {
     h("h2", { class: "title", id: "ir-agent-timeline" }, t("ir.agent.timeline")),
     ag.agents.length ? h("p", { class: "small muted" }, t("ir.agent.agents", { list: ag.agents.join(", ") })) : null,
     ag.timeline.length ? h("ol", { class: "plain hist" }, ag.timeline.map((e) => agentLine(ctx, e)))
-      : h("p", { class: "small muted" }, ctx.insights ? t("ir.agent.none") : t("expert.unavailable.body")));
+      : h("p", { class: "small muted" }, ctx.insights ? t("ir.agent.none") : t("expert.unavailable.body")),
+    h("p", { class: "small muted" }, t("ir.agent.files_note")));
 
   const risky = ctx.m.findings.filter((f) => AGENT_CHECKS.some((p) => f.check_id.startsWith(p)) && (f.status === "fail" || f.status === "warn"));
   const now = h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "ir-agent-now" },

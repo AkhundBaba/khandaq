@@ -1448,7 +1448,7 @@ fn action_args(action_id: &str) -> Option<&'static str> {
         "sw.ai.fix" => {
             "file=<settings file> (required), and one of setting=<catalogue key>, server=<MCP server> [scope=<project>], bind=<gateway key>"
         }
-        "sw.ai.fix.undo" => "run=<run id of the fix> (required)",
+        "sw.ai.fix.undo" => "run=<run id of the fix> (required), force=true (put it back even though the file no longer parses)",
         _ => return None,
     })
 }

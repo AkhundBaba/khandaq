@@ -86,31 +86,34 @@ impl Got {
 /// Opens `path` for reading under the rules above.
 #[cfg(windows)]
 pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
-    open_as(path, owner, false)
+    open_as(path, owner, false).map_err(|(g, _)| g)
 }
 
 #[cfg(windows)]
-fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
+/// The error says what was found, and whether another program has the file open for writing.
+fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, (Got, bool)> {
     use super::windows as w;
     // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
     const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
     // GENERIC_WRITE: write the data, set the length, flush.
     const WRITE: u32 = 0x4000_0000;
     if *owner == Owner::Unknown || !local_path(path) {
-        return Err(Got::Skip);
+        return Err((Got::Skip, false));
     }
     let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
     // Opens the name itself (never a link's target), with identification-only
-    // impersonation in case the path still reaches a pipe.
-    let f = w::open_no_follow(&path, if write { READ | WRITE } else { READ }).map_err(|_| Got::Skip)?;
+    // impersonation in case the path still reaches a pipe. A write keeps
+    // other writers out until it is done.
+    let f = if write { w::open_no_follow_exclusive(&path, READ | WRITE) } else { w::open_no_follow(&path, READ) }
+        .map_err(|e| (Got::Skip, e.raw_os_error() == Some(32)))?;
     // A regular file on a disk whose real path is the one asked for.
-    w::verify_file(&f, &path).map_err(|_| Got::Link)?;
-    let sid = w::owner_sid(&f).map_err(|_| Got::Skip)?;
+    w::verify_file(&f, &path).map_err(|_| (Got::Link, false))?;
+    let sid = w::owner_sid(&f).map_err(|_| (Got::Skip, false))?;
     let allowed = match owner {
         Owner::User(user) => *user == sid,
         _ => w::is_admin_sid(&sid),
     };
-    if allowed { Ok(f) } else { Err(Got::Skip) }
+    if allowed { Ok(f) } else { Err((Got::Skip, false)) }
 }
 
 /// Unix: `O_NOFOLLOW` refuses a link as the last name, `O_NOCTTY` keeps a pty
@@ -119,11 +122,11 @@ fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
 /// cannot make device nodes, and the owner check stops other users' files.
 #[cfg(unix)]
 pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
-    open_as(path, owner, false)
+    open_as(path, owner, false).map_err(|(g, _)| g)
 }
 
 #[cfg(unix)]
-fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
+fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, (Got, bool)> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     #[cfg(target_os = "linux")]
     const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
@@ -134,22 +137,22 @@ fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
     let uid = match owner {
         Owner::User(uid) => *uid,
         Owner::Machine => 0,
-        Owner::Unknown => return Err(Got::Skip),
+        Owner::Unknown => return Err((Got::Skip, false)),
     };
     if !local_path(path) {
-        return Err(Got::Skip);
+        return Err((Got::Skip, false));
     }
     let f = fs::OpenOptions::new()
         .read(true)
         .write(write)
         .custom_flags(nonblock | noctty | nofollow)
         .open(path)
-        .map_err(|e| if e.raw_os_error() == Some(eloop) { Got::Link } else { Got::Skip })?;
-    let m = f.metadata().map_err(|_| Got::Skip)?;
+        .map_err(|e| (if e.raw_os_error() == Some(eloop) { Got::Link } else { Got::Skip }, false))?;
+    let m = f.metadata().map_err(|_| (Got::Skip, false))?;
     if !m.is_file() {
-        return Err(Got::Link);
+        return Err((Got::Link, false));
     }
-    if m.uid() == uid { Ok(f) } else { Err(Got::Skip) }
+    if m.uid() == uid { Ok(f) } else { Err((Got::Skip, false)) }
 }
 
 #[cfg(not(any(windows, unix)))]
@@ -158,8 +161,28 @@ pub fn open_checked(_path: &Path, _owner: &Owner) -> Result<fs::File, Got> {
 }
 
 #[cfg(not(any(windows, unix)))]
-fn open_as(_path: &Path, _owner: &Owner, _write: bool) -> Result<fs::File, Got> {
-    Err(Got::Skip)
+fn open_as(_path: &Path, _owner: &Owner, _write: bool) -> Result<fs::File, (Got, bool)> {
+    Err((Got::Skip, false))
+}
+
+/// Why [`write_checked`] did not finish.
+#[derive(Debug)]
+pub enum WriteError {
+    /// Nothing was written: the file is as it was.
+    Refused(std::io::Error),
+    /// The write started and failed (disk full, a flush error): the file may
+    /// hold part of the new text. `restored`: the old bytes were put back.
+    Failed { error: std::io::Error, restored: bool },
+}
+
+impl std::fmt::Display for WriteError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            WriteError::Refused(e) => write!(f, "{e}"),
+            WriteError::Failed { error, restored: true } => write!(f, "{error}; the old text was put back"),
+            WriteError::Failed { error, restored: false } => write!(f, "{error}; the file may be partly changed"),
+        }
+    }
 }
 
 /// Rewrites a file [`open_checked`] allows, in place and only while it still
@@ -167,31 +190,64 @@ fn open_as(_path: &Path, _owner: &Owner, _write: bool) -> Result<fs::File, Got> 
 /// file swapped after a plan is never overwritten. In place keeps its owner,
 /// permissions and ACL (a new file made by SYSTEM would belong to SYSTEM, and
 /// the checks would stop reading it). A file with a second name (hard link)
-/// is refused: the change would reach that name too.
-pub fn write_checked(path: &Path, owner: &Owner, expected: &[u8], new: &[u8]) -> std::io::Result<()> {
-    use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
-    let mut f = open_as(path, owner, true).map_err(|g| {
-        let why = if matches!(g, Got::Link) { "is a link or a special file" } else { "cannot be opened as its owner's own file" };
-        Error::new(ErrorKind::PermissionDenied, format!("{} {why}", path.display()))
+/// is refused: the change would reach that name too. On Windows no other
+/// program may write the file while this does.
+pub fn write_checked(path: &Path, owner: &Owner, expected: &[u8], new: &[u8]) -> Result<(), WriteError> {
+    use std::io::{Error, ErrorKind};
+    let refused = WriteError::Refused;
+    let mut f = open_as(path, owner, true).map_err(|(g, busy)| {
+        let why = if busy {
+            "is in use by another program; try again"
+        } else if matches!(g, Got::Link) {
+            "is a link or a special file"
+        } else {
+            "cannot be opened as its owner's own file"
+        };
+        refused(Error::new(ErrorKind::PermissionDenied, format!("{} {why}", path.display())))
     })?;
     #[cfg(windows)]
-    let links = super::windows::link_count(&f)? as u64;
+    let links = super::windows::link_count(&f).map_err(refused)? as u64;
     #[cfg(unix)]
-    let links = std::os::unix::fs::MetadataExt::nlink(&f.metadata()?);
+    let links = std::os::unix::fs::MetadataExt::nlink(&f.metadata().map_err(refused)?);
     #[cfg(not(any(windows, unix)))]
     let links = 1;
     if links != 1 {
-        return Err(Error::new(ErrorKind::PermissionDenied, format!("{} has more than one name (a hard link)", path.display())));
+        return Err(refused(Error::new(ErrorKind::PermissionDenied, format!("{} has more than one name (a hard link)", path.display()))));
     }
     let mut now = Vec::new();
-    (&f).take(expected.len() as u64 + 1).read_to_end(&mut now)?;
+    (&f).take(expected.len() as u64 + 1).read_to_end(&mut now).map_err(refused)?;
     if now != expected {
-        return Err(Error::other(format!("{} changed since it was read", path.display())));
+        return Err(refused(Error::other(format!("{} changed since it was read", path.display()))));
     }
-    f.seek(SeekFrom::Start(0))?;
-    f.write_all(new)?;
-    f.set_len(new.len() as u64)?;
-    f.sync_all()
+    put(&mut f, expected, new)
+}
+
+/// What [`put`] writes to: a file, or a failing one in tests.
+trait Sink: std::io::Write + std::io::Seek {
+    fn truncate(&mut self, len: u64) -> std::io::Result<()>;
+    fn sync(&mut self) -> std::io::Result<()>;
+}
+
+impl Sink for fs::File {
+    fn truncate(&mut self, len: u64) -> std::io::Result<()> {
+        self.set_len(len)
+    }
+    fn sync(&mut self) -> std::io::Result<()> {
+        self.sync_all()
+    }
+}
+
+/// Writes `new` over `old`; if that fails part-way, tries once to put `old` back.
+fn put(f: &mut impl Sink, old: &[u8], new: &[u8]) -> Result<(), WriteError> {
+    fn replace(f: &mut impl Sink, bytes: &[u8]) -> std::io::Result<()> {
+        f.seek(std::io::SeekFrom::Start(0))?;
+        f.write_all(bytes)?;
+        f.truncate(bytes.len() as u64)?;
+        f.sync()
+    }
+    // A failed seek has written nothing.
+    f.seek(std::io::SeekFrom::Start(0)).map_err(WriteError::Refused)?;
+    replace(f, new).map_err(|error| WriteError::Failed { error, restored: replace(f, old).is_ok() })
 }
 
 /// Reads a file [`open_checked`] allows, if it is at most `max` bytes.
@@ -333,6 +389,63 @@ mod path_tests {
         assert_eq!(read_checked(Path::new(r"\\example.invalid\share\p"), &Owner::Machine, 10), Got::Skip);
         assert!(!dir_checked(Path::new(r"\\example.invalid\share\p"), &Owner::Machine));
     }
+
+    /// A file that fails once its `budget` of written bytes runs out, or on every flush.
+    struct Fails {
+        data: std::io::Cursor<Vec<u8>>,
+        budget: Option<usize>,
+        sync_fails: bool,
+    }
+
+    impl std::io::Write for Fails {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            let n = match self.budget.take() {
+                Some(0) => return Err(std::io::Error::other("disk full")),
+                Some(b) => {
+                    self.budget = Some(b - b.min(buf.len()));
+                    b.min(buf.len())
+                }
+                None => buf.len(),
+            };
+            self.data.write(&buf[..n])
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl std::io::Seek for Fails {
+        fn seek(&mut self, to: std::io::SeekFrom) -> std::io::Result<u64> {
+            self.data.seek(to)
+        }
+    }
+
+    impl Sink for Fails {
+        fn truncate(&mut self, len: u64) -> std::io::Result<()> {
+            self.data.get_mut().truncate(len as usize);
+            Ok(())
+        }
+        fn sync(&mut self) -> std::io::Result<()> {
+            if self.sync_fails { Err(std::io::Error::other("flush failed")) } else { Ok(()) }
+        }
+    }
+
+    #[test]
+    fn a_write_failing_part_way_says_so_and_puts_the_old_text_back() {
+        let old = b"{\"a\": 1, \"b\": 2}";
+        // Disk full after 4 bytes: the old text goes back (the budget is spent once).
+        let mut f = Fails { data: std::io::Cursor::new(old.to_vec()), budget: Some(4), sync_fails: false };
+        let e = put(&mut f, old, b"{\"b\": 2}").unwrap_err();
+        assert!(matches!(e, WriteError::Failed { restored: true, .. }), "{e}");
+        assert_eq!(f.data.get_ref(), old);
+        // Every flush fails: the file may be changed, and that is what is said.
+        let mut f = Fails { data: std::io::Cursor::new(old.to_vec()), budget: None, sync_fails: true };
+        let e = put(&mut f, old, b"{}").unwrap_err();
+        assert!(matches!(e, WriteError::Failed { restored: false, .. }) && e.to_string().contains("partly changed"), "{e}");
+        let mut f = Fails { data: std::io::Cursor::new(old.to_vec()), budget: None, sync_fails: false };
+        put(&mut f, old, b"{}").unwrap();
+        assert_eq!(f.data.get_ref(), b"{}");
+    }
 }
 
 #[cfg(all(test, unix))]
@@ -428,6 +541,11 @@ mod tests {
         assert_eq!(super::super::windows::owner_sid(&f).unwrap(), sid, "the owner stays");
         drop(f);
         assert!(write_checked(&file, &me, b"hello world", b"x").is_err(), "changed since read");
+        // Another program writing the file keeps us out, and nothing changes.
+        let other = fs::OpenOptions::new().write(true).open(&file).unwrap();
+        let e = write_checked(&file, &me, b"hi", b"x").unwrap_err();
+        assert!(matches!(e, WriteError::Refused(_)) && e.to_string().contains("in use"), "{e}");
+        drop(other);
         let link = dir.join("link");
         fs::create_dir(&link).unwrap();
         super::super::windows::set_mount_point(&link, &dir).unwrap();

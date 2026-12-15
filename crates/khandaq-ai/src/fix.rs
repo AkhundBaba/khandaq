@@ -148,6 +148,10 @@ pub fn plan(tool: &Tool, format: Format, mcp_keys: &[String], text: &str, ask: &
 /// `text` with `edits` made, checked by parsing it again.
 pub fn rewrite(format: Format, text: &str, edits: &[Edit]) -> Result<String, String> {
     const REFUSED: &str = "the change could not be made without risking the rest of the file, so it was left alone";
+    if format == Format::Yaml && yaml::documents(text) > 1 {
+        // The check below compares the first document only.
+        return Err("the file holds more than one YAML document, so it was left alone".into());
+    }
     let mut expected = scan::parse(format, text).ok_or("the file does not parse, so it was left alone")?;
     for e in edits {
         if !change_value(&mut expected, e) {
@@ -447,7 +451,24 @@ mod json {
     fn cut(text: &str, spans: &[(usize, usize)], k: usize) -> (usize, usize) {
         let b = text.as_bytes();
         let (mut a, mut z) = if k + 1 < spans.len() {
-            (spans[k].0, spans[k + 1].0)
+            // To just after the comma (and the rest of its line when that is only
+            // spaces or a comment about this member): comments above the next key stay.
+            let mut j = spans[k].1;
+            while j < b.len() && (b[j] == b' ' || b[j] == b'\t') {
+                j += 1;
+            }
+            if b.get(j) != Some(&b',') {
+                (spans[k].0, spans[k + 1].0)
+            } else {
+                j += 1;
+                while j < b.len() && (b[j] == b' ' || b[j] == b'\t') {
+                    j += 1;
+                }
+                if text[j..].starts_with("//") {
+                    j = text[j..].find('\n').map_or(text.len(), |n| j + n);
+                }
+                (spans[k].0, j.min(spans[k + 1].0))
+            }
         } else if k > 0 {
             (spans[k - 1].1, spans[k].1)
         } else {
@@ -519,6 +540,20 @@ mod json {
 /// after it. Flow style (`{a: 1}`), lists and anchors are not found or do not
 /// parse back the same, and are refused by the caller.
 mod yaml {
+    /// Documents in a YAML stream: a `---` or `...` line after content starts another.
+    pub fn documents(text: &str) -> usize {
+        let (mut n, mut content) = (0, false);
+        for l in text.lines() {
+            let t = l.trim_end();
+            if t == "---" || t.starts_with("--- ") || t == "..." {
+                content = false;
+            } else if !content && !t.trim().is_empty() && !t.trim_start().starts_with('#') && !t.starts_with('%') {
+                (n, content) = (n + 1, true);
+            }
+        }
+        n
+    }
+
     use super::{Edit, Op};
 
     fn indent(l: &str) -> usize {
@@ -623,6 +658,14 @@ mod tests {
             setting("claude-code", Format::Json, "{\"a\":1,\"enableAllProjectMcpServers\":true,\"b\":2}", "enableAllProjectMcpServers")
                 .unwrap();
         assert_eq!(out, "{\"a\":1,\"b\":2}");
+        // A comment above the next key stays; one on the removed member's own line goes with it.
+        let text = "{\n  \"enableAllProjectMcpServers\": true, // on\n  // about model\n  \"model\": \"x\"\n}\n";
+        let (_, out) = setting("claude-code", Format::Jsonc, text, "enableAllProjectMcpServers").unwrap();
+        assert_eq!(out, "{\n  // about model\n  \"model\": \"x\"\n}\n");
+        let (_, out) =
+            setting("claude-code", Format::Json, "{ \"enableAllProjectMcpServers\": true, \"b\": 2 }", "enableAllProjectMcpServers")
+                .unwrap();
+        assert_eq!(out, "{ \"b\": 2 }");
     }
 
     #[test]
@@ -666,6 +709,11 @@ mod tests {
         // Flow style is refused, not guessed.
         let flow = "extensions: {fs: {cmd: npx}}\n";
         assert!(plan(&tool("goose"), Format::Yaml, &keys, flow, &Ask::Server { name: "fs".into(), scope: None }).is_err());
+        // A second document is refused: the check after the edit sees only the first.
+        let two = "---\n# one\nextensions:\n  fs:\n    cmd: npx\n---\nextensions:\n  fs:\n    cmd: npx\n";
+        let e = plan(&tool("goose"), Format::Yaml, &keys, two, &Ask::Server { name: "fs".into(), scope: None }).unwrap_err();
+        assert!(e.contains("more than one YAML document"), "{e}");
+        assert_eq!(yaml::documents("---\n# c\na: 1\n...\n"), 1);
     }
 
     #[test]
