@@ -1382,7 +1382,9 @@ user-profile counts. The AI findings in the upload are rebuilt from an
 allow-list: check id, status, severity and the summary key with tool, server
 and setting names, counts and sizes only. Paths, file and host names, user
 names, settings contents, secrets, evidence and fix text stay on the
-computer. The console has an **AI tools** page ("which AI tools run
+computer. A behaviour detection under an AI agent keeps only the rule id,
+the agent name, the severity and the time: no command lines, process tree,
+paths or user names. The console has an **AI tools** page ("which AI tools run
 where") and an AI tools section on each machine page; both stay empty until
 agents report.
 

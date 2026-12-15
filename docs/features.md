@@ -531,7 +531,9 @@ names, project folders, settings files, commands and secret names are never
 in it. The `sw.ai.*`, `net.ai.*` and `os.storage.ai` findings in the same
 upload are rebuilt from an allow-list: check id, status, severity and the
 summary key with tool, server and setting names, counts and sizes. File and
-host names, evidence and fix text stay on the computer. Names are cut to 120
+host names, evidence and fix text stay on the computer. A behaviour
+detection under an AI agent keeps only the rule id, agent name, severity and
+time. Names are cut to 120
 bytes, and the console drops an item it cannot store rather than the
 upload. The console's **AI tools**
 page shows which AI tools run where across the fleet; each machine page lists

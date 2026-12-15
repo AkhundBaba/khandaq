@@ -204,7 +204,31 @@ fn hostname(lower: &str) -> bool {
 /// Rebuilds an AI finding for the upload from the fields that may leave
 /// the machine. The English summary becomes the check id (the key carries
 /// the meaning); evidence, remediation, remedy, fix and references go.
+///
+/// A behaviour detection under an AI agent (`av.behaviour` with the agent in
+/// its evidence) keeps only the rule id and the agent name: its command
+/// lines, process tree, paths and rule fields stay home.
 pub fn scrub(f: &mut Finding) {
+    if f.check_id == "av.behaviour" && f.evidence.contains_key("ev.agent") {
+        let keep = |k: &str| f.evidence.get(k).and_then(|v| clean(v)).unwrap_or_default();
+        let evidence = [("rule".to_string(), keep("rule")), ("agent".to_string(), keep("ev.agent"))].into();
+        *f = Finding {
+            check_id: std::mem::take(&mut f.check_id),
+            domain: f.domain,
+            severity: f.severity,
+            status: f.status,
+            summary: String::new(),
+            summary_key: None,
+            evidence,
+            remediation: None,
+            remedy: None,
+            fix: None,
+            references: Vec::new(),
+            observed_at: f.observed_at,
+        };
+        f.summary = f.check_id.clone();
+        return;
+    }
     if !is_ai(&f.check_id) {
         return;
     }
@@ -437,6 +461,36 @@ mod tests {
         assert_eq!((args["size"].as_str(), args["list"].as_str()), ("3 GB", ""));
         let args = &env.summary_key.as_ref().unwrap().args;
         assert_eq!((args["var"].as_str(), args["user"].as_str(), args["host"].as_str()), ("OLLAMA_HOST", "<user>", ""));
+    }
+
+    #[test]
+    fn behaviour_detections_under_an_agent_keep_only_rule_and_agent() {
+        let mut f = Finding::new(
+            "av.behaviour",
+            Domain::Software,
+            Severity::High,
+            Status::Fail,
+            "cat (process 42) read /home/alice/.ssh/id_ed25519",
+        )
+        .key("sum.av.behaviour.detected", &[("process", "cat"), ("pid", "42"), ("title", "AI agent reads keys"), ("state", "alerted")])
+        .evidence("rule", "7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1201")
+        .evidence("path", "/home/alice/bin/cat")
+        .evidence("tree", "claude (100) > bash -c 'cat ~/.ssh/id_ed25519' (42)")
+        .evidence("ev.CommandLine", "cat /home/alice/.ssh/id_ed25519")
+        .evidence("ev.agent", "claude")
+        .evidence("ev.agent_pid", "100")
+        .remediation("Check what /home/alice asked the agent to do");
+        let mut other = Finding::new("av.behaviour", Domain::Software, Severity::High, Status::Fail, "x").evidence("path", "/opt/x");
+        scrub(&mut f);
+        scrub(&mut other);
+        assert_eq!(other.evidence.len(), 1, "detections without an agent are not this module's");
+        let wire = serde_json::to_string(&f).unwrap();
+        for leak in ["alice", "home", "ssh", "cat", "bash", "agent_pid", "process"] {
+            assert!(!wire.contains(leak), "{leak} leaked: {wire}");
+        }
+        assert_eq!((f.severity, f.status, f.summary.as_str()), (Severity::High, Status::Fail, "av.behaviour"));
+        assert_eq!(f.evidence.len(), 2);
+        assert_eq!((f.evidence["rule"].as_str(), f.evidence["agent"].as_str()), ("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1201", "claude"));
     }
 
     #[test]

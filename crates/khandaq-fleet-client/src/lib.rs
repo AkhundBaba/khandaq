@@ -245,7 +245,7 @@ impl FleetClient {
     }
 
     /// Wraps a report into an upload for this machine, trimming the extras to the protocol limits.
-    /// AI findings leave as a name-only inventory: their evidence and user names stay here.
+    /// AI findings and behaviour detections under an AI agent leave scrubbed (`ai::scrub`).
     pub fn upload_for(
         &self,
         mut report: Report,
@@ -257,9 +257,6 @@ impl FleetClient {
         recent_events.truncate(limits::MAX_EVENTS);
         audit.truncate(limits::MAX_AUDIT);
         let ai_inventory = ai::inventory(&report);
-        // TODO(before wiring into the agent): behaviour detections from the AI agent rules
-        // (`av.behaviour` in recent_events) carry redacted command lines and are not scrubbed
-        // here yet. `wiring_needs_a_privacy_registry_entry` keeps that from shipping unseen.
         report.runs.iter_mut().flat_map(|r| r.findings.iter_mut()).chain(recent_events.iter_mut()).for_each(ai::scrub);
         Ok(ReportUpload {
             machine_id: creds.machine_id.clone(),
@@ -618,8 +615,8 @@ mod tests {
     }
 
     /// The agent does not report to a fleet yet. Whoever wires this client into
-    /// it must register the connection in the privacy registry first, and settle
-    /// how AI behaviour detections are scrubbed (see `upload_for`).
+    /// it must register the connection in the privacy registry first, listing the
+    /// AI inventory and the scrubbed AI findings and behaviour detections.
     #[test]
     fn wiring_needs_a_privacy_registry_entry() {
         let crates = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
