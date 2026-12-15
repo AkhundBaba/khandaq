@@ -12,8 +12,9 @@ Versions follow [semantic versioning](https://semver.org/).
   back for at most 1 day (was 7), and each postponement is recorded; History
   shows per-user update runs as self-reported, not approved; release builds
   never let a same-account client change an unelevated agent. On Windows,
-  users' files and the storage walkers are opened name by name through handles,
-  so a junction or symbolic link partway along a path is never followed.
+  users' files read through `safe::userfile` and the storage walkers are opened
+  name by name through handles, so a junction or symbolic link partway along
+  those paths is never followed.
 
 - Storage reports on Windows, Linux and macOS, read-only (Al-Khandaq deletes
   nothing): `os.storage.ai` shows what AI agents keep per user (transcripts,

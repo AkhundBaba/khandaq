@@ -153,16 +153,19 @@ audit trail, which no user can rewrite, and shows it:
 - **Muted alerts.** Notification settings (`notify.json`) are per person.
   When they keep high problems from showing (critical only, a snooze of more
   than a day, or quiet hours of more than 16 hours), the tray tells the
-  service, which records `alerts.muted` (and `alerts.unmuted`) and reports
-  `agent.self.alerts` to that person: "Alerts were muted by `<program>` at
-  `<time>`" when behaviour protection saw the program change the file, else
+  service, which records `alerts.muted` (and `alerts.unmuted`; at most one
+  such pair per account an hour) and reports `agent.self.alerts` to that
+  person: "Alerts were muted by `<program>` at `<time>`" when behaviour
+  protection saw the program change the file (rule "AI Agent Changes
+  Al-Khandaq Notification Settings", id `7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1208`), else
   "Alerts for `<account>` are muted since `<time>`". Every problem still
   goes to the service's history and log; muting hides toasts only.
 - **A stopped tray** (Windows). When a tray that was running goes silent for
   3 minutes while its account has an active, unlocked desktop, the service
   records `tray.missing` once (and `tray.back` when it returns) and reports
   `agent.self.alerts` (Medium) to that person. The service does not restart
-  the tray, so it never fights the person in a loop.
+  the tray, so it never fights the person in a loop. The silence clock
+  restarts after sleep and resume.
 - **Postponed scans.** A full-screen report holds a due scheduled scan back
   for at most 1 day past its interval (was 7), counts once per 5 minutes, and
   each held-back scan is recorded once (`scan.postponed`, with the account).
@@ -174,12 +177,17 @@ audit trail, which no user can rewrite, and shows it:
 - **Development runs.** A client running as the same account may change an
   unelevated agent (`khandaq-agent run --console`) only in debug builds;
   release builds always need an administrator (compile-time gate).
-- **Links partway along a user's path** (Windows). Reading users' files
-  (`safe::userfile`) and the storage walkers open each name relative to the
-  handle of the folder above it, from the drive root down, without following
-  reparse points: a junction or symbolic link anywhere on the path (even one
-  to a network share) is refused before anything past it is opened, and
-  folders are listed and entered through handles. Linux and macOS keep
+- **Links partway along a user's path** (Windows). `safe::userfile` reads
+  (file contents and folder owner checks) and the storage walkers
+  (`os.storage.*`) open each name relative to the handle of the folder above
+  it, from the drive root down, without following reparse points: a junction
+  or symbolic link anywhere on the path (even one to a network share) is
+  refused before anything past it is opened, and those folders are listed and
+  entered through handles. Some other readers of user folders (AI tool, rule
+  and model folders, browser extensions, developer tools) still list folders
+  by path and are being moved over; a junction cannot point to a share, so
+  what remains is a directory symbolic link, which needs Developer Mode or an
+  administrator to make. Linux and macOS keep
   following links above the last name: a Unix path lookup cannot reach a
   network share on its own, and the owner check on the opened file stops
   other users' files.

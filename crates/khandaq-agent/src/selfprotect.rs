@@ -10,7 +10,10 @@
 //!   program that changed the file when behaviour protection saw it (rule
 //!   [`NOTIFY_RULE`]), and reports `agent.self.alerts` to that person. Every
 //!   problem still reaches the agent's own history and log: muting only
-//!   hides toasts.
+//!   hides toasts. The finding shows at once; the audit records are at most
+//!   one muted/unmuted pair per account an hour ([`MUTE_RECORD_EVERY`]).
+//!   A gap between sweeps much longer than [`SWEEP_EVERY`] (sleep and
+//!   resume) restarts every tray's silence clock instead of raising an alarm.
 //! - **A stopped tray.** An account with an active, unlocked desktop
 //!   (Windows) whose tray reported before but has been silent for
 //!   [`TRAY_SILENT`] gets `tray.missing` once, until it reports again
@@ -51,6 +54,12 @@ pub const NOTIFY_RULE: &str = "7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1208";
 /// A detection of [`NOTIFY_RULE`] this long before muting is taken as its cause.
 const BLAME_WINDOW: Duration = Duration::from_secs(15 * 60);
 
+/// At most one `alerts.muted` record (and so one muted/unmuted pair) per
+/// account this often, so a program toggling the setting cannot flood the
+/// audit trail (at most 48 records a day). A mute that starts inside the hour
+/// is recorded once the hour is over, if it still holds.
+const MUTE_RECORD_EVERY: Duration = Duration::from_secs(60 * 60);
+
 /// Accounts remembered; more are ignored (a PC has a handful).
 const MAX_ACCOUNTS: usize = 64;
 
@@ -71,6 +80,10 @@ pub struct Account {
     /// The program behaviour protection saw changing the settings.
     muted_by: Option<String>,
     missing_since: Option<UtcTimestamp>,
+    /// The current mute has its `alerts.muted` record.
+    mute_recorded: bool,
+    /// When the last `alerts.muted` record was written.
+    last_mute_record: Option<Instant>,
 }
 
 /// A change worth an audit record.
@@ -96,6 +109,9 @@ impl Event {
 pub type Accounts = HashMap<String, Account>;
 
 static STATE: Mutex<Option<Accounts>> = Mutex::new(None);
+
+/// When [`sweep`] last ran.
+static LAST_SWEEP: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// The last due scan a postponement was recorded for.
 static POSTPONED: Mutex<Option<Option<UtcTimestamp>>> = Mutex::new(None);
@@ -127,20 +143,49 @@ pub fn on_alive(
         (true, false) => {
             a.muted_since = Some(now);
             a.muted_by = blame();
-            out.push(Event::Muted { by: a.muted_by.clone() });
         }
         (false, true) => {
             a.muted_since = None;
             a.muted_by = None;
-            out.push(Event::Unmuted);
+            // Only a recorded mute gets its end recorded, so the trail has whole pairs.
+            if std::mem::take(&mut a.mute_recorded) {
+                out.push(Event::Unmuted);
+            }
         }
         _ => {}
+    }
+    // The finding shows a mute at once; the audit record waits for the hourly allowance.
+    if a.muted_since.is_some()
+        && !a.mute_recorded
+        && a.last_mute_record.is_none_or(|t| at.saturating_duration_since(t) >= MUTE_RECORD_EVERY)
+    {
+        a.mute_recorded = true;
+        a.last_mute_record = Some(at);
+        out.push(Event::Muted { by: a.muted_by.clone() });
     }
     out
 }
 
-/// Accounts whose tray went silent while they have a desktop.
-pub fn on_sweep(map: &mut Accounts, now: UtcTimestamp, at: Instant, has_desktop: &dyn Fn(&str) -> bool) -> Vec<(String, Event)> {
+/// Accounts whose tray went silent while they have a desktop. `previous` is
+/// when the last sweep ran: a much longer gap means the machine slept (or the
+/// agent was held up), so every tray gets a fresh start instead of an alarm.
+pub fn on_sweep(
+    map: &mut Accounts,
+    now: UtcTimestamp,
+    at: Instant,
+    previous: &mut Option<Instant>,
+    has_desktop: &dyn Fn(&str) -> bool,
+) -> Vec<(String, Event)> {
+    let resumed = previous.is_some_and(|p| at.saturating_duration_since(p) > 2 * SWEEP_EVERY);
+    *previous = Some(at);
+    if resumed {
+        for a in map.values_mut() {
+            if a.seen.is_some() {
+                a.seen = Some(at);
+            }
+        }
+        return Vec::new();
+    }
     let mut out = Vec::new();
     for (account, a) in map.iter_mut() {
         let silent = a.seen.is_some_and(|s| at.saturating_duration_since(s) >= TRAY_SILENT);
@@ -162,7 +207,9 @@ pub fn tray_alive(shared: &Shared, account: &str, muted: bool) {
 
 /// Looks for silent trays; called every [`SWEEP_EVERY`] by `lifecycle`.
 pub fn sweep(shared: &Shared) {
-    let events = with_state(|m| on_sweep(m, UtcTimestamp::now(), Instant::now(), &crate::ipc::has_active_desktop));
+    let mut last = LAST_SWEEP.lock().unwrap_or_else(|e| e.into_inner());
+    let events = with_state(|m| on_sweep(m, UtcTimestamp::now(), Instant::now(), &mut last, &crate::ipc::has_active_desktop));
+    drop(last);
     for (account, e) in events {
         record(shared, &account, &e);
     }
@@ -263,6 +310,8 @@ mod tests {
     use super::*;
     use khandaq_core::Check;
 
+    use crate::lifecycle::IntegrityCheck;
+
     fn t(s: &str) -> UtcTimestamp {
         s.parse().unwrap()
     }
@@ -295,20 +344,59 @@ mod tests {
         on_alive(&mut m, r"PC\amr", false, now, start, || None);
         on_alive(&mut m, r"PC\guest", false, now, start, || None);
         let later = start + TRAY_SILENT + Duration::from_secs(1);
-        assert!(on_sweep(&mut m, now, start + Duration::from_secs(60), &|_| true).is_empty(), "not silent yet");
+        assert!(on_sweep(&mut m, now, start + Duration::from_secs(60), &mut None, &|_| true).is_empty(), "not silent yet");
         let desk = |a: &str| a == r"PC\amr";
         assert_eq!(
-            on_sweep(&mut m, now, later, &desk),
+            on_sweep(&mut m, now, later, &mut None, &desk),
             vec![(r"PC\amr".to_string(), Event::TrayMissing)],
             "signed-out accounts do not count"
         );
-        assert!(on_sweep(&mut m, now, later, &desk).is_empty(), "once");
+        assert!(on_sweep(&mut m, now, later, &mut None, &desk).is_empty(), "once");
         let meta = CheckMeta { id: ALERTS_FINDING, ..crate::lifecycle::IntegrityCheck::new().meta().clone() };
         assert_eq!(findings_of(&meta, &m)[0].severity, Severity::Medium);
         assert_eq!(on_alive(&mut m, r"PC\amr", false, now, later, || None), vec![Event::TrayBack]);
         assert!(findings_of(&meta, &m).is_empty());
         // An account never seen is not reported: there is no tray to miss.
-        assert!(on_sweep(&mut Accounts::new(), now, later, &|_| true).is_empty());
+        assert!(on_sweep(&mut Accounts::new(), now, later, &mut None, &|_| true).is_empty());
+    }
+
+    #[test]
+    fn a_resume_from_sleep_is_not_a_stopped_tray() {
+        let mut m = Accounts::new();
+        let start = Instant::now();
+        let now = t("2026-12-15T10:00:00Z");
+        on_alive(&mut m, r"PC\amr", false, now, start, || None);
+        let mut prev = Some(start);
+        // The machine slept for an hour: the first sweep after it only restarts the clocks.
+        let woke = start + Duration::from_secs(3600);
+        assert!(on_sweep(&mut m, now, woke, &mut prev, &|_| true).is_empty());
+        assert!(on_sweep(&mut m, now, woke + SWEEP_EVERY, &mut prev, &|_| true).is_empty());
+        // A tray that still does not report is reported after the usual silence.
+        let silent = woke + TRAY_SILENT;
+        assert!(on_sweep(&mut m, now, silent - SWEEP_EVERY, &mut prev, &|_| true).is_empty());
+        assert_eq!(on_sweep(&mut m, now, silent, &mut prev, &|_| true).len(), 1);
+    }
+
+    #[test]
+    fn toggling_mute_writes_at_most_one_pair_an_hour() {
+        let mut m = Accounts::new();
+        let start = Instant::now();
+        let now = t("2026-12-15T10:00:00Z");
+        let mut written = 0;
+        // Toggled on every report (4 a minute) for a day.
+        for i in 0..4 * 60 * 24u64 {
+            written += on_alive(&mut m, r"PC\amr", i % 2 == 0, now, start + Duration::from_secs(15 * i), || None).len();
+        }
+        assert!(written <= 48, "{written}");
+        // A mute that began inside the hour is still recorded once the hour is over.
+        let mut m = Accounts::new();
+        assert_eq!(on_alive(&mut m, "u", true, now, start, || None).len(), 1);
+        assert_eq!(on_alive(&mut m, "u", false, now, start + Duration::from_secs(60), || None), vec![Event::Unmuted]);
+        assert!(on_alive(&mut m, "u", true, now, start + Duration::from_secs(120), || None).is_empty(), "inside the hour");
+        assert!(findings_of(&CheckMeta { id: ALERTS_FINDING, ..IntegrityCheck::new().meta().clone() }, &m).len() == 1, "shown at once");
+        let hour = start + MUTE_RECORD_EVERY;
+        assert_eq!(on_alive(&mut m, "u", true, now, hour, || None), vec![Event::Muted { by: None }]);
+        assert!(on_alive(&mut m, "u", true, now, hour + Duration::from_secs(60), || None).is_empty());
     }
 
     #[test]

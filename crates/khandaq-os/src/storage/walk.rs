@@ -134,9 +134,24 @@ impl Walker {
     pub fn measure_with(&mut self, dir: &Path, links: bool, quiet: &[&str]) -> Option<Usage> {
         let (root, modified) = open_root(dir)?;
         self.tally.begin(if quiet.is_empty() { modified } else { None });
-        let mut stack = vec![(dir.to_path_buf(), 0usize, false, std::rc::Rc::new(root))];
+        // Each pending folder keeps its parent's handle and is opened only when
+        // popped, so the handles held at once are the folders on the current
+        // path with children still waiting, not every folder seen.
+        let root = std::rc::Rc::new(root);
+        let mut stack = vec![(dir.to_path_buf(), 0usize, false, root, None::<std::ffi::OsString>)];
         let mut complete = true;
-        'walk: while let Some((d, depth, hushed, held)) = stack.pop() {
+        'walk: while let Some((d, depth, hushed, parent, name)) = stack.pop() {
+            let held = match name {
+                None => parent,
+                Some(n) => {
+                    let opened = open_child(&parent, &d, &n);
+                    drop(parent);
+                    match opened {
+                        Some(h) => std::rc::Rc::new(h),
+                        None => continue,
+                    }
+                }
+            };
             for e in read(&held, &d) {
                 self.entries += 1;
                 if self.exhausted() {
@@ -148,9 +163,7 @@ impl Walker {
                 if e.dir {
                     self.tally.add(FileFacts { id: None, links: 1, size: 0, modified: when(e.modified) });
                     if depth < self.limits.max_depth {
-                        if let Some(sub) = open_child(&held, &d, &e.name) {
-                            stack.push((d.join(&e.name), depth + 1, hush, std::rc::Rc::new(sub)));
-                        }
+                        stack.push((d.join(&e.name), depth + 1, hush, held.clone(), Some(e.name.clone())));
                     } else {
                         complete = false;
                     }
@@ -261,12 +274,12 @@ fn open_root(dir: &Path) -> Option<(Held, Option<SystemTime>)> {
 }
 
 #[cfg(windows)]
-fn open_child(parent: &Held, _parent_path: &Path, name: &std::ffi::OsStr) -> Option<Held> {
+fn open_child(parent: &Held, _path: &Path, name: &std::ffi::OsStr) -> Option<Held> {
     khandaq_core::safe::windows::open_dir_read_in(parent, name).ok()
 }
 
 #[cfg(not(windows))]
-fn open_child(_parent: &Held, _parent_path: &Path, _name: &std::ffi::OsStr) -> Option<Held> {
+fn open_child(_parent: &Held, _path: &Path, _name: &std::ffi::OsStr) -> Option<Held> {
     Some(())
 }
 
