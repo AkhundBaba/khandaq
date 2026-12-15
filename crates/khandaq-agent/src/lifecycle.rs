@@ -12,10 +12,12 @@
 //!   service DACL (`service_acl`, Windows), and repairs the DACL.
 //!
 //! [`spawn_watch`] repeats the checkpoint, the verification and the DACL
-//! comparison every [`WATCH_EVERY`]. [`on_stop`] appends `service.stopped`
+//! comparison every [`WATCH_EVERY`], and looks for stopped trays
+//! (`selfprotect`) every minute. [`on_stop`] appends `service.stopped`
 //! and signs the head. The results feed [`IntegrityCheck`]: the findings
 //! `agent.audit.integrity`, `agent.self.integrity` and
-//! `agent.service.protection` in every report.
+//! `agent.service.protection` in every report, and `agent.self.alerts`
+//! (`selfprotect`) when someone muted alerts or their tray stopped.
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -198,8 +200,13 @@ pub fn spawn_watch(shared: &Arc<Shared>, paths: &Paths, stop: &StopToken) -> Opt
     std::thread::Builder::new()
         .name("self-watch".into())
         .spawn(move || {
-            while !stop.wait(WATCH_EVERY) {
-                watch_once(&shared, &paths, false);
+            let mut last = std::time::Instant::now();
+            while !stop.wait(crate::selfprotect::SWEEP_EVERY) {
+                crate::selfprotect::sweep(&shared);
+                if last.elapsed() >= WATCH_EVERY {
+                    last = std::time::Instant::now();
+                    watch_once(&shared, &paths, false);
+                }
             }
         })
         .ok()
@@ -302,6 +309,7 @@ fn findings(meta: &CheckMeta, s: &State) -> Vec<Finding> {
     if let Some(st) = &s.service {
         out.extend(crate::service_acl::finding(&svc_meta, st));
     }
+    out.extend(crate::selfprotect::findings(&CheckMeta { id: crate::selfprotect::ALERTS_FINDING, ..meta.clone() }));
     out
 }
 

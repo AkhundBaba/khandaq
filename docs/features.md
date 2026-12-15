@@ -141,6 +141,49 @@ kept 30 days or 10,000 rows. Fail events go to the webhook if one is set.
 | `av.realtime.files` | Real-time file scanning | Win WS, Win Srv, Ubuntu | no | Scans new and changed files in Downloads, Desktop, Temp and start-up folders right after they are written. |
 | `av.realtime.exec` | Block malware before it runs (Linux) | Ubuntu | yes | Uses fanotify to stop programs that match Critical rules from starting. Off by default; enable with block_exec in av.json. |
 
+## What a normal user can still change, and how it shows
+
+AI agents run as the signed-in person, so anything that person can do
+without an administrator, a prompt-injected agent can do too. Approving
+fixes, accepting risks and every setting that changes protection already
+need an administrator (see the admin guide, "Who can do what"). What is
+left stays the person's choice, but the service records it in its own signed
+audit trail, which no user can rewrite, and shows it:
+
+- **Muted alerts.** Notification settings (`notify.json`) are per person.
+  When they keep high problems from showing (critical only, a snooze of more
+  than a day, or quiet hours of more than 16 hours), the tray tells the
+  service, which records `alerts.muted` (and `alerts.unmuted`) and reports
+  `agent.self.alerts` to that person: "Alerts were muted by `<program>` at
+  `<time>`" when behaviour protection saw the program change the file, else
+  "Alerts for `<account>` are muted since `<time>`". Every problem still
+  goes to the service's history and log; muting hides toasts only.
+- **A stopped tray** (Windows). When a tray that was running goes silent for
+  3 minutes while its account has an active, unlocked desktop, the service
+  records `tray.missing` once (and `tray.back` when it returns) and reports
+  `agent.self.alerts` (Medium) to that person. The service does not restart
+  the tray, so it never fights the person in a loop.
+- **Postponed scans.** A full-screen report holds a due scheduled scan back
+  for at most 1 day past its interval (was 7), counts once per 5 minutes, and
+  each held-back scan is recorded once (`scan.postponed`, with the account).
+- **Per-user update runs and lists.** Runs a person's own session reports
+  are recorded by the service under the verified account, marked
+  self-reported, and History shows them as "Reported by `<account>` (not seen
+  by the service)", never as an approval. A per-user update list speaks only
+  for that person's own profile.
+- **Development runs.** A client running as the same account may change an
+  unelevated agent (`khandaq-agent run --console`) only in debug builds;
+  release builds always need an administrator (compile-time gate).
+- **Links partway along a user's path** (Windows). Reading users' files
+  (`safe::userfile`) and the storage walkers open each name relative to the
+  handle of the folder above it, from the drive root down, without following
+  reparse points: a junction or symbolic link anywhere on the path (even one
+  to a network share) is refused before anything past it is opened, and
+  folders are listed and entered through handles. Linux and macOS keep
+  following links above the last name: a Unix path lookup cannot reach a
+  network share on its own, and the owner check on the opened file stops
+  other users' files.
+
 ## Actions (fixes)
 
 Actions are the only code that changes the machine
@@ -235,7 +278,7 @@ last version is always scanned; 0 = every change]. Under `schedule`:
 `quiet_hours` [`{"start": 23, "end": 6}`, local hours; `null` = none; a
 scheduled scan does not start inside them], `defer_fullscreen` [true: wait
 while someone runs a full-screen app or game, as reported by the tray, for at
-most 7 days past the interval]. Manual scans ignore both.
+most 1 day past the interval; each postponement is recorded]. Manual scans ignore both.
 
 **Scans:** quick (each user's Downloads, Desktop, Temp, Startup folder,
 including where a signed-in person's Desktop, Downloads and Temp really are

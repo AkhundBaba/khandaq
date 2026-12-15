@@ -147,6 +147,15 @@ pub enum Request {
     /// A signed-in person's tray reports a full-screen app or game, so a
     /// scheduled scan waits. Only sent while it is true. Data: `{"noted": true}`.
     ReportFullscreen,
+    /// A signed-in person's tray says it is running, and whether the
+    /// person's notification settings keep high problems from showing
+    /// (`notify_prefs::NotifyPrefs::mutes_important`). Sent about once a
+    /// minute; the agent records muting and a tray that stops reporting.
+    /// Data: `{"noted": true}`.
+    TrayAlive {
+        #[serde(default)]
+        muted: bool,
+    },
     /// The antivirus at a glance: settings, engine and lists, schedule,
     /// scan history, quarantine, recent detections, last self-test.
     /// Read-only. Data: `khandaq_av::state::AvState`. Settings change only

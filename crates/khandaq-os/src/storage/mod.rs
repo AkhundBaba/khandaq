@@ -183,6 +183,19 @@ pub fn evaluate_free(meta: &CheckMeta, drive: &str, free: u64, total: u64) -> Fi
 
 /// Bytes under `dir`, not following links or junctions; `None` when it does
 /// not exist. `false` when it stopped after [`MAX_ENTRIES`] entries.
+/// On Windows through [`walk::Walker`], so a junction or link partway along
+/// a user's path (such as `AppData`) is not followed either.
+#[cfg(windows)]
+pub fn dir_size(dir: &Path) -> Option<(u64, bool)> {
+    let limits = walk::Limits {
+        deadline: std::time::Instant::now() + std::time::Duration::from_secs(3600),
+        max_entries: MAX_ENTRIES,
+        max_depth: usize::MAX,
+    };
+    walk::Walker::new(limits).measure(dir, false).map(|u| (u.bytes, u.complete))
+}
+
+#[cfg(not(windows))]
 pub fn dir_size(dir: &Path) -> Option<(u64, bool)> {
     std::fs::symlink_metadata(dir).ok().filter(|m| m.is_dir())?;
     let (mut stack, mut total, mut seen) = (vec![dir.to_path_buf()], 0u64, 0usize);

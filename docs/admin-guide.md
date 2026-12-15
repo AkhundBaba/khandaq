@@ -93,7 +93,8 @@ as the approver. Whatever name the client sends is replaced.
 Development exception: when the agent itself is not elevated
 (`khandaq-agent run --console` as a normal user), a client running as the same
 account may also approve. Actions then run with that account's own rights. An
-elevated agent or the service never allows this.
+elevated agent or the service never allows this, and release builds never
+allow it at all (a compile-time gate): only debug builds have this exception.
 
 ### 1.3 Plan, approve, apply
 
@@ -935,7 +936,7 @@ is logged). Keys may be given individually.
 | `realtime_max_files_per_sec` | `200` | The file watch scans at most this many files a second; `0` = no limit |
 | `realtime_rescan_cooldown_secs` | `600` | A file that keeps changing is scanned again at most this often (every 30 s for programs and scripts); its last version is always scanned. `0` = every change |
 | `schedule.quiet_hours` | `{"start": 23, "end": 6}` | Local hours when a scheduled scan does not start, even an overdue one. May cross midnight; `null` = none |
-| `schedule.defer_fullscreen` | `true` | A scheduled scan waits while a signed-in person runs a full-screen app or game (reported by the tray), for at most 7 days past its interval |
+| `schedule.defer_fullscreen` | `true` | A scheduled scan waits while a signed-in person runs a full-screen app or game (reported by the tray), for at most 1 day past its interval. Each held-back scan is recorded in the audit trail (`scan.postponed`, with the account) |
 | `scan_timeout_secs` | `10` | YARA-X time limit per file (minimum 1) |
 | `block_exec` | `false` | Linux, root only: deny execution of files matching Critical rules through fanotify. Off by default: a blocked file cannot run at all, so test it on representative machines first. |
 | `block_exec_budget_ms` | `250` | Time budget per block decision, clamped to 20–5000; past it the file is allowed |
@@ -2030,6 +2031,11 @@ that it is **not silent**.
 | An agent binary is replaced or patched | No | Yes at the next start: `agent.self.integrity` (Critical), against the signed `khandaq-binaries.sha256` |
 | The install folder becomes writable by non-admins | No | Yes: `agent.self.integrity` |
 | The service DACL is loosened so others can stop or reconfigure it | Repaired at start and hourly | Yes: `service.dacl.changed` in the audit trail, `agent.service.protection` |
+| A user (or an AI agent running as one) mutes alerts in their own notification settings | No: it is their choice | Yes: `alerts.muted` in the audit trail with the program behaviour protection saw changing the file; `agent.self.alerts` shown to that person. Problems are still recorded |
+| A user kills the tray (Windows) | No | Yes: `tray.missing` in the trail after 3 minutes without a report while the account has an active desktop; `agent.self.alerts` (Medium). Not restarted by the service |
+| A user keeps claiming a full-screen app so scheduled scans wait | Limited: at most 1 day past the interval | Yes: `scan.postponed` once per held-back scan, with the account |
+| A user reports false per-user update runs | No (they speak for their own profile) | Recorded under the verified account and shown in History as self-reported, never as approved |
+| A junction or link partway along a user's path (Windows) | Yes: user files and storage folders are opened name by name through handles, never through a link | |
 | An administrator stops the service | No (Windows cannot stop an administrator) | Yes: `service.stopped` in the trail; after 5 minutes the tray shows "Protection is not running" with a critical notification; the next start records whether the stop was clean |
 | The agent is killed or crashes | No | Yes: the next start records "ended without a clean stop"; the tray alert as above |
 | SYSTEM/root malware rewrites everything consistently (reads the key, re-signs the chain, replaces the binary and its manifest) | No | Only from outside the machine: forward the agent log or the Event Log to a SIEM and compare the checkpoint hashes it saw (`audit checkpoint signed` lines) |

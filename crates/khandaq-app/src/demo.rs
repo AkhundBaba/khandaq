@@ -213,7 +213,7 @@ impl Demo {
             Request::CancelRestart => Ok(json!({ "cancelled": true })),
             Request::ReportUserUpdates { items, .. } => Ok(json!({ "stored": items.len() })),
             Request::RecordUserRun { .. } => Ok(json!({ "recorded": true })),
-            Request::ReportFullscreen => Ok(json!({ "noted": true })),
+            Request::ReportFullscreen | Request::TrayAlive { .. } => Ok(json!({ "noted": true })),
             Request::CollectDiagnostics => Err(ClientError::Agent("The demo has no diagnostics to collect".into())),
             Request::SelfUpdateStatus => to(serde_json::to_value(demo_self_update())),
             Request::CheckForUpdates => Ok(json!({ "queued": true })),
