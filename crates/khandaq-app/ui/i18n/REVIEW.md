@@ -348,3 +348,12 @@ New terms; please confirm:
 - Later the same day, `bh.decoys_note` (the decoy AWS profile, tools that use every profile, not on macOS):
   profile → Dari پروفایل ⚠, Pashto پروفایل ⚠; sign-in error → خطای ورود / د ننوتلو تېروتنه ⚠; watched (file reads) →
   دیده نمی‌شود / نه څارل کېږي ⚠. `prod-admin-backup`, `profile = '*'`, Steampipe and CloudQuery stay in English.
+
+## Added 2026-12-15 (self-protection, `agent.self.alerts`): machine-translated, unreviewed ⚠
+
+4 keys: `history.self_reported`, `sum.agent.self.alerts.tray_missing`, `sum.agent.self.alerts.muted_by`,
+`sum.agent.self.alerts.muted`. Terms; please confirm:
+- muted (alerts) → Dari خاموش شدند ⚠, Pashto چوپې شوې ⚠
+- tray (Al-Khandaq's tray icon) → Dari نوار سیستم (as in `settings.sound_note`), Pashto ټری (as there)
+- session (a person's sign-in) → Dari نشست ⚠, Pashto ناسته ⚠
+- reported by / not seen by the service → Dari گزارش‌شده توسط … (سرویس آن را ندیده است) ⚠, Pashto د … له خوا راپور شوی (سرویس نه دی لیدلی) ⚠

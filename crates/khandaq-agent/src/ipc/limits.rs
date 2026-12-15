@@ -62,6 +62,8 @@ pub fn limit_for(req: &Request) -> Option<(&'static str, Limit)> {
         // this one only makes its refusals audited like the others.
         Request::RecordUserRun { .. } => ("record_user_run", per(20, 60)),
         Request::ReportFullscreen => ("report_fullscreen", Limit { max: 1, window: FULLSCREEN_EVERY }),
+        // The tray reports once a minute.
+        Request::TrayAlive { .. } => ("tray_alive", per(4, 1)),
         _ => return None,
     })
 }
@@ -183,6 +185,7 @@ mod tests {
             R::CheckForUpdates,
             R::ReportUserUpdates { items: vec![], error: None },
             R::RecordUserRun { outcome },
+            R::TrayAlive { muted: true },
         ];
         for r in &limited {
             assert!(limit_for(r).is_some(), "{r:?}");

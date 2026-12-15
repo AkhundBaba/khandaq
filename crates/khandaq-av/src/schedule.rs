@@ -85,8 +85,11 @@ pub enum Decision {
 
 /// Grace after the interval: past it, the preferred day and hour no longer matter.
 const OVERDUE: TimeDelta = TimeDelta::days(2);
-/// Past the interval by this much, a full-screen app no longer holds the scan back.
-pub const FULLSCREEN_MAX_DEFER: TimeDelta = TimeDelta::days(7);
+/// Past the interval by this much, a full-screen app no longer holds the scan
+/// back. A report needs no administrator, so this bounds how long anyone
+/// signed in can put a scan off; each postponement is also recorded
+/// (`khandaq-agent` `selfprotect`, `scan.postponed`).
+pub const FULLSCREEN_MAX_DEFER: TimeDelta = TimeDelta::days(1);
 
 /// Whether the scheduled scan should start at `now` (local time `local`).
 pub fn due(s: &Schedule, last: Option<UtcTimestamp>, now: UtcTimestamp, local: (u32, u32), c: Conditions) -> Decision {
@@ -300,6 +303,8 @@ mod tests {
         let due_today = Some(t("2026-10-28T13:00:00Z"));
         assert_eq!(due(&s, due_today, now, (3, 13), game), Decision::WaitingForFullscreen);
         assert_eq!(due(&Schedule { defer_fullscreen: false, ..s.clone() }, due_today, now, (3, 13), game), Decision::Start);
+        let a_day_late = Some(t("2026-10-27T12:00:00Z"));
+        assert_eq!(due(&s, a_day_late, now, (3, 13), game), Decision::Start, "at most a day past due");
         let far_too_long = Some(t("2026-10-20T12:00:00Z"));
         assert_eq!(due(&s, far_too_long, now, (3, 13), game), Decision::Start, "a false report cannot stop scans for good");
         assert_eq!(due(&s, None, now, (3, 13), game), Decision::Start, "first scan is not held back");

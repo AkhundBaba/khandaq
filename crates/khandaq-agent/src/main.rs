@@ -41,6 +41,7 @@ mod profiles;
 mod registry;
 mod scheduler;
 mod selfcheck;
+mod selfprotect;
 mod selfupdate;
 #[cfg(windows)]
 mod service;
