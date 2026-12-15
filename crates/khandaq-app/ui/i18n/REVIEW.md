@@ -335,3 +335,16 @@ New terms; please confirm:
 - transcript (an agent's saved chat) → Dari گفتگوی ثبت‌شده ⚠, Pashto ثبت شوې خبرې اترې ⚠
 - retention setting → Dari تنظیم نگهداری ⚠, Pashto د ساتنې تنظیم ⚠
 - cache uses the existing حافظهٔ نهان / کیش; commands (`cargo clean`, `powercfg /hibernate off`...), menu paths and `cleanupPeriodDays` stay in English.
+
+## Added 2026-12-14 (AI agent behaviour, decoy credentials, `sw.ai.changes`): machine-translated, unreviewed ⚠
+
+14 keys: `bh.sum.rule_agent`, `bh.sum.decoy`, `bh.kind.decoy`, `bh.decoys_on`, `sum.sw.ai.changes.*` and `rem.sw.ai.changes.*`
+(`rem.sw.ai.changes.tunnel_agent` repeats `rem.net.ai.tunnels.agent`). New terms; please confirm:
+- decoy (a fake file set as a trap) → Dari فریبنده ⚠ (alt. طعمه), Pashto غولوونکی ⚠
+- credentials → Dari اعتبارنامه ⚠, Pashto پېژند / پېژندنې ⚠
+- safety setting → Dari تنظیم مصونیتی ⚠, Pashto د خوندیتوب تنظیم ⚠; turned off → غیرفعال شد / بند شو
+- home folder → Dari فولدر خانه ⚠, Pashto کور فولدر ⚠
+- `AWS`, `.env`, `MCP` and agent and product names are left in English.
+- Later the same day, `bh.decoys_note` (the decoy AWS profile, tools that use every profile, not on macOS):
+  profile → Dari پروفایل ⚠, Pashto پروفایل ⚠; sign-in error → خطای ورود / د ننوتلو تېروتنه ⚠; watched (file reads) →
+  دیده نمی‌شود / نه څارل کېږي ⚠. `prod-admin-backup`, `profile = '*'`, Steampipe and CloudQuery stay in English.

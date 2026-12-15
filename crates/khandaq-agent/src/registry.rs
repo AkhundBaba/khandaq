@@ -59,7 +59,11 @@ pub fn monitors() -> Vec<Box<dyn Monitor>> {
     monitors.extend(khandaq_patch::monitors());
     monitors.extend(khandaq_devices::monitors());
     monitors.extend(khandaq_remote::monitors());
+    // The behaviour engine names AI agents with khandaq-ai's catalogue, which it cannot depend on.
+    let net = &khandaq_ai::scan::catalogue().network;
+    khandaq_av::behaviour::set_agent_matcher(std::sync::Arc::new(|image: &str, cmd: &str| khandaq_ai::net::agent_name(image, cmd, net)));
     monitors.extend(khandaq_av::monitors());
+    monitors.extend(khandaq_ai::monitors());
     // MERGE POINT: monitors.extend(khandaq_av::monitors());
     #[cfg(feature = "demo")]
     monitors.extend(crate::demo::monitors());

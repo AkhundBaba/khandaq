@@ -1764,6 +1764,12 @@ the user before they send it.
 
 ## 19. Uninstall and what remains
 
+Every uninstaller below runs `khandaq-agent service remove-decoys` once the
+agent has stopped. It removes the ransomware canaries and the decoy
+credential files (`behaviour.decoys`) from every home folder. A decoy that
+someone changed is left in place. You can run the same command by hand, as
+administrator or root, with the service stopped.
+
 ### 19.1 Windows
 
 ```

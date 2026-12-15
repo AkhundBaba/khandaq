@@ -131,6 +131,15 @@ impl Action for SetSettings {
         if !new.auto_response.quarantine_malicious && old.auto_response.quarantine_malicious {
             warnings.push("Malicious files found by the file watch or a scheduled scan will no longer be quarantined on their own.".into());
         }
+        if new.behaviour.decoys && !old.behaviour.decoys {
+            warnings.push(
+                "Decoy credential files (~/.aws/credentials where none exists, ~/.khandaq-decoy/.env) will be created in each person's \
+                 home folder (not on macOS, where file reads are not watched). Programs that read them are reported. Tools set to \
+                 use every AWS profile (such as Steampipe or CloudQuery with profile = '*') will get a sign-in error for the decoy \
+                 profile prod-admin-backup. Turning this off removes them again."
+                    .into(),
+            );
+        }
         let mut args = args.clone();
         args.insert("settings".into(), serde_json::to_string(&new).map_err(|e| CheckError::Other(e.to_string()))?);
         Ok(ActionPlan {

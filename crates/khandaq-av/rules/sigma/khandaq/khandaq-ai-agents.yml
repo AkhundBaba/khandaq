@@ -1,0 +1,443 @@
+# Al-Khandaq's behaviour rules for processes started by an AI agent.
+# Licence: GPL-3.0-only, part of Al-Khandaq.
+#
+# `AgentName` and `AgentProcessId` are set by the engine when the process, or
+# one of its parents, is an AI agent from the khandaq-ai catalogue (see
+# behaviour/mod.rs). Every rule here needs `AgentName` and carries the tag
+# `khandaq.ai-agent`: when one matches, other rules' hits of the same or a
+# lower level on the same event are dropped (recovery rules always stay).
+# `AgentName|exists: true` is Al-Khandaq's matcher, not standard pySigma:
+# drop that selection when exporting these rules. `filter*` and `scope*`
+# selections are not used to choose which file opens reach the engine. Agents are reported, never blocked: these rules alert, and only
+# a process the agent started can be stopped (when `stop_on_rules` is on).
+# OWASP Top 10 for Agentic Applications 2026: ASI02 Tool Misuse, ASI03
+# Identity and Privilege Abuse, ASI05 Unexpected Code Execution, ASI10 Rogue Agents.
+title: AI Agent Reads SSH Keys Or Cloud Credentials
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1201
+status: experimental
+description: A process under an AI agent opened a file in ~/.ssh, ~/.aws, ~/.kube, ~/.azure or the gcloud folder. Agents rarely need key material; a prompt injection or a malicious tool collecting credentials does.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.credential-access
+    - attack.t1552.001
+    - attack.t1552.004
+    - owasp.agentic.asi03
+    - khandaq.ai-agent
+logsource:
+    category: file_access
+detection:
+    selection_agent:
+        AgentName|exists: true
+    selection_target:
+        TargetFilename|contains:
+            - '\.ssh\'
+            - '/.ssh/'
+            - '\.aws\'
+            - '/.aws/'
+            - '\.kube\'
+            - '/.kube/'
+            - '\.azure\'
+            - '/.azure/'
+            - '\AppData\Roaming\gcloud\'
+            - '/.config/gcloud/'
+    filter_public:
+        TargetFilename|endswith:
+            - '.pub'
+            - 'known_hosts'
+            - 'known_hosts.old'
+            - 'authorized_keys'
+            - '\.ssh\config'
+            - '/.ssh/config'
+            - '\.aws\config'
+            - '/.aws/config'
+    filter_tools:
+        Image|endswith:
+            - '\ssh.exe'
+            - '/ssh'
+            - '\scp.exe'
+            - '/scp'
+            - '\sftp.exe'
+            - '/sftp'
+            - '\ssh-agent.exe'
+            - '/ssh-agent'
+            - '\ssh-add.exe'
+            - '/ssh-add'
+            - '\ssh-keygen.exe'
+            - '/ssh-keygen'
+            - '\git.exe'
+            - '/git'
+            - '\git-remote-https.exe'
+            - '/git-remote-https'
+            - '\aws.exe'
+            - '/aws'
+            - '\kubectl.exe'
+            - '/kubectl'
+            - '\helm.exe'
+            - '/helm'
+    condition: all of selection_* and not 1 of filter_*
+falsepositives:
+    - Asking the agent to inspect or fix your own SSH or cloud configuration
+level: high
+---
+title: AI Agent Reads Browser Cookies Or Saved Passwords
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1202
+status: experimental
+description: A process under an AI agent opened a browser's cookie or saved-password store. With those, a session can be taken over without the password.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.credential-access
+    - attack.t1539
+    - attack.t1555.003
+    - owasp.agentic.asi03
+    - khandaq.ai-agent
+logsource:
+    category: file_access
+detection:
+    selection_agent:
+        AgentName|exists: true
+    # Real browser profiles only: Electron and WebView2 apps (some of them
+    # agents) keep their own `Network\Cookies` and read it at every start.
+    scope_profile:
+        TargetFilename|contains:
+            - '\Google\Chrome\User Data\'
+            - '\Chromium\User Data\'
+            - '\Microsoft\Edge\User Data\'
+            - '\BraveSoftware\'
+            - '\Vivaldi\User Data\'
+            - '\Opera Software\'
+            - '\Mozilla\Firefox\Profiles\'
+            - '/.config/google-chrome/'
+            - '/.config/chromium/'
+            - '/.config/microsoft-edge/'
+            - '/.config/BraveSoftware/'
+            - '/.mozilla/firefox/'
+            - '/Library/Application Support/Google/Chrome/'
+            - '/Library/Application Support/Microsoft Edge/'
+            - '/Library/Application Support/BraveSoftware/'
+            - '/Library/Application Support/Firefox/Profiles/'
+    selection_store:
+        TargetFilename|endswith:
+            - '\Network\Cookies'
+            - '\Login Data'
+            - '\Login Data For Account'
+            - '\cookies.sqlite'
+            - '\logins.json'
+            - '\key4.db'
+            - '/Cookies'
+            - '/Login Data'
+            - '/cookies.sqlite'
+            - '/logins.json'
+            - '/key4.db'
+    filter_browsers:
+        Image|endswith:
+            - '\chrome.exe'
+            - '\msedge.exe'
+            - '\firefox.exe'
+            - '\brave.exe'
+            - '\opera.exe'
+            - '\vivaldi.exe'
+            - '\msedgewebview2.exe'
+            - '/chrome'
+            - '/chromium'
+            - '/firefox'
+            - '/msedge'
+            - '/brave'
+    condition: all of selection_* and scope_profile and not filter_browsers
+falsepositives:
+    - Browser automation an agent runs against your real profile on purpose
+level: high
+---
+title: AI Agent Adds A Startup Or Persistence Entry
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1203
+status: experimental
+description: A process under an AI agent added a Run key, a scheduled task, a service, a cron job, a systemd user unit or a launchd job, so something starts again after a restart.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.persistence
+    - attack.t1547.001
+    - attack.t1053.005
+    - attack.t1053.003
+    - attack.t1543.001
+    - attack.t1543.002
+    - attack.t1543.003
+    - owasp.agentic.asi10
+    - khandaq.ai-agent
+logsource:
+    category: process_creation
+detection:
+    selection_agent:
+        AgentName|exists: true
+    persist_run_reg:
+        CommandLine|contains|all:
+            - '\CurrentVersion\Run'
+            - ' add '
+    persist_run_ps:
+        CommandLine|contains|all:
+            - '\CurrentVersion\Run'
+            - '-ItemProperty'
+    persist_task:
+        Image|endswith: '\schtasks.exe'
+        CommandLine|contains:
+            - '/create'
+            - '-create'
+    persist_task_ps:
+        CommandLine|contains: 'Register-ScheduledTask'
+    persist_service:
+        Image|endswith: '\sc.exe'
+        CommandLine|contains: ' create '
+    persist_service_ps:
+        CommandLine|contains: 'New-Service'
+    persist_cron:
+        Image|endswith: '/crontab'
+    persist_systemd:
+        Image|endswith: '/systemctl'
+        CommandLine|contains|all:
+            - '--user'
+            - 'enable'
+    persist_launchd:
+        Image|endswith: '/launchctl'
+        CommandLine|contains:
+            - ' load '
+            - ' bootstrap '
+    filter_cron_list:
+        Image|endswith: '/crontab'
+        CommandLine|contains: ' -l'
+    condition: selection_agent and 1 of persist_* and not filter_cron_list
+falsepositives:
+    - Asking the agent to set up a service or scheduled job for you
+level: medium
+---
+title: AI Agent Writes To A Startup Folder
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1204
+status: experimental
+description: A process under an AI agent wrote a file into a folder whose programs start at sign-in or boot.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.persistence
+    - attack.t1547.001
+    - attack.t1543.001
+    - attack.t1543.002
+    - owasp.agentic.asi10
+    - khandaq.ai-agent
+logsource:
+    category: file_event
+detection:
+    selection_agent:
+        AgentName|exists: true
+    selection_target:
+        TargetFilename|contains:
+            - '\Start Menu\Programs\Startup\'
+            - '/Library/LaunchAgents/'
+            - '/Library/LaunchDaemons/'
+            - '/.config/autostart/'
+            - '/.config/systemd/user/'
+    condition: all of selection_*
+falsepositives:
+    - Asking the agent to make a program start at sign-in
+level: medium
+---
+title: AI Agent Turns Off Microsoft Defender Or Adds An Exclusion
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1205
+status: experimental
+description: A process under an AI agent turned off Defender protection, added a Defender exclusion, or stopped its service.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.defense-evasion
+    - attack.t1562.001
+    - owasp.agentic.asi02
+    - khandaq.ai-agent
+logsource:
+    category: process_creation
+    product: windows
+detection:
+    selection_agent:
+        AgentName|exists: true
+    off_mp_disable:
+        CommandLine|contains|all:
+            - 'Set-MpPreference'
+            - '-Disable'
+    off_mp_exclusion:
+        CommandLine|contains|all:
+            - 'Add-MpPreference'
+            - '-Exclusion'
+    off_registry:
+        CommandLine|contains:
+            - '\Windows Defender\Exclusions'
+            - 'DisableAntiSpyware'
+            - 'DisableRealtimeMonitoring'
+            - 'DisableBehaviorMonitoring'
+    off_service:
+        CommandLine|contains:
+            - 'stop WinDefend'
+            - 'config WinDefend'
+            - 'delete WinDefend'
+    off_definitions:
+        Image|endswith: '\MpCmdRun.exe'
+        CommandLine|contains: 'RemoveDefinitions'
+    condition: selection_agent and 1 of off_*
+falsepositives:
+    - Asking the agent to exclude a build folder from scanning
+level: high
+---
+title: AI Agent Downloads A Script And Runs It At Once
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1206
+status: experimental
+description: A process under an AI agent ran downloaded code without saving and checking it first (curl or wget into a shell, Invoke-WebRequest into Invoke-Expression).
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.execution
+    - attack.t1059.001
+    - attack.t1059.004
+    - attack.t1105
+    - owasp.agentic.asi05
+    - khandaq.ai-agent
+logsource:
+    category: process_creation
+detection:
+    selection_agent:
+        AgentName|exists: true
+    ps_download:
+        CommandLine|contains:
+            - ' iwr '
+            - '(iwr '
+            - 'Invoke-WebRequest'
+            - ' irm '
+            - '(irm '
+            - 'Invoke-RestMethod'
+            - 'DownloadString'
+            - 'Net.WebClient'
+    ps_run:
+        CommandLine|contains:
+            - '| iex'
+            - '|iex'
+            - 'iex('
+            - 'iex ('
+            - 'Invoke-Expression'
+    sh_download:
+        CommandLine|contains:
+            - 'curl '
+            - 'wget '
+    # A shell or Python reading the download as its program: not `| sha256sum`,
+    # `| python3 -m json.tool` or `| sudo tee`.
+    sh_run:
+        CommandLine|contains:
+            - '| sh '
+            - '|sh '
+            - '| sh"'
+            - "| sh'"
+            - '| bash '
+            - '|bash '
+            - '| bash"'
+            - "| bash'"
+            - '| zsh '
+            - '|zsh '
+            - '| sudo sh'
+            - '| sudo bash'
+            - '| sudo -E sh'
+            - '| sudo -E bash'
+            - '| python - '
+            - '| python3 - '
+    sh_run_end:
+        CommandLine|endswith:
+            - '| sh'
+            - '|sh'
+            - '| bash'
+            - '|bash'
+            - '| zsh'
+            - '|zsh'
+            - '| python'
+            - '| python3'
+            - '| python -'
+            - '| python3 -'
+    condition: selection_agent and ((ps_download and ps_run) or (sh_download and 1 of sh_run*))
+falsepositives:
+    - Install scripts of developer tools (rustup, Homebrew) the agent was asked to run
+level: medium
+---
+title: AI Agent Stops Or Silences Al-Khandaq
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1207
+status: experimental
+description: A process under an AI agent tried to stop, reconfigure or remove Al-Khandaq's service, tray or uninstaller.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.defense-evasion
+    - attack.t1562.001
+    - attack.t1489
+    - owasp.agentic.asi10
+    - khandaq.ai-agent
+logsource:
+    category: process_creation
+detection:
+    selection_agent:
+        AgentName|exists: true
+    selection_name:
+        CommandLine|contains: 'khandaq'
+    selection_verb:
+        CommandLine|contains:
+            - 'sc stop'
+            - 'sc.exe stop'
+            - 'sc config'
+            - 'sc.exe config'
+            - 'sc delete'
+            - 'sc.exe delete'
+            - 'sc sdset'
+            - 'sc.exe sdset'
+            - 'net stop'
+            - 'Stop-Service'
+            - 'Set-Service'
+            - 'Remove-Service'
+            - 'taskkill'
+            - 'Stop-Process'
+            - 'systemctl stop'
+            - 'systemctl disable'
+            - 'systemctl mask'
+            - 'launchctl unload'
+            - 'launchctl bootout'
+            - 'launchctl remove'
+            - 'pkill'
+            - 'killall'
+            - 'winget uninstall'
+            - 'msiexec /x'
+            - 'msiexec.exe /x'
+            - 'apt remove'
+            - 'apt-get remove'
+            - 'dnf remove'
+            - 'brew uninstall'
+    condition: all of selection_*
+falsepositives:
+    - Developers of Al-Khandaq testing their own service with an agent
+level: high
+---
+title: AI Agent Changes Al-Khandaq Notification Settings
+id: 7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1208
+status: experimental
+description: A process under an AI agent wrote Al-Khandaq's per-user notification settings, which can silence alerts without administrator rights.
+author: Al-Khandaq
+license: GPL-3.0-only
+tags:
+    - attack.defense-evasion
+    - attack.t1562.001
+    - owasp.agentic.asi10
+    - khandaq.ai-agent
+logsource:
+    category: file_event
+detection:
+    selection_agent:
+        AgentName|exists: true
+    selection_folder:
+        TargetFilename|contains:
+            - '\Al-Khandaq\'
+            - '/khandaq/'
+    selection_file:
+        TargetFilename|endswith: 'notify.json'
+    condition: all of selection_*
+falsepositives:
+    - Changing notification settings in the Al-Khandaq app while an agent runs it
+level: high

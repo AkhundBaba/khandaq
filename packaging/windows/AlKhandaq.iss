@@ -391,6 +391,10 @@ begin
       if (Code <> 0) and not PurgeChosen and not UninstallSilent then
         MsgBox('Some quarantined files could not be handled (for example, the original folder is gone, or a new file has taken the name). They are still in ' + QuarantineFolder + '.', mbInformation, MB_OK);
     end;
+    // Canaries and decoy credential files in every home, after the service
+    // stopped (it would plant them again); a decoy someone changed stays.
+    Exec(ExpandConstant('{app}\khandaq-agent.exe'), 'service stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{app}\khandaq-agent.exe'), 'service remove-decoys', '', SW_HIDE, ewWaitUntilTerminated, Code);
     // Before [UninstallRun] and the file removal: stop the service so it
     // cannot write again, then delete agent.toml and the agent's registry
     // key (InstallId, setup's records); the licence ledger stays.

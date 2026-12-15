@@ -5,4 +5,6 @@ if [ "$1" -eq 0 ]; then
     fi
     pkill -x khandaq-tray >/dev/null 2>&1 || :
     pkill -x khandaq-app >/dev/null 2>&1 || :
+    # Canaries and decoy credential files in every home (a changed decoy stays).
+    /usr/bin/khandaq-agent service remove-decoys || echo "Al-Khandaq: some decoy files could not be removed." >&2
 fi

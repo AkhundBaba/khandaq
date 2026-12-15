@@ -272,6 +272,10 @@ pub struct Behaviour {
     pub learning_started: Option<UtcTimestamp>,
     /// Plant canary files in Documents, Desktop and Pictures.
     pub canaries: bool,
+    /// Plant decoy credential files (a fake AWS profile, a fake `.env`) in
+    /// each home and report any program that reads one. Off by default:
+    /// it writes files into people's homes.
+    pub decoys: bool,
     /// On a ransomware verdict: suspend the process tree, then stop it and
     /// quarantine its program (through the automatic response).
     pub stop_ransomware: bool,
@@ -298,6 +302,7 @@ impl Default for Behaviour {
             learning_days: 3,
             learning_started: None,
             canaries: true,
+            decoys: false,
             stop_ransomware: true,
             stop_on_rules: false,
             memory_scan: true,

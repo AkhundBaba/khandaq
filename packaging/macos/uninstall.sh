@@ -101,6 +101,12 @@ if job_loaded; then
     fail "the agent could not be stopped; restart this Mac to finish stopping it."
 fi
 
+# Canaries and decoy credential files in every home, once the daemon cannot
+# plant them again (a decoy someone changed stays).
+if [ "$STOPPED" = 1 ] && [ -x "$AGENT" ]; then
+    "$AGENT" service remove-decoys || echo "Al-Khandaq: some decoy files could not be removed." >&2
+fi
+
 # After the daemon stopped (it would quarantine restored files again) and
 # before its binary goes.
 if [ "$ACTION" != keep ] && [ "$(quarantine_items)" -gt 0 ]; then

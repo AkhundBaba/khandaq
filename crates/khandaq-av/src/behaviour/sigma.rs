@@ -55,6 +55,16 @@ impl Level {
         })
     }
 
+    /// One level up (Critical stays Critical).
+    pub fn raised(self) -> Self {
+        match self {
+            Self::Informational => Self::Low,
+            Self::Low => Self::Medium,
+            Self::Medium => Self::High,
+            Self::High | Self::Critical => Self::Critical,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Informational => "informational",
@@ -733,6 +743,31 @@ impl Rule {
     }
 
     /// `attack.t1490` style tags turned into technique ids (`T1490`).
+    /// Literal text the rule's selections (not its `filter*` ones) test
+    /// `field` against, lowercased (the longest fixed piece of a wildcard pattern). Sources use these to forward only
+    /// the file opens a `file_access` rule could match; a regex or
+    /// keyword-only rule gives none.
+    pub fn text_needles(&self, field: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        // `filter*` selections are what the rule excludes and `scope*` ones only narrow
+        // another selection, so neither is what it looks for.
+        for (_, s) in self.selections.iter().filter(|(n, _)| !n.starts_with("filter") && !n.starts_with("scope")) {
+            let Selection::Groups(gs) = s else { continue };
+            for m in gs.iter().flatten().filter(|f| f.field.eq_ignore_ascii_case(field)).flat_map(|f| &f.matchers) {
+                if let Matcher::Text { mode, needle, .. } = m {
+                    let piece = match mode {
+                        Mode::Glob => needle.split(['*', '?']).max_by_key(|p| p.len()).unwrap_or_default(),
+                        _ => needle.as_str(),
+                    };
+                    if !piece.is_empty() && !out.iter().any(|o: &String| o.eq_ignore_ascii_case(piece)) {
+                        out.push(piece.to_lowercase());
+                    }
+                }
+            }
+        }
+        out
+    }
+
     pub fn attack_ids(&self) -> Vec<String> {
         self.tags.iter().filter_map(|t| t.strip_prefix("attack.t")).map(|t| format!("T{}", t.to_ascii_uppercase())).collect()
     }

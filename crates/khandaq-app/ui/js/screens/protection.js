@@ -237,7 +237,7 @@ function behaviourCard(ctx, s) {
   const check = (id, v) => h("input", { type: "checkbox", id, checked: !!v });
   const learning = !!st.learning_until && (c.learning_days || 0) > 0;
   const f = {
-    on: check("bh-on", c.enabled), learn: check("bh-learn", learning), canaries: check("bh-can", c.canaries),
+    on: check("bh-on", c.enabled), learn: check("bh-learn", learning), canaries: check("bh-can", c.canaries), decoys: check("bh-decoys", c.decoys),
     stop: check("bh-stop", c.stop_ransomware), rules: check("bh-rules", c.stop_on_rules), mem: check("bh-mem", c.memory_scan),
     net: check("bh-net", c.network_iocs), block: check("bh-block", c.block_c2),
   };
@@ -278,7 +278,7 @@ function behaviourCard(ctx, s) {
   const form = h("form", { class: "stack gap-2" },
     managedNote(ctx, Object.values(BH_MANAGED)),
     inline(f.on, t("bh.enabled")), inline(f.learn, t("bh.learning", { days: Math.max(c.learning_days || 0, 3) })),
-    inline(f.canaries, t("bh.canaries_on")), inline(f.stop, t("bh.stop_ransomware")), inline(f.rules, t("bh.stop_rules")),
+    inline(f.canaries, t("bh.canaries_on")), inline(f.decoys, t("bh.decoys_on")), h("span", { class: "tiny muted" }, t("bh.decoys_note")), inline(f.stop, t("bh.stop_ransomware")), inline(f.rules, t("bh.stop_rules")),
     inline(f.mem, t("bh.memory")), inline(f.net, t("bh.network")), inline(f.block, t("bh.block_c2")),
     h("button", { class: "rs-btn rs-btn-primary self-start", type: "submit" }, t("av.settings_save"), " ", diamond()));
   form.addEventListener("submit", (e) => {
@@ -287,7 +287,7 @@ function behaviourCard(ctx, s) {
     saveSettings(ctx, {
       ...s.settings,
       behaviour: {
-        ...c, enabled: f.on.checked, canaries: f.canaries.checked, stop_ransomware: f.stop.checked, stop_on_rules: f.rules.checked,
+        ...c, enabled: f.on.checked, canaries: f.canaries.checked, decoys: f.decoys.checked, stop_ransomware: f.stop.checked, stop_on_rules: f.rules.checked,
         memory_scan: f.mem.checked, network_iocs: f.net.checked, block_c2: f.block.checked,
         learning_days: f.learn.checked ? Math.max(c.learning_days || 0, 3) : 0,
         // Turning learning back on starts a new period.

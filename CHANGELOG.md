@@ -13,6 +13,16 @@ Versions follow [semantic versioning](https://semver.org/).
   `node_modules` folders, counting hard links once, with each tool's own clean
   command; `os.storage.dumps` reports crash dumps and the hibernation file,
   which hold passwords and keys from memory, as more serious on an unencrypted drive.
+- Behaviour protection now knows when an AI agent (Claude Code, Codex, Copilot
+  CLI, Gemini/Antigravity, OpenCode, Aider, Goose, Qwen Code, OpenClaw...) is
+  behind a process: new rules report agents reading SSH keys, cloud or browser
+  credentials, adding startup entries, turning off Defender, running downloaded
+  scripts or trying to stop Al-Khandaq, and other detections under an agent are
+  raised and name it. Agents are reported, never blocked. Optional decoy
+  credentials (a fake AWS key and `.env`, off by default, removed again when
+  switched off) report any program that reads them, and a new monitor
+  (`sw.ai.changes`) tells you when an AI tool, an MCP server, a turned-off
+  agent safety setting or a tunnel appears.
 - Three more AI agent checks on Windows, Linux and macOS: `sw.ai.rules` finds
   invisible or direction-changing characters (bidi controls, tag characters,
   zero-width characters) that can hide instructions in `CLAUDE.md`,

@@ -27,6 +27,22 @@
 //! deleting a canary only recreates it, and a learning period (default three
 //! days) makes heuristic verdicts alert-only while it runs. Canary hits and
 //! recovery tampering (shadow copy deletion) act from day one.
+//!
+//! **AI agents.** Every event is tagged with the nearest AI agent in its
+//! process ancestry (`AgentName`, `AgentProcessId`; the agent list is
+//! `khandaq-ai`'s catalogue, handed in by the service through
+//! [`set_agent_matcher`]). Rules tagged `khandaq.ai-agent`
+//! (`rules/sigma/khandaq/khandaq-ai-agents.yml`) test that field; when one
+//! matches, other rules' hits of the same or a lower level on the same event
+//! are dropped as duplicates (recovery rules stay). Any other rule hit under
+//! an agent is raised one level and names the agent. Agents are never
+//! blocked outright: a raised level never stops anything, and no rule ever
+//! suspends the agent process itself (only a process it started, when
+//! `stop_on_rules` asks for that; the ransomware verdicts are not rules and
+//! still contain whoever encrypts). Reads of the opt-in decoy credentials
+//! ([`canary::Decoy`]) are reported, never stopped: High when an AI agent is
+//! above the reader or it is unsigned, Medium for another signed program,
+//! and not at all for Al-Khandaq's own programs.
 
 pub mod canary;
 pub mod contain;
@@ -57,6 +73,23 @@ use sigma::{Level, Rule};
 use store::{Detection, Kind, ProcNode, State};
 
 pub const MONITOR_ID: &str = "av.behaviour";
+
+/// Names the AI agent a process is, from its image and command line.
+pub type AgentMatcher = std::sync::Arc<dyn Fn(&str, &str) -> Option<String> + Send + Sync>;
+
+static AGENTS: std::sync::OnceLock<AgentMatcher> = std::sync::OnceLock::new();
+
+/// Set once by the service: how to recognise an AI agent process.
+pub fn set_agent_matcher(m: AgentMatcher) {
+    let _ = AGENTS.set(m);
+}
+
+/// The tag of rules written for processes under an AI agent.
+const AGENT_TAG: &str = "khandaq.ai-agent";
+
+fn is_agent_rule(r: &Rule) -> bool {
+    r.tags.iter().any(|t| t.eq_ignore_ascii_case(AGENT_TAG))
+}
 
 /// Events waiting for the engine; beyond this they are dropped (and counted).
 pub const QUEUE: usize = 32_768;
@@ -123,6 +156,10 @@ pub trait Effects {
     fn excluded(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether the program is one of Al-Khandaq's own installed programs (its hash list).
+    fn own_program(&mut self, _image: &str) -> bool {
+        false
+    }
 }
 
 /// The real side effects.
@@ -153,6 +190,27 @@ impl Effects for System {
 
     fn excluded(&mut self, image: &str) -> bool {
         excluded_by_settings(image)
+    }
+
+    fn own_program(&mut self, image: &str) -> bool {
+        // The answer per program, kept while its size and time are the same: the scan worker is not hashed at every read.
+        type Own = HashMap<String, (u64, Option<std::time::SystemTime>, bool)>;
+        static SEEN: std::sync::Mutex<Option<Own>> = std::sync::Mutex::new(None);
+        let Ok(m) = std::fs::metadata(image) else { return false };
+        let stamp = (m.len(), m.modified().ok());
+        let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let seen = seen.get_or_insert_with(HashMap::new);
+        if let Some(&(len, at, own)) = seen.get(image)
+            && (len, at) == stamp
+        {
+            return own;
+        }
+        let own = crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha));
+        if seen.len() > 1_000 {
+            seen.clear();
+        }
+        seen.insert(image.to_string(), (stamp.0, stamp.1, own));
+        own
     }
 }
 
@@ -247,6 +305,12 @@ pub struct Engine {
     pub learned: Vec<String>,
     /// Programs (lowercase) that a High or Critical behaviour rule has flagged.
     rule_flagged: HashSet<String>,
+    /// Recognises AI agent processes; none: no agent tagging.
+    pub agents: Option<AgentMatcher>,
+    /// pid -> (agent pid, name) found in its ancestry.
+    agent_cache: HashMap<u32, Option<(u32, String)>>,
+    /// Decoy credential files, lowercase.
+    pub decoys: Vec<String>,
 }
 
 const SAMPLE_DELAY: Duration = Duration::from_millis(300);
@@ -268,7 +332,24 @@ impl Engine {
             events: 0,
             learned: Vec::new(),
             rule_flagged: HashSet::new(),
+            agents: AGENTS.get().cloned(),
+            agent_cache: HashMap::new(),
+            decoys: Vec::new(),
         }
+    }
+
+    /// The AI agent in `pid`'s ancestry (cached per pid).
+    fn agent_of(&mut self, pid: u32) -> Option<(u32, String)> {
+        let m = self.agents.clone()?;
+        if let Some(c) = self.agent_cache.get(&pid) {
+            return c.clone();
+        }
+        let found = self.procs.agent(pid, &*m);
+        if self.agent_cache.len() >= 20_000 {
+            self.agent_cache.clear();
+        }
+        self.agent_cache.insert(pid, found.clone());
+        found
     }
 
     pub fn set_c2(&mut self, list: &[crate::ioc::C2Ip]) {
@@ -304,24 +385,39 @@ impl Engine {
                     return;
                 }
                 self.procs.started(info);
+                self.agent_cache.remove(&e.pid);
                 self.procs.enrich(&mut e);
             }
             Category::ProcessTermination => {
                 self.procs.exited(e.pid);
+                self.agent_cache.remove(&e.pid);
                 return;
             }
             _ => self.procs.enrich(&mut e),
         }
+        if let Some((pid, name)) = self.agent_of(e.pid) {
+            e.set("AgentName", name);
+            e.set("AgentProcessId", pid.to_string());
+        }
         match e.category {
             Category::FileEvent | Category::FileRename | Category::FileDelete => self.on_file(&e, fx, out),
             Category::NetworkConnection | Category::DnsQuery => self.on_network(&e, out),
+            // A decoy read is its own alert; the credential rules would only repeat it.
+            Category::FileAccess if self.on_access(&e, fx, out) => return,
             _ => {}
         }
         self.on_rules(&e, fx, out);
     }
 
     fn on_rules(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) {
-        let hits: Vec<Rule> = self.rules.matches(e).cloned().collect();
+        let mut hits: Vec<Rule> = self.rules.matches(e).cloned().collect();
+        if let Some(top) = hits.iter().filter(|r| is_agent_rule(r)).map(|r| r.level).max() {
+            // The agent rule says the same thing, with the agent: one alert, not two. Recovery
+            // rules (which may stop) and anything more serious stay.
+            hits.retain(|r| is_agent_rule(r) || is_recovery_rule(r) || r.level > top);
+        }
+        let agent = e.get("AgentName").map(str::to_string);
+        let agent_pid: Option<u32> = e.get("AgentProcessId").and_then(|p| p.parse().ok());
         for rule in hits {
             let key = (e.pid, if rule.id.is_empty() { rule.title.clone() } else { rule.id.clone() });
             if self.seen.get(&key).is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
@@ -333,9 +429,19 @@ impl Engine {
             self.seen.insert(key, Instant::now());
             let recovery = is_recovery_rule(&rule);
             let kind = if recovery { Kind::Recovery } else { Kind::Rule };
-            let mut d = self.detection(e.pid, kind, &rule.title, rule.level.as_str(), &format!("matched the rule \"{}\"", rule.title));
+            // Under an agent a general rule is raised one level, for the report only.
+            let level = if agent.is_some() && !is_agent_rule(&rule) { rule.level.raised() } else { rule.level };
+            let mut d = self.detection(e.pid, kind, &rule.title, level.as_str(), &format!("matched the rule \"{}\"", rule.title));
             d.summary_key =
                 Some(khandaq_core::Message { key: "bh.sum.rule".into(), args: [("rule".to_string(), rule.title.clone())].into() });
+            if let Some(a) = &agent {
+                d.summary = format!("matched the rule \"{}\" under the AI agent {a}", rule.title);
+                d.summary_key = Some(khandaq_core::Message {
+                    key: "bh.sum.rule_agent".into(),
+                    args: [("rule".to_string(), rule.title.clone()), ("agent".to_string(), a.clone())].into(),
+                });
+                add_agent(&mut d, a, agent_pid);
+            }
             d.rule_id = rule.id.clone();
             d.rule_author = rule.author.clone();
             d.rule_license = rule.license.clone();
@@ -356,14 +462,17 @@ impl Engine {
             }
             // Recovery tampering acts from day one; other rules only when settings ask.
             let stop = if recovery { self.cfg.stop_ransomware } else { serious && self.cfg.stop_on_rules && !self.learning() };
+            // The agent itself is never stopped: developers would remove Al-Khandaq.
+            let stop = stop && agent_pid != Some(e.pid);
             if stop && user_excepted(&d.image, &self.cfg.allow_programs, fx) {
                 d.state = State::Allowed;
             } else if stop {
                 let root = self.containment_root(e.pid);
+                let root = if agent_pid == Some(root) { e.pid } else { root };
                 d.suspended = fx.suspend(root);
                 d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
                 d.evidence.insert("containment_root".into(), root.to_string());
-            } else if recovery || serious {
+            } else if recovery || serious || level >= Level::High {
                 d.state = if self.learning() && !recovery { State::Learning } else { State::Alerted };
             }
             if serious && self.cfg.memory_scan {
@@ -414,6 +523,50 @@ impl Engine {
         if let Some(v) = verdict {
             self.on_verdict(e.pid, v, fx, out);
         }
+    }
+
+    /// A watched file was opened: report it if it is a decoy credential
+    /// file. Returns whether it was one.
+    fn on_access(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) -> bool {
+        let Some(target) = e.get("TargetFilename") else { return false };
+        let lower = target.to_lowercase();
+        if !self.decoys.contains(&lower) {
+            return false;
+        }
+        let image = e.image().unwrap_or_default().to_string();
+        if canary::is_shell(&image) || canary::indexes_files(&image) || allowed(&image, &self.cfg.allow_programs, fx) {
+            return true;
+        }
+        let key = (e.pid, format!("decoy:{lower}"));
+        if self.seen.get(&key).is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
+            return true;
+        }
+        // Our own scan worker walks the homes; signed (or listed) by us, it is no scraper.
+        let signer = fx.signer(&image);
+        if signer.as_deref().is_some_and(|s| s.eq_ignore_ascii_case(crate::trust::OWN_PUBLISHER)) || fx.own_program(&image) {
+            return true;
+        }
+        self.seen.insert(key, Instant::now());
+        // A signed reader with no AI agent above it is likely another security, backup or indexing tool.
+        // Linux signs nothing, so there only an agent above the reader makes it High (not rsync or tar).
+        let unsigned = signer.is_none() && !cfg!(target_os = "linux");
+        let level = if e.get("AgentName").is_some() || unsigned { "high" } else { "medium" };
+        let mut d =
+            self.detection(e.pid, Kind::Decoy, "Decoy credential file read", level, &format!("read the decoy credential file {target}"));
+        d.summary_key = Some(khandaq_core::Message { key: "bh.sum.decoy".into(), args: [("file".to_string(), target.to_string())].into() });
+        d.rule_author = "Al-Khandaq".into();
+        d.rule_license = "GPL-3.0-only".into();
+        d.rule_source = "decoy".into();
+        d.attack = vec!["T1552.001".into()];
+        d.evidence.insert("decoy".into(), target.to_string());
+        d.evidence.insert("source".into(), e.source.as_str().into());
+        if let Some(a) = e.get("AgentName") {
+            add_agent(&mut d, a, e.get("AgentProcessId").and_then(|p| p.parse().ok()));
+        }
+        // Reported, never stopped: a scraper has the fake key already, and the reader may be a person's own tool.
+        d.state = State::Alerted;
+        out.detections.push(d);
+        true
     }
 
     /// Samples files whose delay has passed. Call often (every ~100 ms).
@@ -559,6 +712,13 @@ impl Engine {
     }
 }
 
+fn add_agent(d: &mut Detection, agent: &str, pid: Option<u32>) {
+    d.evidence.insert("agent".into(), agent.into());
+    if let Some(p) = pid {
+        d.evidence.insert("agent_pid".into(), p.to_string());
+    }
+}
+
 /// The event a detection becomes, for history, notifications and SIEM.
 pub fn finding(d: &Detection) -> Finding {
     let severity = match d.level.as_str() {
@@ -637,6 +797,7 @@ pub fn kind_name(k: Kind) -> &'static str {
         Kind::Recovery => "recovery",
         Kind::Network => "network",
         Kind::Memory => "memory",
+        Kind::Decoy => "decoy",
     }
 }
 
@@ -702,6 +863,8 @@ impl Monitor for BehaviourMonitor {
             if AvConfig::load().behaviour.canaries {
                 canary::remove(&canary::folders());
             }
+            // Nothing watches them while protection is off.
+            canary::remove_decoys();
             if stop.wait(Duration::from_secs(60)) {
                 return Ok(());
             }
@@ -718,7 +881,7 @@ impl Monitor for BehaviourMonitor {
 /// Overrides for [`run_engine`], used by `khandaq-agent simulate`.
 #[derive(Debug, Default, Clone)]
 pub struct RunOptions {
-    /// Plant canaries here instead of the people's folders.
+    /// Plant canaries here instead of the people's folders (and no decoys).
     pub canary_folders: Option<Vec<PathBuf>>,
 }
 
@@ -744,13 +907,28 @@ pub fn run_engine(
         started_at: Some(UtcTimestamp::now()),
         ..Default::default()
     };
+    // `khandaq-agent simulate` plants its canaries elsewhere and touches no homes.
+    let simulated = opts.canary_folders.is_some();
     let folders = match opts.canary_folders {
         Some(f) => f,
         None if cfg.canaries => canary::folders(),
         None => Vec::new(),
     };
     status.canaries = canary::plant(&folders);
+    // macOS reports no file reads (see `sources`), so a decoy there would catch nothing.
+    let decoys = match (cfg.decoys && !cfg!(target_os = "macos"), simulated) {
+        (true, false) => canary::plant_decoys(),
+        // Turned off while the service was stopped: undo what is still recorded.
+        (false, false) => {
+            canary::remove_decoys();
+            Vec::new()
+        }
+        (_, true) => Vec::new(),
+    };
     let mut engine = Engine::new(cfg, rules);
+    engine.decoys = decoys.iter().map(|d| d.path.display().to_string().to_lowercase()).collect();
+    let files = decoys.iter().map(|d| d.path.display().to_string()).collect();
+    let watch = sources::ReadWatch::new(engine.rules.read_needles(), files);
     engine.tracker.set_canaries(status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone()));
     // The lists only, not the whole YARA engine (compiling rules is costly).
     let iocs = crate::ioc::IocSet::load_with(crate::content::active_iocs(&crate::content::content_dir()).as_deref(), &config::iocs_dir());
@@ -764,7 +942,7 @@ pub fn run_engine(
     }));
 
     let (tx, rx) = mpsc::sync_channel::<Event>(QUEUE);
-    let started = sources::start(tx, stop, &engine.cfg);
+    let started = sources::start(tx, stop, &engine.cfg, &watch);
     if started.names.is_empty() {
         return Err(CheckError::Other(format!("no behaviour event source could start: {}", started.problems.join("; "))));
     }
@@ -833,6 +1011,15 @@ pub fn run_engine(
                 status.running = false;
                 store::save_status(&status);
                 return Err(CheckError::Other("behaviour protection turned off; waiting".into()));
+            }
+            if !simulated && fresh.decoys != engine.cfg.decoys {
+                // Plant or remove, then restart so the sources watch the right files.
+                if !fresh.decoys {
+                    canary::remove_decoys();
+                }
+                status.running = false;
+                store::save_status(&status);
+                return Err(CheckError::Other("decoy credential setting changed; restarting".into()));
             }
             engine.cfg = config::Behaviour { learning_started: engine.cfg.learning_started, ..fresh };
             status.learning_until = if engine.cfg.learning(UtcTimestamp::now()) { engine.cfg.learning_until() } else { None };
