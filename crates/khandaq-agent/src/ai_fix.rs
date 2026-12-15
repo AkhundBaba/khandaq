@@ -258,7 +258,8 @@ impl Action for AiFix {
             save(&self.backups, run, &backup)?;
             let detail = match (self.write)(Path::new(file), &w.located.owner, w.old.as_bytes(), w.new.as_bytes()) {
                 Ok(()) => None,
-                Err(e @ userfile::WriteError::Refused(_)) => {
+                // Nothing changed in the end: no copy to keep, so a later edit is never undone over.
+                Err(e @ (userfile::WriteError::Refused(_) | userfile::WriteError::Failed { restored: true, .. })) => {
                     let _ = std::fs::remove_file(self.backups.join(format!("{run}.json")));
                     Some(e.to_string())
                 }
@@ -544,6 +545,27 @@ mod tests {
         let uplan = undo.plan(&ctx(), &args(&[("run", run_id)])).unwrap();
         assert!(run(&undo, &uplan).items[0].succeeded);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
+    }
+
+    /// A write that fails part-way and puts the old text back.
+    fn restored(_: &Path, _: &Owner, _: &[u8], _: &[u8]) -> Result<(), userfile::WriteError> {
+        Err(userfile::WriteError::Failed { error: std::io::Error::other("disk full"), restored: true })
+    }
+
+    #[test]
+    fn a_failed_write_that_put_the_old_text_back_leaves_nothing_to_undo() {
+        let t = tmp("restored");
+        let file = t.0.join("settings.json");
+        std::fs::write(&file, r#"{"enableAllProjectMcpServers": true}"#).unwrap();
+        let (mut fix, undo) = pair(&t.0, located("claude-code", Format::Json, me(&file)));
+        fix.write = restored;
+        let f = file.display().to_string();
+        let plan = fix.plan(&ctx(), &args(&[("file", &f), ("setting", "enableAllProjectMcpServers")])).unwrap();
+        let out = run(&fix, &plan);
+        assert!(!out.items[0].succeeded && out.items[0].detail.as_deref().unwrap().contains("put back"), "{out:?}");
+        // A later edit by the user is never overwritten by an Undo.
+        std::fs::write(&file, r#"{"model": "x"}"#).unwrap();
+        assert!(undo.plan(&ctx(), &args(&[("run", &plan.args["run"])])).unwrap_err().to_string().contains("nothing to undo"));
     }
 
     #[test]
