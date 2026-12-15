@@ -114,7 +114,7 @@ pub static AI_MAPPINGS: &[AiMapping] = &[
     ai("sw.ai.config", &["AML.T0081", "AML.T0083"], &["LLM03", "LLM02"], &["ASI02", "ASI03", "ASI05"]),
     ai("sw.ai.mcp", &["AML.T0010.005", "AML.T0104", "AML.T0109", "AML.T0083"], &["LLM04", "LLM02"], &["ASI04", "ASI02"]),
     ai("sw.ai.skills", &["AML.T0010.005", "AML.T0011.002"], &["LLM04"], &["ASI04", "ASI05"]),
-    ai("sw.ai.rules", &["AML.T0051", "AML.T0068"], &["LLM01"], &["ASI01", "ASI06"]),
+    ai("sw.ai.rules", &["AML.T0051.001", "AML.T0068"], &["LLM01"], &["ASI01", "ASI06"]),
     ai("sw.ai.extensions", &["AML.T0010.001"], &["LLM04"], &["ASI04"]),
     ai("sw.ai.models", &["AML.T0010.003", "AML.T0011.000"], &["LLM04", "LLM05"], &["ASI04", "ASI05"]),
     ai("sw.ai.changes", &["AML.T0081", "AML.T0104"], &["LLM04"], &["ASI04", "ASI10"]),

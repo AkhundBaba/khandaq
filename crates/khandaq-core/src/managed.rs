@@ -393,6 +393,9 @@ impl ManagedPolicy {
         policy.retention = section(map, "retention", p);
         policy.self_update = section(map, "self_update", p);
         policy.ai = section(map, "ai", p);
+        // An empty ADMX list row or `""` in TOML would otherwise count as an entry.
+        policy.ai.approved_tools.retain(|s| !s.trim().is_empty());
+        policy.ai.approved_mcp_servers.retain(|s| !s.trim().is_empty());
         const KNOWN: &[&str] =
             &["checks", "updates", "av", "notifications", "network", "webhook", "syslog", "event_log", "retention", "self_update", "ai"];
         for k in map.keys().filter(|k| !KNOWN.contains(&k.as_str())) {
@@ -872,5 +875,8 @@ defer_days = 5
         assert!(!AiPolicy::approves(&p.ai.approved_tools, &["aider", "Aider"]));
         let bad = policy(json!({"ai": {"approved_tools": ["x"], "unapproved_severity": "fatal"}}));
         assert!(bad.ai.approved_tools.is_empty() && bad.problems.iter().any(|e| e.contains("[ai]")));
+        let blanks = policy(json!({"ai": {"approved_tools": ["", "  "], "approved_mcp_servers": ["github", " "]}}));
+        assert!(blanks.ai.approved_tools.is_empty(), "blank entries do not turn the check on");
+        assert_eq!(blanks.ai.approved_mcp_servers, ["github"]);
     }
 }

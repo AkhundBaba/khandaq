@@ -703,7 +703,7 @@ pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Markup {
                         } }
                         tbody {
                             @if groups.is_empty() { tr { td.empty colspan="5" { (l.t("ai.empty")) } } }
-                            @for g in groups {
+                            @for g in groups.iter().take(AI_ROWS) {
                                 tr {
                                     td.nowrap { (l.t(ai_kind_key(g.kind))) }
                                     td.strong.rs-mono { (bdi(&g.name)) }
@@ -722,10 +722,15 @@ pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Markup {
                     }
                 }
             }
+            @if groups.len() > AI_ROWS { p.fl-note { (l.f("problems.and_more", &[("n", &(groups.len() - AI_ROWS))])) } }
             p.fl-note { (l.t("ai.privacy")) }
         },
     )
 }
+
+/// Rows on the fleet AI page; problems and the most widespread sort first, so the cut drops rare ones.
+/// shortcut: a fixed cap instead of pages, upgrade when fleets report more distinct AI items than this.
+const AI_ROWS: usize = 500;
 
 fn ai_section(l: Lang, ai: &AiInventory) -> Markup {
     html! {

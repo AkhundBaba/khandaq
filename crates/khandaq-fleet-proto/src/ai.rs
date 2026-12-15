@@ -4,18 +4,26 @@
 //! [`inventory`] reads it from the report's `sw.ai.*` and `net.ai.*`
 //! findings: names, versions, ports, setting names and counts only. Paths,
 //! user names, config contents, commands and secret names never enter it.
-//! [`scrub`] then strips the same findings in the upload itself: their
-//! evidence is dropped and the user name in the summary becomes `<user>`.
-//! The fleet has no setting that would send more.
+//! [`scrub`] then rebuilds the same findings in the upload from an
+//! allow-list: ids, status, severity and the summary key with only
+//! name-like arguments. Evidence, English text, fixes and references stay
+//! home. The fleet has no setting that would send more.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use khandaq_core::{Finding, Report, Status};
+use khandaq_core::{Finding, Message, Report, Status};
 use serde::{Deserialize, Serialize};
 
 /// At most this many entries per machine; the rest are counted in `dropped`.
 pub const MAX_ITEMS: usize = 2_000;
-const MAX_TEXT: usize = 120;
+/// Longest name or detail, in bytes; the server trims to the same.
+pub const MAX_TEXT: usize = 120;
+/// Summary arguments that may leave the machine: tool, server and setting
+/// names, counts and sizes. Everything else (`file`, `host`, `bind`,
+/// `folder`, `path`, `value`...) is blanked, so a new argument stays home
+/// until someone adds it here.
+const SENDABLE_ARGS: &[&str] =
+    &["tool", "server", "editor", "extension", "tunnel", "agent", "port", "n", "size", "total", "reclaimable", "event", "setting", "var"];
 const USER_PLACEHOLDER: &str = "<user>";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -34,6 +42,9 @@ pub enum AiKind {
     Setting,
     /// Outside the organisation's approved list (`sw.ai.approved`).
     Unapproved,
+    /// A kind from a newer agent; the server skips it.
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,7 +86,9 @@ pub fn inventory(report: &Report) -> AiInventory {
         let arg = |k: &str| msg.args.get(k).map(String::as_str).unwrap_or("");
         let user = arg("user").to_string();
         let mut add = |kind: AiKind, name: &str, detail: &str| {
-            if let (Some(name), Some(detail)) = (clean(name), clean(detail))
+            // The case id is ours, not data from the machine (and it would look like a host name).
+            let ours = |t: &str| if t == case || t == f.check_id { Some(t.to_string()) } else { clean(t) };
+            if let (Some(name), Some(detail)) = (ours(name), ours(detail))
                 && !name.is_empty()
             {
                 seen.entry((kind, name, detail)).or_default().insert(user.clone());
@@ -100,14 +113,13 @@ pub fn inventory(report: &Report) -> AiInventory {
                     }
                 }
             }
-            "sw.ai.approved.tool" => add(AiKind::Unapproved, arg("tool"), ""),
+            // The catalogue id, as Tool entries use, so the fleet groups them together.
+            "sw.ai.approved.tool" => add(AiKind::Unapproved, f.evidence.get("tool").map_or(arg("tool"), String::as_str), ""),
             "sw.ai.approved.mcp" => add(AiKind::Unapproved, arg("server"), arg("tool")),
             _ if case.starts_with("net.ai.servers.") && f.status != Status::Pass => {
                 add(AiKind::Exposed, arg("server"), &format!("{}:{}", &case["net.ai.servers.".len()..], arg("port")))
             }
-            _ if case.starts_with("net.ai.openclaw.exposed") => {
-                add(AiKind::Exposed, arg("tool"), &format!("{}:{}", &case["net.ai.openclaw.".len()..], arg("bind")))
-            }
+            _ if case.starts_with("net.ai.openclaw.exposed") => add(AiKind::Exposed, arg("tool"), &case["net.ai.openclaw.".len()..]),
             _ if problem(f) => {
                 let name = ["server", "extension", "tunnel", "tool", "agent"].iter().map(|k| arg(k)).find(|v| !v.is_empty()).unwrap_or("");
                 add(AiKind::Setting, if name.is_empty() { f.check_id.as_str() } else { name }, case);
@@ -144,55 +156,88 @@ fn without_path(label: &str) -> &str {
     label
 }
 
-/// Text fit to leave the machine: no control characters, bounded, and
-/// `None` when it still looks like a path (better to drop an entry than to
-/// send a user name).
+/// `text` cut to at most `max` bytes on a character boundary.
+pub fn truncate(text: &str, max: usize) -> &str {
+    let mut end = text.len().min(max);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+/// Text fit to leave the machine: no control characters, at most
+/// [`MAX_TEXT`] bytes, and `None` when it still looks like a path or a file
+/// or host name (better to drop an entry than to send a user name).
 fn clean(text: &str) -> Option<String> {
-    let t: String = text.chars().filter(|c| !c.is_control()).take(MAX_TEXT).collect();
-    let t = t.trim();
+    let t: String = text.chars().filter(|c| !c.is_control()).collect();
+    let t = truncate(t.trim(), MAX_TEXT).trim();
     let lower = t.to_ascii_lowercase();
     let pathlike = t.contains('\\')
         || t.starts_with(['/', '~'])
         || ["/home/", "/users/", "/root/", "/var/"].iter().any(|m| lower.contains(m))
         || (t.len() > 2 && t.as_bytes()[1] == b':' && t.as_bytes()[0].is_ascii_alphabetic());
-    (!pathlike).then(|| t.to_string())
+    (!pathlike && !model_file(&lower) && !hostname(&lower)).then(|| t.to_string())
 }
 
-/// Strips an AI finding for the upload: no evidence (paths, redacted
-/// commands, file names), and the user name replaced in every text.
+/// A model file name (`llama-3-8b.Q4_K_M.gguf`) says what someone works on.
+fn model_file(lower: &str) -> bool {
+    [".gguf", ".ggml", ".safetensors", ".pt", ".pth", ".ckpt", ".bin", ".onnx", ".pkl", ".pickle", ".h5", ".keras", ".tflite", ".mlmodel"]
+        .iter()
+        .any(|e| lower.ends_with(e))
+}
+
+/// An internal host name (`gpu01.corp.local`, `build.lan`) or an address.
+/// Tool names and versions have spaces, `@` or dots only between digits.
+fn hostname(lower: &str) -> bool {
+    if lower.contains(' ') || lower.contains("://") {
+        return lower.contains("://");
+    }
+    let host = lower.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(lower, |(h, _)| h);
+    let labels: Vec<&str> = host.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|l| !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        && ((labels.len() == 4 && labels.iter().all(|l| l.bytes().all(|b| b.is_ascii_digit())))
+            || [".local", ".lan", ".internal", ".corp", ".home", ".intranet", ".localdomain", ".arpa"].iter().any(|s| host.ends_with(s))
+            || (labels.len() >= 3 && labels.last().is_some_and(|t| t.bytes().all(|b| b.is_ascii_alphabetic()))))
+}
+
+/// Rebuilds an AI finding for the upload from the fields that may leave
+/// the machine. The English summary becomes the check id (the key carries
+/// the meaning); evidence, remediation, remedy, fix and references go.
 pub fn scrub(f: &mut Finding) {
     if !is_ai(&f.check_id) {
         return;
     }
-    f.evidence.clear();
-    let users: Vec<String> = f
-        .summary_key
-        .iter()
-        .flat_map(|m| m.args.iter())
-        .filter(|(k, v)| k.as_str() == "user" && !v.is_empty())
-        .map(|(_, v)| v.clone())
-        .collect();
-    if let Some(m) = &mut f.summary_key {
-        for (k, v) in m.args.iter_mut() {
-            if k == "user" {
-                *v = USER_PLACEHOLDER.into();
-            } else if let Some(c) = clean(v) {
-                *v = c;
-            } else {
-                *v = String::new();
-            }
-        }
-    }
-    for u in &users {
-        f.summary = f.summary.replace(u.as_str(), USER_PLACEHOLDER);
-        if let Some(r) = &mut f.remediation {
-            *r = r.replace(u.as_str(), USER_PLACEHOLDER);
-        }
-    }
-    if clean(&f.summary).is_none() {
-        // A path is still in the English text: the key and its arguments carry the meaning.
-        f.summary = f.check_id.clone();
-    }
+    let summary_key = f.summary_key.take().map(|m| Message {
+        args: m
+            .args
+            .into_iter()
+            .map(|(k, v)| {
+                let v = match k.as_str() {
+                    "user" => USER_PLACEHOLDER.to_string(),
+                    k if SENDABLE_ARGS.contains(&k) => clean(&v).unwrap_or_default(),
+                    _ => String::new(),
+                };
+                (k, v)
+            })
+            .collect(),
+        key: m.key,
+    });
+    *f = Finding {
+        check_id: std::mem::take(&mut f.check_id),
+        domain: f.domain,
+        severity: f.severity,
+        status: f.status,
+        summary: String::new(),
+        summary_key,
+        evidence: Default::default(),
+        remediation: None,
+        remedy: None,
+        fix: None,
+        references: Vec::new(),
+        observed_at: f.observed_at,
+    };
+    f.summary = f.check_id.clone();
 }
 
 #[cfg(test)]
@@ -229,7 +274,7 @@ mod tests {
                 &[("user", "alice"), ("n", "2")],
                 &[
                     ("claude-code", r"Claude Code 2.1.161 (C:\Users\alice\.claude)"),
-                    ("copilot-vscode", "GitHub Copilot (VS Code) 1.2 (/home/alice/.vscode/extensions)"),
+                    ("vscode-copilot", "GitHub Copilot (VS Code) 1.2 (/home/alice/.vscode/extensions)"),
                 ],
             ),
             finding(
@@ -270,6 +315,7 @@ mod tests {
                 &[("server", "Ollama"), ("port", "11434")],
                 &[("addresses", "0.0.0.0")],
             ),
+            finding("sw.ai.rules", Status::Warn, "sum.sw.ai.rules.hidden", &[("file", "CLAUDE.md"), ("user", "alice"), ("n", "1")], &[]),
             finding("sw.ai.approved", Status::Warn, "sum.sw.ai.approved.tool", &[("tool", "Aider"), ("user", "bob")], &[("tool", "aider")]),
             finding(
                 "sw.ai.extensions",
@@ -287,14 +333,15 @@ mod tests {
         let find = |k: AiKind, n: &str| inv.items.iter().find(|i| i.kind == k && i.name == n).unwrap_or_else(|| panic!("{k:?} {n}"));
         let claude = find(AiKind::Tool, "claude-code");
         assert_eq!((claude.detail.as_str(), claude.users), ("Claude Code 2.1.161", 2));
-        assert_eq!(find(AiKind::Tool, "copilot-vscode").detail, "GitHub Copilot (VS Code) 1.2");
+        assert_eq!(find(AiKind::Tool, "vscode-copilot").detail, "GitHub Copilot (VS Code) 1.2");
         assert_eq!(find(AiKind::McpServer, "github").detail, "Claude Code");
         assert_eq!(find(AiKind::McpServer, "files").users, 1);
         assert_eq!(find(AiKind::Setting, "Codex").detail, "sw.ai.config.bypass");
         assert_eq!(find(AiKind::Setting, "github").detail, "sw.ai.mcp.inline_secret");
         assert_eq!(find(AiKind::Exposed, "Ollama").detail, "open_noauth:11434");
-        assert_eq!(find(AiKind::Unapproved, "Aider").users, 1);
+        assert_eq!(find(AiKind::Unapproved, "aider").users, 1);
         assert_eq!(find(AiKind::Extension, "github.copilot").detail, "VS Code");
+        assert_eq!(find(AiKind::Setting, "sw.ai.rules").detail, "sw.ai.rules.hidden");
         let wire = serde_json::to_string(&inv).unwrap();
         for leak in [
             "alice",
@@ -331,6 +378,99 @@ mod tests {
         let f = r.findings().next().unwrap();
         assert!(f.evidence.is_empty());
         assert_eq!(f.summary_key.as_ref().unwrap().args["user"], "<user>");
+    }
+
+    #[test]
+    fn scrub_sends_only_allowed_fields() {
+        let mut f = finding(
+            "os.storage.ai",
+            Status::Warn,
+            "sum.os.storage.ai.worktrees",
+            &[("size", "3 GB"), ("list", "/home/alice/src/secret-project/.claude/worktrees/x")],
+            &[("worktrees", "/home/alice/src/secret-project")],
+        );
+        f.summary = "3 GB in finished worktrees: /home/alice/src/secret-project".into();
+        f.remediation = Some(r"Run git worktree remove C:\Users\Alice Smith\src\payroll (alice)".into());
+        f.references = vec!["file:///home/alice/notes.md".into()];
+        let mut models = finding(
+            "sw.ai.models",
+            Status::Warn,
+            "sum.sw.ai.models.dangerous",
+            &[("file", "llama-payroll.Q4.gguf"), ("user", "Alice Smith")],
+            &[],
+        );
+        let mut env = finding(
+            "net.ai.env",
+            Status::Warn,
+            "sum.net.ai.env.host",
+            &[
+                ("var", "OLLAMA_HOST"),
+                ("host", "gpu01.corp.local"),
+                ("user", "alice"),
+                ("tool", "gpu01.corp.local:11434"),
+                ("server", "weights.safetensors"),
+            ],
+            &[],
+        );
+        for f in [&mut f, &mut models, &mut env] {
+            scrub(f);
+        }
+        let wire = serde_json::to_string(&[&f, &models, &env]).unwrap();
+        for leak in [
+            "alice",
+            "Alice",
+            "home",
+            "Users",
+            "secret-project",
+            "payroll",
+            "worktree remove",
+            "notes.md",
+            "gguf",
+            "safetensors",
+            "gpu01",
+            "corp",
+        ] {
+            assert!(!wire.contains(leak), "{leak} leaked: {wire}");
+        }
+        assert_eq!((f.summary.as_str(), f.remediation.is_none(), f.references.is_empty()), ("os.storage.ai", true, true));
+        let args = &f.summary_key.as_ref().unwrap().args;
+        assert_eq!((args["size"].as_str(), args["list"].as_str()), ("3 GB", ""));
+        let args = &env.summary_key.as_ref().unwrap().args;
+        assert_eq!((args["var"].as_str(), args["user"].as_str(), args["host"].as_str()), ("OLLAMA_HOST", "<user>", ""));
+    }
+
+    #[test]
+    fn text_is_capped_in_bytes_on_a_character_boundary() {
+        let long = "漢".repeat(120);
+        let c = clean(&long).unwrap();
+        assert!(c.len() <= MAX_TEXT && c.len() > MAX_TEXT - 3, "{}", c.len());
+        assert_eq!(truncate("ab漢", 3), "ab");
+    }
+
+    #[test]
+    fn hosts_and_model_files_are_not_names() {
+        for bad in
+            ["gpu01.corp.local", "10.0.0.5", "10.0.0.5:11434", "build.example.com", "http://ai.internal", "model.gguf", "w.safetensors"]
+        {
+            assert_eq!(clean(bad), None, "{bad}");
+        }
+        for good in [
+            "github.copilot",
+            "Claude Code 2.1.161",
+            "1.2.3",
+            "1.2.3-beta",
+            "@modelcontextprotocol/server-github",
+            "OLLAMA_HOST",
+            "open_noauth:11434",
+        ] {
+            assert_eq!(clean(good).as_deref(), Some(good), "{good}");
+        }
+    }
+
+    #[test]
+    fn unknown_kinds_from_newer_agents_still_parse() {
+        let inv: AiInventory = serde_json::from_str(r#"{"items":[{"kind":"robot","name":"x","users":1}]}"#).unwrap();
+        assert_eq!(inv.items[0].kind, AiKind::Other);
     }
 
     #[test]

@@ -351,7 +351,7 @@ pub struct AiGroup {
 pub fn group_ai(machines: &[MachineRow]) -> Vec<AiGroup> {
     let mut groups: BTreeMap<(AiKind, String), AiGroup> = BTreeMap::new();
     for m in machines.iter().filter(|m| m.revoked_at.is_none()) {
-        for i in &m.ai.items {
+        for i in m.ai.items.iter().filter(|i| i.kind != AiKind::Other) {
             let g = groups.entry((i.kind, i.name.clone())).or_insert_with(|| AiGroup {
                 kind: i.kind,
                 name: i.name.clone(),
@@ -375,6 +375,7 @@ pub fn group_ai(machines: &[MachineRow]) -> Vec<AiGroup> {
         AiKind::Tool => 3,
         AiKind::McpServer => 4,
         AiKind::Extension => 5,
+        AiKind::Other => 6,
     };
     let mut out: Vec<AiGroup> = groups.into_values().collect();
     for g in &mut out {
@@ -392,6 +393,8 @@ pub fn ai_kind_key(k: AiKind) -> &'static str {
         AiKind::Exposed => "ai.kind.exposed",
         AiKind::Setting => "ai.kind.setting",
         AiKind::Unapproved => "ai.kind.unapproved",
+        // Never stored (the server drops unknown kinds); shown as a setting if it ever is.
+        AiKind::Other => "ai.kind.setting",
     }
 }
 

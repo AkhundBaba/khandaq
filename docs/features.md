@@ -528,8 +528,12 @@ servers open to the network (server, case and port), risky AI settings (tool
 and case, such as `sw.ai.config.bypass`), and tools or servers outside the
 approved list, each with the number of user profiles that have it. Paths, user
 names, project folders, settings files, commands and secret names are never
-in it, and the `sw.ai.*` / `net.ai.*` findings in the same upload lose their
-evidence and have the user name replaced by `<user>`. The console's **AI tools**
+in it. The `sw.ai.*`, `net.ai.*` and `os.storage.ai` findings in the same
+upload are rebuilt from an allow-list: check id, status, severity and the
+summary key with tool, server and setting names, counts and sizes. File and
+host names, evidence and fix text stay on the computer. Names are cut to 120
+bytes, and the console drops an item it cannot store rather than the
+upload. The console's **AI tools**
 page shows which AI tools run where across the fleet; each machine page lists
 its own.
 

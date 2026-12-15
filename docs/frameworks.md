@@ -56,7 +56,7 @@ checks are in the tables above; the behaviour rules carry their ATT&CK tags in
 
 Sources, checked on 2026-12-15:
 - **MITRE ATLAS:** technique ids from the `mitre-atlas/atlas-data` release 5.6.0 (`dist/ATLAS.yaml`).
-- **OWASP Top 10 for LLM Applications 2026** (published August 2026): LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling.
+- **OWASP Top 10 for LLM Applications 2026** (2026 edition, genai.owasp.org, checked 2026-12-15): LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling.
 - **OWASP Top 10 for Agentic Applications 2026:** ASI01 Agent Goal Hijack, ASI02 Tool Misuse and Exploitation, ASI03 Identity and Privilege Abuse, ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution, ASI06 Memory and Context Poisoning, ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation, ASI10 Rogue Agents.
 
 Only ids are used. A mapping means the check reports a condition that makes
@@ -72,7 +72,7 @@ an AI check or behaviour rule has no entry, or if a rule's
 | `sw.ai.config` | AML.T0081, AML.T0083 | LLM03, LLM02 | ASI02, ASI03, ASI05 |
 | `sw.ai.mcp` | AML.T0010.005, AML.T0104, AML.T0109, AML.T0083 | LLM04, LLM02 | ASI04, ASI02 |
 | `sw.ai.skills` | AML.T0010.005, AML.T0011.002 | LLM04 | ASI04, ASI05 |
-| `sw.ai.rules` | AML.T0051, AML.T0068 | LLM01 | ASI01, ASI06 |
+| `sw.ai.rules` | AML.T0051.001, AML.T0068 | LLM01 | ASI01, ASI06 |
 | `sw.ai.extensions` | AML.T0010.001 | LLM04 | ASI04 |
 | `sw.ai.models` | AML.T0010.003, AML.T0011.000 | LLM04, LLM05 | ASI04, ASI05 |
 | `sw.ai.changes` | AML.T0081, AML.T0104 | LLM04 | ASI04, ASI10 |

@@ -257,6 +257,9 @@ impl FleetClient {
         recent_events.truncate(limits::MAX_EVENTS);
         audit.truncate(limits::MAX_AUDIT);
         let ai_inventory = ai::inventory(&report);
+        // TODO(before wiring into the agent): behaviour detections from the AI agent rules
+        // (`av.behaviour` in recent_events) carry redacted command lines and are not scrubbed
+        // here yet. `wiring_needs_a_privacy_registry_entry` keeps that from shipping unseen.
         report.runs.iter_mut().flat_map(|r| r.findings.iter_mut()).chain(recent_events.iter_mut()).for_each(ai::scrub);
         Ok(ReportUpload {
             machine_id: creds.machine_id.clone(),
@@ -612,5 +615,26 @@ mod tests {
         }
         let ids: Vec<String> = q.pending().unwrap().iter().map(|p| Queue::load(p).unwrap().machine_id).collect();
         assert_eq!(ids, ["m_2", "m_3", "m_4"]);
+    }
+
+    /// The agent does not report to a fleet yet. Whoever wires this client into
+    /// it must register the connection in the privacy registry first, and settle
+    /// how AI behaviour detections are scrubbed (see `upload_for`).
+    #[test]
+    fn wiring_needs_a_privacy_registry_entry() {
+        let crates = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
+        let registry = std::fs::read_to_string(format!("{crates}/khandaq-core/src/privacy/connections.rs")).unwrap();
+        let registered = registry.contains("id: \"fleet\"");
+        for dir in std::fs::read_dir(crates).unwrap().flatten() {
+            let name = dir.file_name().to_string_lossy().into_owned();
+            if ["khandaq-fleet", "khandaq-fleet-client"].contains(&name.as_str()) {
+                continue;
+            }
+            let manifest = std::fs::read_to_string(dir.path().join("Cargo.toml")).unwrap_or_default();
+            assert!(
+                registered || !manifest.contains("khandaq-fleet-client"),
+                "{name} uses the fleet client: register it in connections.rs first"
+            );
+        }
     }
 }

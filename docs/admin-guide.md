@@ -1287,7 +1287,7 @@ use:
 
 ```toml
 [ai]
-approved_tools = ["claude-code", "codex", "copilot-vscode"]   # catalogue ids or names
+approved_tools = ["claude-code", "codex", "copilot-cli"]      # catalogue ids or names
 approved_mcp_servers = ["github", "filesystem"]               # names as the agent's settings give them
 unapproved_severity = "high"                                  # low, medium (default) or high
 ```
@@ -1297,12 +1297,14 @@ with that severity. A list that is not set is not checked; with neither set
 the check is Not applicable. It reports only: nothing is blocked or removed,
 and people see the finding with the advice to ask IT. Catalogue ids are in
 `catalogue.toml` (`id = ...`); the name Al-Khandaq shows (Claude Code) works
-too. Matching ignores case.
+too. Matching ignores case, and blank entries are ignored. An `[ai]` section
+that does not parse is ignored as a whole, and `sw.ai.approved` says so.
 
-**Fleet.** When the fleet client is wired (section 14), uploads carry the AI
-inventory: names, versions, counts and flags only, never paths, user names,
-settings contents or secrets. The console's **AI tools** page shows which
-tools run where.
+MCP servers are matched by the name the agent's settings give them, nothing
+else: anyone can call a server `github`. Treat that list as an inventory aid,
+not a control.
+
+**Fleet.** What a fleet upload will carry about AI tools is in section 14.
 
 ## 13. Webhook alerts
 
@@ -1376,8 +1378,11 @@ version.
 
 The fleet protocol already defines what an agent will send about AI tools
 (section 12.3): an AI inventory of names, versions, ports, setting names and
-user-profile counts, while the AI findings in the upload lose their evidence
-and user names. The console has an **AI tools** page ("which AI tools run
+user-profile counts. The AI findings in the upload are rebuilt from an
+allow-list: check id, status, severity and the summary key with tool, server
+and setting names, counts and sizes only. Paths, file and host names, user
+names, settings contents, secrets, evidence and fix text stay on the
+computer. The console has an **AI tools** page ("which AI tools run
 where") and an AI tools section on each machine page; both stay empty until
 agents report.
 

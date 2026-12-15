@@ -351,7 +351,7 @@ New terms; please confirm:
 
 ## Added 2026-12-15 (approved AI tools `sw.ai.approved`, fleet AI tools page, ADMX `[ai]`): machine-translated, unreviewed ⚠
 
-App: 8 keys (`check.sw.ai.approved`, `sum.sw.ai.approved.*` with the `_one` form of `ok`, `rem.sw.ai.approved.*`).
+App: 10 keys (`check.sw.ai.approved`, `sum.sw.ai.approved.*` with the `_one` form of `ok`, `rem.sw.ai.approved.*`; `.invalid` added after review the same day).
 Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). ADMX (`packaging/windows/admx/make_adml.py`):
 3 policies, their help texts, 3 severity words and 3 labels. New terms; please confirm:
 - approved (on the organisation's list) → Dari تأییدشده ⚠, Pashto تایید شوی ⚠; not approved → تأییدنشده / نه دی تایید شوی ⚠

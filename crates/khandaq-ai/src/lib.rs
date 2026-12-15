@@ -88,6 +88,7 @@ mod tests {
             "models.dynamic",
             "approved.tool",
             "approved.mcp",
+            "approved.invalid",
         ];
         let info = [
             "tools.user",

@@ -37,6 +37,16 @@ impl AiApproved {
         }
     }
 
+    /// A `[ai]` section that does not parse is ignored by the policy loader;
+    /// say so, or the admin would read "no list set" as their list working.
+    fn invalid(&self, problems: &[String]) -> Option<Finding> {
+        problems.iter().any(|p| p.starts_with("[ai] ")).then(|| {
+            self.meta
+                .warn("Your organisation's list of approved AI tools could not be read, so it is not applied")
+                .key("sum.sw.ai.approved.invalid", &[])
+        })
+    }
+
     fn findings(&self, policy: &AiPolicy, tools: &[Found], mcp: &[McpSeen]) -> Vec<Finding> {
         let check_tools = !policy.approved_tools.is_empty();
         let check_mcp = !policy.approved_mcp_servers.is_empty();
@@ -100,8 +110,11 @@ impl Check for AiApproved {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        let policy = khandaq_core::managed::current();
-        let policy = &policy.ai;
+        let managed = khandaq_core::managed::current();
+        if let Some(f) = self.invalid(&managed.problems) {
+            return Ok(vec![f]);
+        }
+        let policy = &managed.ai;
         if policy.approved_tools.is_empty() && policy.approved_mcp_servers.is_empty() {
             return Ok(self.findings(policy, &[], &[]));
         }
@@ -142,6 +155,14 @@ mod tests {
         let out = AiApproved::new().findings(&AiPolicy::default(), &[tool("aider", "Aider")], &[seen("x")]);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].status, Status::NotApplicable);
+    }
+
+    #[test]
+    fn an_unreadable_list_is_reported() {
+        let c = AiApproved::new();
+        let f = c.invalid(&["[ai] ignored: unknown field `aproved_tools`".into()]).unwrap();
+        assert_eq!((f.status, f.summary_key.unwrap().key.as_str()), (Status::Warn, "sum.sw.ai.approved.invalid"));
+        assert!(c.invalid(&["[av] ignored: x".into()]).is_none());
     }
 
     #[test]
