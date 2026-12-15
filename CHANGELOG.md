@@ -26,6 +26,17 @@ Versions follow [semantic versioning](https://semver.org/).
   page and `khandaq agent-triage`) shows what AI agents were seen doing this
   week, which agent transcripts and credential files changed (names and times
   only), and what to do next, including which keys to rotate.
+- AI security for organisations: a managed policy (`[ai]`; Group Policy
+  "Approved AI tools", "Approved MCP servers", "Severity of unapproved AI
+  tools") lists the AI tools and MCP servers people may use, and the new check
+  `sw.ai.approved` reports the others with the severity the policy sets,
+  without blocking anything. The fleet protocol and console gain an AI
+  inventory ("which AI tools run where") that carries names, versions and
+  counts only, never paths, user names, settings or secrets, ready for when
+  agents report to the fleet. Every AI check, the `sw.ai.changes` monitor, the
+  decoys and the AI-agent behaviour rules now map to MITRE ATLAS and the OWASP
+  Top 10 for LLM and Agentic Applications 2026 (`khandaq list --frameworks`),
+  and the user and admin guides have an AI agents section.
 - Storage reports on Windows, Linux and macOS, read-only (Al-Khandaq deletes
   nothing): `os.storage.ai` shows what AI agents keep per user (transcripts,
   logs, local models, leftover agent worktrees) and points to each tool's own

@@ -78,6 +78,63 @@ pub struct Mapping {
     pub attack: &'static [&'static str],
 }
 
+/// AI-specific references for an AI check, monitor, setting or behaviour
+/// rule: MITRE ATLAS techniques (atlas-data 5.6.0), the OWASP Top 10 for LLM
+/// Applications 2026 (`LLM01`..`LLM10`) and the OWASP Top 10 for Agentic
+/// Applications 2026 (`ASI01`..`ASI10`). Ids only; the titles are the
+/// frameworks' own. Behaviour rules are keyed by their Sigma rule id; their
+/// ATT&CK tags live in the rule file.
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct AiMapping {
+    pub id: &'static str,
+    pub atlas: &'static [&'static str],
+    pub owasp_llm: &'static [&'static str],
+    pub owasp_agentic: &'static [&'static str],
+}
+
+pub fn ai_mapping(id: &str) -> Option<&'static AiMapping> {
+    AI_MAPPINGS.iter().find(|m| m.id == id)
+}
+
+const fn ai(
+    id: &'static str,
+    atlas: &'static [&'static str],
+    owasp_llm: &'static [&'static str],
+    owasp_agentic: &'static [&'static str],
+) -> AiMapping {
+    AiMapping { id, atlas, owasp_llm, owasp_agentic }
+}
+
+/// Every `sw.ai.*` and `net.ai.*` check, the AI storage report, the
+/// `sw.ai.changes` monitor, the decoy setting and the AI agent behaviour
+/// rules (`rules/sigma/khandaq/khandaq-ai-agents.yml`). Tests keep it complete.
+pub static AI_MAPPINGS: &[AiMapping] = &[
+    ai("sw.ai.tools", &["AML.T0112.000"], &[], &["ASI10"]),
+    ai("sw.ai.approved", &["AML.T0112.000", "AML.T0103"], &["LLM03"], &["ASI03", "ASI10"]),
+    ai("sw.ai.config", &["AML.T0081", "AML.T0083"], &["LLM03", "LLM02"], &["ASI02", "ASI03", "ASI05"]),
+    ai("sw.ai.mcp", &["AML.T0010.005", "AML.T0104", "AML.T0109", "AML.T0083"], &["LLM04", "LLM02"], &["ASI04", "ASI02"]),
+    ai("sw.ai.skills", &["AML.T0010.005", "AML.T0011.002"], &["LLM04"], &["ASI04", "ASI05"]),
+    ai("sw.ai.rules", &["AML.T0051.001", "AML.T0068"], &["LLM01"], &["ASI01", "ASI06"]),
+    ai("sw.ai.extensions", &["AML.T0010.001"], &["LLM04"], &["ASI04"]),
+    ai("sw.ai.models", &["AML.T0010.003", "AML.T0011.000"], &["LLM04", "LLM05"], &["ASI04", "ASI05"]),
+    ai("sw.ai.changes", &["AML.T0081", "AML.T0104"], &["LLM04"], &["ASI04", "ASI10"]),
+    ai("net.ai.servers", &["AML.T0049"], &["LLM02", "LLM06"], &["ASI03"]),
+    ai("net.ai.openclaw", &["AML.T0049", "AML.T0081"], &["LLM03"], &["ASI03", "ASI05"]),
+    ai("net.ai.env", &["AML.T0008.005"], &["LLM02"], &["ASI04"]),
+    ai("net.ai.tunnels", &["AML.T0049"], &["LLM03"], &["ASI03", "ASI10"]),
+    ai("os.storage.ai", &[], &[], &[]),
+    ai("behaviour.decoys", &["AML.T0055", "AML.T0083"], &["LLM02"], &["ASI03"]),
+    // AI agent behaviour rules, by Sigma rule id.
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1201", &["AML.T0055"], &["LLM02", "LLM03"], &["ASI03"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1202", &["AML.T0055"], &["LLM02", "LLM03"], &["ASI03"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1203", &["AML.T0102"], &["LLM03"], &["ASI10"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1204", &["AML.T0102"], &["LLM03"], &["ASI10"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1205", &["AML.T0102"], &["LLM03"], &["ASI02"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1206", &["AML.T0102", "AML.T0011.003"], &["LLM10", "LLM03"], &["ASI05"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1207", &["AML.T0102"], &["LLM03"], &["ASI10"]),
+    ai("7d1c6f8e-3a52-4f0b-9b8e-2a6a0d6f1208", &["AML.T0102"], &["LLM03"], &["ASI10"]),
+];
+
 pub fn mapping(check_id: &str) -> Option<&'static Mapping> {
     MAPPINGS.iter().find(|m| m.check_id == check_id)
 }
@@ -406,6 +463,7 @@ pub static MAPPINGS: &[Mapping] = &[
     m("net.ai.openclaw", NO_E8, NONE, &["T1190", "T1189"]),
     m("net.ai.env", NO_E8, NONE, &["T1557"]),
     m("net.ai.tunnels", NO_E8, NONE, &["T1572", "T1219.001"]),
+    m("sw.ai.approved", NO_E8, NONE, NONE),
     // Developer tools, Docker and browsers (wave 2).
     m("sw.dev.git_credentials", NO_E8, NONE, &["T1552.001"]),
     m("sw.dev.pip_index", NO_E8, NONE, &["T1195.001"]),
@@ -586,6 +644,45 @@ mod tests {
                 let sourced = ["Microsoft ", "CIS ", "DISA STIG", "Canonical Ubuntu Security Guide"].iter().any(|s| b.starts_with(s));
                 assert!(sourced, "{}: unsourced baseline {b}", m.check_id);
             }
+        }
+    }
+
+    #[test]
+    fn ai_mappings_are_well_formed_and_complete() {
+        let mut seen = HashSet::new();
+        for m in AI_MAPPINGS {
+            assert!(seen.insert(m.id), "{} is mapped twice", m.id);
+            for t in m.atlas {
+                let rest = t.strip_prefix("AML.T").unwrap_or_else(|| panic!("{}: bad ATLAS id {t}", m.id));
+                let ok = rest.len() == 4 || (rest.len() == 8 && &rest[4..5] == ".");
+                assert!(ok && rest.bytes().filter(|b| *b != b'.').all(|b| b.is_ascii_digit()), "{}: bad ATLAS id {t}", m.id);
+            }
+            for t in m.owasp_llm {
+                assert!(t.len() == 5 && t.starts_with("LLM") && (1..=10).contains(&t[3..].parse::<u8>().unwrap_or(0)), "{}: {t}", m.id);
+            }
+            for t in m.owasp_agentic {
+                assert!(t.len() == 5 && t.starts_with("ASI") && (1..=10).contains(&t[3..].parse::<u8>().unwrap_or(0)), "{}: {t}", m.id);
+            }
+        }
+        // Every AI check in the main table has AI references, and the reverse.
+        for m in MAPPINGS
+            .iter()
+            .filter(|m| m.check_id.starts_with("sw.ai.") || m.check_id.starts_with("net.ai.") || m.check_id == "os.storage.ai")
+        {
+            assert!(ai_mapping(m.check_id).is_some(), "{} has no ATLAS/OWASP entry", m.check_id);
+        }
+        for m in AI_MAPPINGS.iter().filter(|m| m.id.contains('.') && m.id != "sw.ai.changes" && m.id != "behaviour.decoys") {
+            assert!(mapping(m.id).is_some(), "{} is not a mapped check", m.id);
+        }
+        // Every AI agent behaviour rule is mapped.
+        let rules = include_str!("../../khandaq-av/rules/sigma/khandaq/khandaq-ai-agents.yml");
+        for rule in rules.split("\n---").filter(|r| r.contains("\nid: ")) {
+            let id = rule.lines().find_map(|l| l.strip_prefix("id: ")).unwrap().trim();
+            let m = ai_mapping(id).unwrap_or_else(|| panic!("behaviour rule {id} has no ATLAS/OWASP entry"));
+            // The rule file's own OWASP Agentic tags and this table agree.
+            let tags: Vec<String> =
+                rule.lines().filter_map(|l| l.trim().strip_prefix("- owasp.agentic.")).map(|t| t.trim().to_ascii_uppercase()).collect();
+            assert_eq!(tags, m.owasp_agentic, "rule {id}");
         }
     }
 

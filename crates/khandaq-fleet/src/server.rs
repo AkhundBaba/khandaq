@@ -67,6 +67,7 @@ pub fn router(state: AppState) -> Router {
         .route("/machines/{id}/owner", post(web::set_owner))
         .route("/machines/{id}/revoke", post(web::revoke_machine))
         .route("/problems", get(web::problems))
+        .route("/ai", get(web::ai))
         .route("/tokens", get(web::tokens).post(web::create_token))
         .route("/tokens/{id}/revoke", post(web::revoke_token))
         .route("/static/{*file}", get(assets::serve))

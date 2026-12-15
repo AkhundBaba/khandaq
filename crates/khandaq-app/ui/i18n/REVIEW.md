@@ -368,3 +368,15 @@ New terms; please confirm:
 - "Risky now" → حالا خطرناک / اوس خطرناک ⚠
 - The quoted button name in `ir.agent.step.pause.how` must match `actiontitle.av.behaviour.contain`.
 - `MCP`, `Ollama`, `127.0.0.1:11434` and agent names stay in English.
+
+## Added 2026-12-15 (approved AI tools `sw.ai.approved`, fleet AI tools page, ADMX `[ai]`): machine-translated, unreviewed ⚠
+
+App: 10 keys (`check.sw.ai.approved`, `sum.sw.ai.approved.*` with the `_one` form of `ok`, `rem.sw.ai.approved.*`; `.invalid` added after review the same day).
+Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). ADMX (`packaging/windows/admx/make_adml.py`):
+3 policies, their help texts, 3 severity words and 3 labels. New terms; please confirm:
+- approved (on the organisation's list) → Dari تأییدشده ⚠, Pashto تایید شوی ⚠; not approved → تأییدنشده / نه دی تایید شوی ⚠
+- IT team → kept as "IT" (تیم IT / IT ټیم), as in `role.note.rdp_personal`
+- user profile (count of profiles) → Dari پروفایل کاربر ⚠, Pashto د کارن پروفایل ⚠
+- open to the network → Dari باز به روی شبکه ⚠, Pashto شبکې ته پرانیستی ⚠; risky setting → تنظیم پرخطر / خطرناک تنظیم ⚠
+- severity words in the ADMX → Dari کم / متوسط / زیاد ⚠, Pashto ټیټ / منځنی / لوړ ⚠
+- `MCP`, check ids, catalogue ids (`claude-code`, `codex`) and product names stay in English.

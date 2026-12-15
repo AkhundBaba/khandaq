@@ -8,7 +8,7 @@ domain controllers included; **Ubuntu** = Ubuntu Desktop and Server. Linux
 support targets Ubuntu; other distributions are not tested. **macOS** = macOS 11
 or later, Apple silicon and Intel.
 
-Counts on 2026-11-19: 181 checks across all platforms. 136 run on Windows, 77 on Ubuntu and 39 on macOS (see [Part 2](#part-2-checks-reference) for the split). At rc.1 there were 123 checks, 20 actions and 6 monitors; the action and monitor tables below list the current set.
+Counts on 2026-12-15: 211 checks across all platforms. 165 run on Windows, 101 on Ubuntu and 62 on macOS (see [Part 2](#part-2-checks-reference) for the split). At rc.1 there were 123 checks, 20 actions and 6 monitors; the action and monitor tables below list the current set.
 
 - [Part 1: Features](#part-1-features)
   - [Scanning and scoring](#scanning-and-scoring)
@@ -590,6 +590,24 @@ and poll for commands (`ScanNow`; `RequestPlan` reserved). The agent parses a
 `[fleet]` section in `agent.toml` but is not yet wired to the fleet client, so
 fleet reporting and licence renewal over fleet are not active.
 
+When an agent does report, each upload carries an **AI inventory**
+(`khandaq-fleet-proto` `ai`): AI tools with name and version, MCP servers by
+name and the agent that starts them, AI editor extensions by id, local AI
+servers open to the network (server, case and port), risky AI settings (tool
+and case, such as `sw.ai.config.bypass`), and tools or servers outside the
+approved list, each with the number of user profiles that have it. Paths, user
+names, project folders, settings files, commands and secret names are never
+in it. The `sw.ai.*`, `net.ai.*` and `os.storage.ai` findings in the same
+upload are rebuilt from an allow-list: check id, status, severity and the
+summary key with tool, server and setting names, counts and sizes. File and
+host names, evidence and fix text stay on the computer. A behaviour
+detection under an AI agent keeps only the rule id, agent name, severity and
+time. Names are cut to 120
+bytes, and the console drops an item it cannot store rather than the
+upload. The console's **AI tools**
+page shows which AI tools run where across the fleet; each machine page lists
+its own.
+
 ---
 
 # Part 2: Checks reference
@@ -600,11 +618,11 @@ platforms it runs on):
 | Layer | All | Windows | Ubuntu | macOS |
 |---|---|---|---|---|
 | Hardware | 27 | 24 | 16 | 1 |
-| OS | 120 | 81 | 39 | 21 |
-| Software | 12 | 10 | 7 | 4 |
-| Network | 16 | 15 | 10 | 9 |
+| OS | 134 | 94 | 47 | 28 |
+| Software (with the `net.ai.*` checks of `khandaq-ai`) | 27 | 25 | 22 | 19 |
+| Network | 17 | 16 | 11 | 10 |
 | Malware scanning (Software domain) | 6 | 6 | 5 | 4 |
-| **Total** | **181** | **136** | **77** | **39** |
+| **Total** | **211** | **165** | **101** | **62** |
 
 Columns:
 
@@ -621,7 +639,11 @@ Columns:
 - **E8**: Essential Eight strategy and the lowest maturity level that asks for
   the control. **ATT&CK**: techniques the control makes harder (ATT&CK v20).
   Both from `crates/khandaq-core/src/frameworks.rs`, which also holds the
-  baseline setting references (`khandaq list --frameworks`).
+  baseline setting references (`khandaq list --frameworks`). The AI checks
+  (`sw.ai.*`, `net.ai.*`, `os.storage.ai`), the `sw.ai.changes` monitor, the
+  decoys and the AI-agent behaviour rules also map to MITRE ATLAS and the
+  OWASP Top 10 for LLM and Agentic Applications 2026
+  ([Framework coverage](frameworks.md#ai-checks-mitre-atlas-and-owasp)).
 - DC checks target Windows Server and report `NotApplicable` on a member
   server.
 
@@ -802,7 +824,7 @@ Columns:
 
 ## Software
 
-26 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
+27 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -825,6 +847,7 @@ Columns:
 | `sw.ai.rules` | Hidden text in AI agent instructions | Win WS, Win Srv, Ubuntu, macOS | High | no | The instruction files agents load on their own, from the catalogue: per user (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`, Copilot, OpenCode, Windsurf global rules, Kiro steering, Roo/Kilo/Cline rules folders, VS Code prompts), in the projects the agents' own configs list (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursorrules` and `.cursor/rules` (also read by Grok Build), `.windsurfrules`, `.github/copilot-instructions.md`, `.clinerules`, `.roo/rules`, `.kilocode/rules`, `.kiro/steering`) and every loose skill's `SKILL.md`. Flags bidi controls and Unicode tag characters (High), and zero-width characters, runs of variation selectors and other invisible format characters (Medium). One zero-width joiner or non-joiner inside a Dari, Pashto or emoji word, one variation selector after a visible character and subdivision flag emoji are normal; left-to-right and right-to-left marks are not flagged. Bidi embedding controls that some editors insert into Persian Markdown (RLE/PDF) are still reported as High. Project folders must be on a local drive (on Windows, `C:\...` paths only; network and device paths are skipped unread). Reports the file, the count of each kind and the line numbers, never the hidden text. Files open by the same owner and no-link rules as `sw.ai.mcp`, 1 MB at most [per user] | - | T1027 |
 | `sw.ai.extensions` | AI editor extensions | Win WS, Win Srv, Ubuntu, macOS | High | no | `extensions.json` of VS Code, VS Code Insiders, VSCodium, Cursor / Grok Build, Windsurf, Antigravity and Kiro: lists AI agent extensions from the catalogue (Copilot, Claude Code, Codex, Cline, Roo, Kilo, Continue, Gemini, Amazon Q, Cody, Tabnine and others), flags extensions installed from a `.vsix` file or with no recorded source (Medium when one is an AI extension, else Low) and extensions from publishers removed as malware (catalogue deny-list, High); names from the file are shown without control or invisible characters, 20 per finding [per user] | - | T1176.002, T1195.002 |
 | `sw.ai.models` | AI model files | Win WS, Win Srv, Ubuntu, macOS | High | no | Model caches from the catalogue (Hugging Face hub, torch hub, Ollama, LM Studio, ComfyUI, Automatic1111, `~/models`): counts safetensors and GGUF files and reads pickle-based ones (`.pkl`, `.pt`, `.pth`, `.bin`, `.ckpt`, `.joblib`, and Hugging Face blobs by their first bytes) without loading them. The pickle opcode stream (`GLOBAL`, `INST`, `STACK_GLOBAL`, through the memo) is walked to list imports; a pickle importing a module or function on the catalogue's list (`os`, `subprocess`, `socket`, `runpy`, `builtins.exec`/`eval` and others) is High, a computed import (including escaped string names) Medium; dotted names are matched anywhere in the path (`torch.os.system`). For PyTorch zip files only `data.pkl` is read, the one `torch.load` uses first, at most 4 (more is "not checked"), and a zip whose central directory has over 10,000 entries or 16 MB is not opened. 64 MB and 1,000 distinct imports per pickle, 8 folder levels, 100,000 entries per folder and 2 minutes per scan at most; files open by the same owner and no-link rules [per user] | - | T1195.002, T1204.002 |
+| `sw.ai.approved` | AI tools your organisation approved | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Compares the tools `sw.ai.tools` finds and the MCP servers `sw.ai.mcp` lists with the managed policy `[ai]` (`approved_tools`: catalogue ids or names; `approved_mcp_servers`: server names; case ignored). Each tool or server outside a list set is a warning at `unapproved_severity` (Medium unless the policy says `low` or `high`). Report only: nothing is blocked, removed or changed. Without a list the check is Not applicable; a list left empty is not checked [per user] | - | - |
 | `net.ai.servers` | AI servers open to the network | Win WS, Win Srv, Ubuntu, macOS | High | no | Listening TCP sockets (as `net.ports.listening` reads them) matched to local AI servers from the catalogue by process name, or by command line and port: Ollama, LM Studio, Jupyter, ComfyUI, text-generation-webui, vLLM, llama.cpp server, the OpenClaw gateway, and HTTP MCP servers the agents' configs reach on an explicit localhost port (only when a script runtime such as node or python holds that port). A server on a non-loopback address is Medium; High when it has no login at all (Ollama, ComfyUI). Command lines are matched, never shown | - | T1133, T1190 |
 | `net.ai.openclaw` | OpenClaw gateway | Win WS, Win Srv, Ubuntu, macOS | High | no | OpenClaw installs older than 2026.1.29, the fix for CVE-2026-25253 (High, version from the npm package), and `~/.openclaw/openclaw.json` binding the gateway beyond `loopback` (Medium; High with `gateway.auth.mode` `none`) [per user] Fix: `sw.ai.fix` sets the bind back to `loopback` (undoable). | - | T1190, T1189 |
 | `net.ai.env` | AI API addresses in the environment | Win WS, Win Srv, Ubuntu, macOS | High | no | AI API variables from the catalogue (`ANTHROPIC_BASE_URL` and the Bedrock/Vertex/Foundry variants, `OPENAI_BASE_URL`, `OPENAI_API_BASE`, `AZURE_OPENAI_ENDPOINT`, `GOOGLE_GEMINI_BASE_URL`, `GOOGLE_VERTEX_BASE_URL`, `GROQ_BASE_URL`, `COPILOT_PROVIDER_BASE_URL`, `OLLAMA_HOST`) set machine-wide or per user: the Windows registry Environment keys, `/etc/environment`, shell profiles, `environment.d`, fish config and launchd plists. A non-vendor host is Medium, plain http High, `OLLAMA_HOST=0.0.0.0` Medium. Only the variable name and host are reported [per user] Fix (Windows, `OLLAMA_HOST` in a user's environment): `fix.setting` `win.ai_ollama_host` removes the variable so Ollama listens on 127.0.0.1 again (journalled, undoable). | - | T1557 |

@@ -6,6 +6,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use khandaq_core::Verdict;
+use khandaq_fleet_proto::ai::{self, AiInventory, AiKind};
 use khandaq_fleet_proto::{
     CommandAck, CommandsResponse, EnrollRequest, EnrollResponse, ErrorBody, FLEET_PROTOCOL_VERSION, PROTOCOL_HEADER, ReportUpload,
     UploadResponse, limits, valid_agent_version, valid_hostname,
@@ -99,12 +100,28 @@ fn validate_upload(u: &ReportUpload) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Keeps what fits of a machine's AI inventory: one oversize or unknown
+/// item is trimmed or dropped (and counted), never the whole upload.
+fn tidy_ai(inv: &mut AiInventory) {
+    let before = inv.items.len();
+    inv.items.retain(|i| i.kind != AiKind::Other);
+    for i in &mut inv.items {
+        for t in [&mut i.name, &mut i.detail] {
+            let n = ai::truncate(t, ai::MAX_TEXT).len();
+            t.truncate(n);
+        }
+    }
+    inv.items.retain(|i| !i.name.trim().is_empty());
+    inv.items.truncate(ai::MAX_ITEMS);
+    inv.dropped = inv.dropped.saturating_add(u32::try_from(before - inv.items.len()).unwrap_or(u32::MAX));
+}
+
 pub async fn report(State(st): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
     let (machine_id, _) = match machine_auth(&st, &headers).await {
         Ok(m) => m,
         Err(r) => return r,
     };
-    let upload: ReportUpload = match parse_body(&headers, &body) {
+    let mut upload: ReportUpload = match parse_body(&headers, &body) {
         Ok(u) => u,
         Err(r) => return r,
     };
@@ -114,6 +131,7 @@ pub async fn report(State(st): State<AppState>, headers: HeaderMap, body: Bytes)
     if let Err(msg) = validate_upload(&upload) {
         return err(StatusCode::UNPROCESSABLE_ENTITY, msg);
     }
+    tidy_ai(&mut upload.ai_inventory);
 
     let now = UtcTimestamp::now();
     let report = model::rescore(upload.report, &upload.acceptances);
@@ -137,6 +155,7 @@ pub async fn report(State(st): State<AppState>, headers: HeaderMap, body: Bytes)
                     acceptances: &upload.acceptances,
                     events: &upload.recent_events,
                     audit: &upload.audit,
+                    ai: &upload.ai_inventory,
                     received_at: now,
                 },
             )?;
@@ -190,5 +209,28 @@ pub async fn ack(State(st): State<AppState>, Path(id): Path<String>, headers: He
         Ok(true) => StatusCode::NO_CONTENT.into_response(),
         Ok(false) => err(StatusCode::NOT_FOUND, "no such command"),
         Err(e) => internal(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use khandaq_fleet_proto::ai::AiItem;
+
+    #[test]
+    fn one_bad_ai_item_is_trimmed_or_dropped_not_the_upload() {
+        let item = |kind, name: &str| AiItem { kind, name: name.into(), detail: "漢".repeat(200), users: 1 };
+        let mut inv = AiInventory {
+            items: vec![item(AiKind::Tool, &"漢".repeat(200)), item(AiKind::Other, "from-a-newer-agent"), item(AiKind::Tool, " ")],
+            dropped: 2,
+        };
+        inv.items.extend((0..ai::MAX_ITEMS).map(|i| item(AiKind::Extension, &format!("ext{i}"))));
+        tidy_ai(&mut inv);
+        assert_eq!(inv.items.len(), ai::MAX_ITEMS);
+        let first = &inv.items[0];
+        assert!(first.name.len() <= ai::MAX_TEXT && first.detail.len() <= ai::MAX_TEXT && first.name.starts_with('漢'));
+        assert!(inv.items.iter().all(|i| i.kind != AiKind::Other));
+        // 2 already dropped by the agent, the unknown and blank ones, and one over the cap.
+        assert_eq!(inv.dropped, 2 + 2 + 1);
     }
 }

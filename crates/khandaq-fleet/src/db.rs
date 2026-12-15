@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use khandaq_core::ipc::Acceptance;
 use khandaq_core::{ActionOutcome, Finding, PlatformInfo, Report, Verdict};
+use khandaq_fleet_proto::ai::AiInventory;
 use khandaq_fleet_proto::{Command, CommandEnvelope};
 use khandaq_time::UtcTimestamp;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
@@ -68,7 +69,8 @@ CREATE TABLE IF NOT EXISTS machines (
     events_json     TEXT NOT NULL DEFAULT '[]',
     stale_notified  INTEGER NOT NULL DEFAULT 0,
     last_notice_at  INTEGER,
-    last_notice     TEXT
+    last_notice     TEXT,
+    ai_json         TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS reports (
     id            INTEGER PRIMARY KEY,
@@ -125,6 +127,10 @@ fn migrate(conn: &Connection) -> DbResult<()> {
     // 1. Per-admin console language (BCP 47 tag); NULL = follow the browser.
     if !has_column(conn, "admins", "lang")? {
         conn.execute_batch("ALTER TABLE admins ADD COLUMN lang TEXT")?;
+    }
+    // 2. The AI tool inventory of the latest report (names, versions, counts only).
+    if !has_column(conn, "machines", "ai_json")? {
+        conn.execute_batch("ALTER TABLE machines ADD COLUMN ai_json TEXT NOT NULL DEFAULT '{}'")?;
     }
     Ok(())
 }
@@ -391,6 +397,7 @@ pub struct MachineRow {
     pub report: Option<Report>,
     pub acceptances: Vec<Acceptance>,
     pub events: Vec<Finding>,
+    pub ai: AiInventory,
     pub stale_notified: bool,
     pub last_notice: Option<(UtcTimestamp, String)>,
 }
@@ -423,7 +430,7 @@ pub fn machine_for_key(conn: &Connection, key_hash: &str) -> DbResult<Option<(St
 }
 
 const MACHINE_COLS: &str = "id, hostname, owner, platform_json, agent_version, enrolled_at, revoked_at, last_seen, verdict, score,
-     acceptances_json, events_json, stale_notified, last_notice_at, last_notice";
+     acceptances_json, events_json, stale_notified, last_notice_at, last_notice, ai_json";
 
 fn machine_from_row(r: &rusqlite::Row<'_>, report: Option<String>) -> rusqlite::Result<MachineRow> {
     let platform: String = r.get(3)?;
@@ -447,6 +454,7 @@ fn machine_from_row(r: &rusqlite::Row<'_>, report: Option<String>) -> rusqlite::
             (Some(at), Some(text)) => Some((from_ts(at), text)),
             _ => None,
         },
+        ai: parse(r.get(15)?),
     })
 }
 
@@ -454,7 +462,7 @@ fn machine_from_row(r: &rusqlite::Row<'_>, report: Option<String>) -> rusqlite::
 pub fn list_machines(conn: &Connection) -> DbResult<Vec<MachineRow>> {
     let mut st = conn.prepare(&format!("SELECT {MACHINE_COLS}, report_json FROM machines ORDER BY hostname"))?;
     let rows = st.query_map([], |r| {
-        let report: Option<String> = r.get(15)?;
+        let report: Option<String> = r.get(16)?;
         machine_from_row(r, report)
     })?;
     rows.collect()
@@ -462,7 +470,7 @@ pub fn list_machines(conn: &Connection) -> DbResult<Vec<MachineRow>> {
 
 pub fn machine(conn: &Connection, id: &str) -> DbResult<Option<MachineRow>> {
     conn.query_row(&format!("SELECT {MACHINE_COLS}, report_json FROM machines WHERE id = ?1"), params![id], |r| {
-        let report: Option<String> = r.get(15)?;
+        let report: Option<String> = r.get(16)?;
         machine_from_row(r, report)
     })
     .optional()
@@ -516,6 +524,7 @@ pub struct Ingest<'a> {
     pub acceptances: &'a [Acceptance],
     pub events: &'a [Finding],
     pub audit: &'a [ActionOutcome],
+    pub ai: &'a AiInventory,
     pub received_at: UtcTimestamp,
 }
 
@@ -563,7 +572,7 @@ pub fn ingest(conn: &mut Connection, i: &Ingest<'_>) -> DbResult<Ingested> {
 
     tx.execute(
         "UPDATE machines SET hostname = ?2, platform_json = ?3, agent_version = ?4, last_seen = ?5, verdict = ?6,
-             score = ?7, report_json = ?8, acceptances_json = ?9, events_json = ?10, stale_notified = 0
+             score = ?7, report_json = ?8, acceptances_json = ?9, events_json = ?10, stale_notified = 0, ai_json = ?11
          WHERE id = ?1",
         params![
             i.machine_id,
@@ -576,6 +585,7 @@ pub fn ingest(conn: &mut Connection, i: &Ingest<'_>) -> DbResult<Ingested> {
             json(i.report),
             json(&i.acceptances),
             json(&events),
+            json(i.ai),
         ],
     )?;
     {

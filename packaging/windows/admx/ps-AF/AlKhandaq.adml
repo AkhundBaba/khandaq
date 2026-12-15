@@ -52,6 +52,15 @@
 د الخندق د خدمت له پیل سره پلي کېږي.</string>
       <string id="SelfUpdate">د الخندق ځان‌تازه‌کول</string>
       <string id="SelfUpdate_Help">فعال: اېجنټ ځان او خپل منځپانګه د اخوند بابا له لاسلیک شوي چینل څخه تازه کوي. غیرفعال: هېڅکله نه؛ نوې نسخې پخپله ووېشئ. نه ټاکل شوی: agent.toml پرېکړه کوي.</string>
+      <string id="ApprovedAiTools">تایید شوې د مصنوعي ځیرکتیا وسیلې</string>
+      <string id="ApprovedAiTools_Help">د مصنوعي ځیرکتیا هغه اجنټان او د ماډل چلوونکي چې خلک یې پر دې کمپیوټر کارولای شي. ازموینه sw.ai.approved هره بله د مصنوعي ځیرکتیا وسیله چې ومومي، په هغه شدت راپوروي چې په «د نه تایید شوو مصنوعي ځیرکتیا وسیلو شدت» کې ټاکل شوی. هېڅ شی نه بندېږي او نه ړنګېږي. په هره کرښه کې یو ولیکئ: د مصنوعي ځیرکتیا د وسیلو په لړلیک کې د وسیلې پېژند (claude-code، codex، copilot-cli، ollama) یا هغه نوم یې چې الخندق یې ښيي (Claude Code). لوی او واړه توري توپیر نه لري. نه ټاکل شوی: وسیلې له لړلیک سره نه پرتله کېږي.</string>
+      <string id="ApprovedMcpServers">تایید شوي MCP سرورونه</string>
+      <string id="ApprovedMcpServers_Help">هغه MCP سرورونه چې د مصنوعي ځیرکتیا اجنټان یې پر دې کمپیوټر چلولای شي، په هغه نوم چې د اجنټ تنظیمات یې ورکوي (github، filesystem). ازموینه sw.ai.approved هر بل MCP سرور راپوروي. هېڅ شی نه بندېږي او نه ړنګېږي. لوی او واړه توري توپیر نه لري. نه ټاکل شوی: MCP سرورونه له لړلیک سره نه پرتله کېږي.</string>
+      <string id="UnapprovedAiSeverity">د نه تایید شوو مصنوعي ځیرکتیا وسیلو شدت</string>
+      <string id="UnapprovedAiSeverity_Help">کله چې sw.ai.approved له تایید شوو لړلیکونو بهر د مصنوعي ځیرکتیا وسیله یا MCP سرور ومومي، موندنه څومره جدي ده. نه ټاکل شوی: منځنی.</string>
+      <string id="Sev_Low">ټیټ</string>
+      <string id="Sev_Medium">منځنی</string>
+      <string id="Sev_High">لوړ</string>
       <string id="Mode_Automatic">خپلکاره نصب</string>
       <string id="Mode_Ask">لومړی پوښتنه</string>
       <string id="Day_Any">هره ورځ</string>
@@ -75,6 +84,15 @@
       </presentation>
       <presentation id="CheckIntervals">
         <listBox refId="IntervalList">د ازموینې پېژند یا مخکینی، او دقیقې:</listBox>
+      </presentation>
+      <presentation id="ApprovedAiTools">
+        <listBox refId="AiToolList">د وسیلو پېژندونه یا نومونه:</listBox>
+      </presentation>
+      <presentation id="ApprovedMcpServers">
+        <listBox refId="McpServerList">د MCP سرورونو نومونه:</listBox>
+      </presentation>
+      <presentation id="UnapprovedAiSeverity">
+        <dropdownList refId="AiSeverity" noSort="true" defaultItem="1">شدت:</dropdownList>
       </presentation>
       <presentation id="AutomaticUpdates">
         <dropdownList refId="SecurityMode" noSort="true" defaultItem="0">امنیتي تازه‌کول:</dropdownList>

@@ -65,6 +65,8 @@ writes managed values into its local settings files.
 | `event_log` | `enabled` | bool | Windows Event Log output (default on) |
 | `retention` | `history_days`, `event_days`, `audit_days`, `log_days`, `db_max_mb` | numbers | Data kept |
 | `self_update` | `enabled` | bool | Whether the agent updates itself and its content |
+| `ai` | `approved_tools`, `approved_mcp_servers` | lists of strings | AI tools (catalogue ids or names) and MCP servers (names) people may use; `sw.ai.approved` reports the rest, nothing is blocked (admin guide 12.3) |
+| `ai` | `unapproved_severity` | `low` / `medium` / `high` | Severity of those findings; Medium when unset |
 
 Example `/etc/khandaq/policy.d/10-company.toml`:
 
@@ -90,6 +92,10 @@ transport = "tls"
 
 [self_update]
 enabled = false
+
+[ai]
+approved_tools = ["claude-code", "codex"]
+approved_mcp_servers = ["github"]
 ```
 
 ### Secrets
@@ -118,7 +124,8 @@ Policies: Turn off checks, Check intervals, Automatic updates, Maintenance
 window, Defer non-security updates, Restart after updates, Antivirus automatic
 response, Antivirus scheduled scan, Notification level, Webhook alerts,
 Syslog (RFC 5424), Windows Event Log, Proxy, Data retention, Al-Khandaq
-self-update.
+self-update, Approved AI tools, Approved MCP servers, Severity of unapproved
+AI tools.
 
 Check the result on a client with `gpupdate /force`, then
 `khandaq status --json` (`managed.sources`, `managed.locked`).

@@ -519,6 +519,18 @@ pub async fn problems(State(st): State<AppState>, admin: Admin) -> Response {
     page(ui::problems(&c, &groups, unknown))
 }
 
+/// "Which AI tools run where" (shadow AI).
+pub async fn ai(State(st): State<AppState>, admin: Admin) -> Response {
+    let machines = match all_machines(&st).await {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let groups = model::group_ai(&machines);
+    let reporting = machines.iter().filter(|m| m.revoked_at.is_none() && !m.ai.is_empty()).count();
+    let c = chrome(&admin, Nav::Ai, &machines, &st, "");
+    page(ui::ai(&c, &groups, reporting))
+}
+
 // ---------- enrollment tokens ----------
 
 async fn tokens_page(st: &AppState, admin: &Admin, created: Option<ui::NewToken>, error: Option<&str>, status: StatusCode) -> Response {
