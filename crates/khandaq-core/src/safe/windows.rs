@@ -256,8 +256,37 @@ fn is_inside(path: &Path, root: &Path) -> bool {
     path.to_string_lossy().to_lowercase().starts_with(&format!("{root}\\"))
 }
 
+/// A name partway along `path` is a file (or a link to one), not a folder.
+/// Refused like a link: nothing past it is opened.
+fn not_a_folder_error(path: &Path, name: &OsStr) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        LinkRefused(format!("{} in {} is a file or a link, not a folder; refusing to go past it", name.to_string_lossy(), path.display())),
+    )
+}
+
 fn link_error(path: &Path) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidInput, format!("{} is a link (junction or symbolic link); refusing to follow it", path.display()))
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        LinkRefused(format!("{} is a link (junction or symbolic link); refusing to follow it", path.display())),
+    )
+}
+
+/// The error inside an `io::Error` that refused a link (see [`is_link_refused`]).
+#[derive(Debug)]
+struct LinkRefused(String);
+
+impl std::fmt::Display for LinkRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for LinkRefused {}
+
+/// Whether `e` was refused because a junction or link was in the way.
+pub fn is_link_refused(e: &io::Error) -> bool {
+    e.get_ref().is_some_and(|inner| inner.is::<LinkRefused>())
 }
 
 fn require_plain_absolute(path: &Path) -> io::Result<()> {
@@ -415,6 +444,76 @@ fn open_relative(
     Ok(unsafe { File::from_raw_handle(h.0) })
 }
 
+/// What a folder handle needs to open names below it and be listed.
+const WALK_ACCESS: u32 = FILE_LIST_DIRECTORY.0 | FILE_TRAVERSE.0 | FILE_READ_ATTRIBUTES.0 | READ_CONTROL.0;
+
+/// Opens `path` one name at a time from the drive root down, each name
+/// relative to the handle of the folder above it ([`open_relative`], with
+/// `FILE_OPEN_REPARSE_POINT`). A junction, symbolic link or unknown reparse
+/// point *above* the last name is refused (see [`is_link_refused`]), never
+/// followed, so a link partway along a user's path (even one to a network
+/// share) never makes this process parse a name past it. The last name is
+/// opened itself, a link included: check it with [`kind`] or [`verify_file`].
+/// `dir`: `Some(true)` only a folder, `Some(false)` only a file, `None` either.
+pub fn open_beneath(path: &Path, access: u32, dir: Option<bool>) -> io::Result<File> {
+    open_beneath_shared(path, access, dir, SHARE_ALL)
+}
+
+/// Others may read, write and delete (the default of [`open_beneath`]).
+pub const SHARE_ALL: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0;
+/// Others may only read: while the handle is open no other program writes
+/// the file, and one already writing it makes the open fail with 32.
+pub const SHARE_READ: u32 = FILE_SHARE_READ.0;
+
+/// [`open_beneath`] with `last_share` for the last name only; the folders
+/// above it keep [`SHARE_ALL`].
+pub fn open_beneath_shared(path: &Path, access: u32, dir: Option<bool>, last_share: u32) -> io::Result<File> {
+    require_plain_absolute(path)?;
+    let mut names = path.components().filter_map(|c| if let Component::Normal(n) = c { Some(n) } else { None }).peekable();
+    let root: PathBuf = path.components().take_while(|c| !matches!(c, Component::Normal(_))).collect();
+    let share = FILE_SHARE_MODE(SHARE_ALL);
+    if names.peek().is_none() {
+        return open(&root, access, FILE_SHARE_MODE(last_share), OPEN_EXISTING);
+    }
+    let mut cur = open(&root, WALK_ACCESS, share, OPEN_EXISTING)?;
+    while let Some(name) = names.next() {
+        let last = names.peek().is_none();
+        let options = match dir {
+            _ if !last => FILE_DIRECTORY_FILE,
+            Some(true) => FILE_DIRECTORY_FILE,
+            Some(false) => FILE_NON_DIRECTORY_FILE,
+            None => NTCREATEFILE_CREATE_OPTIONS(0),
+        };
+        let (want, how) = if last { (access, FILE_SHARE_MODE(last_share)) } else { (WALK_ACCESS, share) };
+        let next = open_relative(&cur, name, want, how, FILE_OPEN, options | FILE_OPEN_FOR_BACKUP_INTENT).map_err(|e| {
+            // A file partway (a file link included), opened as a folder, fails here rather than below.
+            if !last && e.raw_os_error() == Some(267) { not_a_folder_error(path, name) } else { e }
+        })?;
+        if !last && matches!(classify_reparse(attributes_tag(&next)?.1), Reparse::Link | Reparse::Unknown) {
+            return Err(link_error(path));
+        }
+        cur = next;
+    }
+    Ok(cur)
+}
+
+/// [`open_beneath`] for listing a folder (with [`list_entries`]) or opening
+/// names below it ([`open_dir_read_in`], [`open_in`]).
+pub fn open_dir_beneath(path: &Path) -> io::Result<File> {
+    let f = open_beneath(path, WALK_ACCESS, Some(true))?;
+    refuse_redirect(path, attributes_tag(&f)?.1)?;
+    Ok(f)
+}
+
+/// Opens the folder `name` of the open folder `dir` for listing, read-only;
+/// a junction or link there is refused, never followed.
+pub fn open_dir_read_in(dir: &File, name: &OsStr) -> io::Result<File> {
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    let f = open_relative(dir, name, WALK_ACCESS, share, FILE_OPEN, FILE_DIRECTORY_FILE | FILE_OPEN_FOR_BACKUP_INTENT)?;
+    refuse_redirect(Path::new(name), attributes_tag(&f)?.1)?;
+    Ok(f)
+}
+
 /// Creates the regular file `name` inside the open folder `dir`, failing if
 /// anything (a file, folder or link) is there. The name is resolved relative
 /// to `dir`'s handle, never through its path; see [`open_relative`].
@@ -481,6 +580,33 @@ pub fn link_count(f: &File) -> io::Result<u32> {
 /// Names in the open folder `dir` (opened with `FILE_LIST_DIRECTORY`),
 /// without `.` and `..`. Reads through the handle, never the path.
 pub fn list_dir(dir: &File) -> io::Result<Vec<OsString>> {
+    Ok(list_entries(dir)?.into_iter().map(|e| e.name).collect())
+}
+
+/// One entry of [`list_entries`], as the folder listing gives it (nothing is opened).
+#[derive(Debug, Clone)]
+pub struct DirEntry {
+    pub name: OsString,
+    pub attributes: u32,
+    /// The reparse tag, 0 when the entry is no reparse point.
+    pub tag: u32,
+    pub size: u64,
+    pub modified: Option<std::time::SystemTime>,
+}
+
+impl DirEntry {
+    pub fn is_dir(&self) -> bool {
+        self.attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0
+    }
+
+    /// A junction, symbolic link or unknown reparse point: never to be entered or read.
+    pub fn is_link(&self) -> bool {
+        matches!(classify_reparse(self.tag), Reparse::Link | Reparse::Unknown)
+    }
+}
+
+/// [`list_dir`] with each entry's attributes, reparse tag, size and last write.
+pub fn list_entries(dir: &File) -> io::Result<Vec<DirEntry>> {
     let mut names = Vec::new();
     let mut buf = vec![0u64; 8 * 1024];
     let mut class = FileIdBothDirectoryRestartInfo;
@@ -501,7 +627,15 @@ pub fn list_dir(dir: &File) -> io::Result<Vec<OsString>> {
             let len = entry.FileNameLength as usize / 2;
             let name = unsafe { std::slice::from_raw_parts(entry.FileName.as_ptr(), len) };
             if name != [u16::from(b'.')] && name != [u16::from(b'.'), u16::from(b'.')] {
-                names.push(OsString::from_wide(name));
+                let attributes = entry.FileAttributes;
+                // The reparse tag is in `EaSize` for reparse points.
+                let tag = if attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0 { entry.EaSize } else { 0 };
+                // 100 ns ticks since 1601; 11_644_473_600 s to 1970.
+                let ticks = entry.LastWriteTime as u64;
+                let modified = ticks
+                    .checked_sub(116_444_736_000_000_000)
+                    .map(|t| std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_nanos(t.saturating_mul(100)));
+                names.push(DirEntry { name: OsString::from_wide(name), attributes, tag, size: entry.EndOfFile as u64, modified });
             }
             if entry.NextEntryOffset == 0 {
                 break;
@@ -617,12 +751,6 @@ pub fn rename_no_replace(f: &File, to: &Path) -> io::Result<()> {
 /// others can keep reading and writing but not rename or delete it.
 pub fn open_no_follow(path: &Path, access: u32) -> io::Result<File> {
     open(path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, OPEN_EXISTING)
-}
-
-/// [`open_no_follow`] for writing: others may read but not write while the
-/// handle is open (a writer already in it gives a sharing violation, 32).
-pub fn open_no_follow_exclusive(path: &Path, access: u32) -> io::Result<File> {
-    open(path, access, FILE_SHARE_READ, OPEN_EXISTING)
 }
 
 /// Turns the existing empty folder `dir` into a junction to `target`, as any

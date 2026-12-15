@@ -5,6 +5,17 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Self-protection against a normal user (and so an AI agent running as one):
+  muted alerts and a stopped tray are recorded in the service's signed audit
+  trail and shown as `agent.self.alerts` (with the program that muted them when
+  behaviour protection saw it); a full-screen report now holds a scheduled scan
+  back for at most 1 day (was 7), and each postponement is recorded; History
+  shows per-user update runs as self-reported, not approved; release builds
+  never let a same-account client change an unelevated agent. On Windows,
+  users' files read through `safe::userfile` and the storage walkers are opened
+  name by name through handles, so a junction or symbolic link partway along
+  those paths is never followed.
+
 - Safe, undoable fixes for AI agent findings, always shown first and approved:
   turn an agent's approval or sandbox bypass back off in the tool's own
   settings file, remove an MCP server you pick, bind the OpenClaw gateway back

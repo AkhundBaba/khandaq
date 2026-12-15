@@ -87,6 +87,12 @@ pub fn report_fullscreen() -> io::Result<()> {
     call(&Request::ReportFullscreen).map(|_| ())
 }
 
+/// Tells the agent this session's tray runs, and whether alerts are muted.
+#[cfg(windows)]
+pub fn tray_alive(muted: bool) -> io::Result<()> {
+    call(&Request::TrayAlive { muted }).map(|_| ())
+}
+
 fn call(req: &Request) -> io::Result<String> {
     request(&serde_json::to_string(req)?)
 }

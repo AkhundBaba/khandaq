@@ -105,7 +105,7 @@ pub fn find(w: &mut Walker, dir: &Path, place: &DumpPlace, out: &mut Vec<Dump>) 
                     stack.push((path, depth + 1));
                 }
             } else if place.names.iter().any(|p| name_matches(p, &name)) {
-                out.push(Dump { path, kind: place.kind, size: m.len(), modified: m.modified().ok() });
+                out.push(Dump { path, kind: place.kind, size: m.size(), modified: m.modified() });
             }
         }
     }

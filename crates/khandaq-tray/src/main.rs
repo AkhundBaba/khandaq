@@ -561,9 +561,21 @@ mod app {
             .is_ok_and(|s| [QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE].contains(&s))
     }
 
+    /// How often the tray tells the agent it runs (`Request::TrayAlive`).
+    const ALIVE_EVERY: Duration = Duration::from_secs(60);
+
     /// Polls the agent off the UI thread so a slow pipe never freezes the menu.
     fn worker(commands: Receiver<WorkerCmd>, polls: Sender<Poll>) {
+        let mut alive_at: Option<std::time::Instant> = None;
         loop {
+            // About once a minute, also while scanning (polls are then every 3 s).
+            if alive_at.is_none_or(|t| t.elapsed() >= ALIVE_EVERY) {
+                alive_at = Some(std::time::Instant::now());
+                let muted = crate::notify_prefs().mutes_important(khandaq_time::UtcTimestamp::now());
+                if let Err(e) = client::tray_alive(muted) {
+                    tracing::debug!(error = %e, "could not tell the agent the tray is running");
+                }
+            }
             if fullscreen_app_running()
                 && let Err(e) = client::report_fullscreen()
             {

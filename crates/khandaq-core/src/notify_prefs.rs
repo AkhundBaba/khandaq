@@ -63,6 +63,21 @@ impl NotifyPrefs {
     }
 }
 
+impl NotifyPrefs {
+    /// Whether these settings keep high problems from showing for a long
+    /// time: critical-only, a snooze of more than a day, or quiet hours of
+    /// more than 16 hours a day. The tray tells the agent, which records it
+    /// (`khandaq-agent` `selfprotect`); the toasts themselves stay the person's choice.
+    pub fn mutes_important(&self, now: UtcTimestamp) -> bool {
+        let long_snooze = self.snooze_until.is_some_and(|until| until > now + khandaq_time::Duration::hours(24));
+        let long_quiet = self.quiet.is_some_and(|q| {
+            let minutes = |t: Time| i32::from(t.hour()) * 60 + i32::from(t.minute());
+            (minutes(q.to) - minutes(q.from)).rem_euclid(24 * 60) > 16 * 60
+        });
+        self.level == Level::Critical || long_snooze || long_quiet
+    }
+}
+
 mod hhmm {
     use khandaq_time::Time;
     use serde::{Deserialize, Deserializer, Serializer};
@@ -115,5 +130,20 @@ mod tests {
         assert!(!prefs.holding(now, at(12, 0)));
         prefs.quiet = Some(QuietHours { from: at(22, 0), to: at(7, 0) });
         assert!(prefs.holding(now, at(23, 0)));
+    }
+
+    #[test]
+    fn muting_is_critical_only_a_long_snooze_or_long_quiet_hours() {
+        let now = UtcTimestamp::now();
+        let normal = NotifyPrefs { quiet: Some(QuietHours { from: at(22, 0), to: at(7, 0) }), ..NotifyPrefs::default() };
+        assert!(!normal.mutes_important(now));
+        assert!(!NotifyPrefs { snooze_until: Some(now + khandaq_time::Duration::hours(3)), ..normal.clone() }.mutes_important(now));
+        assert!(NotifyPrefs { level: Level::Critical, ..normal.clone() }.mutes_important(now));
+        assert!(NotifyPrefs { snooze_until: Some(now + khandaq_time::Duration::hours(25)), ..normal.clone() }.mutes_important(now));
+        assert!(NotifyPrefs { quiet: Some(QuietHours { from: at(7, 1), to: at(7, 0) }), ..normal.clone() }.mutes_important(now));
+        assert!(
+            !NotifyPrefs { quiet: Some(QuietHours { from: at(8, 0), to: at(0, 0) }), ..normal }.mutes_important(now),
+            "16 hours is allowed"
+        );
     }
 }

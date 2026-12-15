@@ -515,20 +515,22 @@ pub fn expand(path: &str, env: &Env) -> Option<PathBuf> {
 }
 
 /// Existing paths for an expanded path whose last segment may hold one `*`,
-/// with the part the `*` matched.
+/// with the part the `*` matched. A `*` lists the folder by name
+/// (`walk::names`: on Windows through handles, never past a link).
 pub fn existing(path: &Path) -> Vec<(PathBuf, Option<String>)> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let Some((pre, post)) = name.split_once('*') else {
         return if path.exists() { vec![(path.to_path_buf(), None)] } else { Vec::new() };
     };
-    let Some(Ok(entries)) = path.parent().map(std::fs::read_dir) else { return Vec::new() };
+    let Some(parent) = path.parent() else { return Vec::new() };
+    let Some(names) = khandaq_os::storage::walk::names(parent) else { return Vec::new() };
     let (pre, post) = (pre.to_lowercase(), post.to_lowercase());
-    let mut out: Vec<(PathBuf, Option<String>)> = entries
-        .flatten()
+    let mut out: Vec<(PathBuf, Option<String>)> = names
+        .into_iter()
         .filter_map(|e| {
-            let n = e.file_name().to_string_lossy().to_lowercase();
+            let n = e.to_string_lossy().to_lowercase();
             let mid = n.strip_prefix(&pre)?.strip_suffix(&post)?.to_string();
-            Some((e.path(), Some(mid)))
+            Some((parent.join(&e), Some(mid)))
         })
         .collect();
     out.sort();

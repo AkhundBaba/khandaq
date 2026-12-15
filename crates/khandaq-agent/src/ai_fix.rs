@@ -372,6 +372,7 @@ impl Action for AiFixUndo {
         if let Some(f) = args.get("force") {
             out.insert("force".into(), f.clone());
         }
+        let replaced = b.failed || out.contains_key("force");
         Ok(ActionPlan {
             action_id: UNDO_ID.into(),
             args: out,
@@ -382,7 +383,13 @@ impl Action for AiFixUndo {
                 to: Some("as it was before the fix".into()),
             }],
             reboot_may_be_required: false,
-            warnings: vec!["The risky setting or MCP server that was removed comes back.".into()],
+            warnings: {
+                let mut w = vec!["The risky setting or MCP server that was removed comes back.".to_string()];
+                if replaced {
+                    w.push(format!("Whatever {} holds now is replaced by the kept copy.", b.file));
+                }
+                w
+            },
             planned_at: UtcTimestamp::now(),
         })
     }
@@ -543,6 +550,7 @@ mod tests {
         assert_ne!(std::fs::read_to_string(&file).unwrap(), before);
         // The file hashes to neither text, but the failed write lets Undo restore.
         let uplan = undo.plan(&ctx(), &args(&[("run", run_id)])).unwrap();
+        assert!(uplan.warnings.iter().any(|w| w.contains("is replaced by the kept copy")), "{uplan:?}");
         assert!(run(&undo, &uplan).items[0].succeeded);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
     }

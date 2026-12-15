@@ -19,6 +19,8 @@ use crate::scan::{self, User};
 /// Directory entries looked at per transcript folder, and how deep.
 const MAX_ENTRIES: usize = 5000;
 const MAX_DEPTH: usize = 3;
+/// Files one credential pattern (`~/.ssh/id_*`) may name.
+const MAX_GLOB: usize = 64;
 
 fn stamp(t: SystemTime) -> Option<UtcTimestamp> {
     let d = t.duration_since(UNIX_EPOCH).ok()?;
@@ -37,7 +39,7 @@ pub fn changed(dir: &Path, since: SystemTime) -> Option<(usize, SystemTime, Syst
         for (path, m) in walker.list(&d) {
             if m.is_dir() && depth < MAX_DEPTH {
                 stack.push((path, depth + 1));
-            } else if let Some(t) = m.modified().ok().filter(|t| m.is_file() && *t >= since) {
+            } else if let Some(t) = m.modified().filter(|t| m.is_file() && *t >= since) {
                 out = Some(out.map_or((1, t, t), |(n, a, z)| (n + 1, a.min(t), z.max(t))));
             }
         }
@@ -84,8 +86,11 @@ pub fn files(cat: &Catalogue, users: &[User], since: SystemTime) -> Vec<FileMark
                 continue;
             }
             // A plain name is only looked at, never opened (`exists` would follow a link to a share).
-            let found =
-                if p.file_name().is_some_and(|n| n.to_string_lossy().contains('*')) { existing(&p) } else { vec![(p.clone(), None)] };
+            let found = if p.file_name().is_some_and(|n| n.to_string_lossy().contains('*')) {
+                existing(&p).into_iter().take(MAX_GLOB).collect()
+            } else {
+                vec![(p.clone(), None)]
+            };
             for (path, _) in found {
                 if let Some(m) = file_changed(&path, since).and_then(|t| mark("credentials", None, &path, (1, t, t))) {
                     out.push(m);

@@ -3,7 +3,9 @@
 //! A user controls everything under their home, so a file there may be a
 //! link to someone else's file, a pipe, a pty or a device. A file is read
 //! only when it is reached without a link in its last name (anywhere on the
-//! path on Windows), is a regular file on a disk, and the open handle says
+//! path on Windows, where each name is opened relative to the folder above it,
+//! so a link partway is refused before anything past it is parsed), is a
+//! regular file on a disk, and the open handle says
 //! it belongs to the user whose home it is (or to root or an administrator
 //! for machine-wide files). Every check runs on the opened handle.
 //!
@@ -101,11 +103,14 @@ fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, (Got, bo
         return Err((Got::Skip, false));
     }
     let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
-    // Opens the name itself (never a link's target), with identification-only
-    // impersonation in case the path still reaches a pipe. A write keeps
-    // other writers out until it is done.
-    let f = if write { w::open_no_follow_exclusive(&path, READ | WRITE) } else { w::open_no_follow(&path, READ) }
-        .map_err(|e| (Got::Skip, e.raw_os_error() == Some(32)))?;
+    // Opens each name relative to the folder above it, never through a
+    // junction or link (one partway, even to a share, is never followed),
+    // and the last name itself, never a link's target (`verify_file` below
+    // refuses anything but a plain file). A write lets others only read the
+    // file until it is done.
+    let (access, share) = if write { (READ | WRITE, w::SHARE_READ) } else { (READ, w::SHARE_ALL) };
+    let f = w::open_beneath_shared(&path, access, None, share)
+        .map_err(|e| (if w::is_link_refused(&e) { Got::Link } else { Got::Skip }, e.raw_os_error() == Some(32)))?;
     // A regular file on a disk whose real path is the one asked for.
     w::verify_file(&f, &path).map_err(|_| (Got::Link, false))?;
     let sid = w::owner_sid(&f).map_err(|_| (Got::Skip, false))?;
@@ -118,8 +123,12 @@ fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, (Got, bo
 
 /// Unix: `O_NOFOLLOW` refuses a link as the last name, `O_NOCTTY` keeps a pty
 /// from becoming the agent's terminal, `O_NONBLOCK` keeps a FIFO from hanging
-/// the scan. Links higher up are followed: the last names are fixed, users
-/// cannot make device nodes, and the owner check stops other users' files.
+/// the scan. Links higher up are followed, on purpose: the last names are
+/// fixed, users cannot make device nodes, the owner check on the open handle
+/// stops other users' files, and unlike Windows a Unix path lookup never
+/// connects to a network share by itself (a share is only reached through a
+/// mount an administrator set up). Refusing them would also break the many homes and
+/// project folders that are themselves links (`/home` → `/data/home`).
 #[cfg(unix)]
 pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
     open_as(path, owner, false).map_err(|(g, _)| g)
@@ -199,7 +208,7 @@ pub fn write_checked(path: &Path, owner: &Owner, expected: &[u8], new: &[u8]) ->
         let why = if busy {
             "is in use by another program; try again"
         } else if matches!(g, Got::Link) {
-            "is a link or a special file"
+            "is a link or a special file, or has a link or file partway along its path"
         } else {
             "cannot be opened as its owner's own file"
         };
@@ -283,7 +292,7 @@ pub fn dir_checked(dir: &Path, owner: &Owner) -> bool {
     if !local_path(&dir) {
         return false;
     }
-    let Ok(sid) = w::open_dir_locked(&dir).and_then(|d| w::owner_sid(&d)) else { return false };
+    let Ok(sid) = w::open_dir_beneath(&dir).and_then(|d| w::verify_dir(&d, &dir).and_then(|()| w::owner_sid(&d))) else { return false };
     match owner {
         Owner::User(user) => *user == sid,
         Owner::Machine => w::is_admin_sid(&sid),
@@ -514,11 +523,28 @@ mod tests {
         super::super::windows::set_mount_point(&link, &dir).unwrap();
         assert!(link.join("a.conf").exists());
         assert_eq!(read_checked(&link.join("a.conf"), &me, 100), Got::Link);
+        assert_eq!(read_checked(&link, &me, 100), Got::Link, "a junction as the last name");
         let sys = dir.join("sys");
         fs::create_dir(&sys).unwrap();
         super::super::windows::set_mount_point(&sys, Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())))
             .unwrap();
         assert_eq!(read_checked(&sys.join("win.ini"), &me, 1 << 20), Got::Link);
+        // Partway along a longer path, and for folders too.
+        fs::create_dir_all(dir.join("deep").join("er")).unwrap();
+        fs::write(dir.join("deep").join("er").join("b.conf"), "x").unwrap();
+        assert_eq!(read_checked(&link.join("deep").join("er").join("b.conf"), &me, 100), Got::Link);
+        assert_eq!(read_text(&dir.join("deep").join("er").join("b.conf"), &me, 100).as_deref(), Some("x"));
+        assert!(dir_checked(&dir.join("deep").join("er"), &me));
+        assert!(!dir_checked(&link.join("deep").join("er"), &me));
+        assert!(!dir_checked(&link, &me));
+        // A directory symbolic link partway (needs Developer Mode or admin to make; skipped without).
+        let sym = dir.join("sym");
+        if std::os::windows::fs::symlink_dir(&dir, &sym).is_ok() {
+            assert!(sym.join("deep").join("er").join("b.conf").exists());
+            assert_eq!(read_checked(&sym.join("deep").join("er").join("b.conf"), &me, 100), Got::Link);
+            assert!(!dir_checked(&sym.join("deep"), &me));
+            let _ = fs::remove_dir(&sym);
+        }
         let _ = fs::remove_dir(&link);
         let _ = fs::remove_dir(&sys);
         let _ = fs::remove_dir_all(&dir);
@@ -546,6 +572,9 @@ mod tests {
         let e = write_checked(&file, &me, b"hi", b"x").unwrap_err();
         assert!(matches!(e, WriteError::Refused(_)) && e.to_string().contains("in use"), "{e}");
         drop(other);
+        // A file partway along the path (error 267) is refused, and said to be one.
+        let e = write_checked(&file.join("b.conf"), &me, b"hi", b"x").unwrap_err();
+        assert!(e.to_string().contains("file partway"), "{e}");
         let link = dir.join("link");
         fs::create_dir(&link).unwrap();
         super::super::windows::set_mount_point(&link, &dir).unwrap();
