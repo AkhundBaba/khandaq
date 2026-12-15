@@ -8,7 +8,8 @@
 //! for machine-wide files). Every check runs on the opened handle.
 //!
 //! The one copy of these rules: `khandaq-ai`, `khandaq-software` and
-//! `khandaq-network` all read users' files through here.
+//! `khandaq-network` all read users' files through here, and the agent's
+//! AI fixes write them back through [`write_checked`].
 
 use std::fs;
 use std::io::Read;
@@ -85,16 +86,23 @@ impl Got {
 /// Opens `path` for reading under the rules above.
 #[cfg(windows)]
 pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
+    open_as(path, owner, false)
+}
+
+#[cfg(windows)]
+fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
     use super::windows as w;
     // FILE_READ_DATA | FILE_READ_ATTRIBUTES | READ_CONTROL.
     const READ: u32 = 0x0001 | 0x0080 | 0x0002_0000;
+    // GENERIC_WRITE: write the data, set the length, flush.
+    const WRITE: u32 = 0x4000_0000;
     if *owner == Owner::Unknown || !local_path(path) {
         return Err(Got::Skip);
     }
     let path = PathBuf::from(path.to_string_lossy().replace('/', "\\"));
     // Opens the name itself (never a link's target), with identification-only
     // impersonation in case the path still reaches a pipe.
-    let f = w::open_no_follow(&path, READ).map_err(|_| Got::Skip)?;
+    let f = w::open_no_follow(&path, if write { READ | WRITE } else { READ }).map_err(|_| Got::Skip)?;
     // A regular file on a disk whose real path is the one asked for.
     w::verify_file(&f, &path).map_err(|_| Got::Link)?;
     let sid = w::owner_sid(&f).map_err(|_| Got::Skip)?;
@@ -111,6 +119,11 @@ pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
 /// cannot make device nodes, and the owner check stops other users' files.
 #[cfg(unix)]
 pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
+    open_as(path, owner, false)
+}
+
+#[cfg(unix)]
+fn open_as(path: &Path, owner: &Owner, write: bool) -> Result<fs::File, Got> {
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
     #[cfg(target_os = "linux")]
     const FLAGS: (i32, i32, i32, i32) = (0o4000, 0o400, 0o400000, 40);
@@ -128,6 +141,7 @@ pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
     }
     let f = fs::OpenOptions::new()
         .read(true)
+        .write(write)
         .custom_flags(nonblock | noctty | nofollow)
         .open(path)
         .map_err(|e| if e.raw_os_error() == Some(eloop) { Got::Link } else { Got::Skip })?;
@@ -141,6 +155,43 @@ pub fn open_checked(path: &Path, owner: &Owner) -> Result<fs::File, Got> {
 #[cfg(not(any(windows, unix)))]
 pub fn open_checked(_path: &Path, _owner: &Owner) -> Result<fs::File, Got> {
     Err(Got::Skip)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn open_as(_path: &Path, _owner: &Owner, _write: bool) -> Result<fs::File, Got> {
+    Err(Got::Skip)
+}
+
+/// Rewrites a file [`open_checked`] allows, in place and only while it still
+/// holds `expected`: the same handle is read, compared and written, so a
+/// file swapped after a plan is never overwritten. In place keeps its owner,
+/// permissions and ACL (a new file made by SYSTEM would belong to SYSTEM, and
+/// the checks would stop reading it). A file with a second name (hard link)
+/// is refused: the change would reach that name too.
+pub fn write_checked(path: &Path, owner: &Owner, expected: &[u8], new: &[u8]) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind, Seek, SeekFrom, Write};
+    let mut f = open_as(path, owner, true).map_err(|g| {
+        let why = if matches!(g, Got::Link) { "is a link or a special file" } else { "cannot be opened as its owner's own file" };
+        Error::new(ErrorKind::PermissionDenied, format!("{} {why}", path.display()))
+    })?;
+    #[cfg(windows)]
+    let links = super::windows::link_count(&f)? as u64;
+    #[cfg(unix)]
+    let links = std::os::unix::fs::MetadataExt::nlink(&f.metadata()?);
+    #[cfg(not(any(windows, unix)))]
+    let links = 1;
+    if links != 1 {
+        return Err(Error::new(ErrorKind::PermissionDenied, format!("{} has more than one name (a hard link)", path.display())));
+    }
+    let mut now = Vec::new();
+    (&f).take(expected.len() as u64 + 1).read_to_end(&mut now)?;
+    if now != expected {
+        return Err(Error::other(format!("{} changed since it was read", path.display())));
+    }
+    f.seek(SeekFrom::Start(0))?;
+    f.write_all(new)?;
+    f.set_len(new.len() as u64)?;
+    f.sync_all()
 }
 
 /// Reads a file [`open_checked`] allows, if it is at most `max` bytes.
@@ -305,6 +356,25 @@ mod tests {
         assert!(!dir_checked(&dir.join("link"), &me));
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn writes_own_plain_files_in_place_only() {
+        let dir = std::env::temp_dir().join(format!("khandaq-userfile-w-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.conf");
+        fs::write(&file, "hello world").unwrap();
+        let me = owner_of_home(&dir);
+        write_checked(&file, &me, b"hello world", b"hi").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"hi");
+        assert!(write_checked(&file, &me, b"hello world", b"x").is_err(), "changed since read");
+        std::os::unix::fs::symlink(&file, dir.join("link")).unwrap();
+        assert!(write_checked(&dir.join("link"), &me, b"hi", b"x").is_err());
+        fs::hard_link(&file, dir.join("second")).unwrap();
+        assert!(write_checked(&file, &me, b"hi", b"x").is_err(), "a second name");
+        assert_eq!(fs::read(&file).unwrap(), b"hi");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -338,6 +408,34 @@ mod tests {
         assert_eq!(read_checked(&sys.join("win.ini"), &me, 1 << 20), Got::Link);
         let _ = fs::remove_dir(&link);
         let _ = fs::remove_dir(&sys);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn writes_own_plain_files_in_place_only() {
+        let dir = std::env::temp_dir().join(format!("khandaq-userfile-w-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.conf");
+        fs::write(&file, "hello world").unwrap();
+        let f = super::super::windows::open_no_follow(&file, 0x0002_0000).unwrap();
+        let sid = super::super::windows::owner_sid(&f).unwrap();
+        drop(f);
+        let me = Owner::User(sid.clone());
+        write_checked(&file, &me, b"hello world", b"hi").unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"hi");
+        let f = super::super::windows::open_no_follow(&file, 0x0002_0000).unwrap();
+        assert_eq!(super::super::windows::owner_sid(&f).unwrap(), sid, "the owner stays");
+        drop(f);
+        assert!(write_checked(&file, &me, b"hello world", b"x").is_err(), "changed since read");
+        let link = dir.join("link");
+        fs::create_dir(&link).unwrap();
+        super::super::windows::set_mount_point(&link, &dir).unwrap();
+        assert!(write_checked(&link.join("a.conf"), &me, b"hi", b"x").is_err(), "a junction on the path");
+        fs::hard_link(&file, dir.join("second")).unwrap();
+        assert!(write_checked(&file, &me, b"hi", b"x").is_err(), "a second name");
+        assert_eq!(fs::read(&file).unwrap(), b"hi");
+        let _ = fs::remove_dir(&link);
         let _ = fs::remove_dir_all(&dir);
     }
 }

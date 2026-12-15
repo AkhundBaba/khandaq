@@ -42,6 +42,17 @@ pub struct Catalogue {
     pub env: Vec<EnvVar>,
     #[serde(default, rename = "storage")]
     pub storage: Vec<Storage>,
+    #[serde(default)]
+    pub triage: TriageFiles,
+}
+
+/// Files "my AI agent did something" lists by name and time when they changed lately (never read).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TriageFiles {
+    /// Catalogue paths of credential and key files; `*` in the last segment as elsewhere.
+    #[serde(default)]
+    pub credentials: Vec<String>,
 }
 
 /// What an AI tool keeps on disk (`os.storage.ai`).

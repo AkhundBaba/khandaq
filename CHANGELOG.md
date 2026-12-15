@@ -5,6 +5,15 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Safe, undoable fixes for AI agent findings, always shown first and approved:
+  turn an agent's approval or sandbox bypass back off in the tool's own
+  settings file, remove an MCP server you pick, bind the OpenClaw gateway back
+  to this computer, and on Windows keep Ollama on this computer only. Only that
+  setting changes (comments and layout stay); Undo puts the file back exactly.
+  A new "My AI agent did something" view (on the "I think I've been hacked"
+  page and `khandaq agent-triage`) shows what AI agents were seen doing this
+  week, which agent transcripts and credential files changed (names and times
+  only), and what to do next, including which keys to rotate.
 - Storage reports on Windows, Linux and macOS, read-only (Al-Khandaq deletes
   nothing): `os.storage.ai` shows what AI agents keep per user (transcripts,
   logs, local models, leftover agent worktrees) and points to each tool's own

@@ -7,11 +7,15 @@ import { errorText, toast } from "../flows.js";
 import { when } from "../format.js";
 import { t } from "../i18n.js";
 import { level, said } from "../model.js";
-import { levelWord } from "./common.js";
+import { fixButton, levelWord } from "./common.js";
 
 const STEPS = ["disconnect", "keep", "note", "passwords", "help", "dont"];
+const AGENT_STEPS = ["pause", "keep", "keys"];
+/** Findings an AI agent could leave behind: its own settings and servers, start-up items, listeners and tunnels. */
+const AGENT_CHECKS = ["sw.ai.", "net.ai.", "os.persistence.", "net.ports.listening"];
 
 export function triage(ctx) {
+  if (ctx.route.key === "agent") return agentTriage(ctx);
   const tri = ctx.insights?.triage;
   const scan = h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", disabled: !ctx.m.online, title: ctx.m.online ? null : t("scan.disabled_offline") }, icon("scan"), t("ir.scan"));
   scan.addEventListener("click", async () => {
@@ -66,7 +70,59 @@ export function triage(ctx) {
     })) : h("p", { class: "small muted" }, t("ir.events_none"))) : null;
 
   return h("div", { class: "page" },
-    h("div", { class: "col" }, head, h("div", { class: "line" }, scan), sections, events),
+    h("div", { class: "col" }, head, h("div", { class: "line wrap" }, scan,
+      h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: () => ctx.nav("triage", "agent") }, t("ir.agent.button"))), sections, events),
     h("aside", { class: "col", "aria-label": t("ir.steps") }, steps,
       h("section", { class: "kq-card card-pad stack gap-2" }, h("h2", { class: "title" }, t("ir.limits_title")), h("p", { class: "small muted" }, t("ir.limits")))));
+}
+
+/** One timeline line: an event in its own words, or a changed folder or file by name and time. */
+function agentLine(ctx, e) {
+  const kind = h("span", { class: "rs-chip" }, t(`ir.agent.kind.${e.kind}`));
+  if (e.file) {
+    const f = e.file;
+    const text = f.kind === "transcripts"
+      ? t("ir.agent.file.transcripts", { tool: f.tool || "", user: f.user, n: f.files, first: when(f.first), last: when(f.last) })
+      : t("ir.agent.file.credentials", { path: f.path, user: f.user });
+    return h("li", {}, mono(when(e.at), "rs-muted"), kind, h("span", { class: "stack gap-1" }, h("span", {}, text), f.kind === "transcripts" ? mono(f.path, "tiny muted") : null));
+  }
+  const lvl = level(e.event);
+  return h("li", {}, mono(when(e.at), "rs-muted"), kind, sev(lvl, levelWord(lvl)), h("span", {}, said(e.event)),
+    e.agent ? h("span", { class: "tiny muted" }, t("ir.agent.by", { agent: e.agent })) : null,
+    e.event.fix ? fixButton(ctx, e.event) : null);
+}
+
+/** "My AI agent did something": what agents were seen doing this week, what is risky now, and what to do next. */
+function agentTriage(ctx) {
+  const ag = ctx.insights?.triage?.agent || { timeline: [], agents: [] };
+  const head = h("section", { class: "stack gap-2", "aria-labelledby": "ir-agent-title" },
+    h("span", { class: "kq-sev" }, glyph("warn"), t("ir.agent.eyebrow")),
+    h("h1", { class: "display", id: "ir-agent-title", tabindex: "-1" }, t("ir.agent.title")),
+    h("p", { class: "lede" }, t("ir.agent.lede")),
+    h("div", { class: "line" }, h("button", { class: "rs-btn rs-btn-ghost", type: "button", onclick: () => ctx.nav("triage") }, t("ir.agent.back"))));
+
+  const timeline = h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "ir-agent-timeline" },
+    h("h2", { class: "title", id: "ir-agent-timeline" }, t("ir.agent.timeline")),
+    ag.agents.length ? h("p", { class: "small muted" }, t("ir.agent.agents", { list: ag.agents.join(", ") })) : null,
+    ag.timeline.length ? h("ol", { class: "plain hist" }, ag.timeline.map((e) => agentLine(ctx, e)))
+      : h("p", { class: "small muted" }, ctx.insights ? t("ir.agent.none") : t("expert.unavailable.body")));
+
+  const risky = ctx.m.findings.filter((f) => AGENT_CHECKS.some((p) => f.check_id.startsWith(p)) && (f.status === "fail" || f.status === "warn"));
+  const now = h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "ir-agent-now" },
+    h("h2", { class: "title", id: "ir-agent-now" }, t("ir.agent.now")),
+    h("p", { class: "small muted" }, t("ir.agent.now.what")),
+    risky.length ? h("ul", { class: "plain stack gap-2" }, risky.map((f) => h("li", { class: "line wrap" },
+      sev(f.level, levelWord(f.level)), h("span", {}, f.summary), fixButton(ctx, f))))
+      : h("p", { class: "small muted" }, t("ir.nothing")));
+
+  const steps = h("section", { class: "kq-card card-pad stack gap-3", "aria-labelledby": "ir-agent-steps" },
+    h("h2", { class: "title", id: "ir-agent-steps" }, t("ir.agent.steps")),
+    h("ol", { class: "plain stack gap-3 steps" }, AGENT_STEPS.map((id, i) => h("li", {},
+      h("span", { class: "rs-mono n", "aria-hidden": "true" }, String(i + 1)),
+      h("span", { class: "stack gap-1" }, h("b", {}, t(`ir.agent.step.${id}`)), h("span", { class: "small muted" }, t(`ir.agent.step.${id}.how`)))))));
+
+  return h("div", { class: "page" },
+    h("div", { class: "col" }, head, timeline, now),
+    h("aside", { class: "col", "aria-label": t("ir.agent.steps") }, steps,
+      h("section", { class: "kq-card card-pad stack gap-2" }, h("h2", { class: "title" }, t("ir.limits_title")), h("p", { class: "small muted" }, t("ir.agent.limits")))));
 }

@@ -348,3 +348,14 @@ New terms; please confirm:
 - Later the same day, `bh.decoys_note` (the decoy AWS profile, tools that use every profile, not on macOS):
   profile → Dari پروفایل ⚠, Pashto پروفایل ⚠; sign-in error → خطای ورود / د ننوتلو تېروتنه ⚠; watched (file reads) →
   دیده نمی‌شود / نه څارل کېږي ⚠. `prod-admin-backup`, `profile = '*'`, Steampipe and CloudQuery stay in English.
+
+## Added 2026-12-15 (AI agent fixes and "My AI agent did something"): machine-translated, unreviewed ⚠
+
+33 keys: `ir.card_agent`, `ir.agent.*`, `actiontitle.sw.ai.fix`, `actiontitle.sw.ai.fix.undo`, `fix.sw.ai.fix`,
+`setting.win.ai_ollama_host` and its `.compat`. New terms; please confirm:
+- AI agent check → Dari بررسی ایجنت هوش مصنوعی ⚠, Pashto د مصنوعي ځیرکتیا د اجنټ کتنه ⚠
+- rotate keys → Dari کلیدها را عوض کنید ⚠, Pashto کلیلونه بدل کړئ ⚠; provider → فراهم‌کننده / برابروونکی ⚠
+- start-up item → Dari آیتم آغاز خودکار ⚠, Pashto د پیل توکی ⚠
+- "Risky now" → حالا خطرناک / اوس خطرناک ⚠
+- The quoted button name in `ir.agent.step.pause.how` must match `actiontitle.av.behaviour.contain`.
+- `MCP`, `Ollama`, `127.0.0.1:11434` and agent names stay in English.
