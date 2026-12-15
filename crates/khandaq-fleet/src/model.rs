@@ -8,6 +8,8 @@ use khandaq_core::{Domain, Edition, Finding, Report, Severity, Status, Verdict, 
 use khandaq_time::{Date, Duration, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 
+use khandaq_fleet_proto::ai::AiKind;
+
 use crate::db::{MachineRow, ReportSummary};
 use crate::i18n::Lang;
 use crate::util;
@@ -331,6 +333,68 @@ pub struct ProblemGroup {
     pub first_seen: Option<UtcTimestamp>,
 }
 
+/// One AI tool, MCP server, extension, exposed server, setting or
+/// unapproved item across the fleet: "which AI tools run where".
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiGroup {
+    pub kind: AiKind,
+    pub name: String,
+    /// The distinct details seen (versions, agents, ports, cases).
+    pub details: Vec<String>,
+    /// Machines that report it (id, hostname), and user profiles in all.
+    pub machines: Vec<(String, String)>,
+    pub users: u32,
+}
+
+/// Groups the AI inventories of enrolled (not revoked) machines. Problems first (unapproved, exposed, risky settings), then the most
+/// widespread.
+pub fn group_ai(machines: &[MachineRow]) -> Vec<AiGroup> {
+    let mut groups: BTreeMap<(AiKind, String), AiGroup> = BTreeMap::new();
+    for m in machines.iter().filter(|m| m.revoked_at.is_none()) {
+        for i in &m.ai.items {
+            let g = groups.entry((i.kind, i.name.clone())).or_insert_with(|| AiGroup {
+                kind: i.kind,
+                name: i.name.clone(),
+                details: Vec::new(),
+                machines: Vec::new(),
+                users: 0,
+            });
+            if !i.detail.is_empty() && !g.details.contains(&i.detail) {
+                g.details.push(i.detail.clone());
+            }
+            if !g.machines.iter().any(|(id, _)| id == &m.id) {
+                g.machines.push((m.id.clone(), m.hostname.clone()));
+            }
+            g.users = g.users.saturating_add(i.users);
+        }
+    }
+    let rank = |k: AiKind| match k {
+        AiKind::Unapproved => 0,
+        AiKind::Exposed => 1,
+        AiKind::Setting => 2,
+        AiKind::Tool => 3,
+        AiKind::McpServer => 4,
+        AiKind::Extension => 5,
+    };
+    let mut out: Vec<AiGroup> = groups.into_values().collect();
+    for g in &mut out {
+        g.details.sort();
+    }
+    out.sort_by(|a, b| rank(a.kind).cmp(&rank(b.kind)).then(b.machines.len().cmp(&a.machines.len())).then(a.name.cmp(&b.name)));
+    out
+}
+
+pub fn ai_kind_key(k: AiKind) -> &'static str {
+    match k {
+        AiKind::Tool => "ai.kind.tool",
+        AiKind::McpServer => "ai.kind.mcp",
+        AiKind::Extension => "ai.kind.extension",
+        AiKind::Exposed => "ai.kind.exposed",
+        AiKind::Setting => "ai.kind.setting",
+        AiKind::Unapproved => "ai.kind.unapproved",
+    }
+}
+
 /// Groups open problems across machines that are still reporting. Stale
 /// machines are left out: their data is too old to count either way.
 pub fn group_problems(
@@ -586,6 +650,7 @@ mod tests {
             report: None,
             acceptances: vec![],
             events: vec![],
+            ai: Default::default(),
             stale_notified: false,
             last_notice: None,
         }
@@ -708,5 +773,31 @@ mod tests {
         assert_eq!(sev(Status::Fail, Severity::Critical).word, "Critical");
         assert_eq!(sev(Status::Warn, Severity::High).word, "Warning");
         assert!(sev(Status::Fail, Severity::Low).rank > sev(Status::Warn, Severity::Critical).rank);
+    }
+
+    #[test]
+    fn ai_groups_say_which_tools_run_where() {
+        use khandaq_fleet_proto::ai::{AiInventory, AiItem};
+        let item = |kind, name: &str, detail: &str| AiItem { kind, name: name.into(), detail: detail.into(), users: 1 };
+        let mut a = machine("a", None, None);
+        a.ai = AiInventory {
+            items: vec![item(AiKind::Tool, "claude-code", "Claude Code 2.1"), item(AiKind::Exposed, "Ollama", "open_noauth:11434")],
+            dropped: 0,
+        };
+        let mut b = machine("b", None, None);
+        b.ai = AiInventory {
+            items: vec![item(AiKind::Tool, "claude-code", "Claude Code 2.2"), item(AiKind::Unapproved, "Aider", "")],
+            dropped: 0,
+        };
+        let mut gone = machine("c", None, None);
+        gone.revoked_at = Some(t("2026-10-02T00:00:00Z"));
+        gone.ai = b.ai.clone();
+        let g = group_ai(&[a, b, gone]);
+        assert_eq!(g.iter().map(|g| g.name.as_str()).collect::<Vec<_>>(), ["Aider", "Ollama", "claude-code"]);
+        let claude = &g[2];
+        assert_eq!(claude.machines.len(), 2);
+        assert_eq!(claude.details, ["Claude Code 2.1", "Claude Code 2.2"]);
+        assert_eq!(claude.users, 2);
+        assert_eq!(g[0].machines, [("b".to_string(), "B".to_string())], "revoked machines do not count");
     }
 }

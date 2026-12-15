@@ -533,7 +533,7 @@ pub fn markdown() -> String {
     }
     out.push_str("\n## Not listed\n\n");
     out.push_str("- Links you click in the app open in your browser; that is your browser's connection, not Al-Khandaq's.\n");
-    out.push_str("- The fleet console for organisations is a separate product and is not covered here.\n");
+    out.push_str("- The fleet console for organisations is a separate product and is not covered here; the agent does not connect to it yet. When it does, an upload's AI tool inventory holds names, versions, ports, setting names and counts only, never paths, user names, settings files or secrets (admin guide section 12.3).\n");
     out.push_str("- A proxy set in agent.toml ([network] proxy) carries the connections above; it sees the same as your network does.\n");
     out
 }

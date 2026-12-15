@@ -218,6 +218,13 @@ static RULES: &[(&str, &[&str])] = &[
     ("sw.updates", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.winget.", &["cis:7.4", "nist:PR.PS-02", "iso:A.8.8", "ce:CE.SUM"]),
     ("sw.ai.", &["nist:PR.PS-05", "iso:A.8.19", "ce:CE.SC"]),
+    // AI tools (wave 4): inventory, the approved list, settings, secrets in MCP configs, model files, the monitor.
+    ("sw.ai.tools", &["cis:2.1", "nist:ID.AM-02", "iso:A.5.9"]),
+    ("sw.ai.approved", &["cis:2.3", "nist:PR.PS-05", "iso:A.8.19", "ce:CE.SC"]),
+    ("sw.ai.config", &["nist:PR.PS-01", "nist:PR.AA-05", "iso:A.8.9", "ce:CE.SC"]),
+    ("sw.ai.mcp", &["nist:PR.PS-05", "nist:PR.AA-01", "iso:A.8.19", "iso:A.5.17", "ce:CE.SC"]),
+    ("sw.ai.models", &["nist:DE.CM-09", "iso:A.8.7", "ce:CE.MP"]),
+    ("sw.ai.changes", &["nist:DE.CM-09", "iso:A.8.16"]),
     // Developer tools, Docker and browsers (wave 2).
     ("sw.dev.", &["nist:PR.PS-01", "iso:A.8.9", "ce:CE.SC"]),
     ("sw.browser.notifications", &["nist:DE.CM-09", "iso:A.8.23", "ce:CE.MP"]),

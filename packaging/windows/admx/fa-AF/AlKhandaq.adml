@@ -52,6 +52,15 @@
 با شروع سرویس الخندق اعمال می‌شود.</string>
       <string id="SelfUpdate">به‌روزرسانی خودکار الخندق</string>
       <string id="SelfUpdate_Help">فعال: ایجنت خود و محتوایش را از کانال امضاشدهٔ آخوند بابا به‌روز می‌کند. غیرفعال: هرگز؛ نسخه‌های جدید را خودتان توزیع کنید. پیکربندی‌نشده: agent.toml تصمیم می‌گیرد.</string>
+      <string id="ApprovedAiTools">ابزارهای هوش مصنوعی تأییدشده</string>
+      <string id="ApprovedAiTools_Help">ایجنت‌ها و اجراکننده‌های مدل هوش مصنوعی که مردم در این کمپیوتر اجازهٔ استفاده از آن‌ها را دارند. بررسی sw.ai.approved هر ابزار هوش مصنوعی دیگری را که پیدا کند، با شدتی که در «شدت ابزارهای هوش مصنوعی تأییدنشده» تعیین شده، راپور می‌دهد. هیچ چیز مسدود یا حذف نمی‌شود. در هر سطر یکی بنویسید: شناسهٔ ابزار در فهرست ابزارهای هوش مصنوعی (claude-code، codex، copilot-cli، ollama) یا نام آن، همان‌طور که الخندق نشان می‌دهد (Claude Code). حروف بزرگ و کوچک فرقی ندارد. تنظیم‌نشده: ابزارها با فهرستی مقایسه نمی‌شوند.</string>
+      <string id="ApprovedMcpServers">سرورهای MCP تأییدشده</string>
+      <string id="ApprovedMcpServers_Help">سرورهای MCP که ایجنت‌های هوش مصنوعی در این کمپیوتر اجازهٔ اجرای آن‌ها را دارند، با نامی که تنظیمات ایجنت به آن‌ها داده است (github، filesystem). بررسی sw.ai.approved هر سرور MCP دیگری را راپور می‌دهد. هیچ چیز مسدود یا حذف نمی‌شود. حروف بزرگ و کوچک فرقی ندارد. تنظیم‌نشده: سرورهای MCP با فهرستی مقایسه نمی‌شوند.</string>
+      <string id="UnapprovedAiSeverity">شدت ابزارهای هوش مصنوعی تأییدنشده</string>
+      <string id="UnapprovedAiSeverity_Help">وقتی sw.ai.approved ابزار هوش مصنوعی یا سرور MCP بیرون از فهرست‌های تأییدشده پیدا کند، یافته چقدر جدی است. تنظیم‌نشده: متوسط.</string>
+      <string id="Sev_Low">کم</string>
+      <string id="Sev_Medium">متوسط</string>
+      <string id="Sev_High">زیاد</string>
       <string id="Mode_Automatic">نصب خودکار</string>
       <string id="Mode_Ask">اول بپرس</string>
       <string id="Day_Any">هر روز</string>
@@ -75,6 +84,15 @@
       </presentation>
       <presentation id="CheckIntervals">
         <listBox refId="IntervalList">شناسه یا پیشوند بررسی، و دقیقه:</listBox>
+      </presentation>
+      <presentation id="ApprovedAiTools">
+        <listBox refId="AiToolList">شناسه‌ها یا نام‌های ابزار:</listBox>
+      </presentation>
+      <presentation id="ApprovedMcpServers">
+        <listBox refId="McpServerList">نام‌های سرور MCP:</listBox>
+      </presentation>
+      <presentation id="UnapprovedAiSeverity">
+        <dropdownList refId="AiSeverity" noSort="true" defaultItem="1">شدت:</dropdownList>
       </presentation>
       <presentation id="AutomaticUpdates">
         <dropdownList refId="SecurityMode" noSort="true" defaultItem="0">به‌روزرسانی‌های امنیتی:</dropdownList>

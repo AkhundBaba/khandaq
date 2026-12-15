@@ -17,7 +17,7 @@ Version 1.0. macOS 11 Big Sur or later, Windows 10 and 11, Windows Server 2019 a
 9. [Accept a risk you can't fix yet](#9-accept-a-risk-you-cant-fix-yet)
 10. [Use the Expert screen](#10-use-the-expert-screen)
 11. [If you think you've been hacked](#11-if-you-think-youve-been-hacked)
-12. [Scan for malware and use quarantine](#12-scan-for-malware-and-use-quarantine)
+12. [Scan for malware and use quarantine](#12-scan-for-malware-and-use-quarantine) (and [AI agents](#ai-agents-on-this-computer))
 13. [The other screens](#13-the-other-screens)
 14. [Tray icon and notifications](#14-tray-icon-and-notifications)
 15. [Privacy: what is stored and what leaves the computer](#15-privacy-what-is-stored-and-what-leaves-the-computer)
@@ -535,6 +535,31 @@ The file goes back where it was, after Al-Khandaq checks it is unchanged. On Win
 Restoring, quarantining and deleting need an administrator's approval. Only restore a file if you are sure it is safe; a rule match can be a false alarm, but it can also be real.
 
 ---
+
+### AI agents on this computer
+
+If you use AI coding agents (Claude Code, Codex, Copilot, Grok Build and
+others), Al-Khandaq looks at them too, on the **Findings** screen:
+
+- **What it checks:** which AI tools are installed, settings that let an
+  agent act without asking you, the MCP servers and skills they load, hidden
+  characters in their instruction files, model files that would run code,
+  AI servers other computers can reach, and tunnels an agent opened. While
+  behaviour protection is on, it also tells you when an agent, or a program
+  it started, reads your SSH keys, cloud or browser passwords, adds a
+  start-up entry, turns off Defender or tries to stop Al-Khandaq.
+- **What it never reads:** your chats with an agent (transcripts and
+  memories are only counted by size) and the value of any key or password in
+  agent settings (only its name is shown).
+- **Decoys** (Windows and Ubuntu): on **Protection**, you can turn on decoy credentials: a fake
+  AWS key and a fake `.env` file in your home folder. No real program needs
+  them, so a program reading one is reported. Turning the option off removes
+  them again.
+- **It never blocks your agent.** Al-Khandaq tells you what it saw and offers
+  a fix you approve; it does not stop or change an AI agent by itself.
+- **At work:** your IT team may set a list of approved AI tools. A tool or
+  MCP server that is not on it shows as a finding, with the advice to ask
+  them. Nothing is removed.
 
 ## 13. The other screens
 

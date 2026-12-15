@@ -44,6 +44,53 @@ report):
 Tests fail if a rule names a control not in the catalogue, if a catalogue
 control has no rule, or if a check in `frameworks.rs` reaches no control at all.
 
+## AI checks: MITRE ATLAS and OWASP
+
+The AI checks, the `sw.ai.changes` monitor, the decoy setting and the
+AI-agent behaviour rules also map to three AI-specific references, in
+`AI_MAPPINGS` in `crates/khandaq-core/src/frameworks.rs` (shown by
+`khandaq list --frameworks` and in `khandaq list --json` as `ai_frameworks`).
+ATT&CK, the CIS, NIST CSF, ISO 27001 and Cyber Essentials mappings of the same
+checks are in the tables above; the behaviour rules carry their ATT&CK tags in
+`rules/sigma/khandaq/khandaq-ai-agents.yml`.
+
+Sources, checked on 2026-12-15:
+- **MITRE ATLAS:** technique ids from the `mitre-atlas/atlas-data` release 5.6.0 (`dist/ATLAS.yaml`).
+- **OWASP Top 10 for LLM Applications 2026** (published August 2026): LLM01 Prompt Injection, LLM02 Sensitive Information Disclosure, LLM03 Excessive Agency, LLM04 Supply Chain, LLM05 Data and Model Poisoning, LLM06 Unbounded Consumption, LLM07 Misinformation, LLM08 Hidden Context Exposure, LLM09 Vector and Embedding Weaknesses, LLM10 Improper Output Handling.
+- **OWASP Top 10 for Agentic Applications 2026:** ASI01 Agent Goal Hijack, ASI02 Tool Misuse and Exploitation, ASI03 Identity and Privilege Abuse, ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution, ASI06 Memory and Context Poisoning, ASI07 Insecure Inter-Agent Communication, ASI08 Cascading Failures, ASI09 Human-Agent Trust Exploitation, ASI10 Rogue Agents.
+
+Only ids are used. A mapping means the check reports a condition that makes
+the risk more likely or shows it happening; it does not mean the risk is
+handled. `os.storage.ai` (disk space) has no AI risk to map. A test fails if
+an AI check or behaviour rule has no entry, or if a rule's
+`owasp.agentic.*` tags and the table disagree.
+
+| Check, monitor, setting or rule | MITRE ATLAS | OWASP LLM 2026 | OWASP Agentic 2026 |
+|---|---|---|---|
+| `sw.ai.tools` | AML.T0112.000 | - | ASI10 |
+| `sw.ai.approved` | AML.T0112.000, AML.T0103 | LLM03 | ASI03, ASI10 |
+| `sw.ai.config` | AML.T0081, AML.T0083 | LLM03, LLM02 | ASI02, ASI03, ASI05 |
+| `sw.ai.mcp` | AML.T0010.005, AML.T0104, AML.T0109, AML.T0083 | LLM04, LLM02 | ASI04, ASI02 |
+| `sw.ai.skills` | AML.T0010.005, AML.T0011.002 | LLM04 | ASI04, ASI05 |
+| `sw.ai.rules` | AML.T0051, AML.T0068 | LLM01 | ASI01, ASI06 |
+| `sw.ai.extensions` | AML.T0010.001 | LLM04 | ASI04 |
+| `sw.ai.models` | AML.T0010.003, AML.T0011.000 | LLM04, LLM05 | ASI04, ASI05 |
+| `sw.ai.changes` | AML.T0081, AML.T0104 | LLM04 | ASI04, ASI10 |
+| `net.ai.servers` | AML.T0049 | LLM02, LLM06 | ASI03 |
+| `net.ai.openclaw` | AML.T0049, AML.T0081 | LLM03 | ASI03, ASI05 |
+| `net.ai.env` | AML.T0008.005 | LLM02 | ASI04 |
+| `net.ai.tunnels` | AML.T0049 | LLM03 | ASI03, ASI10 |
+| `os.storage.ai` | - | - | - |
+| `behaviour.decoys` | AML.T0055, AML.T0083 | LLM02 | ASI03 |
+| Rule "AI Agent Reads SSH Keys Or Cloud Credentials" | AML.T0055 | LLM02, LLM03 | ASI03 |
+| Rule "AI Agent Reads Browser Cookies Or Saved Passwords" | AML.T0055 | LLM02, LLM03 | ASI03 |
+| Rule "AI Agent Adds A Startup Or Persistence Entry" | AML.T0102 | LLM03 | ASI10 |
+| Rule "AI Agent Writes To A Startup Folder" | AML.T0102 | LLM03 | ASI10 |
+| Rule "AI Agent Turns Off Microsoft Defender Or Adds An Exclusion" | AML.T0102 | LLM03 | ASI02 |
+| Rule "AI Agent Downloads A Script And Runs It At Once" | AML.T0102, AML.T0011.003 | LLM10, LLM03 | ASI05 |
+| Rule "AI Agent Stops Or Silences Al-Khandaq" | AML.T0102 | LLM03 | ASI10 |
+| Rule "AI Agent Changes Al-Khandaq Notification Settings" | AML.T0102 | LLM03 | ASI10 |
+
 ## Essential Eight coverage
 
 | Strategy | Covered by | Not checked yet |

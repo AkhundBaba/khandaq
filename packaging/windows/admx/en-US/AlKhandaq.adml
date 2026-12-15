@@ -52,6 +52,15 @@ Applies when the Al-Khandaq service starts.</string>
 Applies when the Al-Khandaq service starts.</string>
       <string id="SelfUpdate">Al-Khandaq self-update</string>
       <string id="SelfUpdate_Help">Enabled: the agent updates itself and its content (rules, indicator lists) from Akhund Baba's signed channel. Disabled: it never does; deploy new versions yourself. Not configured: agent.toml decides.</string>
+      <string id="ApprovedAiTools">Approved AI tools</string>
+      <string id="ApprovedAiTools_Help">The AI agents and model runners people may use on this computer. The check sw.ai.approved reports every other AI tool it finds, with the severity set in "Severity of unapproved AI tools". Nothing is blocked or removed. Enter one per line: the tool's id from the AI tool catalogue (claude-code, codex, copilot-cli, ollama) or its name as Al-Khandaq shows it (Claude Code). Case is ignored. Not configured: AI tools are not compared with a list.</string>
+      <string id="ApprovedMcpServers">Approved MCP servers</string>
+      <string id="ApprovedMcpServers_Help">The MCP servers AI agents may start on this computer, by the name the agent's settings give them (github, filesystem). The check sw.ai.approved reports every other MCP server. Nothing is blocked or removed. Case is ignored. Not configured: MCP servers are not compared with a list.</string>
+      <string id="UnapprovedAiSeverity">Severity of unapproved AI tools</string>
+      <string id="UnapprovedAiSeverity_Help">How serious a finding is when sw.ai.approved finds an AI tool or MCP server outside the approved lists. Not configured: Medium.</string>
+      <string id="Sev_Low">Low</string>
+      <string id="Sev_Medium">Medium</string>
+      <string id="Sev_High">High</string>
       <string id="Mode_Automatic">Install automatically</string>
       <string id="Mode_Ask">Ask first</string>
       <string id="Day_Any">Any day</string>
@@ -75,6 +84,15 @@ Applies when the Al-Khandaq service starts.</string>
       </presentation>
       <presentation id="CheckIntervals">
         <listBox refId="IntervalList">Check id or prefix, and minutes:</listBox>
+      </presentation>
+      <presentation id="ApprovedAiTools">
+        <listBox refId="AiToolList">Tool ids or names:</listBox>
+      </presentation>
+      <presentation id="ApprovedMcpServers">
+        <listBox refId="McpServerList">MCP server names:</listBox>
+      </presentation>
+      <presentation id="UnapprovedAiSeverity">
+        <dropdownList refId="AiSeverity" noSort="true" defaultItem="1">Severity:</dropdownList>
       </presentation>
       <presentation id="AutomaticUpdates">
         <dropdownList refId="SecurityMode" noSort="true" defaultItem="0">Security updates:</dropdownList>

@@ -17,6 +17,8 @@
 //! Errors are a non-2xx status with an [`ErrorBody`]. `401` means the key or
 //! token is not (or no longer) valid; the agent must stop retrying with it.
 
+pub mod ai;
+
 use khandaq_core::ipc::Acceptance;
 use khandaq_core::{ActionOutcome, Finding, PlatformInfo, Report};
 use khandaq_time::UtcTimestamp;
@@ -93,6 +95,11 @@ pub struct ReportUpload {
     /// Finished action runs, newest first; the server de-duplicates them.
     #[serde(default)]
     pub audit: Vec<ActionOutcome>,
+    /// AI tools, MCP servers, extensions, exposed AI servers and risky AI
+    /// settings: names, versions and counts only (see [`ai`]). Older agents
+    /// send none.
+    #[serde(default, skip_serializing_if = "ai::AiInventory::is_empty")]
+    pub ai_inventory: ai::AiInventory,
     /// When the agent queued this upload (it may arrive later after an outage).
     pub queued_at: UtcTimestamp,
 }

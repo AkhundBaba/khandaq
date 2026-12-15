@@ -978,7 +978,8 @@ Group Policy (the ADMX template in the release files, section 3.1), Intune,
 Linux and macOS policy files (`/etc/khandaq/policy.d/*.toml`) and macOS
 configuration profiles (section 5a.4) can set update policy, malware scanning
 response and schedule, notification level, proxy, webhook and syslog,
-retention, check selection and intervals, and self-update. Policy wins over
+retention, check selection and intervals, self-update, and the approved AI
+tools and MCP servers (section 12.3). Policy wins over
 `agent.toml`, which wins over the app's settings; the app shows managed
 controls locked. Policy settings are not behind a licence key. For the full
 key list and Intune OMA-URI examples, write to
@@ -1238,6 +1239,71 @@ kept in `behaviour.json` (newest 200) and the monitor's state in
 files and pid 4 before decoding paths and forwards at most one write per
 process and file every two seconds. Measured: 0.23 % of one core at idle.
 
+### 12.3 AI agents
+
+Al-Khandaq looks at the AI coding agents, model runners and their add-ons on
+each computer. All of it is read-only: the agent reports and never blocks,
+stops or changes an AI agent.
+
+**What is checked** (ids in [features.md](features.md)):
+
+| Area | Checks and monitors |
+|---|---|
+| Installed AI tools, per user | `sw.ai.tools`: agents and runners from the catalogue (`crates/khandaq-ai/data/catalogue.toml`), with versions |
+| Agent settings | `sw.ai.config`: bypass and auto-approve modes, allow-everything rules, hooks, API base URLs |
+| MCP servers | `sw.ai.mcp`: every configured server; unpinned packages, scratch-folder and plain-http servers, auto-approve, project approve-all, inline secrets (by name), known-bad servers |
+| Skills, plugins, extensions | `sw.ai.skills`, `sw.ai.extensions` (sideloaded and deny-listed AI editor extensions) |
+| Instruction files | `sw.ai.rules`: hidden Unicode in `CLAUDE.md`, `AGENTS.md` and the like |
+| Model files | `sw.ai.models`: pickle files that would run code when loaded |
+| Network | `net.ai.servers` (local AI servers open to the network), `net.ai.openclaw`, `net.ai.env` (AI API addresses in the environment), `net.ai.tunnels` (tunnels an agent started) |
+| Disk | `os.storage.ai`: space used by transcripts, caches, models and agent worktrees (sizes only) |
+| Approved list | `sw.ai.approved`: tools and MCP servers outside the organisation's list (below) |
+| Changes | monitor `sw.ai.changes`: a new tool, MCP server, unsafe setting or tunnel as it appears |
+| Behaviour | `khandaq-ai-agents.yml` rules in `av.behaviour` (section 12.2): an agent or a program it started reading SSH keys, cloud credentials or browser secrets, adding persistence, turning off Defender, running a downloaded script, or stopping Al-Khandaq |
+
+**What is never read or kept.** Transcripts, chat sessions and agent
+memories are counted by size only, never opened. Secrets in agent and MCP
+settings are reported by variable or header name; the value is never kept,
+shown, logged or sent. Commands in hooks and MCP entries are shown redacted.
+Model files are parsed as data and never loaded.
+
+**Decoys.** `behaviour.decoys` (off by default; Protection screen or
+`av.json`) plants a fake AWS key and a fake `.env` in each home folder and
+reports any program that reads them, High when an AI agent is above it.
+Turning the setting off, turning behaviour protection off, or uninstalling
+removes them; `khandaq-agent service remove-decoys` does it by hand. Only
+files still exactly as written are deleted. Details in
+[features.md](features.md) ("Decoy credentials").
+
+**The response rule.** Al-Khandaq never blocks or stops an AI agent. A
+behaviour rule alerts; with `stop_on_rules` on, only a program the agent
+started can be stopped, never the agent itself. Fixes for AI findings are
+plans a person approves, like every other fix.
+
+**Approved AI tools and MCP servers.** The `[ai]` policy (Group Policy:
+Checks > Approved AI tools, Approved MCP servers, Severity of unapproved AI
+tools; `/etc/khandaq/policy.d`; macOS profile key `ai`) lists what people may
+use:
+
+```toml
+[ai]
+approved_tools = ["claude-code", "codex", "copilot-vscode"]   # catalogue ids or names
+approved_mcp_servers = ["github", "filesystem"]               # names as the agent's settings give them
+unapproved_severity = "high"                                  # low, medium (default) or high
+```
+
+`sw.ai.approved` then raises one finding per tool or server outside a list,
+with that severity. A list that is not set is not checked; with neither set
+the check is Not applicable. It reports only: nothing is blocked or removed,
+and people see the finding with the advice to ask IT. Catalogue ids are in
+`catalogue.toml` (`id = ...`); the name Al-Khandaq shows (Claude Code) works
+too. Matching ignores case.
+
+**Fleet.** When the fleet client is wired (section 14), uploads carry the AI
+inventory: names, versions, counts and flags only, never paths, user names,
+settings contents or secrets. The console's **AI tools** page shows which
+tools run where.
+
 ## 13. Webhook alerts
 
 With `[webhook] url` set, the agent POSTs JSON in two cases.
@@ -1307,6 +1373,13 @@ not enroll or report to it: the fleet client is not wired into the agent. The
 MSI properties are accepted and stored, but nothing reads them. Leave the
 `[fleet]` settings empty for now; fleet management will arrive in a later
 version.
+
+The fleet protocol already defines what an agent will send about AI tools
+(section 12.3): an AI inventory of names, versions, ports, setting names and
+user-profile counts, while the AI findings in the upload lose their evidence
+and user names. The console has an **AI tools** page ("which AI tools run
+where") and an AI tools section on each machine page; both stay empty until
+agents report.
 
 To see many machines today, use the webhook (section 13) or collect
 `khandaq-agent status` / `latest.json` with your own tooling.

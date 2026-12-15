@@ -362,6 +362,15 @@ fn print_frameworks(check_id: &str) {
     if !m.attack.is_empty() {
         println!("    MITRE ATT&CK: {}", m.attack.join(", "));
     }
+    if let Some(a) = khandaq_core::frameworks::ai_mapping(check_id) {
+        for (name, ids) in
+            [("MITRE ATLAS", a.atlas), ("OWASP LLM Top 10 2026", a.owasp_llm), ("OWASP Agentic Top 10 2026", a.owasp_agentic)]
+        {
+            if !ids.is_empty() {
+                println!("    {name}: {}", ids.join(", "));
+            }
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -393,6 +402,7 @@ fn main() -> ExitCode {
                         "requires_admin": m.requires_admin,
                         "interval_secs": m.interval.as_secs(),
                         "frameworks": khandaq_core::frameworks::mapping(m.id),
+                        "ai_frameworks": khandaq_core::frameworks::ai_mapping(m.id),
                     })
                 })
                 .collect();

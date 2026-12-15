@@ -96,6 +96,11 @@ fn validate_upload(u: &ReportUpload) -> Result<(), &'static str> {
     if u.acceptances.len() > limits::MAX_ACCEPTANCES || u.recent_events.len() > limits::MAX_EVENTS || u.audit.len() > limits::MAX_AUDIT {
         return Err("too many acceptances, events or audit entries");
     }
+    if u.ai_inventory.items.len() > khandaq_fleet_proto::ai::MAX_ITEMS
+        || u.ai_inventory.items.iter().any(|i| i.name.len() > 256 || i.detail.len() > 256)
+    {
+        return Err("AI inventory too large");
+    }
     Ok(())
 }
 
@@ -137,6 +142,7 @@ pub async fn report(State(st): State<AppState>, headers: HeaderMap, body: Bytes)
                     acceptances: &upload.acceptances,
                     events: &upload.recent_events,
                     audit: &upload.audit,
+                    ai: &upload.ai_inventory,
                     received_at: now,
                 },
             )?;

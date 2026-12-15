@@ -66,6 +66,7 @@ pub struct ManagedPolicy {
     pub event_log: EventLogPolicy,
     pub retention: RetentionPolicy,
     pub self_update: SelfUpdatePolicy,
+    pub ai: AiPolicy,
     /// Where the policy came from (registry key, file paths). Empty: no policy.
     #[serde(skip_deserializing)]
     pub sources: Vec<String>,
@@ -265,6 +266,26 @@ pub struct SelfUpdatePolicy {
     pub enabled: Option<bool>,
 }
 
+/// `[ai]`: the AI tools and MCP servers the organisation approved.
+/// `sw.ai.approved` reports anything else; nothing is blocked.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AiPolicy {
+    /// Catalogue ids or names (`claude-code`, `Codex`). Empty: tools are not checked.
+    pub approved_tools: Vec<String>,
+    /// MCP server names as the configs call them. Empty: servers are not checked.
+    pub approved_mcp_servers: Vec<String>,
+    /// Severity of an unapproved item; Medium when unset.
+    pub unapproved_severity: Option<crate::finding::Severity>,
+}
+
+impl AiPolicy {
+    /// Whether `names` (an id, a display name) match an approved entry, case ignored.
+    pub fn approves(list: &[String], names: &[&str]) -> bool {
+        list.iter().any(|a| names.iter().any(|n| a.trim().eq_ignore_ascii_case(n.trim())))
+    }
+}
+
 fn redacted<S: serde::Serializer>(_: &Option<String>, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_str("***")
 }
@@ -371,8 +392,9 @@ impl ManagedPolicy {
         policy.event_log = section(map, "event_log", p);
         policy.retention = section(map, "retention", p);
         policy.self_update = section(map, "self_update", p);
+        policy.ai = section(map, "ai", p);
         const KNOWN: &[&str] =
-            &["checks", "updates", "av", "notifications", "network", "webhook", "syslog", "event_log", "retention", "self_update"];
+            &["checks", "updates", "av", "notifications", "network", "webhook", "syslog", "event_log", "retention", "self_update", "ai"];
         for k in map.keys().filter(|k| !KNOWN.contains(&k.as_str())) {
             p.push(format!("unknown policy section [{k}] ignored"));
         }
@@ -835,5 +857,20 @@ defer_days = 5
         let none = ManagedPolicy::load_layers(Path::new("/definitely/not/here"), None);
         assert!(none.is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn ai_allowlist_reads_from_registry_and_files() {
+        let tools = key_tree(vec![("1".into(), RegData::Text("claude-code".into())), ("2".into(), RegData::Text("Codex".into()))], vec![]);
+        let ai = key_tree(vec![("Unapproved_Severity".into(), RegData::Text("high".into()))], vec![("approved_tools".into(), tools)]);
+        let p = ManagedPolicy::from_tree(&key_tree(vec![], vec![("AI".into(), ai)]));
+        assert!(p.problems.is_empty(), "{:?}", p.problems);
+        assert_eq!(p.ai.approved_tools, ["claude-code", "Codex"]);
+        assert_eq!(p.ai.unapproved_severity, Some(crate::finding::Severity::High));
+        assert!(p.locked().contains("ai.approved_tools") && !p.locked().contains("ai.approved_mcp_servers"));
+        assert!(AiPolicy::approves(&p.ai.approved_tools, &["codex", "OpenAI Codex"]));
+        assert!(!AiPolicy::approves(&p.ai.approved_tools, &["aider", "Aider"]));
+        let bad = policy(json!({"ai": {"approved_tools": ["x"], "unapproved_severity": "fatal"}}));
+        assert!(bad.ai.approved_tools.is_empty() && bad.problems.iter().any(|e| e.contains("[ai]")));
     }
 }

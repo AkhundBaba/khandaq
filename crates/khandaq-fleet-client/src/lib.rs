@@ -36,7 +36,7 @@ use khandaq_core::ipc::Acceptance;
 use khandaq_core::{ActionOutcome, Finding, PlatformInfo, Report, Verdict};
 use khandaq_fleet_proto::{
     CommandAck, CommandEnvelope, CommandsResponse, EnrollRequest, EnrollResponse, ErrorBody, FLEET_PROTOCOL_VERSION, PROTOCOL_HEADER,
-    ReportUpload, UploadResponse, limits, paths,
+    ReportUpload, UploadResponse, ai, limits, paths,
 };
 use khandaq_time::UtcTimestamp;
 use serde::de::DeserializeOwned;
@@ -245,9 +245,10 @@ impl FleetClient {
     }
 
     /// Wraps a report into an upload for this machine, trimming the extras to the protocol limits.
+    /// AI findings leave as a name-only inventory: their evidence and user names stay here.
     pub fn upload_for(
         &self,
-        report: Report,
+        mut report: Report,
         acceptances: Vec<Acceptance>,
         mut recent_events: Vec<Finding>,
         mut audit: Vec<ActionOutcome>,
@@ -255,6 +256,8 @@ impl FleetClient {
         let creds = self.creds.as_ref().ok_or(FleetError::NotEnrolled)?;
         recent_events.truncate(limits::MAX_EVENTS);
         audit.truncate(limits::MAX_AUDIT);
+        let ai_inventory = ai::inventory(&report);
+        report.runs.iter_mut().flat_map(|r| r.findings.iter_mut()).chain(recent_events.iter_mut()).for_each(ai::scrub);
         Ok(ReportUpload {
             machine_id: creds.machine_id.clone(),
             hostname: host_name(),
@@ -264,6 +267,7 @@ impl FleetClient {
             acceptances,
             recent_events,
             audit,
+            ai_inventory,
             queued_at: UtcTimestamp::now(),
         })
     }
@@ -552,6 +556,40 @@ mod tests {
     }
 
     #[test]
+    fn uploads_carry_an_ai_inventory_without_paths_or_users() {
+        let dir = tempfile::tempdir().unwrap();
+        let creds = Credentials {
+            server_url: "https://a.example".into(),
+            machine_id: "m_1".into(),
+            api_key: "k".into(),
+            report_interval_secs: None,
+        };
+        save_credentials(dir.path(), &creds).unwrap();
+        let client = FleetClient::new(FleetConfig::new("https://a.example", dir.path())).unwrap();
+        let mut report: Report = serde_json::from_str(include_str!("../../khandaq-fleet/tests/fixtures/scan-windows.json")).unwrap();
+        let tools = Finding::new(
+            "sw.ai.tools",
+            khandaq_core::Domain::Software,
+            khandaq_core::Severity::Info,
+            khandaq_core::Status::Pass,
+            "carol: 1",
+        )
+        .key("sum.sw.ai.tools.user", &[("user", "carol"), ("n", "1")])
+        .evidence("codex", r"Codex 0.60.1 (C:\Users\carol\.codex)");
+        let event =
+            Finding::new("sw.ai.changes", khandaq_core::Domain::Software, khandaq_core::Severity::Medium, khandaq_core::Status::Warn, "x")
+                .key("sum.sw.ai.changes.mcp", &[("tool", "Codex"), ("user", "carol"), ("server", "s")])
+                .evidence("file", "/home/carol/.codex/config.toml");
+        report.runs[0].findings.push(tools);
+        let up = client.upload_for(report, vec![], vec![event], vec![]).unwrap();
+        assert_eq!(up.ai_inventory.items[0].name, "codex");
+        assert_eq!(up.ai_inventory.items[0].detail, "Codex 0.60.1");
+        let wire = serde_json::to_string(&up).unwrap();
+        assert!(!wire.contains("carol"), "a user name left the machine");
+        assert!(!wire.contains(".codex"), "a path left the machine");
+    }
+
+    #[test]
     fn queue_keeps_order_and_caps() {
         let dir = tempfile::tempdir().unwrap();
         let q = Queue::open(dir.path(), 3).unwrap();
@@ -566,6 +604,7 @@ mod tests {
                 acceptances: vec![],
                 recent_events: vec![],
                 audit: vec![],
+                ai_inventory: Default::default(),
                 queued_at: UtcTimestamp::now(),
             };
             u.report.runs.truncate(1);

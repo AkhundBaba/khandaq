@@ -17,7 +17,11 @@ use maud::{DOCTYPE, Markup, PreEscaped, Render, html};
 
 use crate::db::{CommandRow, MachineRow, TokenRow};
 use crate::i18n::Lang;
-use crate::model::{self, Counts, DayPoint, FleetVerdict, Freshness, ProblemGroup, ProblemRef, STRATA, Sev, domain_key, role_key};
+use khandaq_fleet_proto::ai::AiInventory;
+
+use crate::model::{
+    self, AiGroup, Counts, DayPoint, FleetVerdict, Freshness, ProblemGroup, ProblemRef, STRATA, Sev, ai_kind_key, domain_key, role_key,
+};
 
 const MARK: &str = r#"<path fill="currentColor" d="M36 30H96V70H36A8 8 0 0 1 28 62V38A8 8 0 0 1 36 30ZM160 30H220A8 8 0 0 1 228 38V62A8 8 0 0 1 220 70H160V30ZM36 82H106V122H36A8 8 0 0 1 28 114V90A8 8 0 0 1 36 82ZM150 82H220A8 8 0 0 1 228 90V114A8 8 0 0 1 220 122H150V82ZM36 134H116V174H36A8 8 0 0 1 28 166V142A8 8 0 0 1 36 134ZM140 134H220A8 8 0 0 1 228 142V166A8 8 0 0 1 220 174H140V134ZM36 186H220A8 8 0 0 1 228 194V218A8 8 0 0 1 220 226H36A8 8 0 0 1 28 218V194A8 8 0 0 1 36 186Z"/>"#;
 const ICO_LAYERS: &str = r#"<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>"#;
@@ -25,6 +29,7 @@ const ICO_MONITOR: &str = r#"<rect x="2" y="3" width="20" height="14" rx="2"/><p
 const ICO_ALERT: &str =
     r#"<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>"#;
 const ICO_KEY: &str = r#"<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>"#;
+const ICO_SPARK: &str = r#"<path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="m6 6 2.5 2.5"/><path d="m15.5 15.5 2.5 2.5"/><path d="m18 6-2.5 2.5"/><path d="m8.5 15.5-2.5 2.5"/>"#;
 const ICO_SEARCH: &str = r#"<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>"#;
 const ICO_REFRESH: &str = r#"<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>"#;
 
@@ -96,6 +101,7 @@ pub enum Nav {
     Overview,
     Machines,
     Problems,
+    Ai,
     Tokens,
     Account,
 }
@@ -208,6 +214,7 @@ pub fn layout(title: &str, c: &Chrome<'_>, main: Markup) -> Markup {
                             a href="/" aria-current=[nav(Nav::Overview)] { (ico(ICO_LAYERS, true)) (l.t("nav.overview")) }
                             a href="/machines" aria-current=[nav(Nav::Machines)] { (ico(ICO_MONITOR, true)) (l.t("nav.machines")) }
                             a href="/problems" aria-current=[nav(Nav::Problems)] { (ico(ICO_ALERT, true)) (l.t("nav.problems")) }
+                            a href="/ai" aria-current=[nav(Nav::Ai)] { (ico(ICO_SPARK, true)) (l.t("nav.ai")) }
                             a href="/tokens" aria-current=[nav(Nav::Tokens)] { (ico(ICO_KEY, true)) (l.t("nav.enroll")) }
                         }
                         main.fl-main #main tabindex="-1" {
@@ -670,6 +677,89 @@ pub fn problems(c: &Chrome<'_>, groups: &[ProblemGroup], unknown: usize) -> Mark
     )
 }
 
+// ---------- AI tools ----------
+
+/// "Which AI tools run where": every AI tool, MCP server, editor extension,
+/// exposed AI server, risky setting and unapproved item the machines report.
+pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Markup {
+    let l = c.lang;
+    layout(
+        l.t("nav.ai"),
+        c,
+        html! {
+            section.kq-card.fl-card aria-labelledby="ai" {
+                div.fl-card-head {
+                    h2 #ai { (l.t("ai.title")) }
+                    span.sub { (l.f("ai.sub", &[("n", &reporting)])) }
+                }
+                div.fl-scroll {
+                    table.fl-table.w860 aria-labelledby="ai" {
+                        thead { tr {
+                            th.rs-micro scope="col" { (l.t("ai.col.kind")) }
+                            th.rs-micro scope="col" { (l.t("ai.col.name")) }
+                            th.rs-micro scope="col" { (l.t("ai.col.detail")) }
+                            th.rs-micro.end scope="col" { (l.t("col.affected")) }
+                            th.rs-micro scope="col" { (l.t("col.machines")) }
+                        } }
+                        tbody {
+                            @if groups.is_empty() { tr { td.empty colspan="5" { (l.t("ai.empty")) } } }
+                            @for g in groups {
+                                tr {
+                                    td.nowrap { (l.t(ai_kind_key(g.kind))) }
+                                    td.strong.rs-mono { (bdi(&g.name)) }
+                                    td.muted { (bdi(g.details.join(", "))) }
+                                    td.num { (g.machines.len()) }
+                                    td {
+                                        @for (i, (id, host)) in g.machines.iter().take(4).enumerate() {
+                                            @if i > 0 { (l.t("list.sep")) }
+                                            a.kq-link.rs-mono dir="ltr" href=(format!("/machines/{id}#ai")) { (host) }
+                                        }
+                                        @if g.machines.len() > 4 { span.muted { " " (l.f("problems.and_more", &[("n", &(g.machines.len() - 4))])) } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            p.fl-note { (l.t("ai.privacy")) }
+        },
+    )
+}
+
+fn ai_section(l: Lang, ai: &AiInventory) -> Markup {
+    html! {
+        section.kq-card.fl-card aria-labelledby="ai" {
+            div.fl-card-head {
+                h2 #ai { (l.t("ai.machine_title")) }
+                span.sub { (l.t("ai.privacy")) }
+            }
+            div.fl-scroll {
+                table.fl-table.w860 aria-labelledby="ai" {
+                    thead { tr {
+                        th.rs-micro scope="col" { (l.t("ai.col.kind")) }
+                        th.rs-micro scope="col" { (l.t("ai.col.name")) }
+                        th.rs-micro scope="col" { (l.t("ai.col.detail")) }
+                        th.rs-micro.end scope="col" { (l.t("ai.col.users")) }
+                    } }
+                    tbody {
+                        @if ai.items.is_empty() { tr { td.empty colspan="4" { (l.t("ai.none")) } } }
+                        @for i in &ai.items {
+                            tr {
+                                td.nowrap { (l.t(ai_kind_key(i.kind))) }
+                                td.strong.rs-mono { (bdi(&i.name)) }
+                                td.muted { (bdi(&i.detail)) }
+                                td.num { (i.users) }
+                            }
+                        }
+                        @if ai.dropped > 0 { tr { td.muted colspan="4" { (l.f("problems.and_more", &[("n", &ai.dropped)])) } } }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // ---------- machine detail ----------
 
 pub struct MachineDetail<'a> {
@@ -973,6 +1063,7 @@ pub fn machine(c: &Chrome<'_>, d: &MachineDetail<'_>) -> Markup {
                             }
                         }
                     }
+                    (ai_section(l, &m.ai))
                     section.kq-card.fl-card aria-labelledby="audit" {
                         div.fl-card-head {
                             h2 #audit { (l.t("audit.title")) }
