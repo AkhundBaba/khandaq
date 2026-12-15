@@ -65,8 +65,10 @@ pub mod limits;
 mod pipe;
 pub mod scope;
 mod session;
+
 #[cfg(windows)]
 use pipe as transport;
+pub use session::has_active_desktop;
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
@@ -555,6 +557,13 @@ fn answer(req: Request, shared: &Arc<Shared>, peer: &Peer) -> Result<Value, Stri
         }
         // Answered in `dispatch` (`report_fullscreen`).
         Request::ReportFullscreen => Ok(json!({"noted": false})),
+        Request::TrayAlive { muted } => {
+            // Recorded under the verified account only; an unknown caller is not remembered.
+            if let Some(account) = &peer.account {
+                crate::selfprotect::tray_alive(shared, account, muted);
+            }
+            Ok(json!({"noted": peer.account.is_some()}))
+        }
         Request::SelfUpdateStatus => Ok(to_value(&shared.selfupdate.status())),
         Request::CheckForUpdates => {
             shared.selfupdate.request_check();
@@ -663,6 +672,10 @@ fn report_fullscreen(shared: &Shared, peer: &Peer) -> Response<Value> {
     match lock_limits(shared).take(&limits::who(peer), name, limit, Instant::now()) {
         limits::Taken::Allowed => {
             khandaq_av::schedule::note_fullscreen();
+            let schedule = khandaq_av::config::AvConfig::load().schedule;
+            if khandaq_av::schedule::due_now(&schedule) == khandaq_av::schedule::Decision::WaitingForFullscreen {
+                crate::selfprotect::scan_postponed(shared, &account, khandaq_av::schedule::load_state().last_started);
+            }
             Response::ok(json!({"noted": true}))
         }
         limits::Taken::Refused { .. } => Response::ok(json!({"noted": false})),
@@ -710,7 +723,8 @@ fn insights(shared: &Shared, viewer: &scope::Viewer) -> expert::Insights {
         Vec::new()
     });
     let hosted: HashSet<String> = shared.actions.list().into_iter().map(|a| a.id).collect();
-    expert::insights(expert::Inputs {
+    let now = khandaq_time::UtcTimestamp::now();
+    let mut out = expert::insights(expert::Inputs {
         report: report.as_ref(),
         acceptances: &acceptances,
         role: shared.role.clone(),
@@ -718,8 +732,30 @@ fn insights(shared: &Shared, viewer: &scope::Viewer) -> expert::Insights {
         has_action: &|id| hosted.contains(id),
         events: &events,
         profile_runs,
-        now: khandaq_time::UtcTimestamp::now(),
-    })
+        now,
+    });
+    // "My AI agent did something": transcript folders and credential files that changed, for this viewer only.
+    if !out.triage.agent.is_empty() {
+        let mut files = agent_files();
+        files.retain(|f| viewer.may_see(None, Some(&f.user)));
+        out.triage.agent = expert::triage::agent(&events, &files, now);
+    }
+    out
+}
+
+/// Recently changed agent transcript folders and credential files, listed at
+/// most every five minutes (folder walks, names and times only).
+fn agent_files() -> Vec<expert::triage::FileMark> {
+    use std::time::SystemTime;
+    static CACHE: Mutex<Option<(Instant, Vec<expert::triage::FileMark>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, files)) = c.as_ref().filter(|(at, _)| at.elapsed() < Duration::from_secs(300)) {
+        return files.clone();
+    }
+    let since = SystemTime::now() - Duration::from_secs(expert::triage::EVENT_WINDOW_DAYS as u64 * 86_400);
+    let files = khandaq_ai::triage::files(khandaq_ai::scan::catalogue(), &khandaq_ai::scan::users(), since);
+    *c = Some((Instant::now(), files.clone()));
+    files
 }
 
 /// `known` is the `report_rev` the caller already holds the report for
@@ -1135,6 +1171,23 @@ pub(crate) mod tests {
         assert_eq!(ask(&shared, &admin, report)["data"]["noted"], true);
         assert_eq!(ask(&shared, &admin, report)["data"]["noted"], false);
         TEST_DESKTOP.with(|d| d.set(false));
+    }
+
+    #[test]
+    fn tray_reports_record_muting_under_the_verified_account() {
+        let (shared, _rx) = shared();
+        let user = Peer { account: Some(r"PC\tray-test".into()), ..Peer::default() };
+        assert_eq!(ask(&shared, &user, r#"{"cmd":"tray_alive","muted":false}"#)["data"]["noted"], true);
+        assert_eq!(ask(&shared, &user, r#"{"cmd":"tray_alive","muted":true}"#)["data"]["noted"], true);
+        let entry = shared.with_store(|s| s.audit_last(&[crate::selfprotect::kind::ALERTS_MUTED])).unwrap().expect("recorded");
+        assert_eq!(entry.actor, r"PC\tray-test");
+        assert_eq!(
+            ask(&shared, &Peer::default(), r#"{"cmd":"tray_alive","muted":true}"#)["data"]["noted"],
+            false,
+            "unknown callers are not remembered"
+        );
+        assert!(!acl::requires_admin(&Request::TrayAlive { muted: true }));
+        ask(&shared, &user, r#"{"cmd":"tray_alive","muted":false}"#);
     }
 
     #[test]

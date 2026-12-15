@@ -1557,6 +1557,17 @@ pub static SETTINGS: &[Setting] = &[
         )),
         "Apps that need your organisation's proxy script to reach the internet stop connecting for this user.",
     ),
+    // Without the variable Ollama listens on 127.0.0.1:11434 again (`net.ai.env`).
+    compat(
+        single(fix(
+            "win.ai_ollama_host",
+            "Keep Ollama on this computer only",
+            "net.ai.env",
+            Target::UserRegistryDelete { key: "Environment", name: "OLLAMA_HOST" },
+            0,
+        )),
+        "Ollama goes back to listening on this computer only (127.0.0.1:11434) the next time it starts; other devices that used it lose access.",
+    ),
     compat(
         single(fix(
             "win.account_password_required",

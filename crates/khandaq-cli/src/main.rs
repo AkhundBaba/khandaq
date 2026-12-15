@@ -180,6 +180,12 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// "My AI agent did something": what AI agents were seen doing this week,
+    /// and which transcript folders and credential files changed (names and times only).
+    AgentTriage {
+        #[arg(long)]
+        json: bool,
+    },
     /// Updates waiting, per source.
     Updates {
         #[arg(long)]
@@ -785,6 +791,16 @@ fn agent_command(command: Command) -> Result<ExitCode, String> {
             }
             Ok(ExitCode::SUCCESS)
         }
+        Command::AgentTriage { json } => {
+            let v: serde_json::Value = agent_client::call(&Request::Insights)?;
+            let agent = &v["triage"]["agent"];
+            if json {
+                print_json(agent);
+            } else {
+                print!("{}", agent_timeline(agent));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Updates { json } => {
             let list: khandaq_core::updates::PendingList = agent_client::call(&Request::PendingUpdates)?;
             if json {
@@ -1383,6 +1399,40 @@ fn timings_table(report: &khandaq_core::Report, n: usize) -> String {
     out
 }
 
+/// The agent timeline as text, newest first, then the next steps.
+fn agent_timeline(agent: &serde_json::Value) -> String {
+    let entries = agent["timeline"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if entries.is_empty() {
+        return "Nothing this week points at an AI agent: no detections under an agent, no decoy file reads and no AI setting changes.\n"
+            .into();
+    }
+    let s = |v: &serde_json::Value| v.as_str().unwrap_or("").to_string();
+    let mut out = String::new();
+    for e in entries {
+        let what = match (&e["file"], &e["event"]) {
+            (f, _) if f.is_object() && f["kind"] == "transcripts" => format!(
+                "{} transcripts ({}): {} files changed {} .. {} in {}",
+                s(&f["tool"]),
+                s(&f["user"]),
+                f["files"],
+                s(&f["first"]),
+                s(&f["last"]),
+                s(&f["path"])
+            ),
+            (f, _) if f.is_object() => format!("{} ({}) changed", s(&f["path"]), s(&f["user"])),
+            (_, ev) => {
+                let by = e["agent"].as_str().map(|a| format!(" [by {a}]")).unwrap_or_default();
+                let fix = ev["fix"]["action_id"].as_str().map(|a| format!(" (fix: {a})")).unwrap_or_default();
+                format!("{}{by}{fix}", s(&ev["summary"]))
+            }
+        };
+        out.push_str(&format!("{}  {:<12} {what}\n", s(&e["at"]), s(&e["kind"])));
+    }
+    out.push_str("\nNext: stop the agent's task in the agent itself; contain a program it started with av.behaviour.contain; \
+                  fix risky AI settings with sw.ai.fix (khandaq findings); rotate keys in any credential file listed, on the provider's site.\n");
+    out
+}
+
 /// The arguments `khandaq actions plan` takes for `action_id`, as `key=value`.
 /// The agent's action list has no field for them.
 fn action_args(action_id: &str) -> Option<&'static str> {
@@ -1405,6 +1455,10 @@ fn action_args(action_id: &str) -> Option<&'static str> {
         "os.persistence.disable" | "os.persistence.enable" => "kind=<item kind> id=<item id> (required)",
         "expert.profile.apply" => "profile=basic|recommended|strict (required)",
         "expert.profile.rollback" => "run=<run id> (required)",
+        "sw.ai.fix" => {
+            "file=<settings file> (required), and one of setting=<catalogue key>, server=<MCP server> [scope=<project>], bind=<gateway key>"
+        }
+        "sw.ai.fix.undo" => "run=<run id of the fix> (required), force=true (put it back even though the file no longer parses)",
         _ => return None,
     })
 }
@@ -1532,6 +1586,19 @@ fn print_report(report: &khandaq_core::Report, verbose: bool) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn agent_timeline_lists_events_and_files_by_name_only() {
+        let v = serde_json::json!({"timeline": [
+            {"at": "2026-12-15T10:00:00Z", "kind": "behaviour", "agent": "Claude Code",
+             "event": {"summary": "bash.exe (process 7) ran a downloaded script", "fix": {"action_id": "av.behaviour.contain"}}},
+            {"at": "2026-12-15T09:00:00Z", "kind": "credentials", "file": {"kind": "credentials", "user": "alex", "path": "/home/alex/.aws/credentials"}}
+        ]});
+        let out = agent_timeline(&v);
+        assert!(out.contains("[by Claude Code] (fix: av.behaviour.contain)"), "{out}");
+        assert!(out.contains("/home/alex/.aws/credentials (alex) changed"), "{out}");
+        assert!(agent_timeline(&serde_json::json!({})).starts_with("Nothing this week"));
+    }
+
     use super::*;
     use khandaq_core::{CheckRun, Finding, Report, Score, Severity, score};
 

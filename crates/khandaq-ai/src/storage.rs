@@ -128,10 +128,7 @@ pub fn is_env_name(name: &str) -> bool {
 /// Any such file (or a link with such a name) at the top of `wt`;
 /// unreadable counts as yes.
 fn has_env_file(wt: &Path) -> bool {
-    match std::fs::read_dir(wt) {
-        Ok(rd) => rd.flatten().any(|e| is_env_name(&e.file_name().to_string_lossy())),
-        Err(_) => true,
-    }
+    walk::names(wt).is_none_or(|names| names.iter().any(|n| is_env_name(&n.to_string_lossy())))
 }
 
 /// Logs and caches the tool does not trim itself, untouched for [`IDLE_DAYS`].

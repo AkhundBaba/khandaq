@@ -212,12 +212,52 @@ fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
+/// The agent's AI fix (`khandaq-agent/src/ai_fix.rs`).
+pub const AI_FIX: &str = "sw.ai.fix";
+
+/// The safe fix for an AI finding, when there is one: a risky setting
+/// removed, the MCP server the finding names removed, a gateway bound back to
+/// this computer (`sw.ai.fix`), or Ollama's `OLLAMA_HOST` taken out of a
+/// Windows user's environment (`fix.setting`). Always planned and approved.
+fn ai_fix(f: &Finding, family: OsFamily) -> Option<FixRef> {
+    let case = f.summary_key.as_ref().map_or("", |m| m.key.as_str());
+    let at = |file: &str| FixRef::new(AI_FIX).arg("file", file);
+    match (f.check_id.as_str(), ev(f, "file")) {
+        ("sw.ai.config", Some(file))
+            if matches!(case, "sum.sw.ai.config.bypass" | "sum.sw.ai.config.broad_allow" | "sum.sw.ai.config.auto_approve") =>
+        {
+            Some(at(file).arg("setting", ev(f, "setting")?))
+        }
+        ("sw.ai.mcp", Some(file)) if case == "sum.sw.ai.mcp.project_auto_approve" => Some(at(file).arg("setting", ev(f, "setting")?)),
+        ("sw.ai.mcp", Some(file)) => {
+            let x = at(file).arg("server", ev(f, "server")?);
+            Some(match ev(f, "scope") {
+                Some(s) => x.arg("scope", s),
+                None => x,
+            })
+        }
+        ("net.ai.openclaw", Some(file)) if case.starts_with("sum.net.ai.openclaw.exposed") => Some(at(file).arg("bind", ev(f, "setting")?)),
+        ("net.ai.env", _)
+            if family == OsFamily::Windows && case == "sum.net.ai.env.bind_all" && ev(f, "variable") == Some("OLLAMA_HOST") =>
+        {
+            let sid = ev(f, "registry")?.strip_prefix(r"HKU\")?.strip_suffix(r"\Environment")?;
+            is_user_sid(sid).then(|| setting_fix("win.ai_ollama_host", Some(sid)))
+        }
+        _ => None,
+    }
+}
+
 /// `sw.ai.*`: the sentence from the summary (it names the tool, server or
-/// setting), then where to act. A tool is removed from the installed
-/// programs; a setting, server or skill is changed in the file or folder the
-/// finding names (`file`, or `folder` for skills).
+/// setting), the safe fix when there is one ([`ai_fix`]), then where to act.
+/// A tool is removed from the installed programs; a setting, server or skill
+/// is changed in the file or folder the finding names (`file`, or `folder`
+/// for skills).
 fn ai(f: &Finding, family: OsFamily) -> Remediation {
     let r = R::from_summary(Tier::Manual, f).map_or_else(|| Remediation::new(Tier::Manual), |r| r.r);
+    let r = match ai_fix(f, family) {
+        Some(x) => Remediation { tier: Tier::Guided, ..r }.fix(x),
+        None => r,
+    };
     if f.check_id == "sw.ai.tools" {
         // macOS has no installed-apps settings pane: Finder's Applications folder is where an app is removed.
         return if family == OsFamily::MacOS { r.command("sh", "open /Applications", false) } else { r.open("apps") };
@@ -1711,6 +1751,28 @@ mod tests {
             let r = for_finding_on(&finding(check, ev), OsFamily::MacOS).unwrap_or_else(|| panic!("{check}"));
             assert!(fixes(&r).iter().any(|f| f.args.get("setting").map(String::as_str) == Some(s.id)), "{} not offered on {check}", s.id);
         }
+    }
+
+    #[test]
+    fn ai_findings_link_their_safe_fix() {
+        let on = |f: &Finding, fam| for_finding_on(f, fam).map(|r| (r.tier, fixes(&r))).unwrap();
+        let bypass = finding("sw.ai.config", &[("file", "/home/alex/.claude/settings.json"), ("setting", "permissions.defaultMode")])
+            .key("sum.sw.ai.config.bypass", &[("tool", "Claude Code"), ("user", "alex")]);
+        let want = FixRef::new(AI_FIX).arg("file", "/home/alex/.claude/settings.json").arg("setting", "permissions.defaultMode");
+        assert_eq!(on(&bypass, OsFamily::Linux), (Tier::Guided, vec![want]));
+        let hook = finding("sw.ai.config", &[("file", "/f"), ("setting", "hooks")]).key("sum.sw.ai.config.hook_temp", &[]);
+        assert!(on(&hook, OsFamily::Linux).1.is_empty(), "hooks are the user's to judge");
+        let server = finding("sw.ai.mcp", &[("file", "/f"), ("server", "fs"), ("scope", "/p")]).key("sum.sw.ai.mcp.unpinned", &[]);
+        assert_eq!(on(&server, OsFamily::Linux).1, [FixRef::new(AI_FIX).arg("file", "/f").arg("server", "fs").arg("scope", "/p")]);
+        let gw = finding("net.ai.openclaw", &[("file", "/f"), ("setting", "gateway.bind")]).key("sum.net.ai.openclaw.exposed", &[]);
+        assert_eq!(on(&gw, OsFamily::MacOS).1, [FixRef::new(AI_FIX).arg("file", "/f").arg("bind", "gateway.bind")]);
+        let sid = "S-1-5-21-1-2-3-1001";
+        let env =
+            |var: &str, place: &str| finding("net.ai.env", &[("variable", var), ("registry", place)]).key("sum.net.ai.env.bind_all", &[]);
+        let ollama = env("OLLAMA_HOST", &format!(r"HKU\{sid}\Environment"));
+        assert_eq!(on(&ollama, OsFamily::Windows).1, [setting_fix("win.ai_ollama_host", Some(sid))]);
+        assert!(on(&env("OLLAMA_HOST", r"HKLM\SYSTEM\Environment"), OsFamily::Windows).1.is_empty(), "machine-wide: not per user");
+        assert!(on(&env("OTHER", &format!(r"HKU\{sid}\Environment")), OsFamily::Windows).1.is_empty());
     }
 
     #[test]

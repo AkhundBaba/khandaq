@@ -235,6 +235,7 @@ pub(crate) mod tests {
             path: PathBuf::from("/home/alice/cfg"),
             project: None,
             mcp_keys: vec!["mcpServers".into(), "mcp_servers".into(), "projects.*.mcpServers".into()],
+            format: crate::catalogue::Format::Json,
             value,
         }
     }

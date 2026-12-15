@@ -20,11 +20,16 @@ const heroLevel = (list) => {
 
 /* ---------- Updates: screens/updates.js ---------- */
 
+// The agent marks runs a user's own session reported (`updates::SELF_REPORTED`).
+const SELF_REPORTED = " (self-reported)";
+
 export function approver(outcome) {
+  const by = outcome.approved_by;
   // The agent's own steps (content updates, upgrade results) ran by themselves.
-  return outcome.approved_by.startsWith("policy:") || outcome.approved_by === "agent"
-    ? h("span", {}, glyph("ok"), " ", t("history.automatic"))
-    : h("span", {}, diamond(), " ", t("history.approved_by", { name: outcome.approved_by }));
+  if (by.startsWith("policy:") || by === "agent") return h("span", {}, glyph("ok"), " ", t("history.automatic"));
+  // Told to the agent by a program in that person's session: shown as a report, never as an approval.
+  if (by.endsWith(SELF_REPORTED)) return h("span", {}, t("history.self_reported", { name: by.slice(0, -SELF_REPORTED.length) }));
+  return h("span", {}, diamond(), " ", t("history.approved_by", { name: by }));
 }
 
 /* ---------- Devices & privacy ---------- */

@@ -22,6 +22,8 @@
 //! account. It gains nothing it could not do itself, since actions run with
 //! the agent's (that account's) rights. An elevated agent never extends this
 //! to a same-account but non-elevated client, which would bypass UAC.
+//! Release builds never allow this case (`cfg!(debug_assertions)`), so an
+//! installed agent that somehow runs unelevated still asks for an administrator.
 //!
 //! The identity is also what the agent records as approver: the client's
 //! `approved_by` is replaced with the verified account name.
@@ -86,8 +88,12 @@ pub fn requires_admin(req: &Request) -> bool {
 
 /// May `peer` make changes, given whether the agent runs elevated?
 pub fn may_change(peer: &Peer, agent_elevated: bool) -> bool {
-    peer.admin || (peer.same_account && !agent_elevated)
+    // Compile-time gate: only development (debug) builds have the same-account case.
+    peer.admin || (DEV_SAME_ACCOUNT && peer.same_account && !agent_elevated)
 }
+
+/// Whether this build lets a same-account client change an unelevated agent.
+const DEV_SAME_ACCOUNT: bool = cfg!(debug_assertions);
 
 /// The access decision for one request: `Err` carries the message for the client.
 pub fn authorize(req: &Request, peer: &Peer, agent_elevated: bool) -> Result<(), &'static str> {
@@ -425,7 +431,8 @@ mod tests {
 
     #[test]
     fn same_account_counts_only_for_an_unelevated_agent() {
-        assert!(may_change(&peer(false, true), false));
+        // Release builds (tests under `--release`) never allow the same-account case.
+        assert_eq!(may_change(&peer(false, true), false), cfg!(debug_assertions));
         assert!(!may_change(&peer(false, true), true));
         assert!(!may_change(&peer(false, false), false));
         assert!(may_change(&peer(true, false), true));

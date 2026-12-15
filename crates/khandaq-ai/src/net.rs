@@ -776,6 +776,7 @@ mod tests {
             path: PathBuf::from("/h/.openclaw/openclaw.json"),
             project: None,
             mcp_keys: Vec::new(),
+            format: crate::catalogue::Format::Json5,
             value,
         }
     }

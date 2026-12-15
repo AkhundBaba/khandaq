@@ -7,6 +7,10 @@
 //! (`os.storage.ai`, report only), and tools or MCP servers outside the
 //! organisation's approved list (`sw.ai.approved`, managed policy `[ai]`).
 //!
+//! [`fix`] works out the agent's `sw.ai.fix` edits (risky setting, MCP
+//! server, gateway bind) and [`triage`] lists agent transcripts and
+//! credential files changed lately, for "my AI agent did something".
+//!
 //! The `sw.ai.changes` monitor ([`monitor`]) reports new tools, MCP
 //! servers, unsafe settings and tunnels as they appear.
 //!
@@ -21,6 +25,7 @@ mod approved;
 pub mod catalogue;
 mod config;
 mod extensions;
+pub mod fix;
 mod mcp;
 mod models;
 pub mod monitor;
@@ -32,6 +37,7 @@ mod skills;
 pub mod storage;
 mod text;
 mod tools;
+pub mod triage;
 pub mod unicode;
 
 pub fn checks() -> Vec<Box<dyn Check>> {
