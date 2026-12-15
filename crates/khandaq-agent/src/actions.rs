@@ -489,6 +489,7 @@ const WEAKENING: &[&str] = &[
     "hw.privacy.allow_app",
     "expert.profile.rollback",
     "os.bitlocker.suspend_once",
+    "sw.ai.fix.undo",
 ];
 
 /// Does `plan` lower protection? `av.settings.set` does when it adds an

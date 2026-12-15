@@ -357,3 +357,14 @@ New terms; please confirm:
 - tray (Al-Khandaq's tray icon) → Dari نوار سیستم (as in `settings.sound_note`), Pashto ټری (as there)
 - session (a person's sign-in) → Dari نشست ⚠, Pashto ناسته ⚠
 - reported by / not seen by the service → Dari گزارش‌شده توسط … (سرویس آن را ندیده است) ⚠, Pashto د … له خوا راپور شوی (سرویس نه دی لیدلی) ⚠
+
+## Added 2026-12-15 (AI agent fixes and "My AI agent did something"): machine-translated, unreviewed ⚠
+
+34 keys: `ir.card_agent`, `ir.agent.*` (with `ir.agent.files_note`, added after review), `actiontitle.sw.ai.fix`, `actiontitle.sw.ai.fix.undo`, `fix.sw.ai.fix`,
+`setting.win.ai_ollama_host` and its `.compat`. New terms; please confirm:
+- AI agent check → Dari بررسی ایجنت هوش مصنوعی ⚠, Pashto د مصنوعي ځیرکتیا د اجنټ کتنه ⚠
+- rotate keys → Dari کلیدها را عوض کنید ⚠, Pashto کلیلونه بدل کړئ ⚠; provider → فراهم‌کننده / برابروونکی ⚠
+- start-up item → Dari آیتم آغاز خودکار ⚠, Pashto د پیل توکی ⚠
+- "Risky now" → حالا خطرناک / اوس خطرناک ⚠
+- The quoted button name in `ir.agent.step.pause.how` must match `actiontitle.av.behaviour.contain`.
+- `MCP`, `Ollama`, `127.0.0.1:11434` and agent names stay in English.

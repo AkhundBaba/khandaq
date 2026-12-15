@@ -723,7 +723,8 @@ fn insights(shared: &Shared, viewer: &scope::Viewer) -> expert::Insights {
         Vec::new()
     });
     let hosted: HashSet<String> = shared.actions.list().into_iter().map(|a| a.id).collect();
-    expert::insights(expert::Inputs {
+    let now = khandaq_time::UtcTimestamp::now();
+    let mut out = expert::insights(expert::Inputs {
         report: report.as_ref(),
         acceptances: &acceptances,
         role: shared.role.clone(),
@@ -731,8 +732,30 @@ fn insights(shared: &Shared, viewer: &scope::Viewer) -> expert::Insights {
         has_action: &|id| hosted.contains(id),
         events: &events,
         profile_runs,
-        now: khandaq_time::UtcTimestamp::now(),
-    })
+        now,
+    });
+    // "My AI agent did something": transcript folders and credential files that changed, for this viewer only.
+    if !out.triage.agent.is_empty() {
+        let mut files = agent_files();
+        files.retain(|f| viewer.may_see(None, Some(&f.user)));
+        out.triage.agent = expert::triage::agent(&events, &files, now);
+    }
+    out
+}
+
+/// Recently changed agent transcript folders and credential files, listed at
+/// most every five minutes (folder walks, names and times only).
+fn agent_files() -> Vec<expert::triage::FileMark> {
+    use std::time::SystemTime;
+    static CACHE: Mutex<Option<(Instant, Vec<expert::triage::FileMark>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, files)) = c.as_ref().filter(|(at, _)| at.elapsed() < Duration::from_secs(300)) {
+        return files.clone();
+    }
+    let since = SystemTime::now() - Duration::from_secs(expert::triage::EVENT_WINDOW_DAYS as u64 * 86_400);
+    let files = khandaq_ai::triage::files(khandaq_ai::scan::catalogue(), &khandaq_ai::scan::users(), since);
+    *c = Some((Instant::now(), files.clone()));
+    files
 }
 
 /// `known` is the `report_rev` the caller already holds the report for

@@ -10,6 +10,7 @@
 mod acl;
 mod actions;
 mod agent;
+mod ai_fix;
 mod audit;
 mod av_policy;
 mod config;
@@ -324,6 +325,7 @@ fn host(paths: &Paths, loaded: &Loaded, commands: mpsc::Sender<agent::Command>) 
     let settings = profiles::system_store(paths.state_dir().join("fix-backups"));
     actions.extend(profiles::actions(journal.clone(), settings.clone()));
     actions.extend(fixes::actions(journal.clone(), settings));
+    actions.extend(ai_fix::actions(paths.state_dir().join("ai-fix-backups")));
     let config_key = loaded.config.licence.as_ref().map(|l| l.key.clone());
     let licence = licence::Licensing::load(paths, config_key.as_deref());
     // Logs the licence state once at start. `clock_back` is only reported

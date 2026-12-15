@@ -540,12 +540,13 @@ function showOutcome(ctx, plan, outcome) {
     outcome.reboot_required ? restartChoices(ctx, closePanel) : null,
     h("p", { class: "tiny muted" }, diamond(), " ", t("plan.approved_by", { name: outcome.approved_by, time: clock(outcome.finished_at) }), " · ", t("plan.in_history")),
   ];
-  // Fixes are journalled like profile runs: offer their Undo right here.
-  const undoable = (plan.action_id === "fix.setting" || plan.action_id === "fix.batch") && plan.args?.run
-    && outcome.items.some((i) => i.succeeded) && ctx.actions.has("expert.profile.rollback");
+  // Fixes are journalled like profile runs, AI fixes keep the old file: offer their Undo right here.
+  const undoId = plan.action_id === "sw.ai.fix" ? "sw.ai.fix.undo"
+    : (plan.action_id === "fix.setting" || plan.action_id === "fix.batch") ? "expert.profile.rollback" : null;
+  const undoable = undoId && plan.args?.run && outcome.items.some((i) => i.succeeded) && ctx.actions.has(undoId);
   panel(t("plan.done_eyebrow"), planTitle(ctx, plan), body,
     [h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", onclick: closePanel }, t("action.close")),
-     undoable ? h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: () => runFix(ctx, "expert.profile.rollback", { run: plan.args.run }) }, t("plan.undo")) : null]);
+     undoable ? h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: () => runFix(ctx, undoId, { run: plan.args.run }) }, t("plan.undo")) : null]);
   ctx.refresh();
 }
 

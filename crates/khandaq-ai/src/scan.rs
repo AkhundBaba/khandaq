@@ -153,6 +153,7 @@ pub struct Doc {
     /// Project folder for project-level files.
     pub project: Option<PathBuf>,
     pub mcp_keys: Vec<String>,
+    pub format: Format,
     pub value: Value,
 }
 
@@ -329,6 +330,7 @@ fn read_doc(
             path,
             project,
             mcp_keys: file.mcp.clone(),
+            format: file.format,
             value,
         }),
         None => unreadable.push((tool.name.clone(), user.name.clone(), path.display().to_string())),

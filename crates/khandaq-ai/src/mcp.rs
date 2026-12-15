@@ -281,6 +281,10 @@ impl AiMcp {
                             .key(format!("sum.sw.ai.mcp.{case}"), &[("server", &s.name), ("tool", name), ("user", user)])
                             .evidence("server", &s.name)
                             .evidence("file", doc.path.display());
+                        // The project key a `projects.*.mcpServers` entry sits under, so `sw.ai.fix` removes that one.
+                        if let Some(p) = &project {
+                            f = f.evidence("scope", p);
+                        }
                         if !detail.is_empty() {
                             f = f.evidence("detail", detail);
                         }

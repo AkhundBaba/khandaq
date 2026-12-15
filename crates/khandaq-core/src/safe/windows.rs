@@ -256,6 +256,15 @@ fn is_inside(path: &Path, root: &Path) -> bool {
     path.to_string_lossy().to_lowercase().starts_with(&format!("{root}\\"))
 }
 
+/// A name partway along `path` is a file (or a link to one), not a folder.
+/// Refused like a link: nothing past it is opened.
+fn not_a_folder_error(path: &Path, name: &OsStr) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidInput,
+        LinkRefused(format!("{} in {} is a file or a link, not a folder; refusing to go past it", name.to_string_lossy(), path.display())),
+    )
+}
+
 fn link_error(path: &Path) -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidInput,
@@ -447,12 +456,24 @@ const WALK_ACCESS: u32 = FILE_LIST_DIRECTORY.0 | FILE_TRAVERSE.0 | FILE_READ_ATT
 /// opened itself, a link included: check it with [`kind`] or [`verify_file`].
 /// `dir`: `Some(true)` only a folder, `Some(false)` only a file, `None` either.
 pub fn open_beneath(path: &Path, access: u32, dir: Option<bool>) -> io::Result<File> {
+    open_beneath_shared(path, access, dir, SHARE_ALL)
+}
+
+/// Others may read, write and delete (the default of [`open_beneath`]).
+pub const SHARE_ALL: u32 = FILE_SHARE_READ.0 | FILE_SHARE_WRITE.0 | FILE_SHARE_DELETE.0;
+/// Others may only read: while the handle is open no other program writes
+/// the file, and one already writing it makes the open fail with 32.
+pub const SHARE_READ: u32 = FILE_SHARE_READ.0;
+
+/// [`open_beneath`] with `last_share` for the last name only; the folders
+/// above it keep [`SHARE_ALL`].
+pub fn open_beneath_shared(path: &Path, access: u32, dir: Option<bool>, last_share: u32) -> io::Result<File> {
     require_plain_absolute(path)?;
     let mut names = path.components().filter_map(|c| if let Component::Normal(n) = c { Some(n) } else { None }).peekable();
     let root: PathBuf = path.components().take_while(|c| !matches!(c, Component::Normal(_))).collect();
-    let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    let share = FILE_SHARE_MODE(SHARE_ALL);
     if names.peek().is_none() {
-        return open(&root, access, share, OPEN_EXISTING);
+        return open(&root, access, FILE_SHARE_MODE(last_share), OPEN_EXISTING);
     }
     let mut cur = open(&root, WALK_ACCESS, share, OPEN_EXISTING)?;
     while let Some(name) = names.next() {
@@ -463,12 +484,11 @@ pub fn open_beneath(path: &Path, access: u32, dir: Option<bool>) -> io::Result<F
             Some(false) => FILE_NON_DIRECTORY_FILE,
             None => NTCREATEFILE_CREATE_OPTIONS(0),
         };
-        let next =
-            open_relative(&cur, name, if last { access } else { WALK_ACCESS }, share, FILE_OPEN, options | FILE_OPEN_FOR_BACKUP_INTENT)
-                .map_err(|e| {
-                    // A link to a file partway, opened as a folder, fails here rather than below.
-                    if !last && e.raw_os_error() == Some(267) { link_error(path) } else { e }
-                })?;
+        let (want, how) = if last { (access, FILE_SHARE_MODE(last_share)) } else { (WALK_ACCESS, share) };
+        let next = open_relative(&cur, name, want, how, FILE_OPEN, options | FILE_OPEN_FOR_BACKUP_INTENT).map_err(|e| {
+            // A file partway (a file link included), opened as a folder, fails here rather than below.
+            if !last && e.raw_os_error() == Some(267) { not_a_folder_error(path, name) } else { e }
+        })?;
         if !last && matches!(classify_reparse(attributes_tag(&next)?.1), Reparse::Link | Reparse::Unknown) {
             return Err(link_error(path));
         }

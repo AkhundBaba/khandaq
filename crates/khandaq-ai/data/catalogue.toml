@@ -932,3 +932,16 @@ tool = "ComfyUI"
 kind = "models"
 paths = ["~/ComfyUI/models", "~/Documents/ComfyUI/models"]
 clean = "remove models you no longer use from ComfyUI's models folder"
+
+# ---------------------------------------------------------------- triage
+# "My AI agent did something" lists these credential and key files when they
+# changed in the last week: name and time only, never their contents. The
+# user then decides which keys to rotate. Documented default locations.
+[triage]
+credentials = [
+  "~/.aws/credentials", "~/.aws/config", "~/.ssh/authorized_keys", "~/.ssh/config", "~/.ssh/id_*",
+  "~/.git-credentials", "~/.netrc", "~/.npmrc", "~/.pypirc", "~/.docker/config.json", "~/.kube/config",
+  "~/.config/gh/hosts.yml", "%APPDATA%/GitHub CLI/hosts.yml", "~/.config/gcloud/credentials.db",
+  "%APPDATA%/gcloud/credentials.db", "~/.azure/msal_token_cache.json", "~/.claude/.credentials.json",
+  "~/.codex/auth.json",
+]

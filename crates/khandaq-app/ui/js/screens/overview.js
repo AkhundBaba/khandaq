@@ -187,7 +187,8 @@ function hacked(ctx) {
   return h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "ir-card" },
     h("h2", { class: "title line", id: "ir-card" }, glyph("warn"), t("ir.card_title")),
     h("p", { class: "small muted" }, t("ir.card_body")),
-    h("div", { class: "line" }, h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("triage") }, icon("alert"), t("ir.card_button"))));
+    h("div", { class: "line wrap" }, h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("triage") }, icon("alert"), t("ir.card_button")),
+      h("button", { class: "rs-btn rs-btn-ghost", type: "button", onclick: () => ctx.nav("triage", "agent") }, t("ir.card_agent"))));
 }
 
 export const verdictGlyph = (v) => ({ safe: "ok", incomplete: "unknown", at_risk: "warn", critical: "crit" })[v] || "unknown";
