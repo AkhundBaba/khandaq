@@ -5,7 +5,9 @@
 //! extensions (`sw.ai.extensions`), pickle model files that would run
 //! code when loaded (`sw.ai.models`), and the space AI tools take
 //! (`os.storage.ai`, report only), and tools or MCP servers outside the
-//! organisation's approved list (`sw.ai.approved`, managed policy `[ai]`).
+//! organisation's approved list (`sw.ai.approved`, managed policy `[ai]`),
+//! and dev servers and MCP servers left running or started twice
+//! (`os.health.leftovers`, report only).
 //!
 //! [`fix`] works out the agent's `sw.ai.fix` edits (risky setting, MCP
 //! server, gateway bind) and [`triage`] lists agent transcripts and
@@ -26,6 +28,7 @@ pub mod catalogue;
 mod config;
 mod extensions;
 pub mod fix;
+pub mod leftovers;
 mod mcp;
 mod models;
 pub mod monitor;
@@ -55,6 +58,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(net::AiTunnels::new()),
         Box::new(storage::AiStorage::new()),
         Box::new(approved::AiApproved::new()),
+        Box::new(leftovers::Leftovers::new()),
     ]
 }
 

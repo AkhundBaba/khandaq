@@ -245,35 +245,54 @@ pub(crate) mod win {
     /// the Event Log API. `Ok(None)` when there is none; an error when the
     /// log is missing or not readable by this account.
     pub fn latest_event(channel: &str, ids: &[u32]) -> Result<Option<khandaq_time::UtcTimestamp>, CheckError> {
+        let filter: Vec<String> = ids.iter().map(|id| format!("EventID={id}")).collect();
+        let xpath = format!("*[System[({})]]", filter.join(" or "));
+        Ok(events(channel, &xpath, 1)?.first().and_then(|xml| super::event_time(xml)))
+    }
+
+    /// Up to `max` events matching `xpath` in `channel`, newest first, as
+    /// rendered XML. Empty when there is none; an error when the log is
+    /// missing or not readable by this account.
+    pub fn events(channel: &str, xpath: &str, max: usize) -> Result<Vec<String>, CheckError> {
         use windows::Win32::System::EventLog::{
             EVT_HANDLE, EvtClose, EvtNext, EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml,
         };
         use windows::core::HSTRING;
 
-        let filter: Vec<String> = ids.iter().map(|id| format!("EventID={id}")).collect();
-        let xpath = format!("*[System[({})]]", filter.join(" or "));
         let err = |e: windows::core::Error| CheckError::Win32(format!("{channel}: {e}"));
+        let mut out = Vec::new();
         unsafe {
             let query = EvtQuery(None, &HSTRING::from(channel), &HSTRING::from(xpath), EvtQueryChannelPath.0 | EvtQueryReverseDirection.0)
                 .map_err(err)?;
-            let mut events = [0isize; 1];
-            let mut returned = 0u32;
-            let next = EvtNext(query, &mut events, 2000, 0, &mut returned);
-            let _ = EvtClose(query);
-            if next.is_err() || returned == 0 {
-                // ERROR_NO_MORE_ITEMS: the log is readable and holds no such event.
-                return Ok(None);
+            let mut buf = vec![0u16; 16384];
+            while out.len() < max {
+                let mut handles = [0isize; 1];
+                let mut returned = 0u32;
+                // ERROR_NO_MORE_ITEMS (or a timeout) ends the list.
+                if EvtNext(query, &mut handles, 2000, 0, &mut returned).is_err() || returned == 0 {
+                    break;
+                }
+                let event = EVT_HANDLE(handles[0]);
+                let (mut used, mut count) = (0u32, 0u32);
+                let rendered = EvtRender(
+                    None,
+                    event,
+                    EvtRenderEventXml.0,
+                    (buf.len() * 2) as u32,
+                    Some(buf.as_mut_ptr().cast()),
+                    &mut used,
+                    &mut count,
+                );
+                let _ = EvtClose(event);
+                if let Err(e) = rendered {
+                    let _ = EvtClose(query);
+                    return Err(err(e));
+                }
+                out.push(String::from_utf16_lossy(&buf[..(used as usize / 2).min(buf.len())]).trim_end_matches('\0').to_string());
             }
-            let event = EVT_HANDLE(events[0]);
-            let mut buf = vec![0u16; 8192];
-            let (mut used, mut count) = (0u32, 0u32);
-            let rendered =
-                EvtRender(None, event, EvtRenderEventXml.0, (buf.len() * 2) as u32, Some(buf.as_mut_ptr().cast()), &mut used, &mut count);
-            let _ = EvtClose(event);
-            rendered.map_err(err)?;
-            let xml = String::from_utf16_lossy(&buf[..(used as usize / 2).min(buf.len())]);
-            Ok(super::event_time(&xml))
+            let _ = EvtClose(query);
         }
+        Ok(out)
     }
 
     fn checked<T>(root: &RegKey, path: &str, name: &str, get: impl Fn(&RegKey) -> std::io::Result<T>) -> Result<Option<T>, CheckError> {

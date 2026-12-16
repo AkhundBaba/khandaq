@@ -5,6 +5,19 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## Unreleased
 
+- Machine health at start and while running: `os.health.startup` (boot time
+  as Windows' boot performance events or `systemd-analyze` measured it, and
+  start-up items that delayed boot, run a missing program, are unsigned or
+  belong to no package, each with the one-item, undoable "Turn off" fix, which
+  now also sets an automatic Windows service to manual and refuses security
+  software), `os.health.memory` (commit charge and page file, pressure stall
+  information and swap, macOS memory pressure), `os.health.leftovers`
+  (orphaned dev servers and MCP servers, the same MCP server running several
+  times, runaway memory or CPU; report only) and `os.health.footprint`
+  (Al-Khandaq's own memory, CPU and store sizes against their limits).
+  Antivirus scan logs, which were never removed, now keep the newest 20 and at
+  most 512 MB; the new `[retention] quarantine_mb` (2048) is reported, never
+  enforced by deleting.
 - Self-protection against a normal user (and so an AI agent running as one):
   muted alerts and a stopped tray are recorded in the service's signed audit
   trail and shown as `agent.self.alerts` (with the program that muted them when

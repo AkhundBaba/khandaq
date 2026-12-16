@@ -301,6 +301,12 @@ pub(crate) mod live {
 
     /// Machine Run keys plus every user's (see [`crate::users`]); as SYSTEM, HKCU would be the SYSTEM profile.
     pub fn run_keys(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        let (entries, coverage) = run_key_entries(ctx);
+        Ok(crate::autoruns::signers(list_entries(meta, "Run entry", &entries, Some(&coverage), |e| red_flag(&e.command))))
+    }
+
+    /// Every Run and RunOnce value of the machine and of each signed-in user.
+    pub fn run_key_entries(ctx: &CheckContext) -> (Vec<Entry>, users::Coverage) {
         let mut entries = Vec::new();
         for path in MACHINE_RUN_KEYS {
             values(&win::hklm(), "HKLM", path, None, &mut entries);
@@ -312,12 +318,20 @@ pub(crate) mod live {
                 values(hive, "HKCU", path, Some(&user.name), &mut entries);
             }
         }
-        Ok(crate::autoruns::signers(list_entries(meta, "Run entry", &entries, Some(&coverage), |e| red_flag(&e.command))))
+        (entries, coverage)
     }
 
     /// The all-users Startup folder plus each user's own. Profile folders are
     /// on disk, so they are read even for users who are not signed in.
     pub fn startup_folders(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        let (entries, coverage) = startup_folder_entries(ctx);
+        Ok(crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
+            startup_file_flag(&e.name).or_else(|| red_flag(&e.command))
+        })))
+    }
+
+    /// Every file in the all-users and each user's Startup folder.
+    pub fn startup_folder_entries(ctx: &CheckContext) -> (Vec<Entry>, users::Coverage) {
         let suffix = r"Microsoft\Windows\Start Menu\Programs\Startup";
         let (people, mut coverage) = users::users(ctx.is_elevated);
         coverage.hives_not_loaded.clear();
@@ -340,9 +354,7 @@ pub(crate) mod live {
                 });
             }
         }
-        Ok(crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
-            startup_file_flag(&e.name).or_else(|| red_flag(&e.command))
-        })))
+        (entries, coverage)
     }
 
     pub fn scheduled_tasks(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
