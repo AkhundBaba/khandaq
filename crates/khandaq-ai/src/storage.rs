@@ -366,7 +366,7 @@ impl Git<'_> {
                 }
             }
         }
-        let written = |p: PathBuf| std::fs::symlink_metadata(p).ok().filter(|m| m.is_file()).and_then(|m| m.modified().ok());
+        let written = |p: PathBuf| userfile::file_modified(&p);
         Some(GitState {
             index: written(gitdir.join("index")),
             reflog: written(gitdir.join("logs").join("HEAD")),
@@ -533,7 +533,7 @@ fn find_worktrees(w: &mut Walker, dir: &Path) -> Vec<PathBuf> {
             if !m.is_dir() {
                 continue;
             }
-            if std::fs::symlink_metadata(p.join(".git")).is_ok_and(|m| m.is_file()) {
+            if userfile::kind(&p.join(".git")) == Some(userfile::Kind::File) {
                 out.push(p);
             } else if depth < 1 {
                 stack.push((p, depth + 1));

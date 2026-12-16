@@ -183,11 +183,18 @@ audit trail, which no user can rewrite, and shows it:
   it, from the drive root down, without following reparse points: a junction
   or symbolic link anywhere on the path (even one to a network share) is
   refused before anything past it is opened, and those folders are listed and
-  entered through handles. Some other readers of user folders (AI tool, rule
-  and model folders, browser extensions, developer tools) still list folders
-  by path and are being moved over; a junction cannot point to a share, so
-  what remains is a directory symbolic link, which needs Developer Mode or an
-  administrator to make. Linux and macOS keep
+  entered through handles. Every other reader of user folders probes and
+  lists the same way (`safe::userfile::kind` and `list`): AI tools, skills,
+  rule and model folders, browser profiles and extensions, developer tools,
+  SSH keys, Startup folders, File History, remote-access logs, and the
+  antivirus's scan folders, browser download folders and canary folders. A
+  test fails the build if those modules go back to `read_dir`, `exists`,
+  `is_dir` or a path-based read. What is left is a race, not a path: SSH
+  keys, remote-access logs, canaries and the Startup-item undo are checked
+  this way and then opened by path, so only a link swapped in between those
+  two steps is followed (a junction cannot point to a share; a directory
+  symbolic link needs Developer Mode or an administrator), and the antivirus
+  opens the files it scans by path below folders it found link-free. Linux and macOS keep
   following links above the last name: a Unix path lookup cannot reach a
   network share on its own, and the owner check on the opened file stops
   other users' files.

@@ -35,14 +35,17 @@ pub fn users() -> Vec<User> {
         Os::Macos => (Some(PathBuf::from("/Users")), &["shared"]),
         Os::Linux => (Some(PathBuf::from("/home")), &[]),
     };
+    // path-ok: the profiles root (`C:\Users`, `/Users`, `/home`) is machine-wide; entries are not followed.
     if let Some(Ok(rd)) = root.map(fs::read_dir) {
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_lowercase();
+            // path-ok: `e` is a real folder in the profiles root (a link's file type is not a folder).
             if !skip.contains(&name.as_str()) && e.file_type().is_ok_and(|t| t.is_dir()) && fs::read_dir(e.path()).is_ok() {
                 homes.push(e.path());
             }
         }
     }
+    // path-ok: root's own home.
     if Os::CURRENT == Os::Linux && fs::read_dir("/root").is_ok() {
         homes.push(PathBuf::from("/root"));
     }
@@ -98,7 +101,7 @@ fn read_version(spec: &str, path: &Path, glob: Option<&str>, owner: &Owner) -> O
     match spec {
         "glob" => glob.map(str::to_string),
         "newest_child" if dir_checked(path, owner) => {
-            fs::read_dir(path).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).max_by(|a, b| version_cmp(a, b))
+            userfile::list(path)?.into_iter().map(|(n, _)| n.to_string_lossy().into_owned()).max_by(|a, b| version_cmp(a, b))
         }
         _ => None,
     }
@@ -203,7 +206,7 @@ fn wanted<'a>(tool: &'a Tool, file: &'a ConfigFile) -> Vec<&'a str> {
 }
 
 pub use khandaq_core::safe::userfile::Owner;
-use khandaq_core::safe::userfile::{self, Got};
+use khandaq_core::safe::userfile::{self, Got, Kind};
 pub(crate) use khandaq_core::safe::userfile::{dir_checked, open_checked};
 
 /// The owner a user's files must have (see `khandaq_core::safe::userfile`);
@@ -590,7 +593,7 @@ pub fn skills(cat: &Catalogue, users: &[User]) -> Vec<Skill> {
 
 fn subdirs(dir: &Path) -> Vec<PathBuf> {
     let mut v: Vec<PathBuf> =
-        fs::read_dir(dir).into_iter().flatten().flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect();
+        userfile::list(dir).unwrap_or_default().into_iter().filter(|(_, k)| *k == Kind::Dir).map(|(n, _)| dir.join(n)).collect();
     v.sort();
     v
 }
@@ -601,18 +604,16 @@ pub fn scripts(dir: &Path, exts: &[String]) -> Vec<String> {
     let mut stack = vec![(dir.to_path_buf(), 0)];
     let mut seen = 0;
     while let Some((d, depth)) = stack.pop() {
-        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
+        for (name, kind) in userfile::list(&d).unwrap_or_default() {
             seen += 1;
             if seen > 2000 {
                 return out;
             }
-            let p = e.path();
-            // Symlinks are not followed: a link out of the folder is not the skill's own code.
-            match e.file_type() {
-                Ok(t) if t.is_dir() && depth < 4 && e.file_name() != "node_modules" && e.file_name() != ".git" => {
-                    stack.push((p, depth + 1))
-                }
-                Ok(t) if t.is_file() => {
+            let p = d.join(&name);
+            // Links are not followed: a link out of the folder is not the skill's own code.
+            match kind {
+                Kind::Dir if depth < 4 && name != "node_modules" && name != ".git" => stack.push((p, depth + 1)),
+                Kind::File => {
                     let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
                     if exts.contains(&ext) {
                         out.push(p.strip_prefix(dir).unwrap_or(&p).to_string_lossy().replace('\\', "/"));
@@ -812,8 +813,13 @@ pub(crate) mod tests {
         )
         .unwrap();
         let found = tools(&cat, &[User { name: "alice".into(), home: Some(home.0.clone()) }]);
-        assert_eq!(found.len(), 1, "the tool is found from the path alone");
-        assert_eq!(found[0].version.as_deref(), expect);
+        if cfg!(windows) {
+            // Not even probed past the junction.
+            assert!(found.is_empty(), "{found:?}");
+        } else {
+            assert_eq!(found.len(), 1, "the tool is found from the path alone");
+            assert_eq!(found[0].version.as_deref(), expect);
+        }
     }
 
     /// Windows: a junction anywhere on the path is refused, even to the user's own file.
@@ -834,6 +840,33 @@ pub(crate) mod tests {
         let sys = home.0.join("sys");
         link_dir(Path::new(&std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())), &sys);
         assert_eq!(read_checked(&sys.join("win.ini"), &owner), Got::Link);
+    }
+
+    /// Windows: the folder listings and probes (skills, scripts, versions,
+    /// catalogue paths, model and rule folders) never go past a junction partway.
+    #[cfg(windows)]
+    #[test]
+    fn listings_never_pass_a_junction_partway() {
+        let home = Scratch::new("partway");
+        let skill = home.0.join("real").join("skills").join("helper");
+        fs::create_dir_all(&skill).unwrap();
+        fs::write(skill.join("run.py"), b"x").unwrap();
+        let owner = me(&skill.join("run.py"));
+        let link = home.0.join("link");
+        link_dir(&home.0.join("real"), &link);
+        let exts = vec!["py".to_string()];
+        assert_eq!(scripts(&skill, &exts), vec!["run.py".to_string()]);
+        assert!(link.join("skills").join("helper").join("run.py").exists(), "the junction works");
+        assert!(scripts(&link.join("skills").join("helper"), &exts).is_empty());
+        assert_eq!(subdirs(&home.0.join("real").join("skills")).len(), 1);
+        assert!(subdirs(&link.join("skills")).is_empty());
+        assert_eq!(catalogue::existing(&skill.join("run.py")).len(), 1);
+        assert!(catalogue::existing(&link.join("skills").join("helper").join("run.py")).is_empty());
+        assert!(catalogue::existing(&link.join("skills").join("helper").join("*.py")).is_empty());
+        assert_eq!(read_version("newest_child", &home.0.join("real").join("skills"), None, &owner).as_deref(), Some("helper"));
+        assert_eq!(read_version("newest_child", &link.join("skills"), None, &owner), None);
+        assert!(crate::triage::file_changed(&link.join("skills").join("helper").join("run.py"), std::time::UNIX_EPOCH).is_none());
+        let _ = fs::remove_dir(&link);
     }
 
     /// Windows: the account comes from ProfileList, never from who owns

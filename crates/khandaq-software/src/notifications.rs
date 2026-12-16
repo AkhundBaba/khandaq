@@ -189,7 +189,7 @@ pub(crate) fn collect(roots: &[Root]) -> Vec<Profile> {
                     let hosts = match userfile::read_checked(&profile.join("permissions.sqlite"), owner, MAX_PROFILE_FILE) {
                         userfile::Got::Bytes(b) => firefox_allowed(b).unwrap_or_default(),
                         // No permissions file yet: a profile with nothing allowed.
-                        _ if std::fs::symlink_metadata(profile.join("permissions.sqlite")).is_err() => Vec::new(),
+                        _ if userfile::kind(&profile.join("permissions.sqlite")).is_none() => Vec::new(),
                         _ => continue,
                     };
                     out.push(Profile { browser, user: user.clone(), profile: name_of(&profile), hosts });

@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use khandaq_core::safe::userfile;
 use khandaq_core::safe::windows::{Signature, file_signature_cached};
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegType};
 use winreg::{RegKey, RegValue};
@@ -134,7 +135,8 @@ impl Backend for System {
                     return Err("not a file in a Startup folder".into());
                 }
                 let path = PathBuf::from(&item.id);
-                if !path.is_file() {
+                // Probed without following a link, even one partway along the user's profile.
+                if userfile::kind(&path) != Some(userfile::Kind::File) {
                     return Ok(None);
                 }
                 let (vendor, os_owned, note) = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
@@ -171,7 +173,10 @@ impl Backend for System {
                 let mut to = from.clone().into_os_string();
                 to.push(OFF_SUFFIX);
                 let to = PathBuf::from(to);
-                if to.exists() {
+                if userfile::kind(&from) != Some(userfile::Kind::File) {
+                    return Err(format!("{} is not a plain file, or has a link partway along its path", from.display()));
+                }
+                if userfile::kind(&to).is_some() {
                     return Err(format!("{} already exists", to.display()));
                 }
                 std::fs::rename(&from, &to).map_err(|e| format!("could not rename {}: {e}", from.display()))?;
@@ -197,7 +202,10 @@ impl Backend for System {
                 if !startup_file_allowed(&from.to_string_lossy()) || to.as_os_str() != format!("{}{OFF_SUFFIX}", from.display()).as_str() {
                     return Err("the recorded file does not look like one this feature renamed".into());
                 }
-                if from.exists() {
+                if userfile::kind(to) != Some(userfile::Kind::File) {
+                    return Err(format!("{} is not a plain file, or has a link partway along its path", to.display()));
+                }
+                if userfile::kind(from).is_some() {
                     return Err(format!("{} exists again; not overwriting it", from.display()));
                 }
                 std::fs::rename(to, from).map_err(|e| format!("could not rename {}: {e}", to.display()))

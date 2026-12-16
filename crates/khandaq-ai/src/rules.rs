@@ -4,7 +4,6 @@
 //! the user's own agent configs list. Reports the file and how many of each
 //! kind, never the hidden text.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -129,11 +128,11 @@ fn folder_files(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![(dir.to_path_buf(), 0)];
     while let Some((d, depth)) = stack.pop() {
-        for e in fs::read_dir(&d).into_iter().flatten().flatten() {
-            // Not followed: `DirEntry::file_type` does not follow links.
-            match e.file_type() {
-                Ok(t) if t.is_file() && out.len() < MAX_FOLDER_FILES => out.push(e.path()),
-                Ok(t) if t.is_dir() && depth < 1 => stack.push((e.path(), depth + 1)),
+        // Listed without following links (on Windows through handles, never past one partway).
+        for (name, kind) in userfile::list(&d).unwrap_or_default() {
+            match kind {
+                userfile::Kind::File if out.len() < MAX_FOLDER_FILES => out.push(d.join(name)),
+                userfile::Kind::Dir if depth < 1 => stack.push((d.join(name), depth + 1)),
                 _ => {}
             }
         }
@@ -147,7 +146,7 @@ fn gather(cat: &Catalogue, user: &User, owner: &Owner, hiding: &mut Vec<RulesFil
     let classes = Classes::new(&cat.hidden_unicode);
     let mut read = 0;
     for (path, project) in candidates(cat, user, owner) {
-        let is_dir = fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir());
+        let is_dir = userfile::kind(&path) == Some(userfile::Kind::Dir);
         let files = if is_dir { folder_files(&path, owner) } else { vec![path] };
         for file in files {
             let Some(text) = userfile::read_text(&file, owner, MAX_RULES_FILE) else { continue };
@@ -179,6 +178,7 @@ impl Check for AiRules {
 mod tests {
     use super::*;
     use khandaq_core::Status;
+    use std::fs;
 
     fn classes() -> Classes {
         Classes::new(&crate::catalogue::choose(None).hidden_unicode)

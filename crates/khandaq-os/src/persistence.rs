@@ -326,18 +326,15 @@ pub(crate) mod live {
         dirs.extend(people.into_iter().filter_map(|u| Some((u.app_data?.join(suffix), Some(u.name)))));
         let mut entries = Vec::new();
         for (dir, user) in &dirs {
-            let Ok(read) = std::fs::read_dir(dir) else { continue };
-            for item in read.filter_map(Result::ok) {
-                let name = item.file_name().to_string_lossy().into_owned();
+            // Listed through handles on Windows: a link at or above a user's Startup folder is not followed.
+            let Some(read) = khandaq_core::safe::userfile::list(dir) else { continue };
+            for (item, _) in read {
+                let command = dir.join(&item).display().to_string();
+                let name = item.to_string_lossy().into_owned();
                 if name.eq_ignore_ascii_case("desktop.ini") {
                     continue;
                 }
-                entries.push(Entry {
-                    location: dir.display().to_string(),
-                    command: item.path().display().to_string(),
-                    name,
-                    user: user.clone(),
-                });
+                entries.push(Entry { location: dir.display().to_string(), command, name, user: user.clone() });
             }
         }
         Ok(crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {

@@ -184,12 +184,14 @@ pub fn autostart() -> Vec<Autostart> {
     let program_data = std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| r"C:\ProgramData".into());
     let mut folders = vec![program_data.join(r"Microsoft\Windows\Start Menu\Programs\Startup")];
     let users = PathBuf::from(format!(r"{}\Users", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())));
+    // path-ok: the profiles root is machine-wide; each Startup folder below is listed through `userfile::list`.
     for user in std::fs::read_dir(users).into_iter().flatten().flatten() {
         folders.push(user.path().join(r"AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"));
     }
     for folder in folders {
-        for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
-            let path = entry.path();
+        // Through handles: a link at or above a user's Startup folder is not followed.
+        for (name, _) in khandaq_core::safe::userfile::list(&folder).unwrap_or_default() {
+            let path = folder.join(name);
             let Some(stem) = path.file_stem().map(|s| s.to_string_lossy().into_owned()) else { continue };
             if stem.eq_ignore_ascii_case("desktop") {
                 continue;

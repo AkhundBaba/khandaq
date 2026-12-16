@@ -52,7 +52,7 @@ pub fn changed(dir: &Path, since: SystemTime) -> Option<(usize, SystemTime, Syst
 
 /// A plain file (not a link) changed at or after `since`: its modification time.
 pub fn file_changed(path: &Path, since: SystemTime) -> Option<SystemTime> {
-    std::fs::symlink_metadata(path).ok().filter(|m| m.file_type().is_file()).and_then(|m| m.modified().ok()).filter(|m| *m >= since)
+    khandaq_core::safe::userfile::file_modified(path).filter(|m| *m >= since)
 }
 
 /// Transcript folders and credential files of every user changed since `since`.

@@ -315,18 +315,19 @@ fn user_paths(home: &Home, windows: &[&str], unix: &[&str], macos: &[&str]) -> V
 
 /// Metadata of a credentials file; never opened, and a link is ignored.
 fn cred_file(path: &Path) -> Option<CredFile> {
-    let m = std::fs::symlink_metadata(path).ok().filter(|m| m.is_file())?;
+    // Probed without following a link (on Windows not even one partway).
+    if userfile::kind(path) != Some(userfile::Kind::File) {
+        return None;
+    }
     #[cfg(unix)]
     let mode = {
         use std::os::unix::fs::PermissionsExt;
-        Some(m.permissions().mode())
+        // path-ok: Unix, after `kind`; links above the last name are followed there by design.
+        Some(std::fs::symlink_metadata(path).ok()?.permissions().mode())
     };
     // shortcut: Windows ACLs are not read; profile folders are private by default. Read the DACL if a case shows up.
     #[cfg(not(unix))]
-    let mode = {
-        let _ = m;
-        None
-    };
+    let mode = None;
     Some(CredFile { path: path.to_path_buf(), mode })
 }
 

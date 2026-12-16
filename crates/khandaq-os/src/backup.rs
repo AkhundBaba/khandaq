@@ -167,9 +167,11 @@ mod live {
     /// `ProtectedUpToTime` is when files were last fully backed up.
     fn file_history(name: &str, hive: &RegKey, app_data: Option<&std::path::Path>) -> Option<Source> {
         let last = win::qword(hive, r"Software\Microsoft\Windows\CurrentVersion\FileHistory", "ProtectedUpToTime").and_then(filetime);
-        let configured = app_data
-            .and_then(|roaming| roaming.parent())
-            .is_some_and(|profile_appdata| profile_appdata.join(r"Local\Microsoft\Windows\FileHistory\Configuration").is_dir());
+        let configured = app_data.and_then(|roaming| roaming.parent()).is_some_and(|profile_appdata| {
+            // Probed without following a link, even one partway (a user's AppData may hold one).
+            let dir = profile_appdata.join(r"Local\Microsoft\Windows\FileHistory\Configuration");
+            khandaq_core::safe::userfile::kind(&dir) == Some(khandaq_core::safe::userfile::Kind::Dir)
+        });
         (configured || last.is_some()).then(|| Source::at(format!("File History for {name}"), last))
     }
 

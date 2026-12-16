@@ -352,47 +352,28 @@ fn file_id(dir: &Held, name: &std::ffi::OsStr) -> Option<((u64, u64), u64)> {
 // On Windows the probe opens each name relative to the folder above it, so a
 // link partway along the path is not followed either.
 
-/// What is at `p`: `None` when nothing (or a link partway on Windows), else
-/// (is a link, is a folder). The last name is never followed.
-#[cfg(windows)]
-fn probe(p: &Path) -> Option<(bool, bool)> {
-    use khandaq_core::safe::windows as w;
-    let f = w::open_beneath(p, windows::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES.0, None).ok()?;
-    let (kind, dir) = w::kind(&f).ok()?;
-    Some((matches!(kind, w::Reparse::Link | w::Reparse::Unknown), dir))
-}
+use khandaq_core::safe::userfile::{self, Kind};
 
-#[cfg(not(windows))]
-fn probe(p: &Path) -> Option<(bool, bool)> {
-    std::fs::symlink_metadata(p).ok().map(|m| (m.file_type().is_symlink(), m.is_dir()))
-}
-
-/// Something is at `p`, a link included (never followed).
+/// Something is at `p`, a link included (never followed; on Windows nothing
+/// past a link partway is opened: see `userfile::kind`).
 pub fn present(p: &Path) -> bool {
-    probe(p).is_some()
+    userfile::kind(p).is_some()
 }
 
 /// A real file at `p`, not a link.
 pub fn is_file(p: &Path) -> bool {
-    probe(p).is_some_and(|(link, dir)| !link && !dir)
+    userfile::kind(p) == Some(Kind::File)
 }
 
 /// A real folder at `p`, not a link or junction.
 pub fn is_dir(p: &Path) -> bool {
-    probe(p).is_some_and(|(link, dir)| !link && dir)
+    userfile::kind(p) == Some(Kind::Dir)
 }
 
 /// Every name in the folder `dir`, links included (listed, never followed);
 /// `None` when it cannot be listed (on Windows: also a link anywhere on its path).
-#[cfg(windows)]
 pub fn names(dir: &Path) -> Option<Vec<std::ffi::OsString>> {
-    use khandaq_core::safe::windows as w;
-    w::open_dir_beneath(dir).and_then(|d| w::list_dir(&d)).ok()
-}
-
-#[cfg(not(windows))]
-pub fn names(dir: &Path) -> Option<Vec<std::ffi::OsString>> {
-    std::fs::read_dir(dir).ok().map(|rd| rd.flatten().map(|e| e.file_name()).collect())
+    userfile::list(dir).map(|v| v.into_iter().map(|(n, _)| n).collect())
 }
 
 /// Whether a folder may be walked for one of `owners`: a real folder owned

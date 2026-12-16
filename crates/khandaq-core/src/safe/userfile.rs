@@ -319,6 +319,111 @@ pub fn dir_checked(_dir: &Path, _owner: &Owner) -> bool {
     false
 }
 
+/// What a name in a user's folder is, found without following it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    File,
+    Dir,
+    /// A link, junction or special file (pipe, device, socket): never entered or read.
+    Link,
+}
+
+/// What is at `p`, never following it; `None` when nothing is there (on
+/// Windows also when a junction or link lies anywhere above it, which is
+/// refused before anything past it is opened). The probe for per-user paths
+/// in place of `exists`, `is_file` and `is_dir`.
+#[cfg(windows)]
+pub fn kind(p: &Path) -> Option<Kind> {
+    use super::windows as w;
+    // FILE_READ_ATTRIBUTES: enough for the attributes and reparse tag.
+    let f = w::open_beneath(&windows_path(p)?, 0x0080, None).ok()?;
+    let (reparse, dir) = w::kind(&f).ok()?;
+    Some(match reparse {
+        w::Reparse::Link | w::Reparse::Unknown => Kind::Link,
+        _ if dir => Kind::Dir,
+        _ => Kind::File,
+    })
+}
+
+/// Unix: `lstat`; a link higher up the path is followed (see [`open_checked`]).
+#[cfg(unix)]
+pub fn kind(p: &Path) -> Option<Kind> {
+    local_path(p).then(|| fs::symlink_metadata(p).ok()).flatten().map(|m| unix_kind(m.file_type()))
+}
+
+#[cfg(unix)]
+fn unix_kind(t: fs::FileType) -> Kind {
+    if t.is_dir() {
+        Kind::Dir
+    } else if t.is_file() {
+        Kind::File
+    } else {
+        Kind::Link
+    }
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn kind(_p: &Path) -> Option<Kind> {
+    None
+}
+
+/// When the plain file at `p` last changed, read without following a link
+/// (on Windows from the handle [`kind`]'s walk opens, so none partway either).
+#[cfg(windows)]
+pub fn file_modified(p: &Path) -> Option<std::time::SystemTime> {
+    use super::windows as w;
+    let f = w::open_beneath(&windows_path(p)?, 0x0080, Some(false)).ok()?;
+    matches!(w::kind(&f).ok()?, (w::Reparse::None | w::Reparse::Data, false)).then(|| f.metadata().ok()?.modified().ok()).flatten()
+}
+
+#[cfg(not(windows))]
+pub fn file_modified(p: &Path) -> Option<std::time::SystemTime> {
+    local_path(p).then(|| fs::symlink_metadata(p).ok()).flatten().filter(|m| m.file_type().is_file())?.modified().ok()
+}
+
+/// Every name in the folder `dir` with its [`Kind`] (links listed, never
+/// followed); `None` when it cannot be listed. On Windows the folder is opened from the drive root down
+/// through handles and listed through its handle, so a link anywhere on its
+/// path, `dir` itself included, is never followed. The listing for per-user folders in place of
+/// `read_dir`; check the folder's owner with [`dir_checked`] first.
+#[cfg(windows)]
+pub fn list(dir: &Path) -> Option<Vec<(std::ffi::OsString, Kind)>> {
+    use super::windows as w;
+    let d = w::open_dir_beneath(&windows_path(dir)?).ok()?;
+    let kind = |e: &w::DirEntry| {
+        if e.is_link() {
+            Kind::Link
+        } else if e.is_dir() {
+            Kind::Dir
+        } else {
+            Kind::File
+        }
+    };
+    Some(w::list_entries(&d).ok()?.into_iter().map(|e| (e.name.clone(), kind(&e))).collect())
+}
+
+/// Unix: listed by path, as `read_dir` always did here: links on the way to
+/// `dir` are followed (see [`open_checked`]), the entries never are.
+#[cfg(unix)]
+pub fn list(dir: &Path) -> Option<Vec<(std::ffi::OsString, Kind)>> {
+    if !local_path(dir) {
+        return None;
+    }
+    Some(fs::read_dir(dir).ok()?.flatten().filter_map(|e| Some((e.file_name(), unix_kind(e.file_type().ok()?)))).collect())
+}
+
+#[cfg(not(any(windows, unix)))]
+pub fn list(_dir: &Path) -> Option<Vec<(std::ffi::OsString, Kind)>> {
+    None
+}
+
+/// `p` with backslashes, if it is a [`local_path`].
+#[cfg(windows)]
+fn windows_path(p: &Path) -> Option<PathBuf> {
+    let p = PathBuf::from(p.to_string_lossy().replace('/', "\\"));
+    local_path(&p).then_some(p)
+}
+
 /// A person's home folder.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Home {
@@ -454,6 +559,54 @@ mod path_tests {
         let mut f = Fails { data: std::io::Cursor::new(old.to_vec()), budget: None, sync_fails: false };
         put(&mut f, old, b"{}").unwrap();
         assert_eq!(f.data.get_ref(), b"{}");
+    }
+
+    /// Makes `link` a folder link to `target`: a junction on Windows (no
+    /// privilege needed), a symbolic link on Unix. `false` where neither works.
+    fn link_dir(target: &Path, link: &Path) -> bool {
+        #[cfg(windows)]
+        return fs::create_dir(link).is_ok() && super::super::windows::set_mount_point(link, target).is_ok();
+        #[cfg(unix)]
+        return std::os::unix::fs::symlink(target, link).is_ok();
+        #[cfg(not(any(windows, unix)))]
+        false
+    }
+
+    #[test]
+    fn kind_and_list_never_follow_links() {
+        let dir = std::env::temp_dir().join(format!("khandaq-userfile-kind-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("real").join("sub")).unwrap();
+        fs::write(dir.join("real").join("a.txt"), "x").unwrap();
+        assert_eq!(kind(&dir.join("real")), Some(Kind::Dir));
+        assert_eq!(kind(&dir.join("real").join("a.txt")), Some(Kind::File));
+        assert_eq!(kind(&dir.join("missing")), None);
+        assert!(file_modified(&dir.join("real").join("a.txt")).is_some());
+        let mut names = list(&dir.join("real")).unwrap();
+        names.sort();
+        assert_eq!(names, vec![("a.txt".into(), Kind::File), ("sub".into(), Kind::Dir)]);
+        if !link_dir(&dir.join("real"), &dir.join("link")) {
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        // The link itself is listed and probed as a link, never as what it leads to.
+        assert_eq!(kind(&dir.join("link")), Some(Kind::Link));
+        assert!(list(&dir).unwrap().contains(&("link".into(), Kind::Link)));
+        assert!(file_modified(&dir.join("link")).is_none());
+        // Windows: nothing past a link partway is opened or listed.
+        #[cfg(windows)]
+        {
+            assert!(dir.join("link").join("a.txt").exists(), "the junction works");
+            assert_eq!(kind(&dir.join("link").join("a.txt")), None);
+            assert!(list(&dir.join("link")).is_none());
+            assert!(list(&dir.join("link").join("sub")).is_none());
+            assert!(file_modified(&dir.join("link").join("a.txt")).is_none());
+            let _ = fs::remove_dir(dir.join("link"));
+        }
+        // Unix: links above the last name are followed, by design (see `open_checked`).
+        #[cfg(unix)]
+        assert_eq!(kind(&dir.join("link").join("a.txt")), Some(Kind::File));
+        let _ = fs::remove_dir_all(&dir);
     }
 }
 

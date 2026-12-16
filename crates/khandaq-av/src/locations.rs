@@ -5,6 +5,7 @@
 //! just the agent's own, since the agent runs as SYSTEM/root); the planning in
 //! `scan.rs` works on a [`Layout`] and is tested with fixed ones.
 
+use khandaq_core::safe::userfile::{self, Kind};
 use std::path::{Path, PathBuf};
 
 /// The folders and files that matter for a quick scan.
@@ -37,9 +38,9 @@ impl Layout {
         user_folders.sort();
         user_folders.dedup();
         Self {
-            user_folders: existing(user_folders),
-            system_folders: existing(system_folders()),
-            browser_downloads: existing(browser_downloads),
+            user_folders: existing_dirs(user_folders),
+            system_folders: existing_dirs(system_folders()),
+            browser_downloads: existing_dirs(browser_downloads),
             process_images: Vec::new(),
         }
     }
@@ -58,8 +59,17 @@ pub fn watch_folders_now() -> Vec<PathBuf> {
     Layout::folders().watch_folders()
 }
 
+/// Running programs' images (single files, often machine-wide links on Unix).
 fn existing(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    // path-ok: process images are scanned by path anyway; per-user folders use `existing_dirs`.
     paths.into_iter().filter(|p| p.exists()).collect()
+}
+
+/// Real folders on a local drive: not a link or junction, and on Windows none
+/// anywhere above them (a user's folder, or a download folder a user typed,
+/// could otherwise send the SYSTEM scan to a network share).
+fn existing_dirs(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    paths.into_iter().filter(|p| userfile::kind(p) == Some(Kind::Dir)).collect()
 }
 
 /// Folders inside one user profile.
@@ -134,6 +144,7 @@ fn home_dirs() -> Vec<PathBuf> {
     if cfg!(windows) {
         let users = std::env::var_os("SystemDrive")
             .map_or_else(|| PathBuf::from(r"C:\Users"), |d| PathBuf::from(format!(r"{}\Users", d.to_string_lossy())));
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         if let Ok(rd) = std::fs::read_dir(&users) {
             for e in rd.flatten() {
                 let name = e.file_name().to_string_lossy().to_lowercase();
@@ -148,10 +159,12 @@ fn home_dirs() -> Vec<PathBuf> {
         }
     } else if cfg!(target_os = "macos") {
         // Keeps /Users/Shared, like Public on Windows.
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         if let Ok(rd) = std::fs::read_dir("/Users") {
             homes.extend(rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()));
         }
     } else {
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         if let Ok(rd) = std::fs::read_dir("/home") {
             homes.extend(rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()));
         }
@@ -206,10 +219,13 @@ fn browser_download_dirs(home: &Path) -> Vec<PathBuf> {
         home.join(".mozilla/firefox")
     };
 
+    // Read as the home owner's own files, never through a link.
+    let owner = userfile::owner_of_home(home);
+    let read = |p: PathBuf| userfile::read_text(&p, &owner, 4 * 1024 * 1024);
     let mut dirs = Vec::new();
     for root in chromium_roots {
         for profile in subdirs(&root) {
-            if let Ok(text) = std::fs::read_to_string(profile.join("Preferences"))
+            if let Some(text) = read(profile.join("Preferences"))
                 && let Some(d) = chromium_download_dir(&text)
             {
                 dirs.push(d);
@@ -217,7 +233,7 @@ fn browser_download_dirs(home: &Path) -> Vec<PathBuf> {
         }
     }
     for profile in subdirs(&firefox_root) {
-        if let Ok(text) = std::fs::read_to_string(profile.join("prefs.js"))
+        if let Some(text) = read(profile.join("prefs.js"))
             && let Some(d) = firefox_download_dir(&text)
         {
             dirs.push(d);
@@ -227,7 +243,7 @@ fn browser_download_dirs(home: &Path) -> Vec<PathBuf> {
 }
 
 fn subdirs(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect()).unwrap_or_default()
+    userfile::list(dir).unwrap_or_default().into_iter().filter(|(_, k)| *k == Kind::Dir).map(|(n, _)| dir.join(n)).collect()
 }
 
 /// `download.default_directory` from a Chromium `Preferences` file.
@@ -287,7 +303,7 @@ pub fn wide_folders() -> Vec<PathBuf> {
             v.push(home.join(".local/share"));
         }
     }
-    existing(v)
+    existing_dirs(v)
 }
 
 /// Roots of mounted removable drives: USB sticks and memory cards.
@@ -332,6 +348,7 @@ pub fn full_scan_excludes() -> Vec<PathBuf> {
         }
     } else if cfg!(target_os = "macos") {
         v.extend(MACOS_SCAN_EXCLUDES.iter().map(PathBuf::from));
+    // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
     } else if let Ok(mounts) = std::fs::read_to_string("/proc/self/mounts") {
         v.extend(excluded_mounts(&mounts));
     }
@@ -427,6 +444,7 @@ mod live {
                 unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) == DRIVE_REMOVABLE }
             })
             .map(PathBuf::from)
+            // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
             .filter(|p| p.exists())
             .collect()
     }
@@ -456,6 +474,7 @@ mod live {
 
     #[cfg(not(target_os = "macos"))]
     pub fn process_images() -> Vec<PathBuf> {
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         std::fs::read_dir("/proc")
             .map(|rd| {
                 rd.flatten()
@@ -474,6 +493,7 @@ mod live {
 
     #[cfg(not(target_os = "macos"))]
     pub fn removable_drives() -> Vec<PathBuf> {
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         std::fs::read_to_string("/proc/self/mounts").map(|m| super::removable_mounts(&m)).unwrap_or_default()
     }
 
@@ -481,6 +501,7 @@ mod live {
     /// there as a link to `/`): USB sticks, SD cards, disk images.
     #[cfg(target_os = "macos")]
     pub fn removable_drives() -> Vec<PathBuf> {
+        // path-ok: machine-wide (the profiles root, /proc, /Volumes, drive roots); entries are not followed.
         std::fs::read_dir("/Volumes")
             .map(|rd| {
                 rd.flatten()
@@ -502,6 +523,30 @@ mod live {
 
 #[cfg(test)]
 mod tests {
+    /// Windows: a user folder behind a junction (at it or partway) is not scanned or listed.
+    #[cfg(windows)]
+    #[test]
+    fn never_uses_a_folder_past_a_junction() {
+        use std::path::PathBuf;
+        let dir = std::env::temp_dir().join(format!("khandaq-av-partway-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real").join("Downloads")).unwrap();
+        std::fs::create_dir(dir.join("link")).unwrap();
+        khandaq_core::safe::windows::set_mount_point(&dir.join("link"), &dir.join("real")).unwrap();
+        assert!(dir.join("link").join("Downloads").exists(), "the junction works");
+        let kept = super::existing_dirs(vec![
+            dir.join("real"),
+            dir.join("link"),
+            dir.join("link").join("Downloads"),
+            PathBuf::from(r"\\host\share"),
+        ]);
+        let sub = super::subdirs(&dir.join("link"));
+        let _ = std::fs::remove_dir(dir.join("link"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(kept, vec![dir.join("real")]);
+        assert!(sub.is_empty());
+    }
+
     #[test]
     fn redirected_folders_are_resolved() {
         let vars = [("USERPROFILE", r"C:\Users\a"), ("OneDrive", r"C:\Users\a\OneDrive")];

@@ -26,6 +26,8 @@
 
 use std::path::{Path, PathBuf};
 
+use khandaq_core::safe::userfile::{self, Kind};
+
 use serde::{Deserialize, Serialize};
 
 /// The canary names placed in each folder. The leading `~$` keeps them out
@@ -108,7 +110,9 @@ pub fn folders() -> Vec<PathBuf> {
     for home in homes() {
         for sub in ["Documents", "Desktop", "Pictures", "OneDrive/Documents", "OneDrive/Desktop", "OneDrive/Pictures"] {
             let d = home.join(sub);
-            if d.is_dir() && !out.contains(&d) {
+            // A real folder with no link at or (Windows) above it: canaries are
+            // written by path, so a linked folder never gets one.
+            if userfile::kind(&d) == Some(Kind::Dir) && !out.contains(&d) {
                 out.push(d);
             }
         }
@@ -125,11 +129,12 @@ fn homes() -> Vec<PathBuf> {
         PathBuf::from("/home")
     };
     let skip = ["public", "default", "default user", "all users", "shared", "guest"];
+    // path-ok: the profiles root is machine-wide; entries are not followed.
     let mut out: Vec<PathBuf> = std::fs::read_dir(&root)
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) // path-ok: a listing entry, not a path
         .filter(|e| !skip.contains(&e.file_name().to_string_lossy().to_lowercase().as_str()))
         .map(|e| e.path())
         .collect();
@@ -150,8 +155,12 @@ pub fn plant(folders: &[PathBuf]) -> Vec<Canary> {
         let sha = crate::engine::sha256_hex(&bytes);
         for name in NAMES {
             let path = folder.join(name);
-            let state = match std::fs::read(&path) {
-                Ok(existing) if existing == bytes => State::Ok,
+            // Never read or written through a link someone put in the canary's place.
+            let linked = userfile::kind(&path).is_some_and(|k| k != Kind::File);
+            // path-ok: shortcut: probed then read and written by path, so only a link swapped in between is followed; write through `safefs` handles if that matters.
+            let state = match (!linked).then(|| std::fs::read(&path)) {
+                None => State::Failed,
+                Some(Ok(existing)) if existing == bytes => State::Ok,
                 _ => match write_canary(&path, &bytes) {
                     Ok(()) => State::Ok,
                     Err(e) => {
@@ -178,6 +187,12 @@ fn write_canary(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// Re-checks every canary's content.
 pub fn verify(canaries: &mut [Canary]) {
     for c in canaries.iter_mut().filter(|c| c.state != State::Failed) {
+        // A link in a canary's place is a change; it is not followed.
+        if userfile::kind(&c.path).is_some_and(|k| k != Kind::File) {
+            c.state = State::Changed;
+            continue;
+        }
+        // path-ok: shortcut as in `plant`: only a link swapped in after the probe is followed.
         c.state = match std::fs::read(&c.path) {
             Ok(b) if crate::engine::sha256_hex(&b) == c.sha256 => State::Ok,
             Ok(_) => State::Changed,
@@ -253,6 +268,7 @@ fn decoys_file() -> PathBuf {
 
 /// The decoys recorded as planted.
 pub fn planted_decoys() -> Vec<Decoy> {
+    // path-ok: the agent's own protected data folder.
     std::fs::read(decoys_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
@@ -294,7 +310,7 @@ pub fn plant_decoys_in(homes: &[PathBuf], planted: &[Decoy]) -> Vec<Decoy> {
             if spec.name == "credentials" && names_decoy_profile(home) {
                 continue;
             }
-            if std::fs::symlink_metadata(&path).is_ok() {
+            if userfile::kind(&path).is_some() {
                 // Kept only while it is still the decoy; anything else there is a person's file.
                 if let Some(d) = ours.filter(|d| read_safely(&path).is_some_and(|b| crate::engine::sha256_hex(&b) == d.sha256)) {
                     out.push(d.clone());
@@ -362,7 +378,7 @@ pub fn remove_decoys_in(planted: &[Decoy]) -> Vec<Decoy> {
                 kept.push(d.clone());
                 continue;
             }
-        } else if std::fs::symlink_metadata(&d.path).is_ok() {
+        } else if userfile::kind(&d.path).is_some() {
             tracing::info!(path = %d.path.display(), "decoy was changed; left in place");
         }
         // Only an empty folder goes; a link in its place is not followed.
@@ -454,7 +470,8 @@ fn not_indexed(f: &std::fs::File) {
 fn clear_attributes(path: &Path) {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, SetFileAttributesW};
-    if !path.exists() {
+    // Only a plain file found without a link; attributes are set by path, as written.
+    if userfile::kind(path) != Some(Kind::File) {
         return;
     }
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
