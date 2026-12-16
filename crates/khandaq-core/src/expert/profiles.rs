@@ -149,6 +149,14 @@ pub enum Target {
     /// disabled and booted out (`launchctl disable` + `bootout`). Undo is
     /// `launchctl enable` + `bootstrap system <plist>`.
     MacService { label: &'static str, plist: &'static str },
+    /// The active Windows power plan; `value` 1 means the plan `guid` is
+    /// active. The prior keeps the plan that was active (its GUID as
+    /// text), so undo switches back to exactly that plan.
+    PowerScheme { guid: &'static str },
+    /// One folder (the item, an absolute path) kept out of the Windows
+    /// Search index by a user scope rule; `stored` 1 while it is indexed.
+    /// Undo removes that rule again.
+    SearchScopeExclude,
 }
 
 impl Target {
@@ -168,6 +176,7 @@ impl Target {
                 | Target::UserRegistryValues { .. }
                 | Target::WifiProfileRemove
                 | Target::AccountPasswordRequired
+                | Target::SearchScopeExclude
         )
     }
 }
@@ -262,6 +271,8 @@ impl Setting {
             Target::MacFirewall { key } => format!("firewall:{key}"),
             Target::MacGatekeeper => "Gatekeeper".into(),
             Target::MacService { label, .. } => format!("launchd system/{label}"),
+            Target::PowerScheme { .. } => "active power plan".into(),
+            Target::SearchScopeExclude => "Windows Search index scope".into(),
         }
     }
 
@@ -391,6 +402,9 @@ impl Setting {
             },
             Target::MacPreference { .. } | Target::MacFirewall { .. } | Target::MacGatekeeper => on_off(p.stored, "on", "off"),
             Target::MacService { .. } => on_off(p.stored, "on", "off"),
+            Target::PowerScheme { .. } if p.stored == Some(1) => "Balanced plan active".into(),
+            Target::PowerScheme { .. } => p.text.as_ref().map_or_else(|| "another plan active".into(), |g| format!("plan {g} active")),
+            Target::SearchScopeExclude => on_off(p.stored, "indexed", "not indexed"),
         }
     }
 
@@ -472,9 +486,18 @@ impl Setting {
                 format!("launchctl enable system/{label} && launchctl bootstrap system {plist}")
             }
             Target::MacService { label, .. } => format!("launchctl disable system/{label} && launchctl bootout system/{label}"),
+            Target::PowerScheme { guid } => format!("powercfg /setactive {guid}"),
+            Target::SearchScopeExclude => format!(
+                r"Windows Search: add the exclusion rule file:///{}\ (ISearchCrawlScopeManager::AddUserScopeRule)",
+                item.trim_end_matches('\\')
+            ),
         }
     }
 }
+
+/// Windows' own Balanced power plan (`powercfg /list`); `khandaq-os`'s
+/// `data/power.json` lists the same GUID (tested there).
+pub const BALANCED_PLAN: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
 
 /// `DefaultInboundAction` Block, as `Get-NetFirewallProfile` reports it.
 pub const FW_BLOCK: u32 = 4;
@@ -1371,6 +1394,25 @@ pub static SETTINGS: &[Setting] = &[
         Target::RegistrySz { key: r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", name: "SmartScreenEnabled", value: "Warn" },
         0,
     ),
+    // Drive and power health: Windows' own switches, each undone to the prior value.
+    fix(
+        "win.trim",
+        "Turn TRIM back on for SSDs",
+        "hw.disk.trim",
+        Target::Registry { key: r"SYSTEM\CurrentControlSet\Control\FileSystem", name: "DisableDeleteNotification" },
+        0,
+    ),
+    compat(
+        single(fix(
+            "win.power_balanced",
+            "Switch to Windows' Balanced power plan",
+            "os.power.plan",
+            Target::PowerScheme { guid: BALANCED_PLAN },
+            1,
+        )),
+        "The computer leaves its power-saving plan. On battery, Windows' battery saver still turns on by itself when the battery runs low.",
+    ),
+    single(fix("win.search_exclude", "Stop Windows Search indexing this folder", "os.search.dev_folders", Target::SearchScopeExclude, 0)),
     // Windows' own cleanup, per user; Al-Khandaq itself deletes nothing.
     compat(
         single(fix(

@@ -380,3 +380,14 @@ Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). 
 - open to the network → Dari باز به روی شبکه ⚠, Pashto شبکې ته پرانیستی ⚠; risky setting → تنظیم پرخطر / خطرناک تنظیم ⚠
 - severity words in the ADMX → Dari کم / متوسط / زیاد ⚠, Pashto ټیټ / منځنی / لوړ ⚠
 - `MCP`, check ids, catalogue ids (`claude-code`, `codex`) and product names stay in English.
+
+## Added 2026-12-16 (machine health: `hw.disk.*`, `os.power.*`, `os.search.dev_folders`, `os.defender.dev_load`, `sw.browser.bloat`): machine-translated, unreviewed ⚠
+
+76 keys: `check.*`, `sum.*` and `rem.*` for the seven checks, and `setting.win.trim`, `setting.win.power_balanced`, `setting.win.search_exclude`.
+New terms; please confirm:
+- drive health → Dari سلامت درایو ⚠, Pashto د ډرایو روغتیا ⚠; rated life (NVMe "percentage used") → Dari عمر اسمی ⚠, Pashto ټاکلی عمر ⚠; spare → Dari ظرفیت ذخیره ⚠, Pashto زېرمه ⚠
+- reallocated / pending sectors → Dari سکتور جابه‌جا شده / در انتظار ⚠, Pashto بیا ځای پر ځای شوي / په تمه سکټورونه ⚠
+- power plan → Dari پلان برق ⚠, Pashto د برېښنا پلان ⚠; power saving → صرفه‌جویی برق / د برېښنا سپما ⚠; mains power → برق شهری / ښاري برېښنا ⚠
+- slow-down (throttling) → Dari کُند شدن ⚠, Pashto ورو کېدل ⚠; fan → Dari پکه ⚠, Pashto پکه ⚠
+- index (Windows Search) → Dari فهرست‌سازی ⚠, Pashto فهرست کول ⚠; exclusion rule → قاعدهٔ استثنا / د استثنا قاعده ⚠
+- `TRIM`, `SSD`, `SMART`, `Dev Drive`, `performance mode`, `Low Power Mode`, `Balanced` and menu paths stay in English, like other product names.

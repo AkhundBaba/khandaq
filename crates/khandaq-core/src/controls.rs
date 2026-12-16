@@ -162,6 +162,13 @@ static RULES: &[(&str, &[&str])] = &[
     ("os.persistence.", &["nist:DE.CM-09", "iso:A.8.7", "iso:A.8.16", "ce:CE.MP"]),
     // Encryption
     ("os.storage.", &["nist:PR.PS-01", "nist:PR.PS-02", "iso:A.8.9"]),
+    // Machine health (wave 5): configuration state, like the storage reports. Defender's load and
+    // drive wear are not malware or backup controls, so they never count against those.
+    ("hw.disk.", &["nist:PR.PS-01", "iso:A.8.9"]),
+    ("os.power.", &["nist:PR.PS-01", "iso:A.8.9"]),
+    ("os.search.", &["nist:PR.PS-01", "iso:A.8.9"]),
+    ("os.defender.dev_load", &["nist:PR.PS-01", "iso:A.8.9"]),
+    ("sw.browser.bloat", &["nist:PR.PS-01", "iso:A.8.9"]),
     ("os.bitlocker.", &["cis:3.6", "nist:PR.DS-01", "iso:A.8.1", "iso:A.8.24"]),
     ("os.encryption.", &["cis:3.6", "nist:PR.DS-01", "iso:A.8.1", "iso:A.8.24"]),
     // Hardening

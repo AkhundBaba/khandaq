@@ -245,13 +245,17 @@ pub(crate) mod win {
     /// the Event Log API. `Ok(None)` when there is none; an error when the
     /// log is missing or not readable by this account.
     pub fn latest_event(channel: &str, ids: &[u32]) -> Result<Option<khandaq_time::UtcTimestamp>, CheckError> {
+        let filter: Vec<String> = ids.iter().map(|id| format!("EventID={id}")).collect();
+        latest_event_matching(channel, &format!("*[System[({})]]", filter.join(" or ")))
+    }
+
+    /// Time of the newest event in `channel` matching an XPath event query.
+    pub fn latest_event_matching(channel: &str, xpath: &str) -> Result<Option<khandaq_time::UtcTimestamp>, CheckError> {
         use windows::Win32::System::EventLog::{
             EVT_HANDLE, EvtClose, EvtNext, EvtQuery, EvtQueryChannelPath, EvtQueryReverseDirection, EvtRender, EvtRenderEventXml,
         };
         use windows::core::HSTRING;
 
-        let filter: Vec<String> = ids.iter().map(|id| format!("EventID={id}")).collect();
-        let xpath = format!("*[System[({})]]", filter.join(" or "));
         let err = |e: windows::core::Error| CheckError::Win32(format!("{channel}: {e}"));
         unsafe {
             let query = EvtQuery(None, &HSTRING::from(channel), &HSTRING::from(xpath), EvtQueryChannelPath.0 | EvtQueryReverseDirection.0)

@@ -8,7 +8,7 @@ domain controllers included; **Ubuntu** = Ubuntu Desktop and Server. Linux
 support targets Ubuntu; other distributions are not tested. **macOS** = macOS 11
 or later, Apple silicon and Intel.
 
-Counts on 2026-12-15: 211 checks across all platforms. 165 run on Windows, 101 on Ubuntu and 62 on macOS (see [Part 2](#part-2-checks-reference) for the split). At rc.1 there were 123 checks, 20 actions and 6 monitors; the action and monitor tables below list the current set.
+Counts on 2026-12-16: 218 checks across all platforms. 172 run on Windows, 106 on Ubuntu and 67 on macOS (see [Part 2](#part-2-checks-reference) for the split). At rc.1 there were 123 checks, 20 actions and 6 monitors; the action and monitor tables below list the current set.
 
 - [Part 1: Features](#part-1-features)
   - [Scanning and scoring](#scanning-and-scoring)
@@ -617,12 +617,12 @@ platforms it runs on):
 
 | Layer | All | Windows | Ubuntu | macOS |
 |---|---|---|---|---|
-| Hardware | 27 | 24 | 16 | 1 |
-| OS | 134 | 94 | 47 | 28 |
-| Software (with the `net.ai.*` checks of `khandaq-ai`) | 27 | 25 | 22 | 19 |
+| Hardware | 29 | 26 | 18 | 3 |
+| OS | 138 | 98 | 49 | 30 |
+| Software (with the `net.ai.*` checks of `khandaq-ai`) | 28 | 26 | 23 | 20 |
 | Network | 17 | 16 | 11 | 10 |
 | Malware scanning (Software domain) | 6 | 6 | 5 | 4 |
-| **Total** | **211** | **165** | **101** | **62** |
+| **Total** | **218** | **172** | **106** | **67** |
 
 Columns:
 
@@ -649,7 +649,7 @@ Columns:
 
 ## Hardware
 
-27 checks (crates `khandaq-hardware`, `khandaq-devices`).
+29 checks (crates `khandaq-hardware`, `khandaq-devices`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -680,10 +680,12 @@ Columns:
 | `hw.usb.autoplay` | AutoPlay for USB drives | Win WS, Win Srv | Low | no | Explorer policy `NoDriveTypeAutoRun` (HKLM) and the user's `...\Explorer\AutoplayHandlers` `DisableAutoplay` [per user] | - | T1091 |
 | `hw.bluetooth.adapter` | Bluetooth adapter | Win WS, Win Srv, Ubuntu | Low | no | Win: `BluetoothFindFirstRadio`, `BluetoothIsDiscoverable`, WinRT radio state. Ubuntu: `bluetoothctl show` | - | T1011.001 |
 | `hw.bluetooth.paired` | Paired Bluetooth devices | Win WS, Win Srv, Ubuntu | Medium | no | Win: `BluetoothFindFirstDevice` and BTHLE device nodes. Ubuntu: `bluetoothctl devices Paired` / `info`, pairing time from `/var/lib/bluetooth` | - | T1011.001 |
+| `hw.disk.health` | Drive health | Win WS, Win Srv, Ubuntu, macOS | High | yes (part) | Each drive's own counters, limits in `data/disk.json`. Win: `MSFT_PhysicalDisk` (name, bus, Windows' health verdict), the NVMe SMART/Health log page (02h) through `IOCTL_STORAGE_QUERY_PROPERTY` (percentage used, available spare and its threshold, media errors, critical warning, temperature, power-on hours) and, as administrator, ATA SMART attributes 5, 9, 194, 197, 198 through `SMART_RCV_DRIVE_DATA`. Ubuntu: the NVMe log page through the kernel's NVMe admin ioctl (root); SATA SMART is not read (reported as such, `smartctl` named). macOS: `diskutil info` SMART verdict only (no wear counters exist there). Fail (High) on a critical warning, spare below the drive's threshold, rated life used up, pending or uncorrectable sectors, many reallocated sectors or the system's own "unhealthy"; warn (Medium) on wear from 80%, media errors, reallocated sectors or heat. One finding per drive; report only | - | - |
+| `hw.disk.trim` | TRIM for SSDs | Win WS, Win Srv, Ubuntu, macOS | Low | no | Win: SSDs from `MSFT_PhysicalDisk.MediaType`, `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem` `DisableDeleteNotification` (what `fsutil behavior query DisableDeleteNotify` reads); the fix `win.trim` sets it back to 0 and is undoable. Ubuntu: non-rotational disks with discard support in sysfs, `fstrim.timer` enabled or a `discard` mount in `/proc/mounts` (advice: `systemctl enable --now fstrim.timer`). macOS: `system_profiler` "TRIM Support" (advice: `trimforce enable`, which restarts the Mac) | - | - |
 
 ## OS
 
-134 checks (crates `khandaq-os`, `khandaq-patch`; `os.storage.ai` in `khandaq-ai`). Every persistence finding (`os.persistence.*`) records the file it starts or loads (`file`), its signer from WinVerifyTrust, embedded signature or system catalog (`signer`), and `unsigned_in_user_writable_path`; an unsigned program in a user-writable folder is at least a Low warning. Persistence checks count as configuration for drift, so a new entry is reported as a change.
+138 checks (crates `khandaq-os`, `khandaq-patch`; `os.storage.ai` in `khandaq-ai`). Every persistence finding (`os.persistence.*`) records the file it starts or loads (`file`), its signer from WinVerifyTrust, embedded signature or system catalog (`signer`), and `unsigned_in_user_writable_path`; an unsigned program in a user-writable folder is at least a Low warning. Persistence checks count as configuration for drift, so a new entry is reported as a change.
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -737,6 +739,10 @@ Columns:
 | `os.storage.dev` | Developer caches and build folders | Win WS, Win Srv, Ubuntu, macOS | Info | no | Sizes of npm, pnpm, Yarn, pip, uv and Cargo caches, Docker's build cache (Linux) or Desktop disk image, stopped Docker containers (`config.v2.json`, Linux; volumes never counted) and Rust `target` (with `CACHEDIR.TAG`) and `node_modules` folders under common project folders; places are data (`crates/khandaq-os/data/storage.json`). Hard links counted once; "reclaimable" is only bytes with no link outside the folder. A folder is offered with its tool's own command (`cargo clean`, `pnpm store prune`, `docker builder prune`...) only when measured completely, big enough and unchanged for its idle time (30 days for `target`, 90 for `node_modules`, 1 for caches); tools that trim themselves (Cargo) and disk images are reported, not offered. Low warning from 5 GB reclaimable. 20 s budget, entry and depth caps, links never followed, build-folder sizes cached 3 days so each scan continues where the last stopped. Report only | - | - |
 | `os.storage.ai` | AI tool data on disk | Win WS, Win Srv, Ubuntu, macOS | Info | no | Per user, from the `khandaq-ai` catalogue (`[[storage]]`): transcripts and sessions (Claude Code, Codex, Grok Build/Cursor, Copilot, Antigravity, OpenCode, Goose, Cline/Roo/Kilo, Windsurf, Kiro), memories, logs and caches, local models (Ollama with shared layers counted once, LM Studio, Hugging Face, ComfyUI) and agent worktrees (`.claude/worktrees` of every project in `~/.claude.json`, `~/.codex/worktrees`, `~/.cursor/worktrees`). Transcripts and memories are never offered: the tool's own retention setting is (Claude Code `cleanupPeriodDays`, read from its settings). A worktree is called "looks finished" and offered only with `git worktree remove` (never `--force`; git refuses one with changes) when its git files (read, git never run) show no edit newer than the index or the reflog (`logs/HEAD`, which `git status` never moves), HEAD is a remote branch tip, it is not locked, has no top-level `.env*` or `.dev.vars` and is unchanged for 14 days. User-controlled folders are walked only when that user owns them; links are never followed, not even to test whether a file exists. Report only | - | - |
 | `os.storage.dumps` | Memory dumps on disk | Win WS, Win Srv, Ubuntu, macOS | Medium | no | Location, size and age (never contents) of `MEMORY.DMP` (and `CrashControl\DumpFile`), `LiveKernelReports`, `Minidump`, WER `LocalDumps` (`%LOCALAPPDATA%\CrashDumps`, `DumpFolder` global and per application), WER queues, `hiberfil.sys`; `/var/crash`, `systemd-coredump`; `/cores`. High for kernel dumps on an unencrypted system drive, Medium for process dumps, the hibernation file (the drive-encryption check already reports the drive) or unknown encryption, Low on an encrypted drive; the encryption state is read only when something was found (BitLocker, LUKS/ZFS, FileVault state from the encryption checks); the hibernation file only counts unencrypted | - | T1003 |
+| `os.power.plan` | Power plan | Win WS, Win Srv, Ubuntu, macOS | Low | no | Win: the active scheme (`PowerGetActiveScheme`, named by `PowerReadFriendlyName`), battery and battery saver (`GetSystemPowerStatus`). Ubuntu: `powerprofilesctl get` or ACPI `platform_profile`, `/sys/class/power_supply`. macOS: `pmset -g` `lowpowermode`, `pmset -g batt`. Plans by role in `data/power.json`; a maker's own plan is named, never judged. Warns only on mains power: a power-saving plan on a desktop or a plugged-in laptop, or battery saver / Low Power Mode while plugged in. Win fix `win.power_balanced` switches to Windows' own Balanced plan, Undo back to the plan that was active; no custom plans or tuning. Advice on Ubuntu and macOS | - | - |
+| `os.power.throttling` | Processor slow-downs | Win WS, Win Srv, Ubuntu, macOS | Low | no | Win: `% Performance Limit` of `Win32_PerfFormattedData_Counters_ProcessorInformation` (`_Total`) and the newest `Microsoft-Windows-Kernel-Processor-Power` event 37 (firmware limited the processor) in the last 7 days. Ubuntu: per-CPU `thermal_throttle` core and package counts since boot. macOS: `pmset -g therm` (`CPU_Speed_Limit`, thermal warning level). Report only | - | - |
+| `os.search.dev_folders` | Search indexing of developer folders | Win WS, Win Srv | Low | no | `node_modules`, `target` and `.git` folders (from `data/storage.json` `indexer`, at most 50) under the `os.storage.dev` project roots, each tested with the Windows Search crawl-scope API (`ISearchCrawlScopeManager::IncludedInCrawlScope`) while the `WSearch` service runs; `SearchIndexer.exe` CPU time since it started (`Win32_Process`), as an average share of one core. Fix `win.search_exclude`, one folder per plan, adds a user exclusion rule to the index scope; Undo removes that rule | - | - |
+| `os.defender.dev_load` | Antivirus load from developer work | Win WS, Win Srv | Low | no | `MsMpEng.exe` CPU time since it started (`Win32_Process`), as an average share of one core, after at least an hour; a warning only from 15% with developer folders present. Advice only: Al-Khandaq never adds Defender exclusions; it names Windows 11's Dev Drive, where Defender still scans in performance mode (after a file opens instead of before) | - | - |
 | `os.browser.ie11` | Internet Explorer 11 disabled | Win WS, Win Srv | Medium | no | `Win32_OptionalFeature` `Internet-Explorer-Optional-*`, policy `...\Internet Explorer\Main` `NotifyDisableIEOptions` | User app hardening ML1 | T1189, T1203 |
 | `os.browser.policy` | Browser security settings locked | Win WS | Low | no | HKLM Edge policy `SmartScreenEnabled`, `PreventSmartScreenPromptOverride(ForFiles)`; Chrome `SafeBrowsingProtectionLevel`/`SafeBrowsingEnabled`, `DisableSafeBrowsingProceedAnyway` | User app hardening ML1 | T1189, T1566.002 |
 | `os.accounts.laps` | Local administrator password managed (LAPS) | Win WS, Win Srv | Low | no (part) | Windows LAPS policy (MDM, Group Policy, local) `BackupDirectory`, `PasswordAgeDays`; legacy `AdmPwdEnabled`; rotation from the LAPS event log (admin part) | Restrict admin ML2 | T1078.003, T1550.002 |
@@ -824,7 +830,7 @@ Columns:
 
 ## Software
 
-27 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
+28 checks (crates `khandaq-software`, `khandaq-remote`, `khandaq-ai`).
 
 | Id | Title | Platforms | Severity | Admin | What it looks at | E8 | ATT&CK |
 |---|---|---|---|---|---|---|---|
@@ -834,6 +840,7 @@ Columns:
 | `sw.drivers.vulnerable` | Vulnerable drivers | Win WS, Win Srv | High | no (loaded list needs admin) | Loaded drivers (`EnumDeviceDrivers`) and every kernel / file-system driver service, hashed (SHA-256 and Authenticode) against LOLDrivers (Apache-2.0; content bundle or weekly download of loldrivers.io). Hash match fails (Critical when malicious); same file name and non-Microsoft signer with another hash warns | - | T1068, T1562.001 |
 | `sw.eol` | End-of-life software | Win WS, Win Srv, Ubuntu, macOS | High | no | Win: inventory against a built-in table (Flash, Shockwave, Java 6/7, Python 2, Python 3.10 and older, IE, out-of-support perpetual Office, Silverlight, QuickTime). Ubuntu: apt packages for Python 2, OpenSSL 1.x, unsupported Java | Patch apps ML1 | T1190, T1203 |
 | `sw.browser.extensions` | Browser extensions | Win WS, Ubuntu, macOS | Low | no | Chrome/Edge/Brave `User Data\<profile>\Extensions` manifests, Firefox `extensions.json` (every profile in `profiles.ini`, including ones outside the profiles folder, local drives only, no `..`; unsigned add-ons Medium, side-loaded ones Low), for every readable user; Ubuntu adds Chromium and snap profile paths [per user] | - | T1176.001 |
+| `sw.browser.bloat` | Browser extensions, profiles and cache | Win WS, Win Srv, Ubuntu, macOS | Low | no | Per user and browser (the `sw.browser.extensions` readers): profile and extension counts, the size of each profile's `Extensions`/`extensions` folder and of its disk cache folders (`Cache`, `Code Cache`, `GPUCache`, `cache2`, also under the user's cache folder) from `data/browser-bloat.json`. Sizes only, never file contents. Warns from 25 extensions, 6 profiles, 1 GB of extensions or 4 GB of cache; advice only [per user] | - | - |
 | `sw.browser.safebrowsing` | Browser Safe Browsing | Win WS | Medium | no | Chrome and Brave profile `Preferences` `safebrowsing` settings [per user] | - | T1189, T1566.002 |
 | `sw.winget.upgrades` | Available app updates (winget) | Win WS, Win Srv | Low | no | `winget upgrade --include-unknown --disable-interactivity` (English output only; else Error). 60 s limit | Patch apps ML1 | - |
 | `sw.vuln.osv` | Vulnerable packages (OSV) | Ubuntu | High | no | dpkg source packages against OSV.dev `querybatch` (`Ubuntu:<ver>:LTS`, plus Pro/FIPS ecosystems when in use), cached; KEV raises severity | Patch apps ML1; Patch OS ML1 | T1190, T1203 |

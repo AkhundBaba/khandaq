@@ -78,6 +78,7 @@ pub fn valid_item(kind: Kind, item: &str) -> bool {
                     && !item.contains(['/', '\\', '[', ']', ':', ';', '|', '=', ',', '+', '*', '?', '<', '>', '"', '@'])
             }
             Kind::FirewallRule | Kind::MpExclusion { .. } => true,
+            Kind::SearchScopeExclude => khandaq_os::search::excludable(item),
             Kind::DriverService => item.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')),
             _ => false,
         }
@@ -739,6 +740,44 @@ mod tests {
         let undo = find(&all, crate::profiles::ROLLBACK);
         apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
         assert_eq!(store.values.lock().unwrap()["win.netbios_off"].text.as_deref(), Some("Tcpip_{A}=0"), "per-interface values come back");
+    }
+
+    /// Wave 5: TRIM, the Balanced power plan and one folder out of the Search index, each planned, applied and undone.
+    #[test]
+    fn machine_health_fixes_plan_apply_and_undo() {
+        let saver = "a1841308-3541-4fab-bc81-f71556f20b4a";
+        let folder = r"C:\dev\app\node_modules";
+        let (journal, store, all) = setup(seeded(&[
+            ("win.trim", prior("win.trim", Some(1), None)),
+            ("win.power_balanced", Prior { text: Some(saver.into()), ..prior("win.power_balanced", Some(0), None) }),
+            (&format!("win.search_exclude|{folder}"), Prior { item: Some(folder.into()), ..prior("win.search_exclude", Some(1), None) }),
+        ]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        let key = |k: &str| store.values.lock().unwrap()[k].clone();
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.trim")])).unwrap();
+        assert_eq!((plan.items[0].from.as_deref(), plan.items[0].to.as_deref()), (Some("1"), Some("0")));
+        apply(fix, &plan);
+        assert_eq!(key("win.trim").stored, Some(0));
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.power_balanced")])).unwrap();
+        assert_eq!(plan.items[0].from.as_deref(), Some(format!("plan {saver} active").as_str()));
+        assert_eq!(plan.items[0].to.as_deref(), Some("Balanced plan active"));
+        apply(fix, &plan);
+        assert_eq!(key("win.power_balanced").stored, Some(1));
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", folder)])).unwrap();
+        assert_eq!((plan.items[0].from.as_deref(), plan.items[0].to.as_deref()), (Some("indexed"), Some("not indexed")));
+        apply(fix, &plan);
+        assert_eq!(key(&format!("win.search_exclude|{folder}")).stored, Some(0));
+        assert!(fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", r"C:\Users\user\Documents")])).is_err());
+
+        for run in journal.runs(10).unwrap() {
+            apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
+        }
+        assert_eq!(key("win.trim").stored, Some(1), "TRIM off again, as it was");
+        assert_eq!(key("win.power_balanced").text.as_deref(), Some(saver), "the plan that was active comes back");
+        assert_eq!(key(&format!("win.search_exclude|{folder}")).stored, Some(1), "indexed again");
     }
 
     #[test]
