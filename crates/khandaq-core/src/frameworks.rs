@@ -353,6 +353,11 @@ pub static MAPPINGS: &[Mapping] = &[
     m("os.storage.dev", NO_E8, NONE, NONE),
     m("os.storage.ai", NO_E8, NONE, NONE),
     m("os.storage.dumps", NO_E8, NONE, &["T1003"]),
+    // Machine health (wave 5): what slows start-up and running. Start-up items are also where persistence hides.
+    m("os.health.startup", NO_E8, NONE, &["T1547.001", "T1053.005", "T1543.003"]),
+    m("os.health.memory", NO_E8, NONE, NONE),
+    m("os.health.leftovers", NO_E8, NONE, NONE),
+    m("os.health.footprint", NO_E8, NONE, NONE),
     // Machine health (wave 5): drive wear, TRIM, power, slow-downs and background load. No attack technique.
     m("hw.disk.health", NO_E8, NONE, NONE),
     m("hw.disk.trim", NO_E8, NONE, NONE),

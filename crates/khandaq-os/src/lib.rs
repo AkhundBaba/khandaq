@@ -52,6 +52,7 @@ mod persistence;
 pub mod power;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod reboot;
+pub mod runtime;
 pub mod search;
 mod sshkeys;
 pub mod startup_items;
@@ -89,6 +90,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(asr::checks());
     checks.extend(backup::checks());
     checks.extend(storage::checks());
+    checks.extend(runtime::checks());
     checks.extend(power::checks());
     checks.extend(search::checks());
     checks.extend(consumer::checks());

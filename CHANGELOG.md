@@ -3,7 +3,21 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0
+
+- Machine health at start and while running: `os.health.startup` (boot time
+  as Windows' boot performance events or `systemd-analyze` measured it, and
+  start-up items that delayed boot, run a missing program, are unsigned or
+  belong to no package, each with the one-item, undoable "Turn off" fix, which
+  now also sets an automatic Windows service to manual and refuses security
+  software), `os.health.memory` (commit charge and page file, pressure stall
+  information and swap, macOS memory pressure), `os.health.leftovers`
+  (orphaned dev servers and MCP servers, the same MCP server running several
+  times, runaway memory or CPU; report only) and `os.health.footprint`
+  (Al-Khandaq's own memory, CPU and store sizes against their limits).
+  Antivirus scan logs, which were never removed, now keep the newest 20 and at
+  most 512 MB; the new `[retention] quarantine_mb` (2048) is reported, never
+  enforced by deleting.
 
 - Machine health: drive wear and errors from each drive's own counters (NVMe
   health log, ATA SMART, the system's own verdict), TRIM for SSDs, the power
@@ -124,8 +138,6 @@ Versions follow [semantic versioning](https://semver.org/).
   so Task Manager, Explorer and file Properties no longer show a blank program. On
   macOS 13 and later the agent and the login item appear as Al-Khandaq, with
   the app's icon, in System Settings > Login Items.
-
-## 1.0.5
 
 - Fix for developers: ransomware protection no longer mistakes a build for
   encryption. In 1.0.4, compiling Rust (and other compiled languages) could

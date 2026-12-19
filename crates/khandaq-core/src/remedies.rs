@@ -151,6 +151,10 @@ pub const PER_CASE_CHECKS: &[&str] = &[
     "os.storage.dev",
     "os.storage.ai",
     "os.storage.dumps",
+    "os.health.startup",
+    "os.health.memory",
+    "os.health.leftovers",
+    "os.health.footprint",
     // Machine health (wave 5).
     "hw.disk.health",
     "hw.disk.trim",
@@ -286,6 +290,12 @@ fn ai(f: &Finding, family: OsFamily) -> Remediation {
     }
 }
 
+/// The process ids a finding names (`pid` or `pids`), only when they are digits, commas and spaces.
+fn process_ids(f: &Finding) -> Option<String> {
+    let ids = ev(f, "pid").or_else(|| ev(f, "pids"))?;
+    (!ids.is_empty() && ids.chars().all(|c| c.is_ascii_digit() || c == ',' || c == ' ')).then(|| ids.to_string())
+}
+
 /// A per-case remedy that carries a one-click fix.
 fn auto(mut r: R) -> R {
     r.r.tier = Tier::Auto;
@@ -329,6 +339,22 @@ fn per_case(f: &Finding, family: OsFamily) -> R {
         ),
         "os.storage.dumps" if mac => r.sh("ls -lh /cores", false),
         "os.storage.dumps" => r.sh("coredumpctl list; ls -lh /var/crash", false),
+        // Machine health: read-only views of what was measured; turning an item off is the finding's own fix.
+        "os.health.startup" if win => r.ps("Get-CimInstance Win32_StartupCommand | Format-Table Name, Command, Location -AutoSize", false),
+        "os.health.startup" if mac => r.sh("launchctl list | grep -v com.apple", false),
+        "os.health.startup" => r.sh("systemd-analyze blame | head -n 20", false),
+        "os.health.memory" if win => r.ps(r"Get-Counter '\Memory\Committed Bytes', '\Memory\Commit Limit', '\Memory\Pages Input/sec'", false),
+        "os.health.memory" if mac => r.sh("memory_pressure; sysctl vm.swapusage", false),
+        "os.health.memory" => r.sh("cat /proc/pressure/memory; free -h; swapon --show", false),
+        "os.health.leftovers" => match process_ids(f) {
+            Some(ids) if win => r.ps(format!("Get-Process -Id {ids} | Format-Table Id, Name, StartTime, WorkingSet64, Path -AutoSize"), false),
+            Some(ids) => r.sh(format!("ps -o pid,ppid,etime,rss,comm -p {}", ids.replace(' ', "")), false),
+            None if win => r.ps("Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 15 Id, Name, WorkingSet64, StartTime", false),
+            None if mac => r.sh("ps -axmo pid,ppid,etime,rss,comm | head -n 16", false),
+            None => r.sh("ps -eo pid,ppid,etime,rss,comm --sort=-rss | head -n 16", false),
+        },
+        "os.health.footprint" if win => r.ps("Get-Process khandaq* | Format-Table Id, Name, WorkingSet64, CPU, StartTime -AutoSize", false),
+        "os.health.footprint" => r.sh("ps -axo pid,etime,rss,comm | grep khandaq", false),
         // Machine health: the sentence says what was measured; the only changes are the three undoable fixes.
         "hw.disk.health" if win => r.ps(
             "Get-PhysicalDisk | Get-StorageReliabilityCounter | Format-List DeviceId, Wear, Temperature, ReadErrorsUncorrected, PowerOnHours",
@@ -1337,6 +1363,22 @@ mod tests {
 
     fn attach_wl(f: &mut Finding) {
         attach_on(f, OsFamily::Windows)
+    }
+
+    /// Leftover processes: a read-only look at exactly the named ids.
+    #[test]
+    fn leftover_processes_are_shown_by_id_only() {
+        let cmd = |f: &Finding, fam| {
+            for_finding_on(f, fam)
+                .and_then(|r| r.steps.iter().find_map(|s| if let Step::Command { text, .. } = s { Some(text.clone()) } else { None }))
+        };
+        let one = finding("os.health.leftovers", &[("pid", "4242")]);
+        assert!(cmd(&one, OsFamily::Windows).unwrap().starts_with("Get-Process -Id 4242 "));
+        let two = finding("os.health.leftovers", &[("pids", "11, 13")]);
+        assert_eq!(cmd(&two, OsFamily::Linux).unwrap(), "ps -o pid,ppid,etime,rss,comm -p 11,13");
+        // Ids that are not plain numbers never reach the command: the general list is shown instead.
+        let bad = cmd(&finding("os.health.leftovers", &[("pid", "1; rm -rf /")]), OsFamily::Linux).unwrap();
+        assert!(!bad.contains("rm -rf") && bad.starts_with("ps -eo "), "{bad}");
     }
 
     fn fixes(r: &Remediation) -> Vec<FixRef> {
