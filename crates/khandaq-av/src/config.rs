@@ -489,10 +489,13 @@ impl AvConfig {
     pub fn save(&self) -> std::io::Result<()> {
         let path = Self::path();
         if let Some(dir) = path.parent() {
+            // path-ok: the agent's own state folder (SYSTEM/root only).
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("json.tmp");
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::write(&tmp, serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?)?;
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::rename(tmp, path)
     }
 

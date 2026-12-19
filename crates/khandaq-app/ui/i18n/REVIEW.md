@@ -380,3 +380,10 @@ Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). 
 - open to the network → Dari باز به روی شبکه ⚠, Pashto شبکې ته پرانیستی ⚠; risky setting → تنظیم پرخطر / خطرناک تنظیم ⚠
 - severity words in the ADMX → Dari کم / متوسط / زیاد ⚠, Pashto ټیټ / منځنی / لوړ ⚠
 - `MCP`, check ids, catalogue ids (`claude-code`, `codex`) and product names stay in English.
+
+## Added 2026-12-19 (profiles reached through a link, per-user path readers): machine-translated, unreviewed ⚠
+
+3 keys: `sum.common.profiles_linked.one`, `sum.common.profiles_linked.many`, `rem.common.profiles_linked`. New terms; please confirm:
+- reached through a link → Dari از راه لینک به آن می‌رسد ⚠, Pashto د لینک له لارې ورته رسېږي ⚠ (link as in `setting.linux.protected_symlinks`)
+- real folder → Dari فولدر اصلی ⚠, Pashto اصلي فولډر ⚠
+- `AppData` and "junction" stay in English (Windows names).

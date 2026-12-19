@@ -151,10 +151,13 @@ pub fn load() -> Vec<Detection> {
 fn save(list: &[Detection]) -> std::io::Result<()> {
     let p = path();
     if let Some(d) = p.parent() {
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::create_dir_all(d)?;
     }
     let tmp = p.with_extension("json.tmp");
+    // path-ok: the agent's own state folder (SYSTEM/root only).
     std::fs::write(&tmp, serde_json::to_vec_pretty(list).map_err(std::io::Error::other)?)?;
+    // path-ok: the agent's own state folder (SYSTEM/root only).
     std::fs::rename(tmp, p)
 }
 
@@ -190,10 +193,13 @@ pub fn load_status() -> Status {
 pub fn save_status(s: &Status) {
     let p = status_path();
     if let Some(d) = p.parent() {
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         let _ = std::fs::create_dir_all(d);
     }
     let tmp = p.with_extension("json.tmp");
+    // path-ok: the agent's own state folder (SYSTEM/root only).
     if std::fs::write(&tmp, serde_json::to_vec_pretty(s).unwrap_or_default()).is_ok() {
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         let _ = std::fs::rename(tmp, p);
     }
 }

@@ -483,7 +483,8 @@ fn with_linked(meta: &crate::CheckMeta, mut findings: Vec<crate::Finding>, linke
         .warn(summary)
         .key(key, &[("n", &n.to_string())])
         .evidence("profiles_through_link", linked.join("; "))
-        .remediation("Their profile or AppData folder is a junction or link to another place; the service never reads through one. Point the profile at its real folder to have it checked.");
+        .remediation("Their profile or AppData folder is a junction or link to another place, and the service never reads through one. Point the profile at its real folder to have it checked.")
+        .remedy_with(crate::Tier::Manual, "rem.common.profiles_linked", &[], |r| r);
     gap.severity = meta.severity.min(Severity::Low);
     match findings.as_mut_slice() {
         [only] if only.status == Status::Pass => {
@@ -492,6 +493,7 @@ fn with_linked(meta: &crate::CheckMeta, mut findings: Vec<crate::Finding>, linke
             only.status = Status::Warn;
             only.severity = gap.severity;
             only.remediation = gap.remediation;
+            only.remedy = gap.remedy;
             only.evidence.insert("checked".into(), checked);
             for (k, v) in gap.evidence {
                 only.evidence.entry(k).or_insert(v);
@@ -662,6 +664,7 @@ mod path_tests {
         assert_eq!(one[0].summary_key.as_ref().unwrap().key, "sum.common.profiles_linked.one");
         assert_eq!(one[0].evidence["checked"], "All fine");
         assert_eq!(one[0].evidence["profiles_through_link"], "bob");
+        assert!(format!("{:?}", one[0].remedy).contains("rem.common.profiles_linked"), "translatable advice");
         let two = with_linked(&meta, vec![meta.pass("a"), meta.fail("b")], &["a".into(), "b".into()]);
         assert_eq!(two.len(), 3);
         assert_eq!(two[2].summary_key.as_ref().unwrap().key, "sum.common.profiles_linked.many");

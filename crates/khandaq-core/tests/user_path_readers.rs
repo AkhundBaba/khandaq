@@ -83,6 +83,15 @@ const BANNED: &[&str] = &[
     "read_link(",
     ".is_dir()",
     ".is_file()",
+    // Writes by path follow links too, and as SYSTEM/root that is worse.
+    "fs::write(",
+    "remove_file(",
+    "remove_dir(",
+    "remove_dir_all(",
+    "fs::rename(",
+    "create_dir(",
+    "create_dir_all(",
+    "File::create(",
 ];
 
 /// `.is_dir()` / `.is_file()` on a listing entry's own type is no path call,
@@ -96,18 +105,17 @@ fn hits(src: &str) -> Vec<String> {
     let mut i = 0;
     while i < lines.len() {
         let line = lines[i];
-        // A test module: skip to its closing brace, then go on checking.
+        // A test module: skip to its closing brace, which rustfmt puts on a
+        // line of its own at the `mod` line's indent (braces inside string
+        // literals would fool counting), then go on checking.
         if line.trim_start().starts_with("#[cfg(") && line.contains("test") && lines.get(i + 1).is_some_and(|n| n.contains("mod ")) {
-            let (mut depth, mut opened) = (0i32, false);
-            i += 1;
-            while i < lines.len() {
-                depth += lines[i].matches('{').count() as i32 - lines[i].matches('}').count() as i32;
-                opened |= lines[i].contains('{');
+            let indent = &lines[i + 1][..lines[i + 1].len() - lines[i + 1].trim_start().len()];
+            let close = format!("{indent}}}");
+            i += 2;
+            while i < lines.len() && lines[i].trim_end() != close {
                 i += 1;
-                if opened && depth <= 0 {
-                    break;
-                }
             }
+            i += 1;
             continue;
         }
         let code = line.split("//").next().unwrap_or("");
@@ -184,8 +192,12 @@ fn the_guard_sees_path_calls() {
     assert_eq!(hits("fn a() { std::fs::metadata(p).ok()?.file_type().is_dir(); }").len(), 1);
     assert_eq!(hits("fn a() { p.metadata(); p.canonicalize(); }").len(), 1);
     assert_eq!(hits("fn a() { std::fs::OpenOptions::new().read(true).open(p); }").len(), 1);
+    assert_eq!(hits("fn a() { std::fs::write(p, b); }").len(), 1);
+    assert_eq!(hits("fn a() { std::fs::remove_file(p); }").len(), 1);
     assert!(hits("// path-ok: /etc is root's\nfn a() { std::fs::read_to_string(\"/etc/passwd\"); }").is_empty());
     // Test modules are skipped, and code after one is checked again.
     assert!(hits("fn a() {}\n#[cfg(test)]\nmod tests {\n    fn b() { p.exists(); }\n}").is_empty());
     assert_eq!(hits("#[cfg(test)]\nmod tests {\n    fn b() { p.exists(); }\n}\nfn c() { p.exists(); }").len(), 1);
+    // A brace in a string inside the test module does not end it early.
+    assert!(hits("#[cfg(test)]\nmod tests {\n    fn b() { let _ = r#\"{\"a\": 1}\"#; }\n    fn c() { p.exists(); }\n}").is_empty());
 }

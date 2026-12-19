@@ -235,26 +235,37 @@ mod canary_io {
 
 #[cfg(not(windows))]
 mod canary_io {
-    use std::io::{Result, Write};
+    use std::io::{ErrorKind, Read, Result, Write};
     use std::path::Path;
 
+    use crate::safefs::{Destination, Removal, dir_owner};
+
+    /// Read through the folder handle `safefs` opens from `/` with `O_NOFOLLOW`
+    /// at every step, never through a link.
     pub fn read(path: &Path) -> Result<Vec<u8>> {
-        // path-ok: Unix, after the caller's `userfile::kind` probe; links above the name are followed by design.
-        std::fs::read(path)
+        let mut bytes = Vec::new();
+        Removal::open(path)?.file().take(16 << 20).read_to_end(&mut bytes)?;
+        Ok(bytes)
     }
 
+    /// Replaces whatever plain file is there with a new canary owned by the
+    /// folder's owner, created (`O_EXCL | O_NOFOLLOW`) relative to a folder
+    /// handle whose every step belongs to root or that owner, as the decoys are.
     pub fn write(path: &Path, bytes: &[u8]) -> Result<()> {
-        // `unlink` removes a link itself, never its target, and `create_new` (O_EXCL) never follows one.
-        match std::fs::remove_file(path) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
-            _ => {}
+        let dir = path.parent().ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "no folder"))?;
+        let name = path.file_name().ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "no name"))?;
+        let owner = dir_owner(dir)?;
+        let dest = Destination::open(dir, Some(&owner))?;
+        match Removal::open(path) {
+            Ok(old) => old.remove()?,
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
         }
-        // path-ok: O_CREAT | O_EXCL refuses anything already at the name, a link included.
-        std::fs::OpenOptions::new().write(true).create_new(true).open(path)?.write_all(bytes)
+        dest.create_owned(name, &owner)?.write_all(bytes)
     }
 
     pub fn remove(path: &Path) -> Result<()> {
-        std::fs::remove_file(path)
+        Removal::open(path)?.remove()
     }
 }
 
@@ -345,8 +356,11 @@ pub fn planted_decoys() -> Vec<Decoy> {
 fn save_decoys(list: &[Decoy]) {
     let path = decoys_file();
     let r = match list.is_empty() {
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         true => std::fs::remove_file(&path).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }),
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         false => std::fs::create_dir_all(crate::config::data_dir())
+            // path-ok: the agent's own state folder (SYSTEM/root only).
             .and_then(|()| std::fs::write(&path, serde_json::to_vec_pretty(list).unwrap_or_default())),
     };
     if let Err(e) = r {
@@ -427,6 +441,7 @@ fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Re
         f.write_all(bytes)
     })();
     if let Err(e) = result {
+        // path-ok: only empty folders the decoy made; rmdir never follows a link at the name.
         made.iter().rev().for_each(|d| _ = std::fs::remove_dir(d));
         return Err(e);
     }
@@ -452,6 +467,7 @@ pub fn remove_decoys_in(planted: &[Decoy]) -> Vec<Decoy> {
             tracing::info!(path = %d.path.display(), "decoy was changed; left in place");
         }
         // Only an empty folder goes; a link in its place is not followed.
+        // path-ok: as above.
         d.made_dirs.iter().rev().for_each(|m| _ = std::fs::remove_dir(m));
     }
     kept
@@ -556,6 +572,33 @@ mod tests {
         assert!(plant(&folders).iter().all(|c| c.state == State::Ok), "repaired");
         remove(&folders);
         assert!(!c[0].path.exists() && !c[1].path.exists());
+    }
+
+    /// Unix: a canary folder reached through a symbolic link (at it or above
+    /// it) is neither read, written nor emptied through it.
+    #[cfg(unix)]
+    #[test]
+    fn canaries_never_go_through_a_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir_all(real.join("Documents")).unwrap();
+        std::os::unix::fs::symlink(&real, dir.path().join("link")).unwrap();
+        for via in [dir.path().join("link"), dir.path().join("link").join("Documents")] {
+            assert!(plant(std::slice::from_ref(&via)).iter().all(|c| c.state == State::Failed), "{}", via.display());
+        }
+        assert_eq!(std::fs::read_dir(real.join("Documents")).unwrap().count(), 0, "nothing written through the link");
+        let docs = real.join("Documents");
+        let ok = plant(std::slice::from_ref(&docs));
+        assert!(ok.iter().all(|c| c.state == State::Ok));
+        remove(&[dir.path().join("link").join("Documents")]);
+        assert!(ok.iter().all(|c| c.path.exists()), "nothing removed through the link");
+        // A link in a canary's own place is never written through.
+        let target = dir.path().join("target");
+        std::fs::write(&target, b"theirs").unwrap();
+        std::fs::remove_file(&ok[0].path).unwrap();
+        std::os::unix::fs::symlink(&target, &ok[0].path).unwrap();
+        assert_eq!(plant(std::slice::from_ref(&docs))[0].state, State::Failed);
+        assert_eq!(std::fs::read(&target).unwrap(), b"theirs");
     }
 
     /// Windows: a canary folder reached through a junction is neither read,
