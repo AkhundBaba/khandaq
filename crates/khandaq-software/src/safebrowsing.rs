@@ -1,12 +1,13 @@
 //! `sw.browser.safebrowsing`: Safe Browsing turned off in a Chrome or Brave profile.
 
-use std::fs;
+use std::path::Path;
 use std::time::Duration;
 
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity};
 use serde_json::Value;
 
-use crate::extensions::{CHROMIUM_BROWSERS, chromium_profiles, user_dirs};
+use crate::extensions::{CHROMIUM_BROWSERS, chromium_profiles, read_json, user_dirs};
+use khandaq_core::safe::userfile::{self, Owner};
 
 /// Safe Browsing state from a profile's `Preferences`: `Some(false)` only
 /// when explicitly disabled (absent means the default, which is on).
@@ -62,13 +63,13 @@ impl Check for SafeBrowsing {
         let mut findings = Vec::new();
         let mut checked = Vec::new();
         for user in user_dirs() {
+            // `<home>\AppData\Local`: the files must belong to that home's account.
+            let owner = user.local.parent().and_then(Path::parent).map_or(Owner::Unknown, userfile::owner_of_home);
             // Edge uses Microsoft Defender SmartScreen instead; see the OS checks.
             for (browser, rel) in CHROMIUM_BROWSERS.iter().filter(|(b, _)| *b != "Edge") {
                 for profile in chromium_profiles(&user.local.join(rel)) {
-                    let Ok(text) = fs::read_to_string(profile.join("Preferences")) else {
-                        continue;
-                    };
-                    let Ok(prefs) = serde_json::from_str::<Value>(&text) else {
+                    // Read as the profile owner's own file, never through a link.
+                    let Some(prefs) = read_json(&profile.join("Preferences"), &owner) else {
                         continue;
                     };
                     let profile_name = profile.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -106,7 +107,8 @@ impl Check for SafeBrowsing {
                     .evidence("profiles", checked.join("; ")),
             );
         }
-        Ok(findings)
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, findings))
     }
 }
 

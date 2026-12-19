@@ -197,9 +197,11 @@ pub fn dir_size(dir: &Path) -> Option<(u64, bool)> {
 
 #[cfg(not(windows))]
 pub fn dir_size(dir: &Path) -> Option<(u64, bool)> {
+    // path-ok: Unix: links above the last name are followed by design (`userfile.rs`); the folder and its entries never are.
     std::fs::symlink_metadata(dir).ok().filter(|m| m.is_dir())?;
     let (mut stack, mut total, mut seen) = (vec![dir.to_path_buf()], 0u64, 0usize);
     while let Some(d) = stack.pop() {
+        // path-ok: as above.
         let Ok(entries) = std::fs::read_dir(&d) else { continue };
         for e in entries.flatten() {
             seen += 1;
@@ -208,8 +210,9 @@ pub fn dir_size(dir: &Path) -> Option<(u64, bool)> {
             }
             match e.file_type() {
                 Ok(t) if t.is_symlink() => {}
+                // path-ok: listing entries, never followed.
                 Ok(t) if t.is_dir() => stack.push(e.path()),
-                Ok(_) => total += e.metadata().map(|m| m.len()).unwrap_or(0),
+                Ok(_) => total += e.metadata().map(|m| m.len()).unwrap_or(0), // path-ok: a non-link entry's own size
                 Err(_) => {}
             }
         }
@@ -354,6 +357,7 @@ pub fn parse_df(text: &str) -> Option<(u64, u64)> {
 
 /// The directories of `parent` (each user's folder, for per-user places).
 fn subdirs(parent: &Path) -> Vec<PathBuf> {
+    // path-ok: the profiles root, machine-wide; entries are not followed.
     std::fs::read_dir(parent)
         .map(|rd| rd.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| e.path()).collect())
         .unwrap_or_default()

@@ -216,7 +216,8 @@ impl Check for AiConfig {
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         let cat = scan::catalogue();
         let (docs, unreadable) = scan::docs(cat, &scan::users());
-        Ok(self.findings(cat, &docs, &unreadable))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(cat, &docs, &unreadable)))
     }
 }
 

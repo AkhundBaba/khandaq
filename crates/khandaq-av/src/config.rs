@@ -475,6 +475,7 @@ impl AvConfig {
     /// `av.json` only, without policy: what the settings action edits and saves.
     pub fn load_local() -> Self {
         let path = Self::path();
+        // path-ok: the agent's own configuration.
         match std::fs::read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
                 tracing::warn!("{}: {e}; using defaults", path.display());
@@ -488,10 +489,13 @@ impl AvConfig {
     pub fn save(&self) -> std::io::Result<()> {
         let path = Self::path();
         if let Some(dir) = path.parent() {
+            // path-ok: the agent's own state folder (SYSTEM/root only).
             std::fs::create_dir_all(dir)?;
         }
         let tmp = path.with_extension("json.tmp");
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::write(&tmp, serde_json::to_vec_pretty(self).map_err(std::io::Error::other)?)?;
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::rename(tmp, path)
     }
 

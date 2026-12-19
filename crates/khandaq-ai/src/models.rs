@@ -6,7 +6,6 @@
 //! flagged. Nothing is loaded or run; reads are capped per file, per folder
 //! and in time.
 
-use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -16,6 +15,7 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 use crate::catalogue::{Catalogue, Models, expand};
 use crate::pickle::{self, End, Format};
 use crate::scan::{self, Owner, User};
+use khandaq_core::safe::userfile::Kind;
 
 /// Bytes of one pickle read (a model's pickle is its structure, not its weights: KB to a few MB).
 const MAX_PICKLE: u64 = 64 * 1024 * 1024;
@@ -211,7 +211,7 @@ fn tally(cat: &Catalogue, user: &User, owner: &Owner, deadline: Instant) -> Tall
         let mut stack = vec![(root, 0)];
         let mut seen = 0;
         'walk: while let Some((dir, depth)) = stack.pop() {
-            for e in fs::read_dir(&dir).into_iter().flatten().flatten() {
+            for (name, kind) in khandaq_core::safe::userfile::list(&dir).unwrap_or_default() {
                 seen += 1;
                 if seen > MAX_ENTRIES {
                     break 'walk;
@@ -220,13 +220,12 @@ fn tally(cat: &Catalogue, user: &User, owner: &Owner, deadline: Instant) -> Tall
                     t.out_of_time = true;
                     return t;
                 }
-                let Ok(ft) = e.file_type() else { continue };
-                let path = e.path();
-                if ft.is_dir() && depth < MAX_DEPTH && !e.file_name().to_string_lossy().starts_with('.') {
+                let path = dir.join(&name);
+                if kind == Kind::Dir && depth < MAX_DEPTH && !name.to_string_lossy().starts_with('.') {
                     stack.push((path, depth + 1));
                     continue;
                 }
-                if !ft.is_file() {
+                if kind != Kind::File {
                     continue;
                 }
                 let ext = path.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -351,7 +350,8 @@ impl Check for AiModels {
         let cat = scan::catalogue();
         let tallies: Vec<Tally> =
             scan::users().iter().filter(|u| u.home.is_some()).map(|u| tally(cat, u, &scan::owner_of(u), deadline)).collect();
-        Ok(self.findings(&tallies))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&tallies)))
     }
 }
 
@@ -359,6 +359,7 @@ impl Check for AiModels {
 mod tests {
     use super::*;
     use khandaq_core::Status;
+    use std::fs;
     use std::io::{Cursor, Write};
 
     fn models() -> Models {

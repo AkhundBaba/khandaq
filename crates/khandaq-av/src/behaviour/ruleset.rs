@@ -93,6 +93,7 @@ impl RuleSet {
         let root = crate::content::content_dir();
         if let Some((entry, dir)) = crate::content::active_in(&root) {
             let sigma_dir = dir.join("sigma");
+            // path-ok: the agent's own content folder.
             if sigma_dir.is_dir() {
                 set.content_sequence = Some(entry.sequence);
                 set.add_dir(&sigma_dir, &format!("content {}", entry.sequence), platform);
@@ -120,6 +121,7 @@ impl RuleSet {
             .take(MAX_CONTENT_FILES)
             .collect();
         for f in files {
+            // path-ok: the agent's own content folder.
             match std::fs::read_to_string(f.path()) {
                 Ok(text) => {
                     let name = f.path().strip_prefix(dir).unwrap_or(f.path()).display().to_string();

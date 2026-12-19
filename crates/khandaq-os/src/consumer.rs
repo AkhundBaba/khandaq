@@ -182,6 +182,7 @@ mod live {
         // Store apps (1Password, Bitwarden from the Microsoft Store) register a package folder.
         if let Some(local) = std::env::var_os("ProgramFiles").map(std::path::PathBuf::from) {
             let apps = local.join("WindowsApps");
+            // path-ok: Program Files\WindowsApps, machine-wide.
             if let Ok(read) = std::fs::read_dir(apps) {
                 names.extend(read.filter_map(Result::ok).map(|e| e.file_name().to_string_lossy().into_owned()));
             }

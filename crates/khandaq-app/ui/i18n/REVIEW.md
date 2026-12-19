@@ -403,3 +403,10 @@ New terms; please confirm:
 - slow-down (throttling) → Dari کُند شدن ⚠, Pashto ورو کېدل ⚠; fan → Dari پکه ⚠, Pashto پکه ⚠
 - index (Windows Search) → Dari فهرست‌سازی ⚠, Pashto فهرست کول ⚠; exclusion rule → قاعدهٔ استثنا / د استثنا قاعده ⚠
 - `TRIM`, `SSD`, `SMART`, `Dev Drive`, `performance mode`, `Low Power Mode`, `Balanced` and menu paths stay in English, like other product names.
+
+## Added 2026-12-19 (profiles reached through a link, per-user path readers): machine-translated, unreviewed ⚠
+
+3 keys: `sum.common.profiles_linked.one`, `sum.common.profiles_linked.many`, `rem.common.profiles_linked`. New terms; please confirm:
+- reached through a link → Dari از راه لینک به آن می‌رسد ⚠, Pashto د لینک له لارې ورته رسېږي ⚠ (link as in `setting.linux.protected_symlinks`)
+- real folder → Dari فولدر اصلی ⚠, Pashto اصلي فولډر ⚠
+- `AppData` and "junction" stay in English (Windows names).

@@ -37,7 +37,8 @@ impl Check for UserKeys {
 
     fn run(&self, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         let (keys, all_users) = live::scan(ctx.is_elevated);
-        Ok(evaluate(&self.meta, &keys, all_users))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, evaluate(&self.meta, &keys, all_users)))
     }
 }
 
@@ -171,14 +172,16 @@ pub fn evaluate(meta: &CheckMeta, keys: &[KeyFile], all_users: bool) -> Vec<Find
 }
 
 /// Reads the public files of one `.ssh` folder. Files over 256 KiB are skipped.
-fn read_dir(dir: &std::path::Path, out: &mut Vec<KeyFile>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
+fn read_ssh_dir(dir: &std::path::Path, out: &mut Vec<KeyFile>) {
+    // Listed without following links (on Windows through handles, never past one partway).
+    let Some(entries) = khandaq_core::safe::userfile::list(dir) else { return };
+    for (name, _) in entries {
+        let path = dir.join(&name);
+        let name = name.to_string_lossy().into_owned();
         if name.to_ascii_lowercase().ends_with(".pub") {
-            read_public(&e.path(), false, out);
+            read_public(&path, false, out);
         } else if is_authorized_keys(&name) {
-            read_public(&e.path(), true, out);
+            read_public(&path, true, out);
         }
     }
 }
@@ -186,6 +189,7 @@ fn read_dir(dir: &std::path::Path, out: &mut Vec<KeyFile>) {
 /// A regular file, not a symlink: the agent runs as root or SYSTEM, so a
 /// user's `x.pub` linked to a root-only file must not be followed.
 fn regular_file(path: &std::path::Path) -> Option<std::fs::Metadata> {
+    // path-ok: after `userfile::kind` (see `read_public`); the size and Unix mode bits.
     std::fs::symlink_metadata(path).ok().filter(|m| m.file_type().is_file())
 }
 
@@ -193,9 +197,13 @@ fn regular_file(path: &std::path::Path) -> Option<std::fs::Metadata> {
 /// its metadata, for the permission bits.
 fn read_public(path: &std::path::Path, authorized: bool, out: &mut Vec<KeyFile>) {
     // shortcut: checked then opened, so a link swapped in between is followed; upgrade to O_NOFOLLOW opens if that matters.
-    if regular_file(path).is_none_or(|m| m.len() > 256 * 1024) {
+    // `kind` first: on Windows it refuses a link partway, which `symlink_metadata` would follow.
+    if khandaq_core::safe::userfile::kind(path) != Some(khandaq_core::safe::userfile::Kind::File)
+        || regular_file(path).is_none_or(|m| m.len() > 256 * 1024)
+    {
         return;
     }
+    // path-ok: the shortcut above.
     let Ok(text) = std::fs::read_to_string(path) else { return };
     let private_mode = if authorized { None } else { private_mode(&path.with_extension("")) };
     for (i, line) in text.lines().enumerate() {
@@ -223,7 +231,7 @@ fn private_mode(_path: &std::path::Path) -> Option<u32> {
 mod live {
     use std::path::PathBuf;
 
-    use super::{KeyFile, read_dir, read_public};
+    use super::{KeyFile, read_public, read_ssh_dir};
     use crate::users::is_user_sid;
     use crate::util::win;
 
@@ -247,7 +255,7 @@ mod live {
         let homes = if all_users { profiles } else { std::env::var_os("USERPROFILE").map(PathBuf::from).into_iter().collect() };
         let mut out = Vec::new();
         for home in homes {
-            read_dir(&home.join(".ssh"), &mut out);
+            read_ssh_dir(&home.join(".ssh"), &mut out);
         }
         // OpenSSH Server's keys for members of Administrators.
         if all_users {
@@ -262,12 +270,13 @@ mod live {
 mod live {
     use std::path::PathBuf;
 
-    use super::{KeyFile, read_dir};
+    use super::{KeyFile, read_ssh_dir};
 
     /// Home folders of root and login users (Linux: `/etc/passwd`; macOS: `/Users`).
     fn homes() -> Vec<PathBuf> {
         if cfg!(target_os = "macos") {
             let mut out = vec![PathBuf::from("/var/root")];
+            // path-ok: the profiles root is machine-wide.
             if let Ok(entries) = std::fs::read_dir("/Users") {
                 out.extend(
                     entries
@@ -282,6 +291,7 @@ mod live {
             }
             return out;
         }
+        // path-ok: root's own file.
         let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
         passwd
             .lines()
@@ -298,7 +308,7 @@ mod live {
         let mut out = Vec::new();
         let homes = if elevated { homes() } else { std::env::var_os("HOME").map(PathBuf::from).into_iter().collect() };
         for home in homes {
-            read_dir(&home.join(".ssh"), &mut out);
+            read_ssh_dir(&home.join(".ssh"), &mut out);
         }
         (out, elevated)
     }
@@ -365,6 +375,35 @@ mod tests {
         assert!(!is_authorized_keys("known_hosts"));
     }
 
+    /// A junction at `link` to `target` (any user can make one).
+    #[cfg(windows)]
+    fn junction(target: &std::path::Path, link: &std::path::Path) {
+        std::fs::create_dir(link).unwrap();
+        khandaq_core::safe::windows::set_mount_point(link, target).unwrap();
+    }
+
+    /// Windows: a `.ssh` folder reached through a junction partway is not read.
+    #[cfg(windows)]
+    #[test]
+    fn never_reads_past_a_junction_partway() {
+        let dir = std::env::temp_dir().join(format!("khandaq-sshkeys-partway-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real").join(".ssh")).unwrap();
+        std::fs::write(dir.join("real").join(".ssh").join("id_rsa.pub"), format!("ssh-rsa {} a@example\n", encode(&rsa_blob(1024))))
+            .unwrap();
+        junction(&dir.join("real"), &dir.join("link"));
+        let (mut direct, mut via) = (Vec::new(), Vec::new());
+        read_ssh_dir(&dir.join("real").join(".ssh"), &mut direct);
+        read_ssh_dir(&dir.join("link").join(".ssh"), &mut via);
+        assert!(dir.join("link").join(".ssh").join("id_rsa.pub").exists(), "the junction works");
+        let mut one = Vec::new();
+        read_public(&dir.join("link").join(".ssh").join("id_rsa.pub"), false, &mut one);
+        let _ = std::fs::remove_dir(dir.join("link"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(direct.len(), 1);
+        assert!(via.is_empty() && one.is_empty());
+    }
+
     /// Re-review: the root/SYSTEM agent must not follow a user's symlinks.
     #[test]
     fn reads_regular_files_only() {
@@ -383,7 +422,7 @@ mod tests {
             std::os::unix::fs::symlink(outside.join("secret"), dir.join("id_rsa")).unwrap();
         }
         let mut out = Vec::new();
-        read_dir(&dir, &mut out);
+        read_ssh_dir(&dir, &mut out);
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(out.len(), 1, "{out:?}");
         assert!(out[0].path.ends_with("id_rsa.pub"));

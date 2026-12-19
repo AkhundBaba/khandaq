@@ -221,16 +221,20 @@ impl Journal {
     }
 
     pub fn load(&self) -> BTreeMap<String, Record> {
+        // path-ok: the agent's own undo records.
         std::fs::read_to_string(&self.path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
     }
 
     pub fn save(&self, records: &BTreeMap<String, Record>) -> Result<(), String> {
         if let Some(dir) = self.path.parent() {
+            // path-ok: the agent's own state folder (SYSTEM/root only).
             std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
         let text = serde_json::to_string_pretty(records).map_err(|e| e.to_string())?;
         let tmp = self.path.with_extension("json.tmp");
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+        // path-ok: the agent's own state folder (SYSTEM/root only).
         std::fs::rename(&tmp, &self.path).map_err(|e| format!("{}: {e}", self.path.display()))
     }
 }

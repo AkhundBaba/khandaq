@@ -183,11 +183,25 @@ audit trail, which no user can rewrite, and shows it:
   it, from the drive root down, without following reparse points: a junction
   or symbolic link anywhere on the path (even one to a network share) is
   refused before anything past it is opened, and those folders are listed and
-  entered through handles. Some other readers of user folders (AI tool, rule
-  and model folders, browser extensions, developer tools) still list folders
-  by path and are being moved over; a junction cannot point to a share, so
-  what remains is a directory symbolic link, which needs Developer Mode or an
-  administrator to make. Linux and macOS keep
+  entered through handles. Every other reader of user folders probes and
+  lists the same way (`safe::userfile::kind` and `list`): AI tools, skills,
+  rule and model folders, browser profiles and extensions, developer tools,
+  SSH keys, Startup folders, File History, remote-access logs, and the
+  antivirus's scan folders, browser download folders and canary folders.
+  Canaries are read, replaced and deleted, and Startup items renamed and put
+  back, through handles too. A build test finds every module of the checking
+  crates that names a per-user place (`homes()`, `AppData`, `~/`, ...) and
+  fails if one uses `read_dir`, `exists`, `is_dir`, `metadata`,
+  `canonicalize` or a path-based open without a written reason. A profile
+  whose folder, `AppData`, `AppData\Local` or `AppData\Roaming` is itself a
+  junction (moved to another drive, say) is never read through it; the
+  per-user checks then say "N user profiles not checked (reached through a
+  link)" instead of passing. What is left is a race, not a path: SSH keys
+  and remote-access logs are checked this way and then opened by path, so
+  only a link swapped in between those two steps is followed (a junction
+  cannot point to a share; a directory symbolic link needs Developer Mode or
+  an administrator), and the antivirus opens the files it scans by path
+  below folders it found link-free. Linux and macOS keep
   following links above the last name: a Unix path lookup cannot reach a
   network share on its own, and the owner check on the opened file stops
   other users' files.
@@ -297,7 +311,10 @@ downloaded;
 Linux: Downloads, Desktop, `~/.config/autostart`, `~/.local/bin`; plus the
 system temp folders and all-users Startup (Linux: `/tmp`, `/var/tmp`,
 `/dev/shm`, `/etc/xdg/autostart`), browser download folders and running
-programs' images), full (fixed
+programs' images; a folder that is a link or junction, or has one above it on
+Windows, and a browser download folder on a network share are left out: the
+service never connects out to scan, and as the machine account it usually
+could not read a redirected share anyway), full (fixed
 drives minus OS-only and pseudo filesystems), or one path. Each scan writes one
 JSON line per file (path, size, SHA-256, result) to `scans/` and records
 detections in `scans/detections.json`.

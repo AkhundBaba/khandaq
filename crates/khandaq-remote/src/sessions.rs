@@ -139,7 +139,12 @@ pub fn last_incoming(sessions: &[Session], log: SessionLog) -> Option<&Session> 
 
 /// Reads up to the last [`TAIL_BYTES`] of a file as text (UTF-8 or UTF-16LE).
 fn read_tail(path: &Path) -> Option<String> {
-    let mut file = File::open(path).ok()?;
+    // shortcut: probed then opened by path, so only a link swapped in between is followed; open through `userfile` once these logs get an owner.
+    // `kind` refuses a link at the last name, and on Windows one anywhere on the path.
+    if khandaq_core::safe::userfile::kind(path) != Some(khandaq_core::safe::userfile::Kind::File) {
+        return None;
+    }
+    let mut file = File::open(path).ok()?; // path-ok: the shortcut above
     let len = file.metadata().ok()?.len();
     if len > TAIL_BYTES {
         file.seek(SeekFrom::Start(len - TAIL_BYTES)).ok()?;
@@ -155,7 +160,8 @@ fn read_tail(path: &Path) -> Option<String> {
 
 /// Children of `dir` (one level), ignoring errors.
 fn children(dir: &Path) -> Vec<PathBuf> {
-    std::fs::read_dir(dir).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default()
+    // Never through a link partway on Windows (users' AppData folders are listed here).
+    khandaq_core::safe::userfile::list(dir).unwrap_or_default().into_iter().map(|(n, _)| dir.join(n)).collect()
 }
 
 fn logs_in(dir: &Path) -> Vec<PathBuf> {
@@ -205,6 +211,26 @@ fn log_files() -> Vec<(SessionLog, PathBuf)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Windows: logs under a user folder reached through a junction partway are not read.
+    #[cfg(windows)]
+    #[test]
+    fn never_reads_past_a_junction_partway() {
+        let dir = std::env::temp_dir().join(format!("khandaq-remote-partway-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("real").join("server")).unwrap();
+        std::fs::write(dir.join("real").join("server").join("a.log"), "x").unwrap();
+        std::fs::create_dir(dir.join("link")).unwrap();
+        khandaq_core::safe::windows::set_mount_point(&dir.join("link"), &dir.join("real")).unwrap();
+        let via = dir.join("link").join("server");
+        assert!(via.join("a.log").exists(), "the junction works");
+        let (direct, linked) = (logs_in(&dir.join("real").join("server")), logs_in(&via));
+        let tail = read_tail(&via.join("a.log"));
+        let _ = std::fs::remove_dir(dir.join("link"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(direct.len(), 1);
+        assert!(linked.is_empty() && tail.is_none());
+    }
 
     #[test]
     fn teamviewer_log() {
