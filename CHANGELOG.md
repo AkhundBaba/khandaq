@@ -3,7 +3,7 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0
 
 - Machine health at start and while running: `os.health.startup` (boot time
   as Windows' boot performance events or `systemd-analyze` measured it, and
@@ -127,8 +127,6 @@ Versions follow [semantic versioning](https://semver.org/).
   so Task Manager, Explorer and file Properties no longer show a blank program. On
   macOS 13 and later the agent and the login item appear as Al-Khandaq, with
   the app's icon, in System Settings > Login Items.
-
-## 1.0.5
 
 - Fix for developers: ransomware protection no longer mistakes a build for
   encryption. In 1.0.4, compiling Rust (and other compiled languages) could

@@ -3036,7 +3036,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-agent"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3079,7 +3079,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-ai"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-network",
@@ -3098,7 +3098,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-app"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "block2",
@@ -3125,7 +3125,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-av"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "cab",
@@ -3158,7 +3158,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-cli"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3182,7 +3182,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-core"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-time",
  "libc",
@@ -3197,7 +3197,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-devices"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3209,7 +3209,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "argon2",
  "axum",
@@ -3239,7 +3239,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet-client"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "getrandom 0.4.4",
  "khandaq-core",
@@ -3257,7 +3257,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-fleet-proto"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3267,7 +3267,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-hardware"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "serde",
@@ -3279,7 +3279,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-licence"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -3291,7 +3291,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-network"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-os",
@@ -3303,7 +3303,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-os"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3316,7 +3316,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-patch"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3332,7 +3332,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-publish"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "clap",
  "khandaq-av",
@@ -3347,7 +3347,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-remote"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3361,7 +3361,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-report"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "khandaq-core",
@@ -3374,7 +3374,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-software"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "khandaq-core",
  "khandaq-time",
@@ -3395,7 +3395,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-time"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "jiff 1.1.1",
  "serde",
@@ -3405,7 +3405,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-tray"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "embed-resource",
  "khandaq-core",
@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "khandaq-update"
-version = "1.0.5"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "khandaq-licence",
