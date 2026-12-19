@@ -1402,6 +1402,13 @@ pub static SETTINGS: &[Setting] = &[
         Target::Registry { key: r"SYSTEM\CurrentControlSet\Control\FileSystem", name: "DisableDeleteNotification" },
         0,
     ),
+    fix(
+        "win.trim_refs",
+        "Turn TRIM back on for SSDs with ReFS (Dev Drives)",
+        "hw.disk.trim",
+        Target::Registry { key: r"SYSTEM\CurrentControlSet\Control\FileSystem", name: "RefsDisableDeleteNotification" },
+        0,
+    ),
     compat(
         single(fix(
             "win.power_balanced",

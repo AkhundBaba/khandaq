@@ -780,6 +780,47 @@ mod tests {
         assert_eq!(key(&format!("win.search_exclude|{folder}")).stored, Some(1), "indexed again");
     }
 
+    /// Undo of the power plan refuses once the person picked another plan after the fix.
+    #[test]
+    fn power_plan_undo_leaves_a_later_choice_alone() {
+        let (saver, high) = ("a1841308-3541-4fab-bc81-f71556f20b4a", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+        let (journal, store, all) =
+            setup(seeded(&[("win.power_balanced", Prior { text: Some(saver.into()), ..prior("win.power_balanced", Some(0), None) })]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        apply(fix, &fix.plan(&win(), &args(&[("setting", "win.power_balanced")])).unwrap());
+        // The person switches to High performance by hand.
+        store
+            .values
+            .lock()
+            .unwrap()
+            .insert("win.power_balanced".into(), Prior { text: Some(high.into()), ..prior("win.power_balanced", Some(0), None) });
+        let run = &journal.runs(1).unwrap()[0];
+        let plan = undo.plan(&win(), &args(&[("run", &run.id)])).unwrap();
+        assert!(plan.warnings.iter().any(|w| w.contains("Undo will leave it as it is")), "{:?}", plan.warnings);
+        let out = apply(undo, &plan);
+        assert_ne!(out.status, OutcomeStatus::Succeeded);
+        assert!(out.items[0].detail.as_deref().unwrap_or("").contains("left as it is"), "{:?}", out.items);
+        assert_eq!(store.values.lock().unwrap()["win.power_balanced"].text.as_deref(), Some(high), "the later choice stays");
+    }
+
+    /// Undo of a Search exclusion does nothing once the folder is indexed again by
+    /// another rule: removing the rule by URL could remove the person's own.
+    #[test]
+    fn search_undo_leaves_a_later_rule_alone() {
+        let folder = r"C:\dev\app\node_modules";
+        let key = format!("win.search_exclude|{folder}");
+        let (journal, store, all) =
+            setup(seeded(&[(&key, Prior { item: Some(folder.into()), ..prior("win.search_exclude", Some(1), None) })]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        apply(fix, &fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", folder)])).unwrap());
+        // The person adds their own rule that indexes it again.
+        let theirs = Prior { item: Some(folder.into()), text: Some("their rule".into()), ..prior("win.search_exclude", Some(1), None) };
+        store.values.lock().unwrap().insert(key.clone(), theirs);
+        let run = &journal.runs(1).unwrap()[0];
+        apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
+        assert_eq!(store.values.lock().unwrap()[&key].text.as_deref(), Some("their rule"), "undo wrote nothing");
+    }
+
     #[test]
     fn guards_refuse_before_planning() {
         let (_, _, all) = setup(Memory { refuse: Some(Guard::OtherAdminEnabled), ..Memory::default() });

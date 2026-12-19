@@ -6,8 +6,9 @@
 //!   own health verdict, readable without administrator rights), the NVMe
 //!   health log page through `IOCTL_STORAGE_QUERY_PROPERTY` (a query handle
 //!   is enough on current Windows) and, as administrator (the service), the
-//!   ATA SMART attribute table through `SMART_RCV_DRIVE_DATA`. TRIM: the `DisableDeleteNotification` value that
-//!   `fsutil behavior query DisableDeleteNotify` reads.
+//!   ATA SMART attribute table through `SMART_RCV_DRIVE_DATA`. TRIM: the NTFS and ReFS values
+//!   (`DisableDeleteNotification`, `RefsDisableDeleteNotification`) that
+//!   `fsutil behavior query DisableDeleteNotify` reads; Dev Drives are ReFS.
 //! - Ubuntu/Linux: the NVMe health log through the kernel's NVMe admin ioctl
 //!   on `/dev/nvmeN` (root). SATA SMART needs ATA pass-through, which is not
 //!   read here: those drives are reported as not checked, with `smartctl` as
@@ -17,10 +18,11 @@
 //!   Failing); macOS exposes no wear counters. TRIM: `system_profiler`.
 //!
 //! Limits are data (`data/disk.json`). Nothing here writes to a drive: the
-//! one fix, turning TRIM back on, is the catalogue setting `win.trim`.
+//! only fixes, turning TRIM back on, are the catalogue settings `win.trim`
+//! (NTFS) and `win.trim_refs` (ReFS).
 
-// Each platform's probe uses only its own parsers and states; all are tested everywhere.
-#![allow(dead_code)]
+// Each platform's probe uses only its own parsers and states; tests use all of them.
+#![cfg_attr(not(test), allow(dead_code))]
 
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -328,10 +330,13 @@ pub fn assess_all(meta: &CheckMeta, disks: &[Disk], l: &Limits) -> Vec<Finding> 
 /// What the system does about TRIM for its SSDs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Trim {
-    /// Windows sends TRIM (`DisableDeleteNotification` is 0 or unset).
+    /// Windows sends TRIM on NTFS and ReFS (both values 0 or unset).
     WinOn,
-    /// Windows was told not to (`DisableDeleteNotification` 1).
-    WinOff,
+    /// Windows was told not to, on NTFS, ReFS or both (the value is not 0).
+    WinOff {
+        ntfs: bool,
+        refs: bool,
+    },
     /// Linux: `fstrim.timer` is enabled.
     LinuxTimer,
     /// Linux: a file system is mounted with `discard`.
@@ -352,10 +357,14 @@ pub fn assess_trim(meta: &CheckMeta, ssds: usize, trim: Trim) -> Finding {
         Trim::LinuxTimer => meta.pass("fstrim.timer trims the SSDs weekly").key("sum.hw.disk.trim.linux_timer", &[]),
         Trim::LinuxMount => meta.pass("SSD file systems are mounted with discard").key("sum.hw.disk.trim.linux_mount", &[]),
         Trim::MacOn => meta.pass("TRIM is on for the SSDs").key("sum.hw.disk.trim.on", &[]),
-        Trim::WinOff => meta
+        Trim::WinOff { ntfs, refs } => meta
             .warn("TRIM is turned off: SSDs slow down and wear faster")
             .key("sum.hw.disk.trim.off", &[])
-            .remediation("Turn TRIM back on (fsutil behavior set DisableDeleteNotify 0); the Fix button does it and can be undone."),
+            .remediation(
+                "Turn TRIM back on (fsutil behavior set DisableDeleteNotify NTFS 0 / ReFS 0); the Fix button does it and can be undone.",
+            )
+            .evidence("ntfs", if ntfs { "off" } else { "on" })
+            .evidence("refs", if refs { "off" } else { "on" }),
         Trim::LinuxOff => meta
             .warn("Nothing trims the SSDs: fstrim.timer is off and no file system uses discard")
             .key("sum.hw.disk.trim.linux_off", &[])
@@ -365,7 +374,11 @@ pub fn assess_trim(meta: &CheckMeta, ssds: usize, trim: Trim) -> Finding {
             .key("sum.hw.disk.trim.mac_off", &[])
             .remediation("Back up first, then run sudo trimforce enable; the Mac restarts."),
     };
-    f.evidence("ssds", ssds).evidence("trim", format!("{trim:?}"))
+    let state = match trim {
+        Trim::WinOff { .. } => "WinOff".to_string(),
+        t => format!("{t:?}"),
+    };
+    f.evidence("ssds", ssds).evidence("trim", state)
 }
 
 type Probe = fn(&CheckMeta, &CheckContext) -> Result<Vec<Finding>, CheckError>;
@@ -478,8 +491,9 @@ mod live {
 
     pub fn trim(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         let ssds = physical()?.iter().filter(|p| p.media_type == Some(4) && !matches!(p.bus_type, Some(14 | 15))).count();
-        let off = sys::reg_u32(r"SYSTEM\CurrentControlSet\Control\FileSystem", "DisableDeleteNotification")?.is_some_and(|v| v != 0);
-        Ok(vec![assess_trim(meta, ssds, if off { Trim::WinOff } else { Trim::WinOn })])
+        let off = |name| sys::reg_u32(r"SYSTEM\CurrentControlSet\Control\FileSystem", name).map(|v| v.is_some_and(|v| v != 0));
+        let (ntfs, refs) = (off("DisableDeleteNotification")?, off("RefsDisableDeleteNotification")?);
+        Ok(vec![assess_trim(meta, ssds, if ntfs || refs { Trim::WinOff { ntfs, refs } } else { Trim::WinOn })])
     }
 }
 
@@ -772,9 +786,11 @@ mod tests {
     #[test]
     fn trim_states() {
         let m = meta(TRIM_ID);
-        assert_eq!(assess_trim(&m, 0, Trim::WinOff).status, Status::NotApplicable);
+        let both = Trim::WinOff { ntfs: true, refs: true };
+        assert_eq!(assess_trim(&m, 0, both).status, Status::NotApplicable);
         assert_eq!(assess_trim(&m, 1, Trim::WinOn).status, Status::Pass);
-        let off = assess_trim(&m, 2, Trim::WinOff);
+        let off = assess_trim(&m, 2, Trim::WinOff { ntfs: false, refs: true });
+        assert_eq!((off.evidence["ntfs"].as_str(), off.evidence["refs"].as_str()), ("on", "off"));
         assert_eq!((off.status, off.summary_key.unwrap().key.as_str()), (Status::Warn, "sum.hw.disk.trim.off"));
         let mounts = "/dev/nvme0n1p2 / ext4 rw,relatime,discard 0 0\n";
         assert_eq!(linux_trim(true, ""), Trim::LinuxTimer);
@@ -784,6 +800,8 @@ mod tests {
         assert_eq!(assess_trim(&m, 1, Trim::LinuxOff).status, Status::Warn);
         assert_eq!(mac_trim("    TRIM Support: Yes\n    TRIM Support: No\n"), (2, true));
         assert_eq!(mac_trim("    TRIM Support: Yes\n"), (1, false));
+        assert_eq!(assess_trim(&m, 1, Trim::MacOn).status, Status::Pass);
+        assert_eq!(assess_trim(&m, 1, Trim::MacOff).summary_key.unwrap().key, "sum.hw.disk.trim.mac_off");
     }
 
     #[test]

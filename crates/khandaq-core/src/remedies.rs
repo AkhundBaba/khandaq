@@ -336,7 +336,13 @@ fn per_case(f: &Finding, family: OsFamily) -> R {
         ),
         "hw.disk.health" if mac => r.sh("diskutil info disk0 | grep -i smart", false),
         "hw.disk.health" => r.sh("sudo smartctl -a /dev/nvme0 || sudo smartctl -a /dev/sda", true),
-        "hw.disk.trim" if win => auto(r.fix(setting_fix("win.trim", None))).cmd("fsutil behavior query DisableDeleteNotify", false),
+        // One fix per file system that has it off; with no evidence, the NTFS one.
+        "hw.disk.trim" if win => {
+            let refs = ev(f, "refs") == Some("off");
+            let x = if ev(f, "ntfs") == Some("off") || !refs { r.fix(setting_fix("win.trim", None)) } else { r };
+            let x = if refs { x.fix(setting_fix("win.trim_refs", None)) } else { x };
+            auto(x).cmd("fsutil behavior query DisableDeleteNotify", false)
+        }
         "hw.disk.trim" if mac => r.sh("system_profiler SPNVMeDataType SPSerialATADataType | grep -i trim", false),
         "hw.disk.trim" => r.sh("systemctl status fstrim.timer", false),
         // Only a power-saving plan is switched; battery saver is the person's own switch.
@@ -1397,6 +1403,7 @@ mod tests {
                     | "os.hardening.exploit_protection"
                     | "os.identity.autologon"
                     | "os.power.plan"
+                    | "hw.disk.trim"
             );
             assert!(named || by_evidence, "{} is not offered on {check}", s.id);
         }

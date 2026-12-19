@@ -878,7 +878,9 @@ impl SettingStore for System {
             Target::SearchScopeExclude => {
                 let folder = search_folder(need(item, s)?)?;
                 match to.stored {
-                    Some(0) if !std::path::Path::new(folder).is_dir() => Err(format!("{folder} no longer exists")),
+                    Some(0) if !khandaq_os::storage::walk::is_dir(std::path::Path::new(folder)) => {
+                        Err(format!("{folder} no longer exists"))
+                    }
                     Some(0) => khandaq_os::search::scope::exclude(folder),
                     _ => khandaq_os::search::scope::remove_rule(folder),
                 }

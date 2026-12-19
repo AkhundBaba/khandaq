@@ -383,7 +383,7 @@ Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). 
 
 ## Added 2026-12-16 (machine health: `hw.disk.*`, `os.power.*`, `os.search.dev_folders`, `os.defender.dev_load`, `sw.browser.bloat`): machine-translated, unreviewed ⚠
 
-76 keys: `check.*`, `sum.*` and `rem.*` for the seven checks, and `setting.win.trim`, `setting.win.power_balanced`, `setting.win.search_exclude`.
+77 keys: `check.*`, `sum.*` and `rem.*` for the seven checks, and `setting.win.trim`, `setting.win.trim_refs`, `setting.win.power_balanced`, `setting.win.search_exclude`.
 New terms; please confirm:
 - drive health → Dari سلامت درایو ⚠, Pashto د ډرایو روغتیا ⚠; rated life (NVMe "percentage used") → Dari عمر اسمی ⚠, Pashto ټاکلی عمر ⚠; spare → Dari ظرفیت ذخیره ⚠, Pashto زېرمه ⚠
 - reallocated / pending sectors → Dari سکتور جابه‌جا شده / در انتظار ⚠, Pashto بیا ځای پر ځای شوي / په تمه سکټورونه ⚠

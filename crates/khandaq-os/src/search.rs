@@ -230,7 +230,17 @@ mod live {
 
         /// Whether the folder is indexed now.
         pub fn included(folder: &str) -> Result<bool, String> {
-            with(|s| unsafe { s.IncludedInCrawlScope(&HSTRING::from(super::super::scope_url(folder))) }.map(|b| b.as_bool()))
+            Ok(included_all(&[folder])?[0])
+        }
+
+        /// Whether each folder is indexed now, through one scope manager.
+        pub fn included_all(folders: &[&str]) -> Result<Vec<bool>, String> {
+            with(|s| {
+                folders
+                    .iter()
+                    .map(|f| unsafe { s.IncludedInCrawlScope(&HSTRING::from(super::super::scope_url(f))) }.map(|b| b.as_bool()))
+                    .collect()
+            })
         }
 
         /// Adds a rule that keeps the folder and everything in it out of the index.
@@ -287,15 +297,10 @@ mod live {
             return Ok(vec![assess_index(meta, running, &[], 0, None, l)]);
         }
         let found = dev_folders(l);
-        let mut indexed = Vec::new();
-        for f in &found {
-            let path = f.to_string_lossy();
-            match scope::included(&path) {
-                Ok(true) => indexed.push(path.into_owned()),
-                Ok(false) => {}
-                Err(e) => return Err(CheckError::Other(e)),
-            }
-        }
+        let paths: Vec<String> = found.iter().map(|f| f.to_string_lossy().into_owned()).collect();
+        let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+        let flags = scope::included_all(&refs).map_err(CheckError::Other)?;
+        let indexed: Vec<String> = paths.into_iter().zip(flags).filter(|(_, on)| *on).map(|(p, _)| p).collect();
         Ok(vec![assess_index(meta, running, &indexed, found.len(), process_cpu(&l.search_process), l)])
     }
 
