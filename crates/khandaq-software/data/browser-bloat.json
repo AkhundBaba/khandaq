@@ -1,0 +1,22 @@
+{
+  "_about": [
+    "What sw.browser.bloat measures per user and browser, and when it calls a browser heavy. src/bloat.rs reads it.",
+    "Only counts and folder sizes: extension manifests (as sw.browser.extensions reads them) and the total size of cache folders. No page, history, cookie or cache content is read.",
+    "cache_dirs: folder names inside a profile (or its cache twin) that hold the browser's disk cache.",
+    "cache_twins: [from, to] path fragments: Linux and macOS (and Firefox on Windows) keep a profile's cache under the user's cache folder, not next to the profile.",
+    "extensions_warn and profiles_warn: counts from which the browser is reported as heavy; extension_mb_warn and cache_mb_warn: sizes in MB.",
+    "Advice only: the browser's own settings remove extensions, profiles and cache. Sources: Chrome, Edge, Brave and Firefox profile layouts, 2026-12-16."
+  ],
+  "schema": 1,
+  "cache_dirs": ["Cache", "Code Cache", "GPUCache", "cache2"],
+  "cache_twins": [
+    ["\\AppData\\Roaming\\", "\\AppData\\Local\\"],
+    ["/.config/", "/.cache/"],
+    ["/.mozilla/", "/.cache/mozilla/"],
+    ["/Library/Application Support/", "/Library/Caches/"]
+  ],
+  "extensions_warn": 25,
+  "profiles_warn": 6,
+  "extension_mb_warn": 1024,
+  "cache_mb_warn": 4096
+}

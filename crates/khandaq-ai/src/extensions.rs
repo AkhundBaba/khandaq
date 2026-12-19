@@ -185,7 +185,8 @@ impl Check for AiExtensions {
         let cat = scan::catalogue();
         let all: Vec<Folder> =
             scan::users().iter().filter(|u| u.home.is_some()).flat_map(|u| folders(cat, u, &scan::owner_of(u))).collect();
-        Ok(self.findings(&cat.extensions, &all))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&cat.extensions, &all)))
     }
 }
 

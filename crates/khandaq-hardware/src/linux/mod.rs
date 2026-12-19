@@ -21,7 +21,7 @@ mod cpu;
 mod dma;
 mod fwupd;
 mod lockdown;
-mod sys;
+pub(crate) mod sys;
 mod tpm;
 
 type Probe = fn(&CheckMeta) -> Result<Vec<Finding>, CheckError>;

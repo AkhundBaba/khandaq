@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use khandaq_core::safe::userfile::{self, Owner};
+use khandaq_core::safe::userfile::{self, Kind, Owner};
 use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, Severity};
 use serde_json::Value;
 
@@ -104,43 +104,35 @@ pub(crate) fn read_json(path: &Path, owner: &Owner) -> Option<Value> {
     serde_json::from_str(&userfile::read_text(path, owner, MAX_PROFILE_FILE)?).ok()
 }
 
+/// Real sub-folders of `dir` (links and junctions left out; on Windows
+/// listed through handles, never past a link partway).
+fn subdirs(dir: &Path) -> Vec<PathBuf> {
+    userfile::list(dir).unwrap_or_default().into_iter().filter(|(_, k)| *k == Kind::Dir).map(|(n, _)| dir.join(n)).collect()
+}
+
 /// `Default` and `Profile N` directories of a Chromium user-data folder.
 pub(crate) fn chromium_profiles(user_data: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = fs::read_dir(user_data) else {
-        return Vec::new();
-    };
-    let mut out: Vec<PathBuf> = entries
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter(|e| {
-            let name = e.file_name();
-            let name = name.to_string_lossy();
-            name == "Default" || name.starts_with("Profile ")
-        })
-        .map(|e| e.path())
+    let mut out: Vec<PathBuf> = subdirs(user_data)
+        .into_iter()
+        .filter(|p| p.file_name().map(|n| n.to_string_lossy()).is_some_and(|n| n == "Default" || n.starts_with("Profile ")))
         .collect();
     out.sort();
     out
 }
 
 fn chromium_extensions(browser: &'static str, user: &str, profile: &Path, owner: &Owner) -> Vec<Extension> {
-    let Ok(ids) = fs::read_dir(profile.join("Extensions")) else {
-        return Vec::new();
-    };
     let mut out = Vec::new();
-    for id_dir in ids.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) {
-        let id = id_dir.file_name().to_string_lossy().into_owned();
+    for id_dir in subdirs(&profile.join("Extensions")) {
+        let id = id_dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         if id == "Temp" {
             continue;
         }
         // One sub-folder per version; an update can briefly leave two.
-        let Some(dir) = fs::read_dir(id_dir.path()).ok().and_then(|versions| {
-            versions
-                .flatten()
-                .filter(|v| v.path().join("manifest.json").is_file())
-                .max_by(|a, b| version::compare(&a.file_name().to_string_lossy(), &b.file_name().to_string_lossy()))
-                .map(|v| v.path())
-        }) else {
+        let Some(dir) =
+            subdirs(&id_dir).into_iter().filter(|v| userfile::kind(&v.join("manifest.json")) == Some(Kind::File)).max_by(|a, b| {
+                version::compare(&a.file_name().unwrap_or_default().to_string_lossy(), &b.file_name().unwrap_or_default().to_string_lossy())
+            })
+        else {
             continue;
         };
         let Some(manifest) = read_json(&dir.join("manifest.json"), owner) else {
@@ -220,7 +212,8 @@ pub(crate) fn user_dirs() -> Vec<UserDirs> {
             continue;
         }
         let local = entry.path().join(r"AppData\Local");
-        if out.iter().any(|u| u.local == local) || fs::read_dir(&local).is_err() {
+        // Listed through handles: a link at or above `AppData\Local` is not followed.
+        if out.iter().any(|u| u.local == local) || userfile::list(&local).is_none() {
             continue;
         }
         out.push(UserDirs { name, roaming: entry.path().join(r"AppData\Roaming"), local });
@@ -299,13 +292,11 @@ pub fn parse_profiles_ini(text: &str) -> Vec<(String, bool)> {
 /// any `profiles.ini` in `dir` or its parent lists (absolute paths included).
 pub(crate) fn firefox_profiles(dir: &Path, owner: &Owner) -> Vec<PathBuf> {
     // Metadata of the name itself (links not followed), and only on a local path.
-    let is_file = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.is_file());
+    let is_file = |p: &Path| userfile::kind(p) == Some(Kind::File);
     let is_profile = |p: &Path| userfile::local_path(p) && (is_file(&p.join("prefs.js")) || is_file(&p.join("extensions.json")));
     let mut out: Vec<PathBuf> = Vec::new();
-    if userfile::dir_checked(dir, owner)
-        && let Ok(entries) = fs::read_dir(dir)
-    {
-        out.extend(entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && is_profile(&e.path())).map(|e| e.path()));
+    if userfile::dir_checked(dir, owner) {
+        out.extend(subdirs(dir).into_iter().filter(|p| is_profile(p)));
     }
     for base in [Some(dir), dir.parent()].into_iter().flatten() {
         let Some(text) = userfile::read_text(&base.join("profiles.ini"), owner, 1024 * 1024) else { continue };
@@ -500,7 +491,8 @@ impl Check for BrowserExtensions {
         extensions.sort_by(|a, b| {
             (a.browser, &a.user, &a.profile, a.name.to_lowercase()).cmp(&(b.browser, &b.user, &b.profile, b.name.to_lowercase()))
         });
-        Ok(self.findings(&extensions))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&extensions)))
     }
 }
 
@@ -552,6 +544,39 @@ pub(crate) mod tests {
         assert_eq!(addons.len(), 1);
         assert_eq!(addons[0].name, "uBlock Origin");
         assert_eq!(broad_permissions(&addons[0].permissions), ["<all_urls>", "webRequest"]);
+    }
+
+    /// A junction at `link` to `target` (any user can make one).
+    #[cfg(windows)]
+    fn junction(target: &std::path::Path, link: &std::path::Path) {
+        std::fs::create_dir(link).unwrap();
+        khandaq_core::safe::windows::set_mount_point(link, target).unwrap();
+    }
+
+    /// Windows: profiles, extensions and Firefox profiles behind a junction partway are not listed.
+    #[cfg(windows)]
+    #[test]
+    fn never_lists_past_a_junction_partway() {
+        let base = std::env::temp_dir().join(format!("khandaq-ext-partway-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let data = base.join("real").join("User Data");
+        let ext = data.join("Default").join("Extensions").join("abc").join("1.0");
+        fs::create_dir_all(&ext).unwrap();
+        fs::write(ext.join("manifest.json"), r#"{"name":"x","version":"1.0"}"#).unwrap();
+        fs::create_dir_all(base.join("real").join("ff").join("p1")).unwrap();
+        fs::write(base.join("real").join("ff").join("p1").join("prefs.js"), "").unwrap();
+        let owner = me(&ext.join("manifest.json"));
+        junction(&base.join("real"), &base.join("link"));
+        let via = base.join("link").join("User Data");
+        assert_eq!(chromium_profiles(&data).len(), 1);
+        assert!(via.join("Default").exists(), "the junction works");
+        assert!(chromium_profiles(&via).is_empty());
+        assert_eq!(chromium_extensions("Chrome", "alice", &data.join("Default"), &owner).len(), 1);
+        assert!(chromium_extensions("Chrome", "alice", &via.join("Default"), &owner).is_empty());
+        assert_eq!(firefox_profiles(&base.join("real").join("ff"), &owner).len(), 1);
+        assert!(firefox_profiles(&base.join("link").join("ff"), &owner).is_empty());
+        let _ = fs::remove_dir(base.join("link"));
+        let _ = fs::remove_dir_all(&base);
     }
 
     /// The owner the test's own files have (the account running the tests).

@@ -470,6 +470,20 @@ fn per_case_checks_have_a_sentence_per_problem() {
         "profile",
         "profile_one",
         "many_one",
+        // Machine health (wave 5): healthy, not applicable or nothing to read.
+        "nvme_ok",
+        "ata_ok",
+        "os_ok",
+        "mac_ok",
+        "not_read",
+        "no_access",
+        "no_ssd",
+        "on",
+        "linux_timer",
+        "linux_mount",
+        "unknown",
+        "indexing_off",
+        "not_running",
     ];
     let en = strings("en");
     let mut checked = 0;

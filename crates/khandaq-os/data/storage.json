@@ -9,6 +9,9 @@
     "idle_days: offered only when nothing inside changed for this long (newer means in use). self_cleans: the tool trims it itself, so it is reported, never offered.",
     "offer: false for a folder whose size is not what its clean command frees (a disk image): reported with the command, never counted as reclaimable.",
     "links_if: a file inside that marks a hard-linked layout (pnpm's node_modules/.modules.yaml); only those pay for counting links on Windows.",
+    "indexer (os.search.dev_folders, os.defender.dev_load, Windows): folders inside projects that Windows Search gains nothing from indexing, looked for under projects.roots",
+    "up to projects.max_depth, at most max_folders; the processes whose average CPU use is measured, as a percentage of one core since they started,",
+    "reported only after min_hours of running. Al-Khandaq never adds antivirus exclusions.",
     "Sources: each tool's documentation as of 2026-12-14."
   ],
   "schema": 1,
@@ -31,6 +34,15 @@
       { "id": "rust_target", "name": "target", "marker": "CACHEDIR.TAG", "clean": "cargo clean (in the project folder)", "min_mb": 1024, "idle_days": 30 },
       { "id": "node_modules", "name": "node_modules", "sibling": "package.json", "clean": "delete the folder; npm install (or pnpm install) brings it back when the project is used again", "min_mb": 500, "idle_days": 90, "links_if": ".modules.yaml" }
     ]
+  },
+  "indexer": {
+    "folders": ["node_modules", "target", ".git"],
+    "max_folders": 50,
+    "search_process": "SearchIndexer.exe",
+    "search_cpu_warn": 10,
+    "defender_process": "MsMpEng.exe",
+    "defender_cpu_warn": 15,
+    "min_hours": 1
   },
   "dumps": [
     { "path": "%SYSTEMROOT%", "names": ["MEMORY.DMP"], "kind": "kernel", "depth": 0 },

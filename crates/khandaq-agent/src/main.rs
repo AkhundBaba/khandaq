@@ -26,6 +26,7 @@ mod driver_fix;
 mod e2e_tests;
 mod evidence;
 mod fixes;
+mod footprint;
 mod history;
 #[cfg(windows)]
 mod install_id;
@@ -310,6 +311,7 @@ fn host(paths: &Paths, loaded: &Loaded, commands: mpsc::Sender<agent::Command>) 
     let mut registry = registry::collect(&ctx.platform);
     registry.checks.push(Box::new(config::ConfigCheck::new(loaded)));
     registry.checks.push(Box::new(lifecycle::IntegrityCheck::new()));
+    registry.checks.push(Box::new(footprint::Footprint::new(paths, &loaded.config.retention)));
     registry.checks.push(Box::new(selfupdate::StalenessCheck::new()));
     registry.checks.push(Box::new(khandaq_av::worker::check::WorkerStatus::new()));
     let mut store = store::Store::open(&paths.db()).unwrap_or_else(|e| {

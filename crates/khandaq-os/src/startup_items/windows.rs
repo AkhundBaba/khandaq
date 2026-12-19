@@ -1,12 +1,14 @@
-//! Windows: scheduled tasks (Task Scheduler), Run-key values, Startup-folder files.
+//! Windows: scheduled tasks (Task Scheduler), Run-key values, Startup-folder files,
+//! automatic services (`sc.exe config start=`).
 
 use std::path::{Path, PathBuf};
 
+use khandaq_core::safe::userfile;
 use khandaq_core::safe::windows::{Signature, file_signature_cached};
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegType};
 use winreg::{RegKey, RegValue};
 
-use super::{Backend, Inspected, ItemRef, Kind, OFF_SUFFIX, Undo, run_key_allowed, startup_file_allowed, task_path_ok};
+use super::{Backend, Inspected, ItemRef, Kind, OFF_SUFFIX, Undo, run_key_allowed, service_name_ok, startup_file_allowed, task_path_ok};
 use crate::persistence::live::tasks;
 
 pub struct System;
@@ -107,6 +109,43 @@ fn hive(scope: &str) -> Result<RegKey, String> {
         .ok_or_else(|| format!("the registry of {user} is not loaded (they are not signed in)"))
 }
 
+/// A service's start settings from `Win32_Service`.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct ServiceRow {
+    path_name: Option<String>,
+    start_mode: Option<String>,
+    delayed_auto_start: Option<bool>,
+}
+
+fn service(name: &str) -> Result<Option<ServiceRow>, String> {
+    if !service_name_ok(name) {
+        return Err("not a service name".into());
+    }
+    // The name is checked above: letters, digits and - _ . $ @ only, so it cannot break the query.
+    let rows: Vec<ServiceRow> = crate::util::win::query(
+        crate::util::win::CIMV2,
+        &format!("SELECT PathName, StartMode, DelayedAutoStart FROM Win32_Service WHERE Name='{name}'"),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().next())
+}
+
+/// The `sc.exe config <name> start= <start>` arguments; only the three start types this feature uses.
+pub(crate) fn sc_start_args<'a>(name: &'a str, start: &'a str) -> Result<[&'a str; 4], String> {
+    if !service_name_ok(name) || !matches!(start, "auto" | "delayed-auto" | "demand") {
+        return Err("not a service start change this feature makes".into());
+    }
+    Ok(["config", name, "start=", start])
+}
+
+fn sc(name: &str, start: &str) -> Result<(), String> {
+    let args = sc_start_args(name, start)?;
+    let exe = PathBuf::from(system_root()).join(r"System32\sc.exe");
+    let out = std::process::Command::new(exe).args(args).output().map_err(|e| format!("sc.exe: {e}"))?;
+    if out.status.success() { Ok(()) } else { Err(format!("sc.exe: {}", String::from_utf8_lossy(&out.stdout).trim())) }
+}
+
 impl Backend for System {
     fn inspect(&self, item: &ItemRef) -> Result<Option<Inspected>, String> {
         match item.kind {
@@ -134,7 +173,8 @@ impl Backend for System {
                     return Err("not a file in a Startup folder".into());
                 }
                 let path = PathBuf::from(&item.id);
-                if !path.is_file() {
+                // Probed without following a link, even one partway along the user's profile.
+                if userfile::kind(&path) != Some(userfile::Kind::File) {
                     return Ok(None);
                 }
                 let (vendor, os_owned, note) = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")) {
@@ -143,6 +183,13 @@ impl Backend for System {
                     who_made(&item.id)
                 };
                 Ok(Some(Inspected { command: item.id.clone(), enabled: true, vendor, os_owned, note }))
+            }
+            Kind::Service => {
+                let Some(row) = service(&item.id)? else { return Ok(None) };
+                let command = row.path_name.unwrap_or_default();
+                let (vendor, os_owned, note) = who_made(&command);
+                let enabled = row.start_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("Auto"));
+                Ok(Some(Inspected { command, enabled, vendor, os_owned, note }))
             }
             _ => Err("this kind of item does not exist on Windows".into()),
         }
@@ -171,11 +218,23 @@ impl Backend for System {
                 let mut to = from.clone().into_os_string();
                 to.push(OFF_SUFFIX);
                 let to = PathBuf::from(to);
-                if to.exists() {
+                if userfile::kind(&from) != Some(userfile::Kind::File) {
+                    return Err(format!("{} is not a plain file, or has a link partway along its path", from.display()));
+                }
+                if userfile::kind(&to).is_some() {
                     return Err(format!("{} already exists", to.display()));
                 }
-                std::fs::rename(&from, &to).map_err(|e| format!("could not rename {}: {e}", from.display()))?;
+                rename_beneath(&from, &to)?;
                 Ok(Undo::Renamed { from, to })
+            }
+            Kind::Service => {
+                let row = service(&item.id)?.ok_or("the service no longer exists")?;
+                if !row.start_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("Auto")) {
+                    return Err("the service does not start automatically".into());
+                }
+                let start = if row.delayed_auto_start == Some(true) { "delayed-auto" } else { "auto" };
+                sc(&item.id, "demand")?;
+                Ok(Undo::ServiceStart { start: start.into() })
             }
             _ => Err("this kind of item does not exist on Windows".into()),
         }
@@ -197,14 +256,49 @@ impl Backend for System {
                 if !startup_file_allowed(&from.to_string_lossy()) || to.as_os_str() != format!("{}{OFF_SUFFIX}", from.display()).as_str() {
                     return Err("the recorded file does not look like one this feature renamed".into());
                 }
-                if from.exists() {
+                if userfile::kind(to) != Some(userfile::Kind::File) {
+                    return Err(format!("{} is not a plain file, or has a link partway along its path", to.display()));
+                }
+                if userfile::kind(from).is_some() {
                     return Err(format!("{} exists again; not overwriting it", from.display()));
                 }
-                std::fs::rename(to, from).map_err(|e| format!("could not rename {}: {e}", to.display()))
+                rename_beneath(to, from)
+            }
+            (Kind::Service, Undo::ServiceStart { start }) if start == "auto" || start == "delayed-auto" => {
+                // Only over what this feature set: a start type someone chose since is theirs.
+                let row = service(&item.id)?.ok_or("the service no longer exists")?;
+                let now = row.start_mode.unwrap_or_default();
+                if !now.eq_ignore_ascii_case("Manual") {
+                    return Err(format!("the service now starts as \"{now}\", not as Al-Khandaq left it; not changing it"));
+                }
+                sc(&item.id, start)
             }
             _ => Err("the recorded undo does not match this item".into()),
         }
     }
+}
+
+/// Renames the plain file `from` to `to` in the same folder through handles:
+/// the folder is opened from the drive root down and the file relative to
+/// it, so a junction swapped in after the checks above is never followed,
+/// and an existing `to` is never replaced.
+fn rename_beneath(from: &Path, to: &Path) -> Result<(), String> {
+    use khandaq_core::safe::windows as w;
+    // DELETE | FILE_READ_ATTRIBUTES: enough to rename and to check what it is.
+    const ACCESS: u32 = 0x0001_0000 | 0x0080;
+    let fail = |e: std::io::Error| format!("could not rename {}: {e}", from.display());
+    let (Some(dir), Some(name), Some(new)) = (from.parent(), from.file_name(), to.file_name()) else {
+        return Err(format!("{} has no folder", from.display()));
+    };
+    if to.parent() != Some(dir) {
+        return Err(format!("{} is not in the same folder", to.display()));
+    }
+    let d = w::open_dir_beneath(dir).map_err(fail)?;
+    let f = w::open_in(&d, name, ACCESS).map_err(fail)?;
+    if !matches!(w::kind(&f).map_err(fail)?, (w::Reparse::None | w::Reparse::Data, false)) {
+        return Err(format!("{} is not a plain file", from.display()));
+    }
+    w::rename_in(&f, &d, new).map_err(fail)
 }
 
 #[cfg(test)]
@@ -219,6 +313,16 @@ mod tests {
         for n in [1u32, 2, 3, 4, 7, 11] {
             assert_eq!(reg_type_number(&reg_type(n)), n);
         }
+    }
+
+    #[test]
+    fn service_changes_are_only_the_three_start_types() {
+        assert_eq!(sc_start_args("VendorUpdater", "demand").unwrap(), ["config", "VendorUpdater", "start=", "demand"]);
+        assert!(sc_start_args("VendorUpdater", "delayed-auto").is_ok());
+        assert!(sc_start_args("VendorUpdater", "disabled").is_err(), "never disabled: something may need it");
+        assert!(sc_start_args("a b", "auto").is_err() && sc_start_args("x' OR 1=1", "auto").is_err());
+        let item = ItemRef { kind: Kind::Service, id: "VendorUpdater".into() };
+        assert!(System.restore(&item, &Undo::ServiceStart { start: "disabled".into() }).is_err());
     }
 
     #[test]
@@ -246,6 +350,27 @@ mod tests {
         let outside = ItemRef { kind: Kind::StartupFile, id: r"C:\Windows\System32\drivers\etc\hosts".into() };
         assert!(System.disable(&outside).is_err());
         std::fs::remove_dir_all(dir.ancestors().nth(5).unwrap()).unwrap();
+    }
+
+    /// The rename goes through handles: never through a junction partway, never over an existing file.
+    #[test]
+    fn renames_never_pass_a_junction_or_replace() {
+        let base = std::env::temp_dir().join(format!("kq-su-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("real")).unwrap();
+        std::fs::write(base.join("real").join("a.lnk"), b"x").unwrap();
+        std::fs::write(base.join("real").join("taken"), b"keep").unwrap();
+        std::fs::create_dir(base.join("link")).unwrap();
+        khandaq_core::safe::windows::set_mount_point(&base.join("link"), &base.join("real")).unwrap();
+        let via = base.join("link");
+        assert!(via.join("a.lnk").exists(), "the junction works");
+        assert!(rename_beneath(&via.join("a.lnk"), &via.join("a.off")).is_err());
+        assert!(rename_beneath(&base.join("real").join("a.lnk"), &base.join("real").join("taken")).is_err());
+        assert_eq!(std::fs::read(base.join("real").join("taken")).unwrap(), b"keep");
+        rename_beneath(&base.join("real").join("a.lnk"), &base.join("real").join("a.off")).unwrap();
+        assert!(base.join("real").join("a.off").exists() && !base.join("real").join("a.lnk").exists());
+        let _ = std::fs::remove_dir(&via);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Needs a real task: `cargo test -p khandaq-os live_task -- --ignored` as administrator.

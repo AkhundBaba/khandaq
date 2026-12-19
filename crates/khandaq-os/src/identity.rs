@@ -759,8 +759,10 @@ mod live {
         paths.push(std::path::Path::new(&format!(r"{drive}\")).join("unattend.xml"));
         paths.push(std::path::Path::new(&format!(r"{drive}\")).join("autounattend.xml"));
         let mut found = Vec::new();
+        // path-ok: unattend files under %SystemRoot% and the system drive root, machine-wide.
         for p in paths.iter().filter(|p| p.is_file()) {
             // Answer files are small; cap the read anyway.
+            // path-ok: as above.
             let text = match std::fs::read(p) {
                 Ok(b) => String::from_utf8_lossy(&b[..b.len().min(4 << 20)]).into_owned(),
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {

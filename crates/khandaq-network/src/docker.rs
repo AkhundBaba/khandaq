@@ -194,6 +194,7 @@ fn probe() -> Vec<Source> {
         .iter()
         .map(PathBuf::from)
         .collect();
+        // path-ok: /etc, root's.
         if let Ok(rd) = std::fs::read_dir("/etc/systemd/system/docker.service.d") {
             units.extend(rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "conf")));
         }

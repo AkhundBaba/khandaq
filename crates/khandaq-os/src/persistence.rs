@@ -301,6 +301,12 @@ pub(crate) mod live {
 
     /// Machine Run keys plus every user's (see [`crate::users`]); as SYSTEM, HKCU would be the SYSTEM profile.
     pub fn run_keys(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        let (entries, coverage) = run_key_entries(ctx);
+        Ok(crate::autoruns::signers(list_entries(meta, "Run entry", &entries, Some(&coverage), |e| red_flag(&e.command))))
+    }
+
+    /// Every Run and RunOnce value of the machine and of each signed-in user.
+    pub fn run_key_entries(ctx: &CheckContext) -> (Vec<Entry>, users::Coverage) {
         let mut entries = Vec::new();
         for path in MACHINE_RUN_KEYS {
             values(&win::hklm(), "HKLM", path, None, &mut entries);
@@ -312,12 +318,22 @@ pub(crate) mod live {
                 values(hive, "HKCU", path, Some(&user.name), &mut entries);
             }
         }
-        Ok(crate::autoruns::signers(list_entries(meta, "Run entry", &entries, Some(&coverage), |e| red_flag(&e.command))))
+        (entries, coverage)
     }
 
     /// The all-users Startup folder plus each user's own. Profile folders are
     /// on disk, so they are read even for users who are not signed in.
     pub fn startup_folders(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
+        let (entries, coverage) = startup_folder_entries(ctx);
+        let found = crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
+            startup_file_flag(&e.name).or_else(|| red_flag(&e.command))
+        }));
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(meta, found))
+    }
+
+    /// Every file in the all-users and each user's Startup folder.
+    pub fn startup_folder_entries(ctx: &CheckContext) -> (Vec<Entry>, users::Coverage) {
         let suffix = r"Microsoft\Windows\Start Menu\Programs\Startup";
         let (people, mut coverage) = users::users(ctx.is_elevated);
         coverage.hives_not_loaded.clear();
@@ -326,23 +342,18 @@ pub(crate) mod live {
         dirs.extend(people.into_iter().filter_map(|u| Some((u.app_data?.join(suffix), Some(u.name)))));
         let mut entries = Vec::new();
         for (dir, user) in &dirs {
-            let Ok(read) = std::fs::read_dir(dir) else { continue };
-            for item in read.filter_map(Result::ok) {
-                let name = item.file_name().to_string_lossy().into_owned();
+            // Listed through handles on Windows: a link at or above a user's Startup folder is not followed.
+            let Some(read) = khandaq_core::safe::userfile::list(dir) else { continue };
+            for (item, _) in read {
+                let command = dir.join(&item).display().to_string();
+                let name = item.to_string_lossy().into_owned();
                 if name.eq_ignore_ascii_case("desktop.ini") {
                     continue;
                 }
-                entries.push(Entry {
-                    location: dir.display().to_string(),
-                    command: item.path().display().to_string(),
-                    name,
-                    user: user.clone(),
-                });
+                entries.push(Entry { location: dir.display().to_string(), command, name, user: user.clone() });
             }
         }
-        Ok(crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
-            startup_file_flag(&e.name).or_else(|| red_flag(&e.command))
-        })))
+        (entries, coverage)
     }
 
     pub fn scheduled_tasks(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {

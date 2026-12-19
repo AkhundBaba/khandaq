@@ -11,6 +11,7 @@ use khandaq_core::Check;
 pub mod breach;
 mod devtools;
 pub use khandaq_core::cache;
+mod bloat;
 pub mod drivers;
 mod eol;
 mod extensions;
@@ -36,6 +37,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(kev::KnownExploited::new()),
         Box::new(eol::EndOfLife::new()),
         Box::new(extensions::BrowserExtensions::new()),
+        Box::new(bloat::BrowserBloat::new()),
         Box::new(safebrowsing::SafeBrowsing::new()),
         Box::new(notifications::Notifications::new()),
         Box::new(winget::WingetUpgrades::new()),

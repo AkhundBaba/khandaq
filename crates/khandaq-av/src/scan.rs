@@ -512,6 +512,49 @@ pub fn confirmed_records(infected: &mut [FileReport], cfg: &AvConfig, found_by: 
 }
 
 // ---------------------------------------------------------------------------
+// Per-scan logs (`scans/<yyyymmdd-hhmmss>-<kind>.jsonl`, every file and its hash).
+
+/// Scan logs kept: the newest this many, and no more than [`SCAN_LOGS_MAX_BYTES`] together.
+pub const KEEP_SCAN_LOGS: usize = 20;
+pub const SCAN_LOGS_MAX_BYTES: u64 = 512 << 20;
+
+/// A name this module gives a scan log, and nothing else.
+fn is_scan_log(name: &str) -> bool {
+    let Some(stem) = name.strip_suffix(".jsonl") else { return false };
+    let (stamp, kind) = stem.split_at(stem.len().min(15));
+    stamp.len() == 15
+        && stamp.bytes().enumerate().all(|(i, b)| if i == 8 { b == b'-' } else { b.is_ascii_digit() })
+        && kind.strip_prefix('-').is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_lowercase() || b == b'_' || b == b'.'))
+}
+
+/// Removes the oldest scan logs beyond `keep` files or `max_bytes` together;
+/// the newest is always kept. Only regular files named like a scan log are
+/// touched. Returns how many were removed.
+pub fn prune_scan_logs(dir: &Path, keep: usize, max_bytes: u64) -> std::io::Result<usize> {
+    let mut logs: Vec<(String, u64)> = Vec::new();
+    for entry in fs::read_dir(dir)?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        // symlink_metadata: a link is never followed, let alone removed through.
+        match fs::symlink_metadata(entry.path()) {
+            Ok(m) if m.is_file() && is_scan_log(&name) => logs.push((name, m.len())),
+            _ => {}
+        }
+    }
+    // Names start with the time, so newest first is reverse name order.
+    logs.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut total = 0u64;
+    let mut removed = 0;
+    for (i, (name, len)) in logs.iter().enumerate() {
+        total += len;
+        if i > 0 && (i >= keep || total > max_bytes) {
+            fs::remove_file(dir.join(name))?;
+            removed += 1;
+        }
+    }
+    Ok(removed)
+}
+
+// ---------------------------------------------------------------------------
 // Scan history, shown on the Protection screen.
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -860,6 +903,12 @@ impl Action for ScanAction {
             }
         });
         log.flush()?;
+        drop(log);
+        match prune_scan_logs(&config::scans_dir(), KEEP_SCAN_LOGS, SCAN_LOGS_MAX_BYTES) {
+            Ok(0) => {}
+            Ok(n) => tracing::info!(removed = n, "old scan logs removed"),
+            Err(e) => tracing::warn!("cannot prune old scan logs: {e}"),
+        }
         summary.log = Some(log_path.clone());
         crate::cache::persist();
         let mut records = confirmed_records(&mut summary.infected, &cfg, found_by);
@@ -940,6 +989,44 @@ pub fn group(n: u64) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn old_scan_logs_are_rotated_by_count_and_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, len: usize| fs::write(dir.path().join(name), vec![b'x'; len]).unwrap();
+        for day in 1..=5 {
+            write(&format!("2026120{day}-120000-quick.jsonl"), 10);
+        }
+        write("notes.jsonl", 10);
+        write("history.json", 10);
+        write("20261201-1200-quick.jsonl", 10);
+        assert!(super::is_scan_log("20261216-083015-full.jsonl") && super::is_scan_log("20261216-083015-custom.files.jsonl"));
+        assert!(!super::is_scan_log("20261216-083015-.jsonl") && !super::is_scan_log("../20261216-083015-full.jsonl"));
+
+        // By count: the newest three stay.
+        assert_eq!(super::prune_scan_logs(dir.path(), 3, u64::MAX).unwrap(), 2);
+        let mut left: Vec<String> = fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                "20261201-1200-quick.jsonl",
+                "20261203-120000-quick.jsonl",
+                "20261204-120000-quick.jsonl",
+                "20261205-120000-quick.jsonl",
+                "history.json",
+                "notes.jsonl"
+            ],
+            "other files are never touched"
+        );
+        // By size: 25 bytes allows two of the 10-byte logs.
+        assert_eq!(super::prune_scan_logs(dir.path(), 10, 25).unwrap(), 1);
+        assert!(!dir.path().join("20261203-120000-quick.jsonl").exists());
+        // The newest is kept even when it alone is over the limit.
+        write("20261206-120000-full.jsonl", 100);
+        super::prune_scan_logs(dir.path(), 10, 25).unwrap();
+        assert!(dir.path().join("20261206-120000-full.jsonl").exists() && !dir.path().join("20261205-120000-quick.jsonl").exists());
+    }
+
     #[test]
     fn a_flagged_file_is_hashed_again_only_when_it_changes() {
         let dir = std::env::temp_dir().join(format!("kq-hash-{}", std::process::id()));

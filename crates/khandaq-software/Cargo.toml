@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 khandaq-core.workspace = true
+# `sw.browser.bloat` measures profile folders with khandaq-os's storage walker (no links, limits).
+khandaq-os.workspace = true
 khandaq-time.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -421,6 +421,7 @@ pub fn looks_encrypted(head: &[u8]) -> (bool, bool) {
 /// Reads up to 64 KB of `path` and checks it.
 pub fn sample_file(path: &Path) -> std::io::Result<(bool, bool)> {
     use std::io::Read;
+    // path-ok: a file a watched process just wrote, sampled like the scanner reads it (by path below link-free watch folders).
     let mut f = std::fs::File::open(path)?;
     let mut buf = vec![0u8; 64 * 1024];
     let mut n = 0;

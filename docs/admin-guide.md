@@ -852,6 +852,7 @@ service's own environment apply.
 | `db_max_mb` | `512` | 16 | `khandaq.db` ceiling (section 15) |
 | `log_days` | `14` | 1 | Daily log files kept |
 | `log_file_mb` | `50` | 1 | One day's log stops growing at this size; a line says so |
+| `quarantine_mb` | `2048` | 64 | `os.health.footprint` warns when the quarantine is larger; quarantined files are never deleted by themselves |
 
 **`[schedule]`**
 
@@ -1408,8 +1409,8 @@ To see many machines today, use the webhook (section 13) or collect
 | Drift baselines (`baselines`) | `khandaq.db` | One per check, replaced |
 | Hardening profile journal (`profile_runs`) | `khandaq.db` | Not pruned |
 | Latest report | `state/latest.json` | Replaced after every batch |
-| On-demand scan logs | `scans\*.jsonl` (every file scanned and its SHA-256) | Not pruned |
-| Quarantine | `quarantine\` | Until restored or deleted through an action |
+| On-demand scan logs | `scans\*.jsonl` (every file scanned and its SHA-256) | Newest 20, at most 512 MB together (the newest is always kept); older ones are removed after each scan |
+| Quarantine | `quarantine\` | Until restored or deleted through an action; `os.health.footprint` warns above `quarantine_mb` |
 | Tray state | per user | Overwritten |
 
 Each `audit_log` row holds `run_id`, `action_id`, `approved_by` (verified
@@ -2115,7 +2116,7 @@ that it is **not silent**.
 | A user kills the tray (Windows) | No | Yes: `tray.missing` in the trail after 3 minutes without a report while the account has an active desktop; `agent.self.alerts` (Medium). Not restarted by the service |
 | A user keeps claiming a full-screen app so scheduled scans wait | Limited: at most 1 day past the interval | Yes: `scan.postponed` once per held-back scan, with the account |
 | A user reports false per-user update runs | No (they speak for their own profile) | Recorded under the verified account and shown in History as self-reported, never as approved |
-| A junction or link partway along a user's path (Windows) | Yes for `safe::userfile` reads and the storage walkers: opened name by name through handles, never through a link. Not yet for some other per-user folder listings (AI tools, browser extensions, developer tools), which still go by path | |
+| A junction or link partway along a user's path (Windows) | Yes: `safe::userfile` reads, the storage walkers and every per-user folder listing and probe (AI tools, browser extensions, developer tools, SSH keys, Startup folders, remote-access logs, antivirus scan, download and canary folders) open name by name through handles, never through a link; canaries and the Startup-item rename are written through handles too. SSH keys and remote-access logs are then opened by path, so a link swapped in between is followed; the antivirus opens scanned files by path below link-free folders | Profiles whose folder or `AppData` is a junction are reported as "not checked (reached through a link)"; a build test fails if per-user modules go back to path-based calls |
 | An administrator stops the service | No (Windows cannot stop an administrator) | Yes: `service.stopped` in the trail; after 5 minutes the tray shows "Protection is not running" with a critical notification; the next start records whether the stop was clean |
 | The agent is killed or crashes | No | Yes: the next start records "ended without a clean stop"; the tray alert as above |
 | SYSTEM/root malware rewrites everything consistently (reads the key, re-signs the chain, replaces the binary and its manifest) | No | Only from outside the machine: forward the agent log or the Event Log to a SIEM and compare the checkpoint hashes it saw (`audit checkpoint signed` lines) |

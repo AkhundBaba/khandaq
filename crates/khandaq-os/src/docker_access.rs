@@ -106,8 +106,10 @@ fn probe(meta: &CheckMeta) -> Result<Vec<Finding>, CheckError> {
     let mut sockets: Vec<Socket> = Vec::new();
     let mut seen = Vec::new();
     for p in paths {
-        // /var/run/docker.sock is a link to the owner's socket: the target's metadata is what counts.
-        let Ok(m) = std::fs::metadata(&p) else { continue };
+        // /var/run/docker.sock is root's link to the owner's socket, so its target counts; a user's
+        // path-ok: own socket is never followed (`lstat`), and links above it are, by the Unix rule.
+        let m = if p.starts_with("/var/run") { std::fs::metadata(&p) } else { std::fs::symlink_metadata(&p) };
+        let Ok(m) = m else { continue };
         if !m.file_type().is_socket() || seen.contains(&(m.dev(), m.ino())) {
             continue;
         }

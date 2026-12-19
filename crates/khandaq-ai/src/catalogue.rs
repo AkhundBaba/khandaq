@@ -520,7 +520,8 @@ pub fn expand(path: &str, env: &Env) -> Option<PathBuf> {
 pub fn existing(path: &Path) -> Vec<(PathBuf, Option<String>)> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let Some((pre, post)) = name.split_once('*') else {
-        return if path.exists() { vec![(path.to_path_buf(), None)] } else { Vec::new() };
+        // Never follows a link at the last name or (Windows) anywhere above it.
+        return if khandaq_core::safe::userfile::kind(path).is_some() { vec![(path.to_path_buf(), None)] } else { Vec::new() };
     };
     let Some(parent) = path.parent() else { return Vec::new() };
     let Some(names) = khandaq_os::storage::walk::names(parent) else { return Vec::new() };

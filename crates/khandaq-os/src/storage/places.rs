@@ -17,7 +17,23 @@ pub struct Places {
     pub caches: Vec<Cache>,
     pub containers: Containers,
     pub projects: Projects,
+    pub indexer: Indexer,
     pub dumps: Vec<DumpPlace>,
+}
+
+/// Developer folders the Windows Search and Defender load reports look for, and their limits.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Indexer {
+    pub folders: Vec<String>,
+    pub max_folders: usize,
+    pub search_process: String,
+    /// Average CPU use, as a percentage of one core, from which the indexer counts as busy.
+    pub search_cpu_warn: u32,
+    pub defender_process: String,
+    pub defender_cpu_warn: u32,
+    /// Hours a process must have run before its average is judged.
+    pub min_hours: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]

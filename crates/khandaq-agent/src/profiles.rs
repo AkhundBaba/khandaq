@@ -489,8 +489,33 @@ fn undo_warning(store: &dyn SettingStore, s: &Setting, now: &Prior, prior: &Prio
         return Some(format!("{}: no longer exists, so it will be reported and skipped ({}).", s.title, missing.join(", ")));
     }
     (!s.satisfied(now) && !restored(s, now, prior, 0)).then(|| {
-        format!("{}: changed since this run wrote it (now {}). Undo will overwrite that with {}.", s.title, s.show(now), s.show(prior))
+        if keeps_later_change(s) {
+            format!("{}: changed since this run wrote it (now {}). Undo will leave it as it is.", s.title, s.show(now))
+        } else {
+            format!("{}: changed since this run wrote it (now {}). Undo will overwrite that with {}.", s.title, s.show(now), s.show(prior))
+        }
     })
+}
+
+/// Settings where putting the old value back would overrule a later choice
+/// of the person's own: the active power plan, and a Search scope rule
+/// (removing it by URL would also remove a rule they added). Undo leaves
+/// these alone unless they are still exactly what the fix set.
+fn keeps_later_change(s: &Setting) -> bool {
+    matches!(s.target, SettingTarget::PowerScheme { .. } | SettingTarget::SearchScopeExclude)
+}
+
+/// For [`keeps_later_change`] settings: `Ok(true)` to write the old value,
+/// `Ok(false)` when it is already back, an error when it changed since.
+fn still_ours(store: &dyn SettingStore, s: &Setting, prior: &Prior) -> Result<bool, String> {
+    let now = store.read(s, prior.item.as_deref())?;
+    if restored(s, &now, prior, 0) {
+        Ok(false)
+    } else if s.satisfied(&now) {
+        Ok(true)
+    } else {
+        Err(format!("changed since this run wrote it (now {}); left as it is", s.show(&now)))
+    }
 }
 
 impl Action for RollbackProfile {
@@ -558,7 +583,7 @@ impl Action for RollbackProfile {
             if !missing.is_empty() {
                 gone.insert(label(s, p.item.as_deref()), missing);
             }
-            if nothing_left { Ok(()) } else { self.store.write(s, p) }
+            if nothing_left || (keeps_later_change(s) && !still_ours(self.store.as_ref(), s, p)?) { Ok(()) } else { self.store.write(s, p) }
         });
         for i in outcome.items.iter_mut().filter(|i| i.succeeded) {
             if let Some(names) = gone.get(&i.name) {
