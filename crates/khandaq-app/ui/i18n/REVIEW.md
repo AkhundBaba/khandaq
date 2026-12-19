@@ -381,6 +381,29 @@ Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). 
 - severity words in the ADMX → Dari کم / متوسط / زیاد ⚠, Pashto ټیټ / منځنی / لوړ ⚠
 - `MCP`, check ids, catalogue ids (`claude-code`, `codex`) and product names stay in English.
 
+## Added 2026-12-16 (machine health: `os.health.startup`, `.memory`, `.leftovers`, `.footprint`): machine-translated, unreviewed ⚠
+
+67 keys: `check.os.health.*` (3; `os.health.footprint` is hosted by the agent and, like its other own checks, has no title key), `sum.os.health.*` and `rem.os.health.*`. New terms; please confirm:
+- start-up / boot (how long the computer takes to start) → Dari راه‌اندازی ⚠, Pashto پیل ⚠; start-up item → آیتم آغاز خودکار / د پیل توکی (as before)
+- middle of the last boots (median) → Dari میانهٔ ⚠, Pashto منځنی ⚠
+- delayed start-up → به تأخیر انداخت / وځنډاوه ⚠
+- leftover process → Dari پروسهٔ باقی‌مانده ⚠, Pashto پاتې شوې پروسه ⚠; runaway (heavy use) → پرمصرف / ډېر لګښت لرونکې ⚠
+- footprint (what Al-Khandaq itself uses) → Dari مصرف منابع ⚠, Pashto لګښت ⚠
+- processor core → Dari هستهٔ پروسسور ⚠, Pashto د پروسسر هسته ⚠; memory leak → نشت حافظه / د حافظې لیک ⚠
+- installed package (Linux) → Dari بستهٔ نصب‌شده ⚠, Pashto نصب شوې بسته ⚠
+- `commit`, `swap`, `page file`, `crash dump`, `zram`, `MCP`, `[retention]` settings, Windows menu paths and `Activity Monitor` stay in English.
+
+## Added 2026-12-16 (machine health: `hw.disk.*`, `os.power.*`, `os.search.dev_folders`, `os.defender.dev_load`, `sw.browser.bloat`): machine-translated, unreviewed ⚠
+
+77 keys: `check.*`, `sum.*` and `rem.*` for the seven checks, and `setting.win.trim`, `setting.win.trim_refs`, `setting.win.power_balanced`, `setting.win.search_exclude`.
+New terms; please confirm:
+- drive health → Dari سلامت درایو ⚠, Pashto د ډرایو روغتیا ⚠; rated life (NVMe "percentage used") → Dari عمر اسمی ⚠, Pashto ټاکلی عمر ⚠; spare → Dari ظرفیت ذخیره ⚠, Pashto زېرمه ⚠
+- reallocated / pending sectors → Dari سکتور جابه‌جا شده / در انتظار ⚠, Pashto بیا ځای پر ځای شوي / په تمه سکټورونه ⚠
+- power plan → Dari پلان برق ⚠, Pashto د برېښنا پلان ⚠; power saving → صرفه‌جویی برق / د برېښنا سپما ⚠; mains power → برق شهری / ښاري برېښنا ⚠
+- slow-down (throttling) → Dari کُند شدن ⚠, Pashto ورو کېدل ⚠; fan → Dari پکه ⚠, Pashto پکه ⚠
+- index (Windows Search) → Dari فهرست‌سازی ⚠, Pashto فهرست کول ⚠; exclusion rule → قاعدهٔ استثنا / د استثنا قاعده ⚠
+- `TRIM`, `SSD`, `SMART`, `Dev Drive`, `performance mode`, `Low Power Mode`, `Balanced` and menu paths stay in English, like other product names.
+
 ## Added 2026-12-19 (profiles reached through a link, per-user path readers): machine-translated, unreviewed ⚠
 
 3 keys: `sum.common.profiles_linked.one`, `sum.common.profiles_linked.many`, `rem.common.profiles_linked`. New terms; please confirm:

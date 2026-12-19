@@ -23,7 +23,10 @@
 //! value is removed (its type and data are in the journal); a Startup-folder
 //! file or a user autostart entry is renamed to `<name>.khandaq-off`; a
 //! systemd unit is disabled with `systemctl disable` (a running instance is
-//! left running); a launchd job is disabled with `launchctl disable`.
+//! left running); a launchd job is disabled with `launchctl disable`; a
+//! Windows service set to start automatically is set to start manually
+//! (`sc.exe config`; a running service is left running, and anything that
+//! needs it can still start it).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -54,6 +57,8 @@ pub enum Kind {
     SystemdUnit,
     Autostart,
     LaunchAgent,
+    /// A Windows service that starts automatically.
+    Service,
 }
 
 impl Kind {
@@ -65,11 +70,12 @@ impl Kind {
             Kind::SystemdUnit => "systemd_unit",
             Kind::Autostart => "autostart",
             Kind::LaunchAgent => "launch_agent",
+            Kind::Service => "service",
         }
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        [Kind::ScheduledTask, Kind::RunKey, Kind::StartupFile, Kind::SystemdUnit, Kind::Autostart, Kind::LaunchAgent]
+        [Kind::ScheduledTask, Kind::RunKey, Kind::StartupFile, Kind::SystemdUnit, Kind::Autostart, Kind::LaunchAgent, Kind::Service]
             .into_iter()
             .find(|k| k.as_str() == s)
     }
@@ -83,13 +89,14 @@ impl Kind {
             Kind::SystemdUnit => "systemd unit",
             Kind::Autostart => "autostart entry",
             Kind::LaunchAgent => "launch agent",
+            Kind::Service => "service",
         }
     }
 
     /// Whether this kind exists on `family`.
     pub fn on(self, windows: bool, macos: bool) -> bool {
         match self {
-            Kind::ScheduledTask | Kind::RunKey | Kind::StartupFile => windows,
+            Kind::ScheduledTask | Kind::RunKey | Kind::StartupFile | Kind::Service => windows,
             Kind::SystemdUnit => !windows && !macos,
             Kind::Autostart => !windows && !macos,
             Kind::LaunchAgent => macos,
@@ -101,7 +108,8 @@ impl Kind {
 ///
 /// `id` by kind: scheduled task `\Folder\Name`; Run key `HKLM|<subkey>|<value>`
 /// or `HKCU:<user>|<subkey>|<value>`; Startup file and autostart entry the
-/// full path; systemd unit `name.service`; launch agent the plist path.
+/// full path; systemd unit `name.service`; launch agent the plist path;
+/// Windows service its service name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemRef {
     pub kind: Kind,
@@ -154,6 +162,8 @@ pub enum Undo {
     UnitWasEnabled,
     /// A launchd job in `domain` (`system` or `gui/<uid>`) with this label.
     JobWasEnabled { domain: String, label: String },
+    /// A Windows service that started `auto` or `delayed-auto` (the `sc.exe config start=` word).
+    ServiceStart { start: String },
 }
 
 /// The operations on the real machine, behind a trait so the rules above are
@@ -237,6 +247,13 @@ pub fn refusal(item: &ItemRef, found: &Inspected) -> Option<String> {
             "This {} belongs to the operating system{who}. Turning it off can break sign-in, updates or security, so Al-Khandaq does not offer it. If you do not expect it, look at what it runs instead: {}",
             item.kind.noun(),
             found.command
+        ));
+    }
+    if crate::runtime::rules().protected.security(found.vendor.as_deref(), &found.command) {
+        return Some(format!(
+            "This {} belongs to security software{}. Turning it off could leave this computer unprotected, so Al-Khandaq does not offer it.",
+            item.kind.noun(),
+            found.vendor.as_deref().map(|v| format!(" ({v})")).unwrap_or_default()
         ));
     }
     let c = found.command.to_ascii_lowercase();
@@ -337,8 +354,9 @@ impl Disable {
                 title: "Turn off this start-up item",
                 domain: Domain::Os,
                 targets: Targets::ALL,
-                description: "Stops one scheduled task, start-up entry, Startup-folder item, systemd unit, autostart entry or launch agent from starting by itself. \
-                              One item at a time; nothing is deleted; what is needed to put it back is recorded. Operating-system items and Al-Khandaq itself are refused.",
+                description: "Stops one scheduled task, start-up entry, Startup-folder item, automatic service, systemd unit, autostart entry or launch agent from starting by itself. \
+                              One item at a time; nothing is deleted; what is needed to put it back is recorded. Operating-system items, security software \
+                              (recognised by its signer or folder name, so a vendor's other products are refused too) and Al-Khandaq itself are refused.",
                 requires_admin: true,
                 reversible: true,
             },
@@ -709,6 +727,45 @@ mod tests {
         own.command = r"C:\Program Files\Al-Khandaq\khandaq-tray.exe".into();
         let e = plan_disable(&std::sync::Arc::new(Fake::with(id, own)), &args(kind, id)).unwrap_err().to_string();
         assert!(e.contains("Al-Khandaq itself"), "{e}");
+        let mut av = asus();
+        av.vendor = Some("CrowdStrike, Inc.".into());
+        let e = plan_disable(&std::sync::Arc::new(Fake::with(id, av)), &args(kind, id)).unwrap_err().to_string();
+        assert!(e.contains("security software") && e.contains("CrowdStrike"), "{e}");
+    }
+
+    /// A Windows service goes through the same plan, record and undo as every kind.
+    #[cfg(windows)]
+    #[test]
+    fn an_automatic_service_is_set_to_manual_and_back() {
+        struct Svc(std::sync::Mutex<String>);
+        impl Backend for Svc {
+            fn inspect(&self, _: &ItemRef) -> Result<Option<Inspected>, String> {
+                let start = self.0.lock().unwrap().clone();
+                Ok(Some(Inspected { enabled: start != "demand", ..asus() }))
+            }
+            fn disable(&self, _: &ItemRef) -> Result<Undo, String> {
+                let was = std::mem::replace(&mut *self.0.lock().unwrap(), "demand".into());
+                Ok(Undo::ServiceStart { start: was })
+            }
+            fn restore(&self, _: &ItemRef, undo: &Undo) -> Result<(), String> {
+                let Undo::ServiceStart { start } = undo else { return Err("wrong undo".into()) };
+                *self.0.lock().unwrap() = start.clone();
+                Ok(())
+            }
+        }
+        let svc = Svc(std::sync::Mutex::new("delayed-auto".into()));
+        let journal = temp_journal("service");
+        let a = args("service", "VendorUpdater");
+        let plan = plan_disable(&svc, &a).unwrap();
+        assert!(plan.summary.contains("service") && plan.summary.contains("VendorUpdater"), "{}", plan.summary);
+        assert_eq!(apply_disable(&svc, &journal, &plan, "PC\\admin", &|| false).unwrap().status, khandaq_core::OutcomeStatus::Succeeded);
+        assert_eq!(*svc.0.lock().unwrap(), "demand");
+        let rec = journal.load().into_values().next().unwrap();
+        assert_eq!(rec.undo, Undo::ServiceStart { start: "delayed-auto".into() });
+        let eplan = plan_enable(&journal, &a).unwrap();
+        assert_eq!(apply_enable(&svc, &journal, &eplan, "PC\\admin", &|| false).unwrap().status, khandaq_core::OutcomeStatus::Succeeded);
+        assert_eq!(*svc.0.lock().unwrap(), "delayed-auto", "the exact start type comes back");
+        let _ = std::fs::remove_dir_all(journal.path.parent().unwrap().parent().unwrap());
     }
 
     #[test]
@@ -799,7 +856,10 @@ mod tests {
         assert!(Kind::ScheduledTask.on(true, false) && !Kind::ScheduledTask.on(false, false));
         assert!(Kind::SystemdUnit.on(false, false) && !Kind::SystemdUnit.on(false, true));
         assert!(Kind::LaunchAgent.on(false, true) && !Kind::LaunchAgent.on(true, false));
-        for k in [Kind::ScheduledTask, Kind::RunKey, Kind::StartupFile, Kind::SystemdUnit, Kind::Autostart, Kind::LaunchAgent] {
+        assert!(Kind::Service.on(true, false) && !Kind::Service.on(false, false) && !Kind::Service.on(false, true));
+        for k in
+            [Kind::ScheduledTask, Kind::RunKey, Kind::StartupFile, Kind::SystemdUnit, Kind::Autostart, Kind::LaunchAgent, Kind::Service]
+        {
             assert_eq!(Kind::parse(k.as_str()), Some(k));
         }
         let _ = (OsFamily::CURRENT, Edition::Workstation);
@@ -849,6 +909,15 @@ pub(crate) fn task_path_ok(path: &str) -> bool {
         && !path.contains("\\\\")
         && !path.ends_with('\\')
         && !path.contains(['/', '*', '?'])
+}
+
+/// A Windows service name as `sc.exe` takes it: no path, no options, no spaces.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn service_name_ok(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 256
+        && !name.starts_with('-')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '$' | '@'))
 }
 
 /// A unit name as `systemctl` takes it: no path, no options.
@@ -905,6 +974,11 @@ mod id_tests {
         assert!(task_path_ok(r"\ASUS Hotplug Controller") && task_path_ok(r"\Vendor\Task"));
         for bad in ["Task", r"\", r"\a\..\b", r"\Folder\", r"\a*", "\\\\x"] {
             assert!(!task_path_ok(bad), "{bad}");
+        }
+
+        assert!(service_name_ok("VendorUpdater") && service_name_ok("MSSQL$EXPRESS") && service_name_ok("vendor_svc.1"));
+        for bad in ["", "-x", "a b", r"..\x", "a/b", "x=y", "a\"b"] {
+            assert!(!service_name_ok(bad), "{bad}");
         }
 
         assert!(unit_name_ok("cups-browsed.service") && unit_name_ok("backup@daily.timer"));

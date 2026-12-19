@@ -83,6 +83,7 @@
 //! db_max_mb = 512       # khandaq.db ceiling: oldest history goes first
 //! log_days = 14         # daily log files kept
 //! log_file_mb = 50      # one day's log stops growing at this size
+//! quarantine_mb = 2048  # os.health.footprint warns above this; quarantined files are never deleted by themselves
 //!
 //! [schedule]
 //! boot_delay_secs = 420     # first scan after a boot waits this long (default: 5-10 min)
@@ -350,11 +351,23 @@ pub struct RetentionConfig {
     pub db_max_mb: u32,
     pub log_days: u32,
     pub log_file_mb: u32,
+    /// Quarantine size reported as too large by `os.health.footprint`. Nothing is
+    /// deleted automatically: a quarantined file may be a false positive to restore.
+    pub quarantine_mb: u32,
 }
 
 impl Default for RetentionConfig {
     fn default() -> Self {
-        Self { history_days: 90, event_days: 30, event_rows: 10_000, audit_days: 0, db_max_mb: 512, log_days: 14, log_file_mb: 50 }
+        Self {
+            history_days: 90,
+            event_days: 30,
+            event_rows: 10_000,
+            audit_days: 0,
+            db_max_mb: 512,
+            log_days: 14,
+            log_file_mb: 50,
+            quarantine_mb: 2048,
+        }
     }
 }
 
@@ -369,6 +382,7 @@ impl RetentionConfig {
         at_least("db_max_mb", self.db_max_mb, 16)?;
         at_least("log_days", self.log_days, 1)?;
         at_least("log_file_mb", self.log_file_mb, 1)?;
+        at_least("quarantine_mb", self.quarantine_mb, 64)?;
         Ok(())
     }
 

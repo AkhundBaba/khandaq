@@ -130,6 +130,79 @@ mod imp {
         }
         NtQuery::Failed(STATUS_INFO_LENGTH_MISMATCH)
     }
+
+    /// `\\.\PhysicalDriveN` opened for device queries with `access`.
+    fn open_drive(n: u32, access: u32) -> Option<windows::Win32::Foundation::HANDLE> {
+        use windows::Win32::Storage::FileSystem::{
+            CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        let path = windows::core::HSTRING::from(format!(r"\\.\PhysicalDrive{n}"));
+        unsafe { CreateFileW(&path, access, FILE_SHARE_READ | FILE_SHARE_WRITE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) }
+            .ok()
+    }
+
+    /// GENERIC_READ | GENERIC_WRITE.
+    const READ_WRITE: u32 = 0xC000_0000;
+
+    fn ioctl(n: u32, access: u32, code: u32, input: &[u8], output: &mut [u8]) -> Option<usize> {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::IO::DeviceIoControl;
+        let h = open_drive(n, access)?;
+        let mut returned = 0u32;
+        let ok = unsafe {
+            DeviceIoControl(
+                h,
+                code,
+                Some(input.as_ptr().cast()),
+                input.len() as u32,
+                Some(output.as_mut_ptr().cast()),
+                output.len() as u32,
+                Some(&mut returned),
+                None,
+            )
+        };
+        let _ = unsafe { CloseHandle(h) };
+        ok.ok().map(|()| returned as usize)
+    }
+
+    /// The NVMe SMART / Health Information log page (02h) of drive `n`,
+    /// through `IOCTL_STORAGE_QUERY_PROPERTY` with a
+    /// `StorageDeviceProtocolSpecificProperty` query.
+    pub fn nvme_health_log(n: u32) -> Option<Vec<u8>> {
+        const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
+        // STORAGE_PROPERTY_QUERY header (PropertyId 50, PropertyStandardQuery 0), then
+        // STORAGE_PROTOCOL_SPECIFIC_DATA (40 bytes): NVMe, log page 02h, data right after it.
+        let words: [u32; 12] = [50, 0, 3, 2, 0x02, 0, 40, 512, 0, 0, 0, 0];
+        let mut buf = vec![0u8; 8 + 40 + 512];
+        for (i, w) in words.iter().enumerate() {
+            buf[i * 4..i * 4 + 4].copy_from_slice(&w.to_le_bytes());
+        }
+        let input = buf.clone();
+        // A query handle (no access rights) is enough on recent Windows; older builds want read and write.
+        let got = ioctl(n, 0, IOCTL_STORAGE_QUERY_PROPERTY, &input, &mut buf)
+            .or_else(|| ioctl(n, READ_WRITE, IOCTL_STORAGE_QUERY_PROPERTY, &input, &mut buf))?;
+        // Reply: STORAGE_PROTOCOL_DATA_DESCRIPTOR (Version, Size, then the same
+        // 40-byte block); the data sits at its ProtocolDataOffset.
+        let at = |o: usize| u32::from_le_bytes(buf[o..o + 4].try_into().unwrap_or_default()) as usize;
+        let (offset, len) = (8 + at(8 + 16), at(8 + 20));
+        (len >= 512 && offset + 512 <= got.min(buf.len())).then(|| buf[offset..offset + 512].to_vec())
+    }
+
+    /// The ATA SMART attribute table of drive `n` (`SMART_RCV_DRIVE_DATA`, SMART READ DATA).
+    pub fn ata_smart_data(n: u32) -> Option<Vec<u8>> {
+        const SMART_RCV_DRIVE_DATA: u32 = 0x0007_C088;
+        // SENDCMDINPARAMS (packed): cBufferSize, IDEREGS, bDriveNumber, reserved, then one buffer byte.
+        let mut input = vec![0u8; 33];
+        input[0..4].copy_from_slice(&512u32.to_le_bytes());
+        // Features D0h (READ DATA), count 1, LBA 1, cylinder 4Fh/C2h (the SMART signature), device, command B0h.
+        input[4..12].copy_from_slice(&[0xD0, 1, 1, 0x4F, 0xC2, 0xA0 | (((n & 1) as u8) << 4), 0xB0, 0]);
+        input[12] = n as u8;
+        // SENDCMDOUTPARAMS: cBufferSize, DRIVERSTATUS (12 bytes), then the 512 data bytes.
+        let mut out = vec![0u8; 16 + 512];
+        // SMART pass-through wants a read-write handle (administrator); only this read command is sent.
+        let got = ioctl(n, READ_WRITE, SMART_RCV_DRIVE_DATA, &input, &mut out)?;
+        (got >= 16 + 362 && out[4] == 0).then(|| out[16..].to_vec())
+    }
 }
 
 #[cfg(not(windows))]
@@ -162,6 +235,14 @@ mod imp {
 
     pub fn nt_query_flags(_: i32) -> NtQuery {
         NtQuery::Unsupported
+    }
+
+    pub fn nvme_health_log(_: u32) -> Option<Vec<u8>> {
+        None
+    }
+
+    pub fn ata_smart_data(_: u32) -> Option<Vec<u8>> {
+        None
     }
 }
 

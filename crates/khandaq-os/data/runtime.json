@@ -1,0 +1,75 @@
+{
+  "_about": [
+    "What slows a machine down at start and while running: the thresholds and names behind os.health.startup,",
+    "os.health.memory, os.health.leftovers (khandaq-ai) and os.health.footprint (khandaq-agent). Data, not code:",
+    "src/runtime/rules.rs reads it. Names are lowercase; process names have no .exe.",
+    "Thresholds are where a person would notice, not vendor marketing figures. Nothing here promises a speed-up."
+  ],
+  "schema": 1,
+  "startup": {
+    "boot_warn_secs": 90,
+    "boots_considered": 5,
+    "item_slow_ms": 5000,
+    "unit_slow_ms": 10000,
+    "event_days": 30
+  },
+  "protected": {
+    "security_vendors": [
+      "crowdstrike", "sentinelone", "sentinel labs", "sophos", "eset", "kaspersky", "bitdefender",
+      "malwarebytes", "trend micro", "mcafee", "trellix", "norton", "gen digital", "nortonlifelock", "symantec",
+      "avast", "avg technologies", "avira", "f-secure", "withsecure", "palo alto networks", "carbon black",
+      "elasticsearch", "huntress", "webroot", "opentext", "g data", "panda security", "cylance", "blackberry",
+      "fortinet", "check point", "watchguard", "acronis", "emsisoft", "comodo", "xcitium",
+      "rapid7", "tanium", "qualys", "tenable", "wazuh", "clamav", "osquery"
+    ],
+    "security_processes": [
+      "msmpeng", "mssense", "sensecncproxy", "nissrv", "securityhealthservice", "mpdefendercoreservice",
+      "csfalconservice", "csfalconcontainer", "falcond", "falcon-sensor", "sentinelagent", "sentinelservicehost",
+      "sentinelone", "savservice", "sophosfilescanner", "sophos-spl", "ekrn", "egui", "avp", "kesl", "vsserv",
+      "bdservicehost", "mbamservice", "ntrtscan", "tmbmsrv", "mcshield", "mfemms", "nortonsecurity", "avastsvc",
+      "avgsvc", "avguard", "fsorsp64", "cyserver", "cytool", "elastic-agent", "elastic-endpoint", "huntressagent",
+      "wrsa", "cb", "cbdefense", "repmgr", "clamd", "freshclam", "wazuh-agentd", "osqueryd", "xagt", "taniumclient"
+    ],
+    "os_processes": [
+      "system", "idle", "registry", "secure system", "memory compression", "smss", "csrss", "wininit", "winlogon",
+      "services", "lsass", "lsaiso", "svchost", "fontdrvhost", "dwm", "explorer", "sihost", "taskhostw", "ctfmon",
+      "runtimebroker", "searchhost", "searchindexer", "startmenuexperiencehost", "textinputhost", "audiodg",
+      "spoolsv", "wmiprvse", "conhost", "vmmem", "vmmemwsl", "vmcompute",
+      "init", "systemd", "systemd-journald", "systemd-logind", "systemd-udevd", "systemd-resolved", "systemd-oomd",
+      "kthreadd", "kswapd0", "dbus-daemon", "dbus-broker", "xorg", "xwayland", "gnome-shell", "plasmashell", "kwin_wayland",
+      "kwin_x11", "pipewire", "wireplumber", "pulseaudio", "networkmanager", "snapd", "packagekitd", "polkitd", "gdm",
+      "sddm", "lightdm", "udisksd", "accounts-daemon", "tracker-miner-fs-3",
+      "kernel_task", "launchd", "windowserver", "loginwindow", "mds", "mds_stores", "mdworker", "mdworker_shared",
+      "coreaudiod", "opendirectoryd", "logd", "configd", "softwareupdated", "backupd", "photoanalysisd", "fseventsd",
+      "spotlight", "dock", "finder", "syspolicyd", "trustd", "cfprefsd", "distnoted", "powerd", "hidd", "bluetoothd"
+    ],
+    "own": ["khandaq"]
+  },
+  "memory": {
+    "commit_warn_percent": 85,
+    "commit_fail_percent": 95,
+    "psi_some_avg60_warn": 10.0,
+    "psi_full_avg60_warn": 5.0,
+    "psi_full_avg60_fail": 20.0,
+    "swap_full_percent": 85
+  },
+  "leftovers": {
+    "dev_runtimes": ["node", "nodejs", "python", "python3", "pythonw", "ruby", "java", "javaw", "deno", "bun", "php", "dotnet", "beam.smp"],
+    "adopters": ["init", "systemd", "launchd"],
+    "mcp_words": ["mcp", "modelcontextprotocol"],
+    "rss_warn_mb": 4096,
+    "commit_warn_mb": 8192,
+    "swap_warn_mb": 2048,
+    "cpu_warn_percent": 80,
+    "cpu_min_age_mins": 10
+  },
+  "footprint": {
+    "agent_rss_mb": 500,
+    "tray_rss_mb": 150,
+    "worker_rss_mb": 1024,
+    "app_rss_mb": 600,
+    "cpu_avg_percent": 5,
+    "cpu_min_age_mins": 30,
+    "cache_mb": 2048
+  }
+}

@@ -20,7 +20,7 @@ mod home;
 mod identity;
 mod integrity;
 mod lifecycle;
-mod persistence;
+pub(crate) mod persistence;
 mod startup;
 /// File reads and read-only commands with a timeout; shared with the Linux
 /// probes and with `khandaq-network`'s macOS probes.

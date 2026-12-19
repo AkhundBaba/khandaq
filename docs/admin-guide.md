@@ -852,6 +852,7 @@ service's own environment apply.
 | `db_max_mb` | `512` | 16 | `khandaq.db` ceiling (section 15) |
 | `log_days` | `14` | 1 | Daily log files kept |
 | `log_file_mb` | `50` | 1 | One day's log stops growing at this size; a line says so |
+| `quarantine_mb` | `2048` | 64 | `os.health.footprint` warns when the quarantine is larger; quarantined files are never deleted by themselves |
 
 **`[schedule]`**
 
@@ -1408,8 +1409,8 @@ To see many machines today, use the webhook (section 13) or collect
 | Drift baselines (`baselines`) | `khandaq.db` | One per check, replaced |
 | Hardening profile journal (`profile_runs`) | `khandaq.db` | Not pruned |
 | Latest report | `state/latest.json` | Replaced after every batch |
-| On-demand scan logs | `scans\*.jsonl` (every file scanned and its SHA-256) | Not pruned |
-| Quarantine | `quarantine\` | Until restored or deleted through an action |
+| On-demand scan logs | `scans\*.jsonl` (every file scanned and its SHA-256) | Newest 20, at most 512 MB together (the newest is always kept); older ones are removed after each scan |
+| Quarantine | `quarantine\` | Until restored or deleted through an action; `os.health.footprint` warns above `quarantine_mb` |
 | Tray state | per user | Overwritten |
 
 Each `audit_log` row holds `run_id`, `action_id`, `approved_by` (verified

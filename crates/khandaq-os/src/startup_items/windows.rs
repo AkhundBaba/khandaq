@@ -1,4 +1,5 @@
-//! Windows: scheduled tasks (Task Scheduler), Run-key values, Startup-folder files.
+//! Windows: scheduled tasks (Task Scheduler), Run-key values, Startup-folder files,
+//! automatic services (`sc.exe config start=`).
 
 use std::path::{Path, PathBuf};
 
@@ -7,7 +8,7 @@ use khandaq_core::safe::windows::{Signature, file_signature_cached};
 use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ, KEY_WRITE, RegType};
 use winreg::{RegKey, RegValue};
 
-use super::{Backend, Inspected, ItemRef, Kind, OFF_SUFFIX, Undo, run_key_allowed, startup_file_allowed, task_path_ok};
+use super::{Backend, Inspected, ItemRef, Kind, OFF_SUFFIX, Undo, run_key_allowed, service_name_ok, startup_file_allowed, task_path_ok};
 use crate::persistence::live::tasks;
 
 pub struct System;
@@ -108,6 +109,43 @@ fn hive(scope: &str) -> Result<RegKey, String> {
         .ok_or_else(|| format!("the registry of {user} is not loaded (they are not signed in)"))
 }
 
+/// A service's start settings from `Win32_Service`.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct ServiceRow {
+    path_name: Option<String>,
+    start_mode: Option<String>,
+    delayed_auto_start: Option<bool>,
+}
+
+fn service(name: &str) -> Result<Option<ServiceRow>, String> {
+    if !service_name_ok(name) {
+        return Err("not a service name".into());
+    }
+    // The name is checked above: letters, digits and - _ . $ @ only, so it cannot break the query.
+    let rows: Vec<ServiceRow> = crate::util::win::query(
+        crate::util::win::CIMV2,
+        &format!("SELECT PathName, StartMode, DelayedAutoStart FROM Win32_Service WHERE Name='{name}'"),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().next())
+}
+
+/// The `sc.exe config <name> start= <start>` arguments; only the three start types this feature uses.
+pub(crate) fn sc_start_args<'a>(name: &'a str, start: &'a str) -> Result<[&'a str; 4], String> {
+    if !service_name_ok(name) || !matches!(start, "auto" | "delayed-auto" | "demand") {
+        return Err("not a service start change this feature makes".into());
+    }
+    Ok(["config", name, "start=", start])
+}
+
+fn sc(name: &str, start: &str) -> Result<(), String> {
+    let args = sc_start_args(name, start)?;
+    let exe = PathBuf::from(system_root()).join(r"System32\sc.exe");
+    let out = std::process::Command::new(exe).args(args).output().map_err(|e| format!("sc.exe: {e}"))?;
+    if out.status.success() { Ok(()) } else { Err(format!("sc.exe: {}", String::from_utf8_lossy(&out.stdout).trim())) }
+}
+
 impl Backend for System {
     fn inspect(&self, item: &ItemRef) -> Result<Option<Inspected>, String> {
         match item.kind {
@@ -146,6 +184,13 @@ impl Backend for System {
                 };
                 Ok(Some(Inspected { command: item.id.clone(), enabled: true, vendor, os_owned, note }))
             }
+            Kind::Service => {
+                let Some(row) = service(&item.id)? else { return Ok(None) };
+                let command = row.path_name.unwrap_or_default();
+                let (vendor, os_owned, note) = who_made(&command);
+                let enabled = row.start_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("Auto"));
+                Ok(Some(Inspected { command, enabled, vendor, os_owned, note }))
+            }
             _ => Err("this kind of item does not exist on Windows".into()),
         }
     }
@@ -182,6 +227,15 @@ impl Backend for System {
                 rename_beneath(&from, &to)?;
                 Ok(Undo::Renamed { from, to })
             }
+            Kind::Service => {
+                let row = service(&item.id)?.ok_or("the service no longer exists")?;
+                if !row.start_mode.as_deref().is_some_and(|m| m.eq_ignore_ascii_case("Auto")) {
+                    return Err("the service does not start automatically".into());
+                }
+                let start = if row.delayed_auto_start == Some(true) { "delayed-auto" } else { "auto" };
+                sc(&item.id, "demand")?;
+                Ok(Undo::ServiceStart { start: start.into() })
+            }
             _ => Err("this kind of item does not exist on Windows".into()),
         }
     }
@@ -209,6 +263,15 @@ impl Backend for System {
                     return Err(format!("{} exists again; not overwriting it", from.display()));
                 }
                 rename_beneath(to, from)
+            }
+            (Kind::Service, Undo::ServiceStart { start }) if start == "auto" || start == "delayed-auto" => {
+                // Only over what this feature set: a start type someone chose since is theirs.
+                let row = service(&item.id)?.ok_or("the service no longer exists")?;
+                let now = row.start_mode.unwrap_or_default();
+                if !now.eq_ignore_ascii_case("Manual") {
+                    return Err(format!("the service now starts as \"{now}\", not as Al-Khandaq left it; not changing it"));
+                }
+                sc(&item.id, start)
             }
             _ => Err("the recorded undo does not match this item".into()),
         }
@@ -250,6 +313,16 @@ mod tests {
         for n in [1u32, 2, 3, 4, 7, 11] {
             assert_eq!(reg_type_number(&reg_type(n)), n);
         }
+    }
+
+    #[test]
+    fn service_changes_are_only_the_three_start_types() {
+        assert_eq!(sc_start_args("VendorUpdater", "demand").unwrap(), ["config", "VendorUpdater", "start=", "demand"]);
+        assert!(sc_start_args("VendorUpdater", "delayed-auto").is_ok());
+        assert!(sc_start_args("VendorUpdater", "disabled").is_err(), "never disabled: something may need it");
+        assert!(sc_start_args("a b", "auto").is_err() && sc_start_args("x' OR 1=1", "auto").is_err());
+        let item = ItemRef { kind: Kind::Service, id: "VendorUpdater".into() };
+        assert!(System.restore(&item, &Undo::ServiceStart { start: "disabled".into() }).is_err());
     }
 
     #[test]

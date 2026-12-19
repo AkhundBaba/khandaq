@@ -78,6 +78,7 @@ pub fn valid_item(kind: Kind, item: &str) -> bool {
                     && !item.contains(['/', '\\', '[', ']', ':', ';', '|', '=', ',', '+', '*', '?', '<', '>', '"', '@'])
             }
             Kind::FirewallRule | Kind::MpExclusion { .. } => true,
+            Kind::SearchScopeExclude => khandaq_os::search::excludable(item),
             Kind::DriverService => item.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')),
             _ => false,
         }
@@ -739,6 +740,85 @@ mod tests {
         let undo = find(&all, crate::profiles::ROLLBACK);
         apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
         assert_eq!(store.values.lock().unwrap()["win.netbios_off"].text.as_deref(), Some("Tcpip_{A}=0"), "per-interface values come back");
+    }
+
+    /// Wave 5: TRIM, the Balanced power plan and one folder out of the Search index, each planned, applied and undone.
+    #[test]
+    fn machine_health_fixes_plan_apply_and_undo() {
+        let saver = "a1841308-3541-4fab-bc81-f71556f20b4a";
+        let folder = r"C:\dev\app\node_modules";
+        let (journal, store, all) = setup(seeded(&[
+            ("win.trim", prior("win.trim", Some(1), None)),
+            ("win.power_balanced", Prior { text: Some(saver.into()), ..prior("win.power_balanced", Some(0), None) }),
+            (&format!("win.search_exclude|{folder}"), Prior { item: Some(folder.into()), ..prior("win.search_exclude", Some(1), None) }),
+        ]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        let key = |k: &str| store.values.lock().unwrap()[k].clone();
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.trim")])).unwrap();
+        assert_eq!((plan.items[0].from.as_deref(), plan.items[0].to.as_deref()), (Some("1"), Some("0")));
+        apply(fix, &plan);
+        assert_eq!(key("win.trim").stored, Some(0));
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.power_balanced")])).unwrap();
+        assert_eq!(plan.items[0].from.as_deref(), Some(format!("plan {saver} active").as_str()));
+        assert_eq!(plan.items[0].to.as_deref(), Some("Balanced plan active"));
+        apply(fix, &plan);
+        assert_eq!(key("win.power_balanced").stored, Some(1));
+
+        let plan = fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", folder)])).unwrap();
+        assert_eq!((plan.items[0].from.as_deref(), plan.items[0].to.as_deref()), (Some("indexed"), Some("not indexed")));
+        apply(fix, &plan);
+        assert_eq!(key(&format!("win.search_exclude|{folder}")).stored, Some(0));
+        assert!(fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", r"C:\Users\user\Documents")])).is_err());
+
+        for run in journal.runs(10).unwrap() {
+            apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
+        }
+        assert_eq!(key("win.trim").stored, Some(1), "TRIM off again, as it was");
+        assert_eq!(key("win.power_balanced").text.as_deref(), Some(saver), "the plan that was active comes back");
+        assert_eq!(key(&format!("win.search_exclude|{folder}")).stored, Some(1), "indexed again");
+    }
+
+    /// Undo of the power plan refuses once the person picked another plan after the fix.
+    #[test]
+    fn power_plan_undo_leaves_a_later_choice_alone() {
+        let (saver, high) = ("a1841308-3541-4fab-bc81-f71556f20b4a", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
+        let (journal, store, all) =
+            setup(seeded(&[("win.power_balanced", Prior { text: Some(saver.into()), ..prior("win.power_balanced", Some(0), None) })]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        apply(fix, &fix.plan(&win(), &args(&[("setting", "win.power_balanced")])).unwrap());
+        // The person switches to High performance by hand.
+        store
+            .values
+            .lock()
+            .unwrap()
+            .insert("win.power_balanced".into(), Prior { text: Some(high.into()), ..prior("win.power_balanced", Some(0), None) });
+        let run = &journal.runs(1).unwrap()[0];
+        let plan = undo.plan(&win(), &args(&[("run", &run.id)])).unwrap();
+        assert!(plan.warnings.iter().any(|w| w.contains("Undo will leave it as it is")), "{:?}", plan.warnings);
+        let out = apply(undo, &plan);
+        assert_ne!(out.status, OutcomeStatus::Succeeded);
+        assert!(out.items[0].detail.as_deref().unwrap_or("").contains("left as it is"), "{:?}", out.items);
+        assert_eq!(store.values.lock().unwrap()["win.power_balanced"].text.as_deref(), Some(high), "the later choice stays");
+    }
+
+    /// Undo of a Search exclusion does nothing once the folder is indexed again by
+    /// another rule: removing the rule by URL could remove the person's own.
+    #[test]
+    fn search_undo_leaves_a_later_rule_alone() {
+        let folder = r"C:\dev\app\node_modules";
+        let key = format!("win.search_exclude|{folder}");
+        let (journal, store, all) =
+            setup(seeded(&[(&key, Prior { item: Some(folder.into()), ..prior("win.search_exclude", Some(1), None) })]));
+        let (fix, undo) = (find(&all, FIX_SETTING), find(&all, crate::profiles::ROLLBACK));
+        apply(fix, &fix.plan(&win(), &args(&[("setting", "win.search_exclude"), ("item", folder)])).unwrap());
+        // The person adds their own rule that indexes it again.
+        let theirs = Prior { item: Some(folder.into()), text: Some("their rule".into()), ..prior("win.search_exclude", Some(1), None) };
+        store.values.lock().unwrap().insert(key.clone(), theirs);
+        let run = &journal.runs(1).unwrap()[0];
+        apply(undo, &undo.plan(&win(), &args(&[("run", &run.id)])).unwrap());
+        assert_eq!(store.values.lock().unwrap()[&key].text.as_deref(), Some("their rule"), "undo wrote nothing");
     }
 
     #[test]
