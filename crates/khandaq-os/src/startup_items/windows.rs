@@ -256,7 +256,15 @@ impl Backend for System {
                 }
                 std::fs::rename(to, from).map_err(|e| format!("could not rename {}: {e}", to.display()))
             }
-            (Kind::Service, Undo::ServiceStart { start }) if start == "auto" || start == "delayed-auto" => sc(&item.id, start),
+            (Kind::Service, Undo::ServiceStart { start }) if start == "auto" || start == "delayed-auto" => {
+                // Only over what this feature set: a start type someone chose since is theirs.
+                let row = service(&item.id)?.ok_or("the service no longer exists")?;
+                let now = row.start_mode.unwrap_or_default();
+                if !now.eq_ignore_ascii_case("Manual") {
+                    return Err(format!("the service now starts as \"{now}\", not as Al-Khandaq left it; not changing it"));
+                }
+                sc(&item.id, start)
+            }
             _ => Err("the recorded undo does not match this item".into()),
         }
     }

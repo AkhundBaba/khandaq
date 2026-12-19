@@ -54,19 +54,34 @@ pub fn orphaned(procs: &HashMap<u32, Proc>, pid: u32, cgroup: Option<&str>, adop
         return true;
     }
     if adopters.contains(&stem(&parent.name)) {
-        // Adopted, unless a service manager started it on purpose (its cgroup is a unit's).
-        return !cgroup.is_some_and(|c| c.trim_end().ends_with(".service"));
+        // Adopted, unless systemd started it on purpose: a service, or an app the desktop
+        // launched (`app-*.scope`). A terminal's own scope (`vte-spawn-*`, `session-N`) does not count.
+        let last = cgroup.map(|c| c.trim_end().rsplit('/').next().unwrap_or_default()).unwrap_or_default();
+        return !(last.ends_with(".service") || (last.starts_with("app-") && last.ends_with(".scope")));
     }
     false
 }
 
-/// `node server.js`, `npx server-filesystem`: the program and what it runs, never the arguments.
+/// Script files a runtime runs; a word with one of these endings is a target, not a value.
+const SCRIPT_EXT: &[&str] = &[".js", ".mjs", ".cjs", ".ts", ".mts", ".py", ".rb", ".jar", ".php", ".pl", ".exs"];
+
+/// Whether a command-line word is safe to show: a script file or a package name
+/// (`@scope/name`, `name@1.2`). Anything else may be a key, so it is never shown.
+fn shows_as_target(w: &str) -> bool {
+    if w.starts_with('-') || w.contains('=') {
+        return false;
+    }
+    let scoped = w.starts_with('@') && w[1..].contains('/') && !w[1..].contains('@');
+    let versioned = w.rsplit_once('@').is_some_and(|(n, v)| !n.is_empty() && v.starts_with(|c: char| c.is_ascii_digit()));
+    scoped || versioned || SCRIPT_EXT.iter().any(|e| w.ends_with(e))
+}
+
+/// `node server.js`, `npx server-filesystem`: the program and the script or package it runs,
+/// never any other argument (a flag's value or a bare word may be a key).
 pub fn label(p: &Proc) -> String {
     let mut words = p.cmd.split(' ');
     let program = words.next().filter(|w| !w.is_empty()).map(str::to_string).unwrap_or_else(|| stem(&p.name));
-    let target = words
-        .find(|w| !w.starts_with('-') && !w.contains('=') && !w.is_empty())
-        .map(|w| w.trim_end_matches('/').rsplit('/').next().unwrap_or(w));
+    let target = words.find(|w| shows_as_target(w)).map(|w| w.trim_end_matches('/').rsplit('/').next().unwrap_or(w));
     let out = match target {
         Some(t) if !t.is_empty() => format!("{program} {t}"),
         _ => program,
@@ -309,7 +324,12 @@ impl Check for Leftovers {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         let rules = khandaq_os::runtime::rules();
         let net = &crate::scan::catalogue().network;
-        Ok(assess(&self.meta, &procs, &usage, &ports, net, &rules.leftovers, &rules.protected, now))
+        // On macOS launchd is every app's and every brew service's parent: adoption says nothing there.
+        let mut leftovers = rules.leftovers.clone();
+        if cfg!(target_os = "macos") {
+            leftovers.adopters.clear();
+        }
+        Ok(assess(&self.meta, &procs, &usage, &ports, net, &leftovers, &rules.protected, now))
     }
 }
 
@@ -362,6 +382,11 @@ mod tests {
         assert!(orphaned(&procs, 80, None, &a), "the parent id belongs to a newer process");
         assert!(orphaned(&procs, 95, Some("0::/user.slice/user-1000.slice/session-2.scope"), &a), "adopted by init from a session");
         assert!(!orphaned(&procs, 95, Some("0::/system.slice/webapp.service"), &a), "a service systemd started on purpose");
+        let desktop_app = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-jetbrains-idea-4242.scope";
+        assert!(!orphaned(&procs, 95, Some(desktop_app), &a), "an app started from the desktop");
+        let terminal = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-1a2b.scope";
+        assert!(orphaned(&procs, 95, Some(terminal), &a), "left behind by a closed terminal tab");
+        assert!(!orphaned(&procs, 95, None, &[]), "with no adopters (macOS) adoption is not a signal");
     }
 
     #[test]
@@ -411,7 +436,7 @@ mod tests {
             &[],
         );
         assert_eq!(keys(&f), ["sum.os.health.leftovers.orphan_mcp", "sum.os.health.leftovers.duplicate_mcp"]);
-        assert_eq!(f[0].evidence["subject"], "uvx mcp-server-fetch");
+        assert_eq!(f[0].evidence["subject"], "uvx", "a bare word is never shown: it could be a key");
         let dup = &f[1];
         assert_eq!(dup.summary_key.as_ref().unwrap().args["copies"], "2");
         assert_eq!(
@@ -468,6 +493,22 @@ mod tests {
     fn nothing_found_is_a_pass() {
         let f = run(&[(1, p("bash", "bash", None, 10))], &[(1, Usage { rss: MB, ..Usage::default() })], &[]);
         assert_eq!((keys(&f), f[0].status), (vec!["sum.os.health.leftovers.ok"], Status::Pass));
-        assert_eq!(label(&p("python3", "python3 -m http.server 8000", None, 1)), "python3 http.server");
+        assert_eq!(label(&p("python3", "python3 -m http.server 8000", None, 1)), "python3");
+    }
+
+    /// A key on the command line never reaches a summary or evidence.
+    #[test]
+    fn labels_never_show_flag_values_or_bare_words() {
+        let l = |cmd: &str| label(&p("x", cmd, None, 1));
+        assert_eq!(l("my-mcp --api-key sk-live-123"), "my-mcp");
+        assert_eq!(l("my-mcp --token=sk-live-123"), "my-mcp");
+        assert_eq!(l("my-mcp -k sk-live-123"), "my-mcp");
+        assert_eq!(l("my-mcp API_KEY=sk-live-123 serve"), "my-mcp");
+        assert_eq!(l("server ghp_abcdef123"), "server");
+        assert_eq!(l("node --key abc/def.js.secret /srv/app/server.js"), "node server.js");
+        assert_eq!(l("npx -y @modelcontextprotocol/server-filesystem /home/dev"), "npx server-filesystem");
+        assert_eq!(l("npx some-mcp@1.2.0 --token sk-1"), "npx some-mcp@1.2.0");
+        let f = run(&[(70, p("node", "node /srv/old/vite.js --api-key sk-live-123", Some(4242), 200))], &[], &[(70, vec![5173])]);
+        assert!(f.iter().all(|x| !format!("{} {:?} {:?}", x.summary, x.evidence, x.summary_key).contains("sk-live")));
     }
 }

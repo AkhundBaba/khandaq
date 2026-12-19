@@ -351,7 +351,8 @@ impl Disable {
                 domain: Domain::Os,
                 targets: Targets::ALL,
                 description: "Stops one scheduled task, start-up entry, Startup-folder item, automatic service, systemd unit, autostart entry or launch agent from starting by itself. \
-                              One item at a time; nothing is deleted; what is needed to put it back is recorded. Operating-system items, security software and Al-Khandaq itself are refused.",
+                              One item at a time; nothing is deleted; what is needed to put it back is recorded. Operating-system items, security software \
+                              (recognised by its signer or folder name, so a vendor's other products are refused too) and Al-Khandaq itself are refused.",
                 requires_admin: true,
                 reversible: true,
             },

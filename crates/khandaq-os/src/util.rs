@@ -274,19 +274,19 @@ pub(crate) mod win {
                 }
                 let event = EVT_HANDLE(handles[0]);
                 let (mut used, mut count) = (0u32, 0u32);
-                let rendered = EvtRender(
-                    None,
-                    event,
-                    EvtRenderEventXml.0,
-                    (buf.len() * 2) as u32,
-                    Some(buf.as_mut_ptr().cast()),
-                    &mut used,
-                    &mut count,
-                );
+                let mut render = |buf: &mut Vec<u16>, used: &mut u32| {
+                    EvtRender(None, event, EvtRenderEventXml.0, (buf.len() * 2) as u32, Some(buf.as_mut_ptr().cast()), used, &mut count)
+                };
+                let mut rendered = render(&mut buf, &mut used);
+                if rendered.is_err() && used as usize > buf.len() * 2 {
+                    // A larger event: `used` says how many bytes it needs.
+                    buf.resize(used as usize / 2 + 1, 0);
+                    rendered = render(&mut buf, &mut used);
+                }
                 let _ = EvtClose(event);
-                if let Err(e) = rendered {
-                    let _ = EvtClose(query);
-                    return Err(err(e));
+                if rendered.is_err() {
+                    // One unreadable event does not make the rest unreadable.
+                    continue;
                 }
                 out.push(String::from_utf16_lossy(&buf[..(used as usize / 2).min(buf.len())]).trim_end_matches('\0').to_string());
             }
