@@ -272,9 +272,22 @@ mod tests {
             std::fs::create_dir_all(profile.join(dir)).unwrap();
             std::fs::write(profile.join(dir).join("f"), vec![0u8; bytes]).unwrap();
         }
+        // The walker's own rule: allocated blocks on Unix, the length on Windows.
+        let on_disk = |dir: &str| {
+            let m = std::fs::metadata(profile.join(dir).join("f")).unwrap();
+            #[cfg(unix)]
+            let size = std::os::unix::fs::MetadataExt::blocks(&m) * 512;
+            #[cfg(not(unix))]
+            let size = m.len();
+            size
+        };
+        let want = (on_disk("Extensions/abc/1.0"), on_disk("Cache/Cache_Data") + on_disk("Code Cache/js"));
         let owner = crate::extensions::tests::me(&profile.join("Extensions/abc/1.0/f"));
         let sizes = profile_sizes(&mut Walker::new(Limits::for_check()), &profile, "Extensions", &owner, data());
         let _ = std::fs::remove_dir_all(&root);
+        // "History-like" is not a cache folder: never counted.
+        assert_eq!(sizes, want);
+        #[cfg(windows)]
         assert_eq!(sizes, (1000, 3500));
     }
 }
