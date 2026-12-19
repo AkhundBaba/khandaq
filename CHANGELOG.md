@@ -21,6 +21,10 @@ Versions follow [semantic versioning](https://semver.org/).
   File History, remote-access logs, and the antivirus's scan, browser download
   and canary folders. A linked folder there is skipped rather than followed,
   and a browser download folder on a network share is no longer scanned.
+  Profiles whose folder or `AppData` is a junction (moved to another drive)
+  are reported as "not checked (reached through a link)" by the per-user
+  checks instead of passing. Canary files and the Startup-item rename are
+  now written through handles as well.
 
 - Safe, undoable fixes for AI agent findings, always shown first and approved:
   turn an agent's approval or sandbox bypass back off in the tool's own

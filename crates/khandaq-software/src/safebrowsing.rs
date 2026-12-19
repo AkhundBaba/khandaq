@@ -107,7 +107,8 @@ impl Check for SafeBrowsing {
                     .evidence("profiles", checked.join("; ")),
             );
         }
-        Ok(findings)
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, findings))
     }
 }
 

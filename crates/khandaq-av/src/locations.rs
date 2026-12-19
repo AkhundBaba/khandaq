@@ -479,6 +479,7 @@ mod live {
             .map(|rd| {
                 rd.flatten()
                     .filter(|e| e.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()))
+                    // path-ok: /proc, machine-wide.
                     .filter_map(|e| std::fs::read_link(e.path().join("exe")).ok())
                     // Deleted images show as "/path (deleted)"; nothing left to scan.
                     .filter(|p| !p.to_string_lossy().ends_with(" (deleted)"))
@@ -507,6 +508,7 @@ mod live {
                 rd.flatten()
                     .filter(|e| e.file_type().is_ok_and(|t| t.is_dir() && !t.is_symlink()))
                     .map(|e| e.path())
+                    // path-ok: /Volumes, machine-wide.
                     .filter(|p| std::fs::canonicalize(p).is_ok_and(|c| c != std::path::Path::new("/")))
                     .collect()
             })

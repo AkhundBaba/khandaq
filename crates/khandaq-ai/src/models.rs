@@ -350,7 +350,8 @@ impl Check for AiModels {
         let cat = scan::catalogue();
         let tallies: Vec<Tally> =
             scan::users().iter().filter(|u| u.home.is_some()).map(|u| tally(cat, u, &scan::owner_of(u), deadline)).collect();
-        Ok(self.findings(&tallies))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&tallies)))
     }
 }
 

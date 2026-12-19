@@ -337,9 +337,11 @@ pub(crate) mod live {
                 entries.push(Entry { location: dir.display().to_string(), command, name, user: user.clone() });
             }
         }
-        Ok(crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
+        let found = crate::autoruns::signers(list_entries(meta, "Startup item", &entries, Some(&coverage), |e| {
             startup_file_flag(&e.name).or_else(|| red_flag(&e.command))
-        })))
+        }));
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(meta, found))
     }
 
     pub fn scheduled_tasks(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {

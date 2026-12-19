@@ -134,7 +134,7 @@ fn homes() -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir())) // path-ok: a listing entry, not a path
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
         .filter(|e| !skip.contains(&e.file_name().to_string_lossy().to_lowercase().as_str()))
         .map(|e| e.path())
         .collect();
@@ -157,11 +157,10 @@ pub fn plant(folders: &[PathBuf]) -> Vec<Canary> {
             let path = folder.join(name);
             // Never read or written through a link someone put in the canary's place.
             let linked = userfile::kind(&path).is_some_and(|k| k != Kind::File);
-            // path-ok: shortcut: probed then read and written by path, so only a link swapped in between is followed; write through `safefs` handles if that matters.
-            let state = match (!linked).then(|| std::fs::read(&path)) {
+            let state = match (!linked).then(|| canary_io::read(&path)) {
                 None => State::Failed,
                 Some(Ok(existing)) if existing == bytes => State::Ok,
-                _ => match write_canary(&path, &bytes) {
+                _ => match canary_io::write(&path, &bytes) {
                     Ok(()) => State::Ok,
                     Err(e) => {
                         tracing::debug!(path = %path.display(), error = %e, "could not place a canary");
@@ -175,13 +174,88 @@ pub fn plant(folders: &[PathBuf]) -> Vec<Canary> {
     out
 }
 
-fn write_canary(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    #[cfg(windows)]
-    clear_attributes(path);
-    std::fs::write(path, bytes)?;
-    #[cfg(windows)]
-    hide(path);
-    Ok(())
+/// Reading, writing and removing a canary without following a link. Windows:
+/// the folder is opened from the drive root down (`open_dir_beneath`) and the
+/// canary is read, replaced and deleted through handles relative to it, so a
+/// junction swapped in anywhere along the path is never followed. Unix: a
+/// link at the canary's own name is refused (`O_EXCL` create, `unlink`);
+/// links above it are followed, by the rule in `safe::userfile`.
+#[cfg(windows)]
+mod canary_io {
+    use std::fs::File;
+    use std::io::{Error, ErrorKind, Read, Result, Write};
+    use std::path::Path;
+
+    use khandaq_core::safe::windows as w;
+
+    // FILE_READ_DATA | FILE_READ_ATTRIBUTES, and DELETE | FILE_READ_ATTRIBUTES.
+    const READ: u32 = 0x0001 | 0x0080;
+    const DELETE: u32 = 0x0001_0000 | 0x0080;
+
+    fn split(path: &Path) -> Result<(&Path, &std::ffi::OsStr)> {
+        path.parent().zip(path.file_name()).ok_or_else(|| Error::new(ErrorKind::InvalidInput, "no folder or name"))
+    }
+
+    /// The plain file `name` in the open folder `dir`; anything else there is refused.
+    fn plain(dir: &File, name: &std::ffi::OsStr, access: u32) -> Result<File> {
+        let f = w::open_in(dir, name, access)?;
+        match w::kind(&f)? {
+            (w::Reparse::None | w::Reparse::Data, false) => Ok(f),
+            _ => Err(Error::new(ErrorKind::InvalidData, "a link or folder in a canary's place")),
+        }
+    }
+
+    pub fn read(path: &Path) -> Result<Vec<u8>> {
+        let (dir, name) = split(path)?;
+        let mut bytes = Vec::new();
+        plain(&w::open_dir_beneath(dir)?, name, READ)?.take(16 << 20).read_to_end(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// Replaces whatever plain file is there with a new, hidden canary.
+    pub fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+        let (dir, name) = split(path)?;
+        let d = w::open_dir_beneath(dir)?;
+        match plain(&d, name, DELETE) {
+            // Gone once its handle closes, here.
+            Ok(old) => w::delete_by_handle(&old)?,
+            Err(e) if e.kind() == ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        let mut f = w::create_in(&d, name)?;
+        super::set_attributes(&f, super::HIDDEN | super::NOT_INDEXED);
+        f.write_all(bytes)
+    }
+
+    pub fn remove(path: &Path) -> Result<()> {
+        let (dir, name) = split(path)?;
+        w::delete_by_handle(&plain(&w::open_dir_beneath(dir)?, name, DELETE)?)
+    }
+}
+
+#[cfg(not(windows))]
+mod canary_io {
+    use std::io::{Result, Write};
+    use std::path::Path;
+
+    pub fn read(path: &Path) -> Result<Vec<u8>> {
+        // path-ok: Unix, after the caller's `userfile::kind` probe; links above the name are followed by design.
+        std::fs::read(path)
+    }
+
+    pub fn write(path: &Path, bytes: &[u8]) -> Result<()> {
+        // `unlink` removes a link itself, never its target, and `create_new` (O_EXCL) never follows one.
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        // path-ok: O_CREAT | O_EXCL refuses anything already at the name, a link included.
+        std::fs::OpenOptions::new().write(true).create_new(true).open(path)?.write_all(bytes)
+    }
+
+    pub fn remove(path: &Path) -> Result<()> {
+        std::fs::remove_file(path)
+    }
 }
 
 /// Re-checks every canary's content.
@@ -192,8 +266,7 @@ pub fn verify(canaries: &mut [Canary]) {
             c.state = State::Changed;
             continue;
         }
-        // path-ok: shortcut as in `plant`: only a link swapped in after the probe is followed.
-        c.state = match std::fs::read(&c.path) {
+        c.state = match canary_io::read(&c.path) {
             Ok(b) if crate::engine::sha256_hex(&b) == c.sha256 => State::Ok,
             Ok(_) => State::Changed,
             Err(_) => State::Missing,
@@ -205,10 +278,7 @@ pub fn verify(canaries: &mut [Canary]) {
 pub fn remove(folders: &[PathBuf]) {
     for f in folders {
         for name in NAMES {
-            let p = f.join(name);
-            #[cfg(windows)]
-            clear_attributes(&p);
-            let _ = std::fs::remove_file(p);
+            let _ = canary_io::remove(&f.join(name));
         }
     }
 }
@@ -353,7 +423,7 @@ fn plant_one(home: &Path, owner: &str, spec: &Spec, bytes: &[u8]) -> std::io::Re
         }
         let mut f = dest.create_owned(std::ffi::OsStr::new(spec.name), owner)?;
         #[cfg(windows)]
-        not_indexed(&f);
+        set_attributes(&f, NOT_INDEXED);
         f.write_all(bytes)
     })();
     if let Err(e) = result {
@@ -438,23 +508,18 @@ pub fn indexes_files(image: &str) -> bool {
 }
 
 #[cfg(windows)]
-fn hide(path: &Path) {
-    use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, SetFileAttributesW};
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: `wide` is a NUL-terminated UTF-16 path that outlives the call.
-    let _ = unsafe { SetFileAttributesW(windows::core::PCWSTR(wide.as_ptr()), FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_NOT_CONTENT_INDEXED) };
-}
-
-/// Keeps Windows Search from opening the decoy (it would be reported).
+const HIDDEN: u32 = windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_HIDDEN.0;
+/// Keeps Windows Search from opening a canary or decoy (it would be reported).
 #[cfg(windows)]
-fn not_indexed(f: &std::fs::File) {
+const NOT_INDEXED: u32 = windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NOT_CONTENT_INDEXED.0;
+
+/// Sets an open file's attributes through its handle (open for writing).
+#[cfg(windows)]
+fn set_attributes(f: &std::fs::File, attributes: u32) {
     use std::os::windows::io::AsRawHandle;
-    use windows::Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_NOT_CONTENT_INDEXED, FILE_BASIC_INFO, FileBasicInfo, SetFileInformationByHandle,
-    };
+    use windows::Win32::Storage::FileSystem::{FILE_BASIC_INFO, FileBasicInfo, SetFileInformationByHandle};
     // Zero times mean "leave unchanged".
-    let info = FILE_BASIC_INFO { FileAttributes: FILE_ATTRIBUTE_NOT_CONTENT_INDEXED.0, ..Default::default() };
+    let info = FILE_BASIC_INFO { FileAttributes: attributes, ..Default::default() };
     // SAFETY: the handle is open for writing and `info` outlives the call.
     let _ = unsafe {
         SetFileInformationByHandle(
@@ -464,19 +529,6 @@ fn not_indexed(f: &std::fs::File) {
             std::mem::size_of::<FILE_BASIC_INFO>() as u32,
         )
     };
-}
-
-#[cfg(windows)]
-fn clear_attributes(path: &Path) {
-    use std::os::windows::ffi::OsStrExt;
-    use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, SetFileAttributesW};
-    // Only a plain file found without a link; attributes are set by path, as written.
-    if userfile::kind(path) != Some(Kind::File) {
-        return;
-    }
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: as above.
-    let _ = unsafe { SetFileAttributesW(windows::core::PCWSTR(wide.as_ptr()), FILE_ATTRIBUTE_NORMAL) };
 }
 
 #[cfg(test)]
@@ -495,17 +547,40 @@ mod tests {
         assert!(zip::ZipArchive::new(std::io::Cursor::new(bytes)).is_ok(), "a valid zip");
         // Planting again leaves good canaries alone.
         assert!(plant(&folders).iter().all(|c| c.state == State::Ok));
-        #[cfg(windows)]
-        clear_attributes(&c[0].path);
-        std::fs::write(&c[0].path, b"encrypted!").unwrap();
-        #[cfg(windows)]
-        clear_attributes(&c[1].path);
+        // Truncating (not re-creating) works on a hidden file.
+        std::io::Write::write_all(&mut std::fs::OpenOptions::new().write(true).truncate(true).open(&c[0].path).unwrap(), b"encrypted!")
+            .unwrap();
         std::fs::remove_file(&c[1].path).unwrap();
         verify(&mut c);
         assert_eq!((c[0].state, c[1].state), (State::Changed, State::Missing));
         assert!(plant(&folders).iter().all(|c| c.state == State::Ok), "repaired");
         remove(&folders);
         assert!(!c[0].path.exists() && !c[1].path.exists());
+    }
+
+    /// Windows: a canary folder reached through a junction is neither read,
+    /// written nor emptied through it.
+    #[cfg(windows)]
+    #[test]
+    fn canaries_never_go_through_a_junction() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir(&real).unwrap();
+        std::fs::create_dir(dir.path().join("link")).unwrap();
+        khandaq_core::safe::windows::set_mount_point(&dir.path().join("link"), &real).unwrap();
+        let via = vec![dir.path().join("link")];
+        assert!(plant(&via).iter().all(|c| c.state == State::Failed));
+        assert_eq!(std::fs::read_dir(&real).unwrap().count(), 0, "nothing written through the junction");
+        let ok = plant(std::slice::from_ref(&real));
+        assert!(ok.iter().all(|c| c.state == State::Ok));
+        remove(&via);
+        assert!(ok.iter().all(|c| c.path.exists()), "nothing removed through the junction");
+        let mut through: Vec<Canary> =
+            ok.iter().map(|c| Canary { path: dir.path().join("link").join(c.path.file_name().unwrap()), ..c.clone() }).collect();
+        verify(&mut through);
+        assert!(through.iter().all(|c| c.state != State::Ok), "not read through the junction");
+        remove(std::slice::from_ref(&real));
+        let _ = std::fs::remove_dir(dir.path().join("link"));
     }
 
     fn listing(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {

@@ -101,7 +101,8 @@ impl Check for AiSkills {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        Ok(self.findings(&scan::skills(scan::catalogue(), &scan::users())))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&scan::skills(scan::catalogue(), &scan::users()))))
     }
 }
 

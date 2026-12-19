@@ -411,7 +411,8 @@ impl Check for DevCheck {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        Ok((self.run)(&self.meta))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, (self.run)(&self.meta)))
     }
 }
 

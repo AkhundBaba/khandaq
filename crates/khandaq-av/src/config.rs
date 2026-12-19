@@ -475,6 +475,7 @@ impl AvConfig {
     /// `av.json` only, without policy: what the settings action edits and saves.
     pub fn load_local() -> Self {
         let path = Self::path();
+        // path-ok: the agent's own configuration.
         match std::fs::read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|e| {
                 tracing::warn!("{}: {e}; using defaults", path.display());

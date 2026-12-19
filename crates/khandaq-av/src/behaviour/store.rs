@@ -144,6 +144,7 @@ fn status_path() -> PathBuf {
 static LOCK: Mutex<()> = Mutex::new(());
 
 pub fn load() -> Vec<Detection> {
+    // path-ok: the agent's own state file.
     std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
@@ -182,6 +183,7 @@ pub fn get(id: &str) -> Option<Detection> {
 }
 
 pub fn load_status() -> Status {
+    // path-ok: the agent's own state file.
     std::fs::read(status_path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 

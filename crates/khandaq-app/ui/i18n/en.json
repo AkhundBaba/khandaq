@@ -2635,6 +2635,8 @@
   "sum.os.defender.exclusions.hidden": "Defender's exclusion list is hidden from this account, so it could not be checked",
   "sum.common.profiles_not_checked.one": "1 user profile not checked (signed out)",
   "sum.common.profiles_not_checked.many": "{n} user profiles not checked (signed out)",
+  "sum.common.profiles_linked.one": "1 user profile not checked (reached through a link)",
+  "sum.common.profiles_linked.many": "{n} user profiles not checked (reached through a link)",
   "sum.sw.eol.found": "{product} is end-of-life and no longer gets security fixes",
   "sum.sw.eol.paid": "{product} is out of standard support; it gets security fixes only under a paid extended-support agreement",
   "sum.sw.eol.none": "None of {n} installed programs is a known end-of-life product",

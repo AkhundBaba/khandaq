@@ -414,6 +414,7 @@ fn custom_path(args: &BTreeMap<String, String>) -> Result<PathBuf, CheckError> {
     let p =
         args.get("path").map(|p| p.trim()).filter(|p| !p.is_empty()).ok_or_else(|| CheckError::Other("missing argument `path`".into()))?;
     let path = PathBuf::from(p);
+    // path-ok: Defender's own program path, machine-wide.
     if !path.is_absolute() || !path.exists() {
         return Err(CheckError::Other(format!("{p} is not an existing full path")));
     }
@@ -681,7 +682,7 @@ mod live {
             .and_then(|k| k.get_value::<String, _>("InstallLocation"))
             .ok();
         let pf = std::env::var("ProgramFiles").ok();
-        super::mpcmdrun_in(install.as_deref(), pf.as_deref()).into_iter().find(|p| p.is_file())
+        super::mpcmdrun_in(install.as_deref(), pf.as_deref()).into_iter().find(|p| p.is_file()) // path-ok: Defender's program folder
     }
 }
 

@@ -65,7 +65,8 @@ impl Check for AiTools {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        Ok(self.findings(&scan::tools(scan::catalogue(), &scan::users())))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&scan::tools(scan::catalogue(), &scan::users()))))
     }
 }
 

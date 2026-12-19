@@ -228,7 +228,8 @@ impl Check for Notifications {
     }
 
     fn run(&self, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        Ok(assess(&self.meta, &collect(&platform_roots()), SPAM_RULES))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, assess(&self.meta, &collect(&platform_roots()), SPAM_RULES)))
     }
 }
 

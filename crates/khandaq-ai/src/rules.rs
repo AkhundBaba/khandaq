@@ -170,7 +170,8 @@ impl Check for AiRules {
         for user in scan::users().iter().filter(|u| u.home.is_some()) {
             read += gather(scan::catalogue(), user, &scan::owner_of(user), &mut hiding);
         }
-        Ok(self.findings(&hiding, read))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&hiding, read)))
     }
 }
 

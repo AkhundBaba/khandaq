@@ -1,84 +1,178 @@
-//! Guard: the modules that read users' folders as SYSTEM/root go through
+//! Guard: code that reads users' folders as SYSTEM/root goes through
 //! `safe::userfile` (`kind`, `list`, `file_modified`, `read_text`,
 //! `open_checked`, `dir_checked`) or the storage walker, never through calls
 //! that follow a link at the last name or (on Windows) partway along the path.
 //!
-//! A path call these modules still need on a machine-wide path only admins can
-//! write (`C:\Users` itself, `/home`, `/etc/passwd`) or on Unix where the rule
-//! allows it (see `userfile.rs`) carries `path-ok:` and the reason, on the line
-//! or the line above. Test modules are not checked.
+//! **Which files:** every source file of the checking crates that names a
+//! per-user place ([`MARKERS`]: `homes()`, `AppData`, `"~/`, ...) is checked,
+//! so a new per-user module is covered without being listed. A file that
+//! names one but is no SYSTEM reader of it, or runs only on Unix where the
+//! rule is different, goes in [`SKIPPED`] with the reason.
+//!
+//! **Allowed calls:** a path call on a machine-wide path only admins can write
+//! (`C:\Users` itself, `/home`, `/etc/passwd`), or on Unix where the rule
+//! allows it (see `userfile.rs`), carries `path-ok:` and the reason, on the
+//! line or the line above. `#[cfg(test)]` modules are not checked.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Every module that lists, probes or reads per-user paths.
-const MODULES: &[&str] = &[
-    "khandaq-ai/src/catalogue.rs",
-    "khandaq-ai/src/models.rs",
-    "khandaq-ai/src/rules.rs",
-    "khandaq-ai/src/scan.rs",
-    "khandaq-ai/src/storage.rs",
-    "khandaq-ai/src/triage.rs",
-    "khandaq-av/src/behaviour/canary.rs",
-    "khandaq-av/src/locations.rs",
-    "khandaq-os/src/backup.rs",
-    "khandaq-os/src/persistence.rs",
-    "khandaq-os/src/sshkeys.rs",
-    "khandaq-os/src/startup_items/windows.rs",
-    "khandaq-os/src/storage/dev.rs",
-    "khandaq-os/src/storage/dumps.rs",
-    "khandaq-remote/src/sessions.rs",
-    "khandaq-remote/src/win.rs",
-    "khandaq-software/src/devtools.rs",
-    "khandaq-software/src/extensions.rs",
-    "khandaq-software/src/notifications.rs",
-    "khandaq-software/src/safebrowsing.rs",
+/// Crates whose checks run in the SYSTEM/root agent.
+const CRATES: &[&str] = &[
+    "khandaq-ai",
+    "khandaq-av",
+    "khandaq-devices",
+    "khandaq-network",
+    "khandaq-os",
+    "khandaq-patch",
+    "khandaq-remote",
+    "khandaq-software",
+];
+
+/// What makes a file a per-user reader.
+const MARKERS: &[&str] = &[
+    "homes()",
+    "scan::users(",
+    "users::users(",
+    "user_dirs()",
+    "owner_of_home",
+    "AppData",
+    "USERPROFILE",
+    "%APPDATA%",
+    "\"~/",
+    "/Users/",
+    "\"/home",
+];
+
+/// Files that name a per-user place but are not checked here, and why.
+const SKIPPED: &[(&str, &str)] = &[
+    // Unix-only readers: links above the last name are followed there by design
+    // (see `userfile.rs`); the last-name rule for them is a separate piece of work.
+    ("khandaq-av/src/behaviour/sources/linux.rs", "Linux only"),
+    ("khandaq-os/src/linux/autostart.rs", "Linux only"),
+    ("khandaq-os/src/linux/hardening.rs", "Linux only"),
+    ("khandaq-os/src/linux/persistence.rs", "Linux only"),
+    ("khandaq-os/src/macos/persistence.rs", "macOS only"),
+    ("khandaq-os/src/macos/startup.rs", "macOS only"),
+    ("khandaq-remote/src/linux.rs", "Linux only"),
+    ("khandaq-software/src/linux/extensions.rs", "Linux only"),
+    ("khandaq-software/src/macos/mod.rs", "macOS only"),
+    // The antivirus opens what it scans by path below folders `locations.rs`
+    // found link-free; its file events name paths and are scanned the same way.
+    ("khandaq-av/src/engine.rs", "scans files by path below link-free folders"),
+    ("khandaq-av/src/scan.rs", "scans files by path below link-free folders"),
+    ("khandaq-av/src/realtime.rs", "file events below link-free folders"),
+    ("khandaq-av/src/fanotify.rs", "Linux only, file events"),
+    ("khandaq-av/src/persist.rs", "autostart targets named by the registry or Unix autostart files"),
+    ("khandaq-av/src/safefs.rs", "the handle-based quarantine itself"),
 ];
 
 /// Calls that resolve a path and follow links on the way.
 const BANNED: &[&str] = &[
     "read_dir(",
     ".exists()",
-    ".is_dir()",
-    ".is_file()",
+    "try_exists(",
     "fs::metadata(",
     "symlink_metadata(",
+    ".metadata()",
     "fs::read(",
     "fs::read_to_string(",
     "File::open(",
-    "try_exists(",
+    "File::options(",
+    "OpenOptions",
+    "canonicalize(",
+    "read_link(",
+    ".is_dir()",
+    ".is_file()",
 ];
 
-/// Hits in the non-test part of `src`, as `line: text`.
+/// `.is_dir()` / `.is_file()` on a listing entry's own type is no path call,
+/// but only when nothing else on the line is.
+const ENTRY_TYPE: &[&str] = &["file_type()", "m.is_dir()", "m.is_file()"];
+
+/// Hits outside `#[cfg(test)]` modules of `src`, as `line: text`.
 fn hits(src: &str) -> Vec<String> {
     let lines: Vec<&str> = src.lines().collect();
-    let end = lines.windows(2).position(|w| w[0].trim() == "#[cfg(test)]" && w[1].contains("mod ")).unwrap_or(lines.len());
     let mut out = Vec::new();
-    for (i, line) in lines[..end].iter().enumerate() {
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        // A test module: skip to its closing brace, then go on checking.
+        if line.trim_start().starts_with("#[cfg(") && line.contains("test") && lines.get(i + 1).is_some_and(|n| n.contains("mod ")) {
+            let (mut depth, mut opened) = (0i32, false);
+            i += 1;
+            while i < lines.len() {
+                depth += lines[i].matches('{').count() as i32 - lines[i].matches('}').count() as i32;
+                opened |= lines[i].contains('{');
+                i += 1;
+                if opened && depth <= 0 {
+                    break;
+                }
+            }
+            continue;
+        }
         let code = line.split("//").next().unwrap_or("");
-        // A listing entry's own type (`m.is_dir()`, `file_type()`) is no path call.
-        let entry = ["m.is_dir()", "m.is_file()", "file_type()"].iter().any(|e| code.contains(e)) && !code.contains("read_dir(");
-        let banned = BANNED.iter().any(|b| code.contains(b)) && !entry;
+        let found: Vec<&str> = BANNED.iter().copied().filter(|b| code.contains(b)).collect();
+        let only_entry_type = ENTRY_TYPE.iter().any(|e| code.contains(e)) && found.iter().all(|b| *b == ".is_dir()" || *b == ".is_file()");
         let ok = line.contains("path-ok:") || (i > 0 && lines[i - 1].contains("path-ok:"));
-        if banned && !ok {
+        if !found.is_empty() && !only_entry_type && !ok {
             out.push(format!("{}: {}", i + 1, line.trim()));
         }
+        i += 1;
     }
+    out
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+fn crates_dir() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()
+}
+
+/// Every per-user module (`crate/src/...`, forward slashes) and its source.
+fn per_user_modules() -> Vec<(String, String)> {
+    let mut files = Vec::new();
+    for c in CRATES {
+        rust_files(&crates_dir().join(c).join("src"), &mut files);
+    }
+    let mut out = Vec::new();
+    for f in files {
+        let name = f.strip_prefix(crates_dir()).unwrap().to_string_lossy().replace('\\', "/");
+        let src = std::fs::read_to_string(&f).unwrap();
+        if MARKERS.iter().any(|m| src.contains(m)) && !SKIPPED.iter().any(|(s, _)| *s == name) {
+            out.push((name, src));
+        }
+    }
+    out.sort();
     out
 }
 
 #[test]
 fn per_user_readers_never_resolve_paths_themselves() {
-    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    let mut bad = Vec::new();
-    for m in MODULES {
-        let src = std::fs::read_to_string(crates.join(m)).unwrap_or_else(|e| panic!("{m}: {e}"));
-        bad.extend(hits(&src).into_iter().map(|h| format!("{m}:{h}")));
-    }
+    let modules = per_user_modules();
+    assert!(modules.len() > 20, "the markers no longer find the per-user modules: {}", modules.len());
+    let bad: Vec<String> = modules.iter().flat_map(|(m, src)| hits(src).into_iter().map(move |h| format!("{m}:{h}"))).collect();
     assert!(
         bad.is_empty(),
-        "path-based reads in per-user modules (use safe::userfile::{{kind, list, file_modified, read_text}}, or mark a machine-wide path with `path-ok:` and why):\n{}",
+        "path-based calls in per-user modules (use safe::userfile::{{kind, list, file_modified, read_text}}, \
+         or mark a machine-wide path with `path-ok:` and why):\n{}",
         bad.join("\n")
     );
+}
+
+#[test]
+fn skipped_files_still_exist() {
+    for (f, _) in SKIPPED {
+        assert!(crates_dir().join(f).is_file(), "{f} is listed as skipped but is gone");
+    }
 }
 
 #[test]
@@ -86,6 +180,12 @@ fn the_guard_sees_path_calls() {
     assert_eq!(hits("fn a() { let _ = std::fs::read_dir(p); }").len(), 1);
     assert_eq!(hits("fn a() { p.join(x).is_dir(); }").len(), 1);
     assert!(hits("fn a() { e.file_type().is_ok_and(|t| t.is_dir()); }").is_empty());
+    // An entry-type call does not hide a path call on the same line.
+    assert_eq!(hits("fn a() { std::fs::metadata(p).ok()?.file_type().is_dir(); }").len(), 1);
+    assert_eq!(hits("fn a() { p.metadata(); p.canonicalize(); }").len(), 1);
+    assert_eq!(hits("fn a() { std::fs::OpenOptions::new().read(true).open(p); }").len(), 1);
     assert!(hits("// path-ok: /etc is root's\nfn a() { std::fs::read_to_string(\"/etc/passwd\"); }").is_empty());
-    assert!(hits("fn a() {}\n#[cfg(test)]\nmod tests { fn b() { p.exists(); } }").is_empty());
+    // Test modules are skipped, and code after one is checked again.
+    assert!(hits("fn a() {}\n#[cfg(test)]\nmod tests {\n    fn b() { p.exists(); }\n}").is_empty());
+    assert_eq!(hits("#[cfg(test)]\nmod tests {\n    fn b() { p.exists(); }\n}\nfn c() { p.exists(); }").len(), 1);
 }

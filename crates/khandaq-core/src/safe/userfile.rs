@@ -433,6 +433,75 @@ pub struct Home {
     pub owner: Owner,
 }
 
+/// Profiles the per-user checks cannot see into because their folder, or its
+/// `AppData`, `AppData\Local` or `AppData\Roaming`, is a junction or link
+/// (a profile moved to another drive, say): nothing is ever read through it,
+/// so they are reported as not checked rather than passing in silence.
+/// Windows only: on Unix links above the last name are followed.
+pub fn linked_profiles() -> Vec<String> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    let root = std::env::var_os("PUBLIC").map(PathBuf::from).and_then(|p| p.parent().map(Path::to_path_buf));
+    // `All Users` and `Default User` are Windows' own junctions, not people.
+    let mut out: Vec<String> = root
+        .and_then(|r| list(&r))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(n, k)| *k == Kind::Link && !["all users", "default user"].contains(&n.to_string_lossy().to_lowercase().as_str()))
+        .map(|(n, _)| n.to_string_lossy().into_owned())
+        .collect();
+    for h in homes() {
+        if ["AppData", r"AppData\Local", r"AppData\Roaming"].iter().any(|s| kind(&h.path.join(s)) == Some(Kind::Link)) {
+            out.push(h.name);
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Adds [`linked_profiles`] to a per-user check's findings: a lone pass
+/// becomes a warning "N user profiles not checked (reached through a link)",
+/// otherwise that warning is added. Never a plain pass while profiles went unread.
+pub fn report_linked(meta: &crate::CheckMeta, findings: Vec<crate::Finding>) -> Vec<crate::Finding> {
+    with_linked(meta, findings, &linked_profiles())
+}
+
+fn with_linked(meta: &crate::CheckMeta, mut findings: Vec<crate::Finding>, linked: &[String]) -> Vec<crate::Finding> {
+    use crate::{Severity, Status};
+    let n = linked.len();
+    if n == 0 {
+        return findings;
+    }
+    let (summary, key) = if n == 1 {
+        ("1 user profile not checked (reached through a link)".to_string(), "sum.common.profiles_linked.one")
+    } else {
+        (format!("{n} user profiles not checked (reached through a link)"), "sum.common.profiles_linked.many")
+    };
+    let mut gap = meta
+        .warn(summary)
+        .key(key, &[("n", &n.to_string())])
+        .evidence("profiles_through_link", linked.join("; "))
+        .remediation("Their profile or AppData folder is a junction or link to another place; the service never reads through one. Point the profile at its real folder to have it checked.");
+    gap.severity = meta.severity.min(Severity::Low);
+    match findings.as_mut_slice() {
+        [only] if only.status == Status::Pass => {
+            let checked = std::mem::replace(&mut only.summary, gap.summary);
+            only.summary_key = gap.summary_key;
+            only.status = Status::Warn;
+            only.severity = gap.severity;
+            only.remediation = gap.remediation;
+            only.evidence.insert("checked".into(), checked);
+            for (k, v) in gap.evidence {
+                only.evidence.entry(k).or_insert(v);
+            }
+        }
+        _ => findings.push(gap),
+    }
+    findings
+}
+
 /// Every home folder this process can list (all of them as root/SYSTEM):
 /// `C:\Users\*`, `/Users/*`, `/home/*` and `/root`, plus the current one.
 pub fn homes() -> Vec<Home> {
@@ -570,6 +639,32 @@ mod path_tests {
         return std::os::unix::fs::symlink(target, link).is_ok();
         #[cfg(not(any(windows, unix)))]
         false
+    }
+
+    #[test]
+    fn profiles_through_a_link_are_reported_never_a_silent_pass() {
+        use crate::{CheckMeta, Domain, Severity, Status, Targets};
+        let meta = CheckMeta {
+            id: "x.test",
+            title: "T",
+            domain: Domain::Software,
+            targets: Targets::EVERYWHERE,
+            severity: Severity::High,
+            description: "",
+            requires_admin: false,
+            interval: std::time::Duration::from_secs(60),
+        };
+        let pass = || vec![meta.pass("All fine")];
+        assert_eq!(with_linked(&meta, pass(), &[])[0].status, Status::Pass);
+        let one = with_linked(&meta, pass(), &["bob".into()]);
+        assert_eq!(one.len(), 1);
+        assert_eq!((one[0].status, one[0].severity), (Status::Warn, Severity::Low));
+        assert_eq!(one[0].summary_key.as_ref().unwrap().key, "sum.common.profiles_linked.one");
+        assert_eq!(one[0].evidence["checked"], "All fine");
+        assert_eq!(one[0].evidence["profiles_through_link"], "bob");
+        let two = with_linked(&meta, vec![meta.pass("a"), meta.fail("b")], &["a".into(), "b".into()]);
+        assert_eq!(two.len(), 3);
+        assert_eq!(two[2].summary_key.as_ref().unwrap().key, "sum.common.profiles_linked.many");
     }
 
     #[test]

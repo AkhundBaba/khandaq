@@ -491,7 +491,8 @@ impl Check for BrowserExtensions {
         extensions.sort_by(|a, b| {
             (a.browser, &a.user, &a.profile, a.name.to_lowercase()).cmp(&(b.browser, &b.user, &b.profile, b.name.to_lowercase()))
         });
-        Ok(self.findings(&extensions))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, self.findings(&extensions)))
     }
 }
 

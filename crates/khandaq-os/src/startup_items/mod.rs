@@ -211,6 +211,7 @@ impl Journal {
     }
 
     pub fn load(&self) -> BTreeMap<String, Record> {
+        // path-ok: the agent's own undo records.
         std::fs::read_to_string(&self.path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
     }
 

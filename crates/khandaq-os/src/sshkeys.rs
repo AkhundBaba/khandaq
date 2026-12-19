@@ -37,7 +37,8 @@ impl Check for UserKeys {
 
     fn run(&self, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
         let (keys, all_users) = live::scan(ctx.is_elevated);
-        Ok(evaluate(&self.meta, &keys, all_users))
+        // Profiles reached through a link are said to be unchecked, never a silent pass.
+        Ok(khandaq_core::safe::userfile::report_linked(&self.meta, evaluate(&self.meta, &keys, all_users)))
     }
 }
 

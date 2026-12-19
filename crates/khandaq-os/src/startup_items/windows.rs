@@ -179,7 +179,7 @@ impl Backend for System {
                 if userfile::kind(&to).is_some() {
                     return Err(format!("{} already exists", to.display()));
                 }
-                std::fs::rename(&from, &to).map_err(|e| format!("could not rename {}: {e}", from.display()))?;
+                rename_beneath(&from, &to)?;
                 Ok(Undo::Renamed { from, to })
             }
             _ => Err("this kind of item does not exist on Windows".into()),
@@ -208,11 +208,34 @@ impl Backend for System {
                 if userfile::kind(from).is_some() {
                     return Err(format!("{} exists again; not overwriting it", from.display()));
                 }
-                std::fs::rename(to, from).map_err(|e| format!("could not rename {}: {e}", to.display()))
+                rename_beneath(to, from)
             }
             _ => Err("the recorded undo does not match this item".into()),
         }
     }
+}
+
+/// Renames the plain file `from` to `to` in the same folder through handles:
+/// the folder is opened from the drive root down and the file relative to
+/// it, so a junction swapped in after the checks above is never followed,
+/// and an existing `to` is never replaced.
+fn rename_beneath(from: &Path, to: &Path) -> Result<(), String> {
+    use khandaq_core::safe::windows as w;
+    // DELETE | FILE_READ_ATTRIBUTES: enough to rename and to check what it is.
+    const ACCESS: u32 = 0x0001_0000 | 0x0080;
+    let fail = |e: std::io::Error| format!("could not rename {}: {e}", from.display());
+    let (Some(dir), Some(name), Some(new)) = (from.parent(), from.file_name(), to.file_name()) else {
+        return Err(format!("{} has no folder", from.display()));
+    };
+    if to.parent() != Some(dir) {
+        return Err(format!("{} is not in the same folder", to.display()));
+    }
+    let d = w::open_dir_beneath(dir).map_err(fail)?;
+    let f = w::open_in(&d, name, ACCESS).map_err(fail)?;
+    if !matches!(w::kind(&f).map_err(fail)?, (w::Reparse::None | w::Reparse::Data, false)) {
+        return Err(format!("{} is not a plain file", from.display()));
+    }
+    w::rename_in(&f, &d, new).map_err(fail)
 }
 
 #[cfg(test)]
@@ -254,6 +277,27 @@ mod tests {
         let outside = ItemRef { kind: Kind::StartupFile, id: r"C:\Windows\System32\drivers\etc\hosts".into() };
         assert!(System.disable(&outside).is_err());
         std::fs::remove_dir_all(dir.ancestors().nth(5).unwrap()).unwrap();
+    }
+
+    /// The rename goes through handles: never through a junction partway, never over an existing file.
+    #[test]
+    fn renames_never_pass_a_junction_or_replace() {
+        let base = std::env::temp_dir().join(format!("kq-su-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("real")).unwrap();
+        std::fs::write(base.join("real").join("a.lnk"), b"x").unwrap();
+        std::fs::write(base.join("real").join("taken"), b"keep").unwrap();
+        std::fs::create_dir(base.join("link")).unwrap();
+        khandaq_core::safe::windows::set_mount_point(&base.join("link"), &base.join("real")).unwrap();
+        let via = base.join("link");
+        assert!(via.join("a.lnk").exists(), "the junction works");
+        assert!(rename_beneath(&via.join("a.lnk"), &via.join("a.off")).is_err());
+        assert!(rename_beneath(&base.join("real").join("a.lnk"), &base.join("real").join("taken")).is_err());
+        assert_eq!(std::fs::read(base.join("real").join("taken")).unwrap(), b"keep");
+        rename_beneath(&base.join("real").join("a.lnk"), &base.join("real").join("a.off")).unwrap();
+        assert!(base.join("real").join("a.off").exists() && !base.join("real").join("a.lnk").exists());
+        let _ = std::fs::remove_dir(&via);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// Needs a real task: `cargo test -p khandaq-os live_task -- --ignored` as administrator.
