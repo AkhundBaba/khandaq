@@ -353,6 +353,11 @@ pub static MAPPINGS: &[Mapping] = &[
     m("os.storage.dev", NO_E8, NONE, NONE),
     m("os.storage.ai", NO_E8, NONE, NONE),
     m("os.storage.dumps", NO_E8, NONE, &["T1003"]),
+    // Machine health (wave 5): what slows start-up and running. Start-up items are also where persistence hides.
+    m("os.health.startup", NO_E8, NONE, &["T1547.001", "T1053.005", "T1543.003"]),
+    m("os.health.memory", NO_E8, NONE, NONE),
+    m("os.health.leftovers", NO_E8, NONE, NONE),
+    m("os.health.footprint", NO_E8, NONE, NONE),
     // Backups
     m("os.backup.recent", &[e8(E8::RegularBackups, 1)], NONE, &["T1486", "T1490", "T1485"]),
     // Linux hardening
