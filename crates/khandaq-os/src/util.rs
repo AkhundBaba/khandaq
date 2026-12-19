@@ -250,6 +250,11 @@ pub(crate) mod win {
         Ok(events(channel, &xpath, 1)?.first().and_then(|xml| super::event_time(xml)))
     }
 
+    /// Time of the newest event in `channel` matching an XPath event query.
+    pub fn latest_event_matching(channel: &str, xpath: &str) -> Result<Option<khandaq_time::UtcTimestamp>, CheckError> {
+        Ok(events(channel, xpath, 1)?.first().and_then(|xml| super::event_time(xml)))
+    }
+
     /// Up to `max` events matching `xpath` in `channel`, newest first, as
     /// rendered XML. Empty when there is none; an error when the log is
     /// missing or not readable by this account.

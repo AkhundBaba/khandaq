@@ -159,15 +159,8 @@ fn measure(meta: &CheckMeta) -> Finding {
     let mut caches: Vec<&places::Cache> = data.caches.iter().filter(|c| applies(&c.os, CURRENT_OS)).collect();
     caches.sort_by_key(|c| c.links);
     let mut folders = Vec::new();
-    for root in &data.projects.roots {
-        for (user, home, owners) in &targets {
-            if is_user_path(root) != user.is_some() {
-                continue;
-            }
-            if let Some(dir) = expand(root, CURRENT_OS, user.map(|_| home.as_path()), &roots).filter(|d| walk::owned_by(d, owners)) {
-                find_build_folders(&mut w, data, &dir, &mut folders);
-            }
-        }
+    for dir in roots_of(data, &roots, &targets) {
+        find_build_folders(&mut w, data, &dir, &mut folders);
     }
     let linked = |(p, i): &(PathBuf, usize)| data.projects.folders[*i].links_if.as_ref().is_some_and(|m| walk::present(&p.join(m)));
     folders.sort_by_key(|f| (linked(f), f.0.clone()));
@@ -211,6 +204,32 @@ fn measure(meta: &CheckMeta) -> Finding {
     }
     let stopped = expand(&data.containers.path, CURRENT_OS, None, &roots).map(|d| stopped_containers(&mut w, &d, &data.containers.file));
     evaluate_dev(meta, &items, stopped.map(|n| (n, data.containers.clean.as_str())), unmeasured, SystemTime::now())
+}
+
+/// The data's project roots that exist here, each owned by the user whose
+/// home it is in (or, machine-wide, by anyone with a home or the machine).
+fn roots_of(data: &Places, roots: &Roots, targets: &[(Option<&str>, PathBuf, Vec<Owner>)]) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for root in &data.projects.roots {
+        for (user, home, owners) in targets {
+            if is_user_path(root) != user.is_some() {
+                continue;
+            }
+            if let Some(dir) = expand(root, CURRENT_OS, user.map(|_| home.as_path()), roots).filter(|d| walk::owned_by(d, owners)) {
+                out.push(dir);
+            }
+        }
+    }
+    out
+}
+
+/// Every project root on this machine, as [`measure`] looks in them.
+pub fn project_roots() -> Vec<PathBuf> {
+    let homes = userfile::homes();
+    let everyone: Vec<Owner> = homes.iter().map(|h| h.owner.clone()).chain([Owner::Machine]).collect();
+    let mut targets: Vec<(Option<&str>, PathBuf, Vec<Owner>)> = vec![(None, PathBuf::new(), everyone)];
+    targets.extend(homes.iter().map(|h| (Some(h.name.as_str()), h.path.clone(), vec![h.owner.clone(), Owner::Machine])));
+    roots_of(places::places(), &Roots::detect(), &targets)
 }
 
 fn measure_folder(w: &mut Walker, data: &Places, path: &Path, i: usize, links: bool, items: &mut Vec<Item>, unmeasured: &mut usize) {

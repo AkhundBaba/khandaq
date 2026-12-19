@@ -12,6 +12,7 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 mod bios;
 mod blocklist;
 mod boot;
+mod disk;
 mod dma;
 mod linux;
 mod macos;
@@ -105,6 +106,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     .map(|c| Box::new(c) as Box<dyn Check>)
     .chain(linux::checks().into_iter().map(|c| Box::new(c) as Box<dyn Check>))
     .chain(macos::checks())
+    .chain(disk::checks())
     .collect()
 }
 

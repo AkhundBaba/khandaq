@@ -115,6 +115,16 @@ fn need<'a>(item: Option<&'a str>, s: &Setting) -> Result<&'a str, String> {
     item.ok_or_else(|| format!("{} needs an item", s.id))
 }
 
+/// A folder `win.search_exclude` may act on, checked again before any read or
+/// write. Undo removes the rule even when the folder has since been deleted.
+fn search_folder(item: &str) -> Result<&str, String> {
+    if khandaq_os::search::excludable(item) {
+        Ok(item)
+    } else {
+        Err("only a node_modules, target or .git folder on a local drive can be kept out of the index".into())
+    }
+}
+
 // ------------------------------------------------------------------ registry
 
 fn hklm() -> RegKey {
@@ -696,6 +706,14 @@ impl SettingStore for System {
             | Target::MpAsrRules { .. }
             | Target::WifiProfileRemove
             | Target::AccountPasswordRequired => extra::read(s, item),
+            Target::PowerScheme { guid } => {
+                let active = khandaq_os::power::active_scheme()?;
+                prior(Some(u32::from(active.eq_ignore_ascii_case(guid))), Some(active))
+            }
+            Target::SearchScopeExclude => {
+                let folder = search_folder(need(item, s)?)?;
+                prior(Some(u32::from(khandaq_os::search::scope::included(folder)?)), None)
+            }
             Target::Sysctl { .. }
             | Target::MacPreference { .. }
             | Target::MacFirewall { .. }
@@ -850,6 +868,23 @@ impl SettingStore for System {
             | Target::MpAsrRules { .. }
             | Target::WifiProfileRemove
             | Target::AccountPasswordRequired => extra::write(s, to),
+            // The fix makes `guid` active; undo switches back to the plan journalled as text.
+            Target::PowerScheme { guid } => match (to.stored, to.text.as_deref()) {
+                (Some(1), _) => khandaq_os::power::set_active_scheme(guid),
+                (_, Some(prev)) => khandaq_os::power::set_active_scheme(prev),
+                _ => Err("no power plan recorded to switch back to".into()),
+            },
+            // 0: add the exclusion rule; 1 (undo): remove that rule again.
+            Target::SearchScopeExclude => {
+                let folder = search_folder(need(item, s)?)?;
+                match to.stored {
+                    Some(0) if !khandaq_os::storage::walk::is_dir(std::path::Path::new(folder)) => {
+                        Err(format!("{folder} no longer exists"))
+                    }
+                    Some(0) => khandaq_os::search::scope::exclude(folder),
+                    _ => khandaq_os::search::scope::remove_rule(folder),
+                }
+            }
             Target::Sysctl { .. }
             | Target::MacPreference { .. }
             | Target::MacFirewall { .. }

@@ -18,6 +18,17 @@ Versions follow [semantic versioning](https://semver.org/).
   Antivirus scan logs, which were never removed, now keep the newest 20 and at
   most 512 MB; the new `[retention] quarantine_mb` (2048) is reported, never
   enforced by deleting.
+
+- Machine health: drive wear and errors from each drive's own counters (NVMe
+  health log, ATA SMART, the system's own verdict), TRIM for SSDs, the power
+  plan on mains power, processor slow-downs from heat or power limits, browser
+  extensions, profiles and cache per user, Windows Search indexing of
+  `node_modules`, `target` and `.git`, and Microsoft Defender's average load on
+  development machines. Only what was measured is reported. Three approved,
+  undoable fixes on Windows: turn TRIM back on, switch a power-saving plan to
+  Windows' own Balanced plan, and keep one developer folder out of the Search
+  index. Defender gets advice only: no exclusions, ever.
+
 - Self-protection against a normal user (and so an AI agent running as one):
   muted alerts and a stopped tray are recorded in the service's signed audit
   trail and shown as `agent.self.alerts` (with the program that muted them when

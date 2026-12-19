@@ -49,9 +49,11 @@ pub mod macos;
 mod office;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod persistence;
+pub mod power;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod reboot;
 pub mod runtime;
+pub mod search;
 mod sshkeys;
 pub mod startup_items;
 // Each platform's probes use part of the shared helpers; tests use all of them.
@@ -89,6 +91,8 @@ pub fn checks() -> Vec<Box<dyn Check>> {
     checks.extend(backup::checks());
     checks.extend(storage::checks());
     checks.extend(runtime::checks());
+    checks.extend(power::checks());
+    checks.extend(search::checks());
     checks.extend(consumer::checks());
     checks.extend(browser::checks());
     checks.extend(credentials::checks());

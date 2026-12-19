@@ -22,7 +22,7 @@ use khandaq_core::{Check, CheckContext, CheckError, CheckMeta, Domain, Finding, 
 
 use crate::util::with_severity;
 
-mod dev;
+pub(crate) mod dev;
 mod dumps;
 pub mod places;
 pub mod walk;

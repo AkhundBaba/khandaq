@@ -392,3 +392,14 @@ Fleet console (`crates/khandaq-fleet/assets/i18n`): 17 keys (`nav.ai`, `ai.*`). 
 - processor core → Dari هستهٔ پروسسور ⚠, Pashto د پروسسر هسته ⚠; memory leak → نشت حافظه / د حافظې لیک ⚠
 - installed package (Linux) → Dari بستهٔ نصب‌شده ⚠, Pashto نصب شوې بسته ⚠
 - `commit`, `swap`, `page file`, `crash dump`, `zram`, `MCP`, `[retention]` settings, Windows menu paths and `Activity Monitor` stay in English.
+
+## Added 2026-12-16 (machine health: `hw.disk.*`, `os.power.*`, `os.search.dev_folders`, `os.defender.dev_load`, `sw.browser.bloat`): machine-translated, unreviewed ⚠
+
+77 keys: `check.*`, `sum.*` and `rem.*` for the seven checks, and `setting.win.trim`, `setting.win.trim_refs`, `setting.win.power_balanced`, `setting.win.search_exclude`.
+New terms; please confirm:
+- drive health → Dari سلامت درایو ⚠, Pashto د ډرایو روغتیا ⚠; rated life (NVMe "percentage used") → Dari عمر اسمی ⚠, Pashto ټاکلی عمر ⚠; spare → Dari ظرفیت ذخیره ⚠, Pashto زېرمه ⚠
+- reallocated / pending sectors → Dari سکتور جابه‌جا شده / در انتظار ⚠, Pashto بیا ځای پر ځای شوي / په تمه سکټورونه ⚠
+- power plan → Dari پلان برق ⚠, Pashto د برېښنا پلان ⚠; power saving → صرفه‌جویی برق / د برېښنا سپما ⚠; mains power → برق شهری / ښاري برېښنا ⚠
+- slow-down (throttling) → Dari کُند شدن ⚠, Pashto ورو کېدل ⚠; fan → Dari پکه ⚠, Pashto پکه ⚠
+- index (Windows Search) → Dari فهرست‌سازی ⚠, Pashto فهرست کول ⚠; exclusion rule → قاعدهٔ استثنا / د استثنا قاعده ⚠
+- `TRIM`, `SSD`, `SMART`, `Dev Drive`, `performance mode`, `Low Power Mode`, `Balanced` and menu paths stay in English, like other product names.

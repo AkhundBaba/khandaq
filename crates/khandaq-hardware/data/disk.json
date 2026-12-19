@@ -1,0 +1,15 @@
+{
+  "_about": [
+    "Limits for hw.disk.health: when a drive's own counters mean 'watch it' (warn) or 'back it up now' (fail).",
+    "Data, not code: src/disk.rs reads it. Every value is compared with what the drive itself reports; nothing is estimated.",
+    "nvme: the NVMe SMART / Health Information log page (02h). used is 'Percentage Used', the drive maker's estimate of rated write life used;",
+    "it may pass 100. A spare below the drive's own threshold and any critical warning bit are always a failure.",
+    "ata: SMART attributes 5 (reallocated sectors), 197 (pending sectors) and 198 (offline uncorrectable). Pending and uncorrectable",
+    "sectors are areas the drive could not read: data there may already be lost.",
+    "temp_warn_c: composite temperature (NVMe) or attribute 194 (ATA) at or above this is reported as running hot.",
+    "Sources: NVM Express Base Specification 2.0 (log page 02h); ATA/ATAPI SMART attribute conventions as drive makers document them, 2026-12-16."
+  ],
+  "schema": 1,
+  "nvme": { "used_warn": 80, "used_fail": 100, "media_errors_warn": 1, "temp_warn_c": 70 },
+  "ata": { "reallocated_warn": 1, "reallocated_fail": 100, "pending_fail": 1, "uncorrectable_fail": 1, "temp_warn_c": 55 }
+}
