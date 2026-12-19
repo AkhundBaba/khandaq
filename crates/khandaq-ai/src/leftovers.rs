@@ -68,11 +68,18 @@ const SCRIPT_EXT: &[&str] = &[".js", ".mjs", ".cjs", ".ts", ".mts", ".py", ".rb"
 /// Whether a command-line word is safe to show: a script file or a package name
 /// (`@scope/name`, `name@1.2`). Anything else may be a key, so it is never shown.
 fn shows_as_target(w: &str) -> bool {
-    if w.starts_with('-') || w.contains('=') {
+    // `:` marks a URL or host:port, where `user:secret@host` hides a password.
+    if w.starts_with('-') || w.contains(['=', ':']) {
         return false;
     }
     let scoped = w.starts_with('@') && w[1..].contains('/') && !w[1..].contains('@');
-    let versioned = w.rsplit_once('@').is_some_and(|(n, v)| !n.is_empty() && v.starts_with(|c: char| c.is_ascii_digit()));
+    let package_chars = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '/' | '-'));
+    let versioned = w.rsplit_once('@').is_some_and(|(n, v)| {
+        let name = n.strip_prefix('@').unwrap_or(n);
+        package_chars(name)
+            && v.starts_with(|c: char| c.is_ascii_digit())
+            && v.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '+' | '-'))
+    });
     scoped || versioned || SCRIPT_EXT.iter().any(|e| w.ends_with(e))
 }
 
@@ -508,7 +515,23 @@ mod tests {
         assert_eq!(l("node --key abc/def.js.secret /srv/app/server.js"), "node server.js");
         assert_eq!(l("npx -y @modelcontextprotocol/server-filesystem /home/dev"), "npx server-filesystem");
         assert_eq!(l("npx some-mcp@1.2.0 --token sk-1"), "npx some-mcp@1.2.0");
-        let f = run(&[(70, p("node", "node /srv/old/vite.js --api-key sk-live-123", Some(4242), 200))], &[], &[(70, vec![5173])]);
-        assert!(f.iter().all(|x| !format!("{} {:?} {:?}", x.summary, x.evidence, x.summary_key).contains("sk-live")));
+        assert_eq!(l("npx @scope/server@2.0.1-beta.1"), "npx server@2.0.1-beta.1");
+        assert_eq!(l("uvx mcp-server-redis redis://:s3cret@127.0.0.1:6379"), "uvx");
+        assert_eq!(l("node https://u:tok@192.168.1.10"), "node");
+        assert_eq!(l("node p4ss!@1host"), "node", "a name with other characters is not a package");
+        let f = run(
+            &[
+                (70, p("node", "node /srv/old/vite.js --api-key sk-live-123", Some(4242), 200)),
+                (71, p("uvx", "uvx mcp-server-redis redis://:s3cret@127.0.0.1:6379", Some(4242), 200)),
+                (72, p("node", "node https://u:tok@192.168.1.10", Some(4242), 200)),
+            ],
+            &[],
+            &[(70, vec![5173]), (72, vec![8080])],
+        );
+        assert_eq!(f.len(), 3, "two orphaned servers and an orphaned MCP server are reported");
+        for x in &f {
+            let all = format!("{} {:?} {:?}", x.summary, x.evidence, x.summary_key);
+            assert!(!all.contains("sk-live") && !all.contains("s3cret") && !all.contains("tok@"), "{all}");
+        }
     }
 }
