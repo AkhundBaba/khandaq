@@ -26,7 +26,7 @@ sha2 = "0.11"
 # Firefox keeps site permissions in permissions.sqlite. Already in the lockfile through the agent;
 # `serialize` opens the bytes we read (no links, owner checked) in memory, so SQLite never opens a user's path;
 # `hooks` gives the progress handler that stops a query running too long.
-rusqlite = { version = "0.43", features = ["bundled", "serialize", "hooks"] }
+rusqlite = { version = "0.44", features = ["bundled", "serialize", "hooks"] }
 
 # Reads app bundles' Info.plist, which can be binary. Already in the lockfile through Tauri.
 [dev-dependencies]

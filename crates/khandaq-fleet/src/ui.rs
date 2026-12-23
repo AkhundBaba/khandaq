@@ -1,4 +1,4 @@
-//! Server-rendered pages (maud escapes every interpolated value). Markup
+//! Server-rendered pages (maud escapes every interpolated value). Html
 //! follows design/ux-canvas/FleetOverview.dc.html and FleetMachine.dc.html;
 //! styling is classes only, because the CSP forbids inline styles and scripts.
 //!
@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use khandaq_core::{ActionOutcome, Finding, OutcomeStatus, Status};
 use khandaq_fleet_proto::Command;
 use khandaq_time::{Duration, UtcTimestamp};
-use maud::{DOCTYPE, Markup, PreEscaped, Render, html};
+use maud::{DOCTYPE, Html, ToHtml, html};
 
 use crate::db::{CommandRow, MachineRow, TokenRow};
 use crate::i18n::Lang;
@@ -49,18 +49,18 @@ fn ab_mark_paths() -> &'static str {
     })
 }
 
-fn ico(paths: &'static str, large: bool) -> Markup {
+fn ico(paths: &'static str, large: bool) -> Html {
     html! {
-        @if large { svg.rs-ico.rs-ico-lg viewBox="0 0 24 24" aria-hidden="true" { (PreEscaped(paths)) } }
-        @else { svg.rs-ico viewBox="0 0 24 24" aria-hidden="true" { (PreEscaped(paths)) } }
+        @if large { svg.rs-ico.rs-ico-lg viewBox="0 0 24 24" aria-hidden="true" { (Html::from_already_escaped_const(paths)) } }
+        @else { svg.rs-ico viewBox="0 0 24 24" aria-hidden="true" { (Html::from_already_escaped_const(paths)) } }
     }
 }
 
-fn glyph(class: &str) -> Markup {
+fn glyph(class: &str) -> Html {
     html! { span class=(format!("kq-g {class}")) aria-hidden="true" {} }
 }
 
-fn sev_label(g: &str, word: &str) -> Markup {
+fn sev_label(g: &str, word: &str) -> Html {
     html! { span.kq-sev { (glyph(g)) (word) } }
 }
 
@@ -69,17 +69,17 @@ fn sev_word(l: Lang, s: &Sev) -> &'static str {
 }
 
 /// Left-to-right island: times, ids, versions, host names.
-fn ltr(x: impl Render) -> Markup {
+fn ltr(x: impl ToHtml) -> Html {
     html! { span dir="ltr" { (x) } }
 }
 
 /// Agent- or admin-supplied text of unknown direction (finding summaries,
 /// owners, labels): isolated so it cannot reorder the sentence around it.
-fn bdi(x: impl Render) -> Markup {
+fn bdi(x: impl ToHtml) -> Html {
     html! { bdi { (x) } }
 }
 
-fn txt(x: impl Render) -> Markup {
+fn txt(x: impl ToHtml) -> Html {
     html! { (x) }
 }
 
@@ -117,7 +117,7 @@ pub struct Chrome<'a> {
     pub lang: Lang,
 }
 
-fn head(l: Lang, title: &str) -> Markup {
+fn head(l: Lang, title: &str) -> Html {
     html! {
         meta charset="utf-8";
         meta name="viewport" content="width=device-width, initial-scale=1";
@@ -139,10 +139,10 @@ pub fn product_name(l: Lang) -> &'static str {
 /// Brand lockup with the "FLEET" tag and, for 1.0, a "Preview" tag: agents
 /// do not report to the console yet. The name is the page language's one
 /// name, never both: "Al-Khandaq" in English, "الخندق" in Pashto and Dari.
-fn brand(l: Lang) -> Markup {
+fn brand(l: Lang) -> Html {
     html! {
         div.rs-brand dir="ltr" {
-            svg.kq-mark width="22" height="22" viewBox="0 0 256 256" aria-hidden="true" { (PreEscaped(MARK)) }
+            svg.kq-mark width="22" height="22" viewBox="0 0 256 256" aria-hidden="true" { (Html::from_already_escaped_const(MARK)) }
             @if l.is_rtl() {
                 span.ar lang=(l.code()) dir="rtl" { (product_name(l)) }
             } @else {
@@ -156,12 +156,12 @@ fn brand(l: Lang) -> Markup {
 
 /// "[AB] A product of Akhund Baba · © 2026 Akhund Baba": a quiet one-ink
 /// credit at the bottom of every page (endorsed-brand model).
-pub fn endorsement(l: Lang) -> Markup {
+pub fn endorsement(l: Lang) -> Html {
     html! {
         footer.fl-foot {
             a.fl-ab href=(AKHUND_BABA_URL) rel="noopener" target="_blank" {
                 svg.fl-ab-mark viewBox=(AB_VIEWBOX) width="90" height="42" aria-hidden="true" focusable="false" {
-                    (PreEscaped(ab_mark_paths()))
+                    (Html::from_already_escaped_const(ab_mark_paths()))
                 }
                 span { (l.endorsement()) }
             }
@@ -171,7 +171,7 @@ pub fn endorsement(l: Lang) -> Markup {
     }
 }
 
-pub fn layout(title: &str, c: &Chrome<'_>, main: Markup) -> Markup {
+pub fn layout(title: &str, c: &Chrome<'_>, main: Html) -> Html {
     let l = c.lang;
     let nav = |n: Nav| (c.nav == n).then_some("page");
     html! {
@@ -228,7 +228,7 @@ pub fn layout(title: &str, c: &Chrome<'_>, main: Markup) -> Markup {
     }
 }
 
-pub fn login_page(l: Lang, csrf: &str, error: Option<&str>) -> Markup {
+pub fn login_page(l: Lang, csrf: &str, error: Option<&str>) -> Html {
     html! {
         (DOCTYPE)
         html lang=(l.code()) dir=(l.dir()) {
@@ -273,7 +273,7 @@ pub fn login_page(l: Lang, csrf: &str, error: Option<&str>) -> Markup {
     }
 }
 
-pub fn message(c: &Chrome<'_>, title: &str, text: &str) -> Markup {
+pub fn message(c: &Chrome<'_>, title: &str, text: &str) -> Html {
     layout(
         title,
         c,
@@ -289,7 +289,7 @@ pub fn message(c: &Chrome<'_>, title: &str, text: &str) -> Markup {
 
 // ---------- account ----------
 
-pub fn account(c: &Chrome<'_>, chosen: Option<Lang>, flash: Option<&str>) -> Markup {
+pub fn account(c: &Chrome<'_>, chosen: Option<Lang>, flash: Option<&str>) -> Html {
     let l = c.lang;
     layout(
         l.t("account.title"),
@@ -335,7 +335,7 @@ fn unknown_reason(l: Lang, m: &MachineRow) -> &'static str {
     }
 }
 
-fn verdict_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) -> Markup {
+fn verdict_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) -> Html {
     let v = FleetVerdict::of(m, now, iv);
     html! {
         @if v == FleetVerdict::Unknown {
@@ -346,7 +346,7 @@ fn verdict_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) -> Mar
     }
 }
 
-fn last_report_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) -> Markup {
+fn last_report_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) -> Html {
     html! {
         @match m.last_seen {
             None => { (l.t("machines.never")) }
@@ -361,7 +361,7 @@ fn last_report_cell(l: Lang, m: &MachineRow, now: UtcTimestamp, iv: Duration) ->
     }
 }
 
-fn machine_table(l: Lang, rows: &[MachineRow], now: UtcTimestamp, iv: Duration, label_id: &str) -> Markup {
+fn machine_table(l: Lang, rows: &[MachineRow], now: UtcTimestamp, iv: Duration, label_id: &str) -> Html {
     html! {
         div.fl-scroll {
             table.fl-table.w1080 aria-labelledby=(label_id) {
@@ -413,7 +413,7 @@ fn machine_table(l: Lang, rows: &[MachineRow], now: UtcTimestamp, iv: Duration, 
     }
 }
 
-fn verdict_bar(l: Lang, c: &Counts) -> Markup {
+fn verdict_bar(l: Lang, c: &Counts) -> Html {
     let total = c.total().max(1) as f64;
     let parts = [("crit", c.critical), ("warn", c.at_risk), ("info", c.incomplete), ("ok", c.safe), ("unknown", c.unknown)];
     let gap = 2.0;
@@ -449,7 +449,7 @@ fn verdict_bar(l: Lang, c: &Counts) -> Markup {
     }
 }
 
-fn legend(l: Lang, c: &Counts) -> Markup {
+fn legend(l: Lang, c: &Counts) -> Html {
     html! {
         ul.fl-legend aria-label=(l.t("legend.label")) {
             li { a href="/machines?verdict=critical" { (glyph("crit")) (l.t("verdict.critical")) span.fl-n { (c.critical) } } }
@@ -461,7 +461,7 @@ fn legend(l: Lang, c: &Counts) -> Markup {
     }
 }
 
-fn problems_table(l: Lang, groups: &[ProblemGroup], label_id: &str, show_hosts: bool) -> Markup {
+fn problems_table(l: Lang, groups: &[ProblemGroup], label_id: &str, show_hosts: bool) -> Html {
     html! {
         div.fl-scroll {
             table.fl-table.w860 aria-labelledby=(label_id) {
@@ -520,7 +520,7 @@ pub struct Overview<'a> {
     pub unelevated: usize,
 }
 
-pub fn overview(c: &Chrome<'_>, o: &Overview<'_>) -> Markup {
+pub fn overview(c: &Chrome<'_>, o: &Overview<'_>) -> Html {
     let l = c.lang;
     let shown = o.groups.len().min(6);
     layout(
@@ -599,7 +599,7 @@ impl MachineFilter {
     }
 }
 
-pub fn machines(c: &Chrome<'_>, now: UtcTimestamp, iv: Duration, rows: &[MachineRow], counts: &Counts, f: &MachineFilter) -> Markup {
+pub fn machines(c: &Chrome<'_>, now: UtcTimestamp, iv: Duration, rows: &[MachineRow], counts: &Counts, f: &MachineFilter) -> Html {
     let l = c.lang;
     let os = f.os.as_deref();
     let seg = |v: Option<FleetVerdict>| (f.verdict == v).then_some("true");
@@ -654,7 +654,7 @@ pub fn machines(c: &Chrome<'_>, now: UtcTimestamp, iv: Duration, rows: &[Machine
 
 // ---------- problems ----------
 
-pub fn problems(c: &Chrome<'_>, groups: &[ProblemGroup], unknown: usize) -> Markup {
+pub fn problems(c: &Chrome<'_>, groups: &[ProblemGroup], unknown: usize) -> Html {
     let l = c.lang;
     layout(
         l.t("nav.problems"),
@@ -681,7 +681,7 @@ pub fn problems(c: &Chrome<'_>, groups: &[ProblemGroup], unknown: usize) -> Mark
 
 /// "Which AI tools run where": every AI tool, MCP server, editor extension,
 /// exposed AI server, risky setting and unapproved item the machines report.
-pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Markup {
+pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Html {
     let l = c.lang;
     layout(
         l.t("nav.ai"),
@@ -732,7 +732,7 @@ pub fn ai(c: &Chrome<'_>, groups: &[AiGroup], reporting: usize) -> Markup {
 /// shortcut: a fixed cap instead of pages, upgrade when fleets report more distinct AI items than this.
 const AI_ROWS: usize = 500;
 
-fn ai_section(l: Lang, ai: &AiInventory) -> Markup {
+fn ai_section(l: Lang, ai: &AiInventory) -> Html {
     html! {
         section.kq-card.fl-card aria-labelledby="ai" {
             div.fl-card-head {
@@ -780,7 +780,7 @@ pub struct MachineDetail<'a> {
     pub flash: Option<&'a str>,
 }
 
-fn strata(l: Lang, report: &khandaq_core::Report, problems: &[ProblemRef]) -> Markup {
+fn strata(l: Lang, report: &khandaq_core::Report, problems: &[ProblemRef]) -> Html {
     html! {
         section.kq-strata aria-label=(l.t("strata.label")) {
             @for d in STRATA {
@@ -815,7 +815,7 @@ fn strata(l: Lang, report: &khandaq_core::Report, problems: &[ProblemRef]) -> Ma
     }
 }
 
-fn history_chart(l: Lang, h: &[DayPoint]) -> Markup {
+fn history_chart(l: Lang, h: &[DayPoint]) -> Html {
     let (x0, x1, top, bottom) = (40.0, 670.0, 10.0, 110.0);
     let min = h.iter().filter_map(|d| d.score).min().unwrap_or(100);
     let lo: f64 = if min >= 50 { 50.0 } else { 0.0 };
@@ -876,14 +876,14 @@ fn outcome_word(l: Lang, s: OutcomeStatus) -> (&'static str, &'static str) {
     }
 }
 
-fn command_word(l: Lang, c: &Command) -> Markup {
+fn command_word(l: Lang, c: &Command) -> Html {
     match c {
         Command::ScanNow => txt(l.t("cmd.scan")),
         Command::RequestPlan { action_id, .. } => l.m("cmd.plan", &[("action", html! { span.rs-mono dir="ltr" { (action_id) } })]),
     }
 }
 
-fn event_row(l: Lang, e: &Finding) -> Markup {
+fn event_row(l: Lang, e: &Finding) -> Html {
     let s = model::sev(e.status, e.severity);
     html! {
         tr {
@@ -895,7 +895,7 @@ fn event_row(l: Lang, e: &Finding) -> Markup {
     }
 }
 
-pub fn machine(c: &Chrome<'_>, d: &MachineDetail<'_>) -> Markup {
+pub fn machine(c: &Chrome<'_>, d: &MachineDetail<'_>) -> Html {
     let l = c.lang;
     let m = d.m;
     let v = FleetVerdict::of(m, d.now, d.interval);
@@ -1237,7 +1237,7 @@ fn token_word(l: Lang, s: TokenState) -> (&'static str, &'static str) {
     }
 }
 
-pub fn tokens(c: &Chrome<'_>, p: &TokensPage<'_>) -> Markup {
+pub fn tokens(c: &Chrome<'_>, p: &TokensPage<'_>) -> Html {
     let l = c.lang;
     layout(
         l.t("tokens.title"),

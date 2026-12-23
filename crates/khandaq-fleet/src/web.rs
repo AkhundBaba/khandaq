@@ -12,7 +12,7 @@ use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use khandaq_fleet_proto::Command;
 use khandaq_time::{Duration, UtcTimestamp};
-use maud::Markup;
+use maud::Html as Markup;
 use serde::Deserialize;
 
 use crate::auth::{self, LOGIN_COOKIE, SESSION_COOKIE, SESSION_HOURS};

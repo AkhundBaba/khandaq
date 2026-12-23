@@ -12,7 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 khandaq-time.workspace = true
 # PDF output without a renderer: MIT/Apache-2.0, a handful of small deps.
-pdf-writer = "0.15"
+pdf-writer = "0.16"
 # SHA-256 and Ed25519 verification; already in the tree through rustls.
 ring = "0.17"
 base64 = "0.23"
