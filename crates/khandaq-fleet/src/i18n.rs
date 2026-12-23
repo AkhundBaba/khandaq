@@ -13,7 +13,7 @@ use std::fmt::Display;
 use std::sync::OnceLock;
 
 use khandaq_time::{Date, UtcTimestamp};
-use maud::{Markup, PreEscaped, html};
+use maud::{Html, html};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub enum Lang {
@@ -144,23 +144,23 @@ impl Lang {
         self.f(&k, args)
     }
 
-    /// Markup: literal text is escaped, arguments are inserted as given, so a
+    /// Html: literal text is escaped, arguments are inserted as given, so a
     /// time or host name can be wrapped in `dir="ltr"` inside a sentence.
-    pub fn m(self, key: &str, args: &[(&str, Markup)]) -> Markup {
+    pub fn m(self, key: &str, args: &[(&str, Html)]) -> Html {
         Self::render(self.t(key), args)
     }
 
     /// [`Lang::m`] with the plural rule of [`Lang::n`].
-    pub fn mn(self, key: &str, n: usize, args: &[(&str, Markup)]) -> Markup {
+    pub fn mn(self, key: &str, n: usize, args: &[(&str, Html)]) -> Html {
         Self::render(self.n(key, n), args)
     }
 
-    fn render(tpl: &str, args: &[(&str, Markup)]) -> Markup {
-        PreEscaped(fill(
+    fn render(tpl: &str, args: &[(&str, Html)]) -> Html {
+        Html::from_already_escaped(fill(
             tpl,
             |lit, out| out.push_str(&html! { (lit) }.into_string()),
             |name, out| match args.iter().find(|(k, _)| *k == name) {
-                Some((_, v)) => out.push_str(&v.0),
+                Some((_, v)) => out.push_str(&v.clone().into_string()),
                 None => out.push_str(&html! { "{" (name) "}" }.into_string()),
             },
         ))
