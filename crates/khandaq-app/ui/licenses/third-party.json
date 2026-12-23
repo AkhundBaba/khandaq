@@ -3748,7 +3748,7 @@
 },
 {
 "name": "rustls",
-"version": "0.23.48",
+"version": "0.23.49",
 "license": "Apache-2.0 OR ISC OR MIT",
 "repository": "https://github.com/rustls/rustls",
 "texts": [
@@ -4613,7 +4613,7 @@
 },
 {
 "name": "tokio",
-"version": "1.54.1",
+"version": "1.54.2",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tokio",
 "texts": [
@@ -4703,7 +4703,7 @@
 },
 {
 "name": "toml_edit",
-"version": "0.25.17+spec-1.1.0",
+"version": "0.25.18+spec-1.1.0",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/toml-rs/toml",
 "texts": [
@@ -4757,7 +4757,7 @@
 },
 {
 "name": "tracing",
-"version": "0.1.44",
+"version": "0.1.45",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
@@ -4766,7 +4766,7 @@
 },
 {
 "name": "tracing-appender",
-"version": "0.2.5",
+"version": "0.2.6",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
@@ -4775,7 +4775,7 @@
 },
 {
 "name": "tracing-attributes",
-"version": "0.1.31",
+"version": "0.1.32",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
@@ -4803,7 +4803,7 @@
 },
 {
 "name": "tracing-subscriber",
-"version": "0.3.23",
+"version": "0.3.24",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tracing",
 "texts": [
@@ -5038,7 +5038,7 @@
 },
 {
 "name": "walkdir",
-"version": "3.1.0",
+"version": "3.1.1",
 "license": "Unlicense OR MIT",
 "repository": "https://github.com/BurntSushi/walkdir",
 "texts": [
