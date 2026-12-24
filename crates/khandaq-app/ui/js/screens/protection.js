@@ -362,7 +362,7 @@ function scheduleLine(state, config) {
 /** Files put away: restore or delete each one. */
 function quarantine(ctx, s) {
   const items = s?.quarantine || [];
-  return group("q-h", t("av.quarantine_box"), "lock",
+  return group("q-h", t("av.quarantine"), "lock",
     s?.quarantine_error ? note("bad", t("av.q_error")) : null,
     items.length ? h("ul", { class: "rows" }, items.map((q) => h("li", { class: "row", dataset: { key: `q:${q.id}` } },
       h("span", { class: "grow" }, h("b", {}, fileName(q.original_path)),

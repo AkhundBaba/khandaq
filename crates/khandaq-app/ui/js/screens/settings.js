@@ -138,7 +138,7 @@ export function settings(ctx) {
   if (ui.tab) requestAnimationFrame(() => showSection(ui));
 
   return h("div", { class: "page flat pg" },
-    h("header", { class: "hd" }, h("h1", { class: "display" }, t("nav.settings")),
+    h("header", {}, h("h1", { class: "display" }, t("nav.settings")),
       h("div", { class: "set-search", role: "search" },
         h("label", { for: "settings-q" }, t("settings.search")),
         h("input", {
@@ -201,7 +201,7 @@ function appearancePanel(ctx) {
 function soundPanel(ctx) {
   // 5C: volume and preview (sound.js), as a label and its controls.
   const [label, controls] = soundControls((n) => ctx.setPref("soundVolume", n, false)).children;
-  return panel("sp-sound", t("settings.sound"),
+  return panel("sp-sound", null,
     setRow({ id: "s-sound", label: t("settings.sound"), desc: t("settings.sound_note"),
       control: choice("s-sound", [["off", t("settings.sound_off")], ["important", t("settings.sound_important")], ["all", t("settings.sound_all")]],
         ctx.prefs.sound, (v) => ctx.setPref("sound", v)) }),

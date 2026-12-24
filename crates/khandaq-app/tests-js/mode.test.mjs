@@ -319,7 +319,7 @@ test("every 5A string is in all three languages, with every term defined", () =>
     "score.full", "score.gain", "score.soft", "score.unknown", "score.accepted", "glossary.words_here",
     ...["general", "privacy", "updates", "system"].flatMap((g) => [`settings.group.${g}`, `settings.group.${g}_note`]),
     ...["general", "notifications", "privacy", "updates", "licence", "advanced", "about"].flatMap((g) => [`settings.section.${g}`, `settings.section.${g}_note`]),
-    "settings.sections", "settings.sub.language", "settings.sub.appearance", "settings.managed_details", "settings.first_run_note",
+    "settings.sub.language", "settings.sub.appearance", "settings.managed_details", "settings.first_run_note",
     "settings.reset", "settings.reset_note", "settings.reset_button", "settings.reset_confirm_title", "settings.reset_confirm", "settings.reset_done", "settings.open",
     ...glossary.TERMS.map(([id]) => `glossary.${id}`),
   ];
