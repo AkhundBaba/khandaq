@@ -18,11 +18,11 @@ a { color: var(--accent); } a:hover { color: var(--accent-hover); }
 :is(:lang(ar), :lang(ps), :lang(fa)) .detail h1, :is(:lang(ar), :lang(ps), :lang(fa)) .detail .head p, :is(:lang(ar), :lang(ps), :lang(fa)) .steps li > span, :is(:lang(ar), :lang(ps), :lang(fa)) .upd-row span, :is(:lang(ar), :lang(ps), :lang(fa)) .app-card h2,
 :is(:lang(ar), :lang(ps), :lang(fa)) .app-card p, :is(:lang(ar), :lang(ps), :lang(fa)) .glyph-list li, :is(:lang(ar), :lang(ps), :lang(fa)) .plan-items span, :is(:lang(ar), :lang(ps), :lang(fa)) .flyout .n, :is(:lang(ar), :lang(ps), :lang(fa)) .lede,
 :is(:lang(ar), :lang(ps), :lang(fa)) :is(.prio-row .t, .nrow .t, .nrow .s, .hist li > span, .rs-toast > span, .banner b, .plan h2, .warn-line > span, .cant-list .t, .kq-kv dt), :is(:lang(ar), :lang(ps), :lang(fa)) .kq-layer .state span:last-child, :is(:lang(ar), :lang(ps), :lang(fa)) .rs-state span, :is(:lang(ar), :lang(ps), :lang(fa)) .line > span { unicode-bidi: plaintext; }
-/* JetBrains Mono has no Arabic; Arabic words in mono runs fall to Naskh, not a system face. */
-:is(:lang(ar), :lang(ps), :lang(fa)) { --font-mono: "JetBrains Mono", "Noto Sans Arabic", "Noto Naskh Arabic", ui-monospace, monospace; }
+/* JetBrains Mono has no Arabic; Arabic words in mono runs fall to Noto Sans Arabic, not a system face. */
+:is(:lang(ar), :lang(ps), :lang(fa)) { --font-mono: "JetBrains Mono", "Noto Sans Arabic", ui-monospace, monospace; }
 /* Pashto and Dari: Akhund Baba's Bahij TheSansArabic when built in (fonts.css), else Noto. */
-:is(:lang(ps), :lang(fa)) { --font-arabic: "Bahij TheSansArabic", "Noto Sans Arabic", "Noto Naskh Arabic", var(--font-latin), system-ui;
-  --font-mono: "JetBrains Mono", "Bahij TheSansArabic", "Noto Sans Arabic", "Noto Naskh Arabic", ui-monospace, monospace; }
+:is(:lang(ps), :lang(fa)) { --font-arabic: "Bahij TheSansArabic", "Noto Sans Arabic", var(--font-latin), system-ui;
+  --font-mono: "JetBrains Mono", "Bahij TheSansArabic", "Noto Sans Arabic", ui-monospace, monospace; }
 /* Bahij has no italic: emphasis is weight, never a synthetic slant. */
 :is(:lang(ps), :lang(fa)) :is(em, i, cite, dfn, var) { font-style: normal; font-weight: 600; }
 :is(:lang(ar), :lang(ps), :lang(fa)) .mono-ltr { direction: ltr; unicode-bidi: isolate; }
@@ -173,7 +173,7 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--accent); width
 .mode input { margin-block-start: 3px; }
 fieldset.plainset { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
 fieldset.plainset legend { padding: 0; margin-block-end: var(--sp-3); font-size: 16px; font-weight: 640; }
-.lang-rtl-btn { font-family: "Bahij TheSansArabic", "Noto Naskh Arabic", system-ui; font-size: 15px; }
+.lang-rtl-btn { font-family: "Bahij TheSansArabic", "Noto Sans Arabic", system-ui; font-size: 15px; }
 @media (max-width: 1100px) { .firstrun { grid-template-columns: 1fr; gap: var(--sp-6); } }
 
 /* tray flyout */

@@ -36,9 +36,9 @@
   --wash-2: color-mix(in srgb, var(--ink) 11%, transparent);
   --stroke: 1.35px;
 
-  --font-latin: "Mona Sans", Inter;
-  --font-ui: var(--font-latin), "Noto Sans Arabic", "Noto Naskh Arabic", system-ui, sans-serif;
-  --font-arabic: "Noto Sans Arabic", "Noto Naskh Arabic", var(--font-latin), system-ui, sans-serif;
+  --font-latin: "Mona Sans";
+  --font-ui: var(--font-latin), "Noto Sans Arabic", system-ui, sans-serif;
+  --font-arabic: "Noto Sans Arabic", var(--font-latin), system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;

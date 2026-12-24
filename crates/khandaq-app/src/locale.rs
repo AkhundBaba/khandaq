@@ -148,7 +148,7 @@ mod tests {
         }
         assert_eq!(doc["product"]["license"], "GPL-3.0-only");
         let other: Vec<&str> = doc["other"].as_array().unwrap().iter().map(|o| o["name"].as_str().unwrap()).collect();
-        for needed in ["Inter", "JetBrains Mono", "Noto Naskh Arabic", "LOLRMM", "YARA Forge rule packs"] {
+        for needed in ["Mona Sans", "Noto Sans Arabic", "Inter", "JetBrains Mono", "Noto Naskh Arabic", "LOLRMM", "YARA Forge rule packs"] {
             assert!(other.contains(&needed), "{needed} attribution missing");
         }
     }

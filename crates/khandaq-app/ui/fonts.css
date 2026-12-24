@@ -1,36 +1,23 @@
-/* Taut's faces, both variable and self-hosted. Until the two files are in
-   fonts/, these rules fail to load and the stacks in css/tokens.css fall
-   through to Inter and Noto Naskh Arabic below. */
+/* Taut's faces, self-hosted and unmodified (SIL Open Font License 1.1, see
+   fonts/OFL.txt): Mona Sans (weight and width) in two subsets, Noto Sans Arabic
+   (weight), and JetBrains Mono for paths and commands. "Mona" is a reserved
+   font name: never subset or edit these files. */
 @font-face { font-family: "Mona Sans"; font-weight: 200 900; font-stretch: 75% 125%; font-display: swap;
-  src: url(fonts/MonaSans-Variable.woff2) format("woff2"); }
+  src: url(fonts/mona-sans-latin-standard-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Mona Sans"; font-weight: 200 900; font-stretch: 75% 125%; font-display: swap;
+  src: url(fonts/mona-sans-latin-ext-standard-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Noto Sans Arabic"; font-weight: 100 900; font-display: swap;
-  src: url(fonts/NotoSansArabic-Variable.woff2) format("woff2"); }
-
-/* Bundled Al-Rasid faces (SIL Open Font License 1.1, see fonts/OFL.txt).
-   Only three cuts ship with the design kit: Inter SemiBold, JetBrains Mono
-   Medium and Noto Naskh Arabic Bold. Lighter weights use the same family
-   installed on the machine, then the platform UI face, so body text is not
-   set in SemiBold. Nothing is fetched from the network. */
-
-@font-face { font-family: "Inter"; font-weight: 600 800; font-display: block;
-  src: url(fonts/Inter-SemiBold.woff2) format("woff2"); }
-@font-face { font-family: "Inter"; font-weight: 100 599; font-display: block;
-  src: local("Inter"), local("Inter Regular"), local("Inter-Regular"),
-       local("Segoe UI Variable Text"), local("Segoe UI"), local("Ubuntu"), local("Cantarell"), local("DejaVu Sans"); }
-
+  src: url(fonts/noto-sans-arabic-arabic-wght-normal.woff2) format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC; }
 @font-face { font-family: "JetBrains Mono"; font-weight: 100 800; font-display: block;
   src: url(fonts/JetBrainsMono-Medium.woff2) format("woff2"); }
-
-@font-face { font-family: "Noto Naskh Arabic"; font-weight: 600 800; font-display: block;
-  src: url(fonts/NotoNaskhArabic-Bold.ttf) format("truetype"); }
-@font-face { font-family: "Noto Naskh Arabic"; font-weight: 100 599; font-display: block;
-  src: local("Noto Naskh Arabic"), local("Noto Naskh Arabic Regular"), local("NotoNaskhArabic-Regular"),
-       local("Segoe UI"), local("Noto Sans Arabic"), local("DejaVu Sans"); }
 
 /* Bahij TheSansArabic: Akhund Baba's licensed face for Pashto and Dari. The
    files are not in the repository; build.rs copies them into fonts/licensed/
    from KHANDAQ_LICENSED_FONTS_DIR. When they are missing these rules fail to
-   load and the stack falls through to Noto Naskh Arabic.
+   load and the stack falls through to Noto Sans Arabic.
    The family's three defects (see Akhund Baba's fonts README):
    1. usWeightClass is wrong in most files, so each weight is declared here;
    2. vertical metrics differ per weight, so all are pinned to one line box;

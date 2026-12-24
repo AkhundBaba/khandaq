@@ -48,6 +48,11 @@ def other():
     data = ROOT / "crates/khandaq-remote/data"
     ofl = (ROOT / "crates/khandaq-app/ui/fonts/OFL.txt").read_text(encoding="utf-8").strip()
     return [
+        {"name": "Mona Sans", "kind": "font", "license": "OFL-1.1",
+         "notice": "Copyright 2022 The Mona Sans Project Authors (https://github.com/github/mona-sans), with Reserved Font Name \"Mona\".", "text": ofl},
+        {"name": "Noto Sans Arabic", "kind": "font", "license": "OFL-1.1",
+         "notice": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/arabic).", "text": ofl},
+        # Inter and Noto Naskh Arabic ship in the fleet console only.
         {"name": "Inter", "kind": "font", "license": "OFL-1.1",
          "notice": "Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).", "text": ofl},
         {"name": "JetBrains Mono", "kind": "font", "license": "OFL-1.1",
