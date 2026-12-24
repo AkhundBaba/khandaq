@@ -1,10 +1,12 @@
 // Pieces several screens share.
-import { glyph, h, icon } from "../dom.js";
+import { glyph, h, icon, mono } from "../dom.js";
 import { call, errorOf, openUrl, service } from "../api.js";
 import { errorText, runFix, toast } from "../flows.js";
+import { when } from "../format.js";
 import { t } from "../i18n.js";
 import { whyKey } from "../model.js";
 import { fixLabel, fixOf } from "../remedy.js";
+import { line } from "../parts.js";
 
 export const levelWord = (lvl) => t(`level.${lvl}`);
 
@@ -111,15 +113,15 @@ export function startButton(ctx) {
 
 /** The commands an expert would type, folded away; plus the last technical error. */
 function expertDetails(ctx, os) {
-  const d = h("details", { class: "small", open: svc.detailsOpen, ontoggle: (e) => { svc.detailsOpen = e.currentTarget.open; } },
+  const d = h("details", { class: "fold", open: svc.detailsOpen, ontoggle: (e) => { svc.detailsOpen = e.currentTarget.open; } },
     h("summary", {}, t("offline.details")),
     h("div", { class: "stack gap-2" },
-      svc.error?.detail ? h("p", { class: "tiny muted rs-mono" }, t("offline.details_error", { message: svc.error.detail })) : null,
-      h("p", { class: "small muted" }, t(`offline.${os}.start`)),
+      svc.error?.detail ? h("p", { class: "rs-muted rs-mono" }, t("offline.details_error", { message: svc.error.detail })) : null,
+      h("p", { class: "rs-muted" }, t(`offline.${os}.start`)),
       h("code", { class: "cmd" }, t(`offline.${os}.start_cmd`)),
-      h("p", { class: "small muted" }, t(`offline.${os}.install`)),
+      h("p", { class: "rs-muted" }, t(`offline.${os}.install`)),
       h("code", { class: "cmd" }, t(`offline.${os}.install_cmd`)),
-      h("p", { class: "tiny muted" }, t("offline.retry", { endpoint: ctx.info.endpoint }))));
+      h("p", { class: "rs-muted" }, t("offline.retry", { endpoint: ctx.info.endpoint }))));
   return d;
 }
 
@@ -127,31 +129,31 @@ function startCard(ctx, os) {
   recheck(ctx);
   if (svc.kind === "manual") {
     // No service manager the app can drive (macOS, no systemd): the commands are the way.
-    return h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "start-h" },
-      h("h2", { class: "title", id: "start-h" }, t("offline.how")),
-      h("p", { class: "small muted" }, t(`offline.${os}.start`)),
+    return h("section", { class: "group", "aria-labelledby": "start-h" },
+      h("h2", { id: "start-h" }, t("offline.how")),
+      h("p", { class: "rs-muted" }, t(`offline.${os}.start`)),
       h("code", { class: "cmd" }, t(`offline.${os}.start_cmd`)),
-      h("p", { class: "small muted" }, t(`offline.${os}.install`)),
+      h("p", { class: "rs-muted" }, t(`offline.${os}.install`)),
       h("code", { class: "cmd" }, t(`offline.${os}.install_cmd`)),
-      h("p", { class: "tiny muted" }, t("offline.retry", { endpoint: ctx.info.endpoint })));
+      h("p", { class: "rs-muted" }, t("offline.retry", { endpoint: ctx.info.endpoint })));
   }
   if (svc.kind === "reinstall") {
     const windows = os === "windows";
     const fallback = !windows || (svc.error && !svc.reinstallStarted);
-    return h("section", { class: "kq-card card-pad stack gap-2", "aria-labelledby": "start-h" },
-      h("h2", { class: "title", id: "start-h" }, t("offline.reinstall_title")),
-      h("p", { class: "small" }, t("offline.reinstall_body")),
-      svc.reinstallStarted ? h("p", { class: "small", role: "status" }, t("offline.reinstall_started")) : null,
+    return h("section", { class: "group", "aria-labelledby": "start-h" },
+      h("h2", { id: "start-h" }, t("offline.reinstall_title")),
+      h("p", {}, t("offline.reinstall_body")),
+      svc.reinstallStarted ? h("p", { role: "status" }, t("offline.reinstall_started")) : null,
       windows && !fallback ? h("div", { class: "line" },
         h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: svc.busy, onclick: () => repairInstall(ctx) }, t("offline.reinstall_button"))) : null,
-      fallback && windows ? [h("p", { class: "small muted" }, t("offline.reinstall_download")),
+      fallback && windows ? [h("p", { class: "rs-muted" }, t("offline.reinstall_download")),
         h("div", { class: "line" }, h("button", { class: "rs-btn", type: "button", onclick: () => openUrl("website") }, t("offline.website")))] : null,
-      !windows ? [h("p", { class: "small muted" }, t("offline.reinstall_linux")), h("code", { class: "cmd" }, t("offline.reinstall_linux_cmd"))] : null,
+      !windows ? [h("p", { class: "rs-muted" }, t("offline.reinstall_linux")), h("code", { class: "cmd" }, t("offline.reinstall_linux_cmd"))] : null,
       expertDetails(ctx, os));
   }
-  return h("section", { class: "kq-card card-pad stack gap-3", "aria-labelledby": "start-h" },
-    h("h2", { class: "title", id: "start-h" }, t("offline.how")),
-    h("p", { class: "small muted" }, t(`offline.start_hint.${os}`)),
+  return h("section", { class: "group", "aria-labelledby": "start-h" },
+    h("h2", { id: "start-h" }, t("offline.how")),
+    h("p", { class: "rs-muted" }, t(`offline.start_hint.${os}`)),
     svc.error?.text ? h("div", { class: "rs-banner rs-solid", role: "alert" }, glyph("bad"), h("span", {}, svc.error.text)) : null,
     h("div", { class: "line" },
       h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: svc.busy, "aria-busy": svc.busy ? "true" : null,
@@ -164,13 +166,13 @@ export function offlineState(ctx) {
   const m = ctx.m;
   const err = m.error;
   const os = ctx.info.os === "linux" ? "linux" : "windows";
-  return h("div", { class: "page one" },
-    h("section", { class: "col", "aria-labelledby": "off-h" },
-      h("div", { class: "stack gap-2" },
-        h("span", { class: "kq-sev" }, glyph("info"), t("state.offline")),
+  return h("div", { class: "page flat" },
+    h("section", { class: "offline", "aria-labelledby": "off-h" },
+      h("header", { class: "hd" }, h("div", {},
+        h("span", { class: "kq-sev" }, line("unknown"), t("state.offline")),
         h("h1", { class: "display", id: "off-h" },
           err?.code === "old_agent" ? t("offline.old_title") : err?.code === "unverified" ? t("offline.unverified_title") : err ? t("offline.title") : t("offline.connecting")),
-        h("p", { class: "lede" }, err ? t(`error.${err.code}`, { message: err.message }) : t("offline.connecting_detail"))),
+        h("p", {}, err ? t(`error.${err.code}`, { message: err.message }) : t("offline.connecting_detail")))),
       // Still connecting: the shape of what is coming, not a fake result.
       err ? null : h("div", { class: "skeleton stack gap-3", "aria-hidden": "true" },
         h("div", { class: "rs-skel w55" }), h("div", { class: "boot-card" }), h("div", { class: "boot-card" })),
@@ -193,22 +195,22 @@ export function unknownCard(ctx, list, hint) {
     }
     btn.disabled = false;
   };
-  const all = h("button", { class: "rs-btn small", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, null) }, icon("scan"), t("cant.retry_all"));
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "cant" },
-    h("h2", { class: "title", id: "cant" }, t("cant.title")),
-    h("p", { class: "small muted" }, hint || t("cant.lede")),
-    h("ul", { class: "plain cant-list" }, list.map((f) => h("li", {},
-      glyph("unknown"),
-      h("span", { class: "stack gap-1" }, h("span", { class: "t" }, f.title), h("span", { class: "tiny muted" }, t(whyKey(f)))),
-      h("button", { class: "rs-btn rs-btn-ghost small", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, f) }, t("action.check_again"))))),
-    h("div", { class: "line" }, all));
+  const all = h("button", { class: "rs-btn", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, null) }, icon("scan"), t("cant.retry_all"));
+  return h("section", { class: "cant", "aria-labelledby": "cant" },
+    h("h2", { id: "cant" }, t("cant.title")),
+    h("p", { class: "rs-muted" }, hint || t("cant.lede")),
+    h("ul", { class: "rows" }, list.map((f) => h("li", { class: "row" },
+      line("unknown"),
+      h("span", { class: "grow" }, h("b", {}, f.title), h("small", {}, t(whyKey(f)))),
+      h("button", { class: "link", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, f) }, t("action.check_again"))))),
+    all);
 }
 
 /** An honest empty state ("No device events yet"): no fake rows. */
 export function notAvailable(area, extra) {
   return h("div", { class: "rs-state", role: "note" },
-    h("span", { class: "line" }, glyph("unknown"), h("b", {}, t(`na.${area}.title`))),
-    h("span", { class: "muted" }, t(`na.${area}.body`)),
+    h("span", { class: "line gap-3" }, line("unknown"), h("b", {}, t(`na.${area}.title`))),
+    h("span", { class: "rs-muted" }, t(`na.${area}.body`)),
     extra || null);
 }
 
@@ -216,16 +218,17 @@ export function sectionHero(id, sevNode, title, lede) {
   return h("section", { class: "stack gap-2", "aria-labelledby": id },
     sevNode,
     h("h1", { class: "display", id }, title),
-    lede ? h("p", { class: "lede" }, lede) : null);
+    lede ? h("p", { class: "rs-muted" }, lede) : null);
 }
 
-/** A finding row inside a card: glyph, title, summary, optional buttons. */
+/** A finding as a row: its line, title, summary, and buttons. */
 export function findingRow(ctx, f, ...actions) {
-  return h("div", { class: "upd-row" },
-    h("div", { class: "stack gap-1" },
-      h("span", { class: "line" }, glyph(f.level === "na" ? "info" : f.level), h("span", {}, f.title), f.accepted ? h("span", { class: "gold", "aria-label": t("decide.marked") }, "◆") : null),
-      h("span", { class: "small muted" }, f.summary)),
-    h("div", { class: "line" }, actions.length ? actions : f.level === "ok" && f.fix?.action_id !== "os.persistence.disable" ? null : fixButton(ctx, f)));
+  return h("div", { class: "row" }, line(f.level), h("span", { class: "sr-only" }, `${levelWord(f.level)}: `),
+    h("div", { class: "grow" }, h("b", {}, f.title), f.accepted ? [" ", h("span", { role: "img", "aria-label": t("decide.marked") }, "◆")] : null,
+      h("small", {}, f.summary)),
+    h("div", { class: "line wrap" }, actions.length ? actions : f.level === "ok" && f.fix?.action_id !== "os.persistence.disable" ? null : fixButton(ctx, f)));
 }
 
-export const scanIcon = () => icon("scan");
+/** One dated line of a log: when, its state (glyph and word), what happened, and what can be done about it. */
+export const logRow = (time, state, what, action = null) => h("li", { class: "row log-row" }, mono(when(time), "rs-muted"), state, h("div", { class: "grow" }, what), action);
+

@@ -37,11 +37,11 @@ export function fixLabel(ctx, fix) {
   return text(`fix.${fix.action_id}`, {}, ctx.actions.get(fix.action_id)?.title || t("action.fix"));
 }
 
-/** The tier chip: Auto-fixable, Guided, Manual. */
+/** How it is fixed, in a word: Auto-fixable, Guided, Manual. */
 export function tierChip(f) {
   const tier = f.remedy?.tier;
   if (!tier || tier === "none") return null;
-  return h("span", { class: `rs-chip tier tier-${tier}`, title: t(`remedy.tier.${tier}.what`) }, tier === "auto" ? icon("shield") : null, t(`remedy.tier.${tier}`));
+  return h("span", { class: "rs-chip", title: t(`remedy.tier.${tier}.what`) }, tier === "auto" ? icon("tick") : null, t(`remedy.tier.${tier}`));
 }
 
 /**
@@ -73,12 +73,12 @@ export function remedyParts(ctx, f) {
   }
   if (commands.length) {
     items.push(h("div", { class: "stack gap-2" },
-      h("span", { class: "small muted" }, t(fixes.length || opens.length ? "remedy.or_command" : "remedy.command")),
+      h("span", { class: "rs-muted" }, t(fixes.length || opens.length ? "remedy.or_command" : "remedy.command")),
       commands.map((c) => commandBlock(c))));
   }
   fixes.forEach((fix, i) => {
     if (!ctx.actions.has(fix.action_id)) return;
-    buttons.push(h("button", { class: `rs-btn${i === 0 ? " rs-btn-primary" : ""} kq-btn-lg`, type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args) }, fixLabel(ctx, fix)));
+    buttons.push(h("button", { class: `rs-btn${i === 0 ? " rs-btn-primary" : ""}`, type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args) }, fixLabel(ctx, fix)));
   });
   return { items, buttons, fixes };
 }
@@ -127,7 +127,7 @@ export function commandBlock(c) {
   return h("div", { class: "cmd-block" },
     h("div", { class: "line" },
       h("span", { class: "rs-micro" }, c.shell === "powershell" ? "PowerShell" : c.shell === "sh" ? "Terminal" : "Command Prompt"),
-      c.needs_admin ? h("span", { class: "tiny muted line" }, icon("shield"), t("remedy.needs_admin")) : null,
+      c.needs_admin ? h("span", { class: "rs-muted line" }, icon("shield"), t("remedy.needs_admin")) : null,
       h("span", { class: "rs-spacer" }), copy),
     h("code", { class: "cmd mono-ltr", dir: "ltr" }, c.text));
 }
@@ -135,13 +135,13 @@ export function commandBlock(c) {
 /** Asks before any restart. Resolves true on yes. */
 export function confirmRestart(id) {
   return new Promise((resolve) => {
-    const yes = h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button" }, t(id === "firmware" ? "restart.firmware_yes" : "restart.yes"));
-    const no = h("button", { class: "rs-btn kq-btn-lg", type: "button" }, t("action.cancel"));
+    const yes = h("button", { class: "rs-btn rs-btn-primary", type: "button" }, t(id === "firmware" ? "restart.firmware_yes" : "restart.yes"));
+    const no = h("button", { class: "rs-btn", type: "button" }, t("action.cancel"));
     const dialog = h("dialog", { class: "sheet", "aria-labelledby": "rs-h" },
       h("h2", { class: "title", id: "rs-h" }, t(id === "firmware" ? "restart.firmware_title" : "restart.title")),
-      h("p", { class: "lede small" }, t(id === "firmware" ? "restart.firmware_body" : id === "restart_10min" ? "restart.later_body" : "restart.body")),
+      h("p", {}, t(id === "firmware" ? "restart.firmware_body" : id === "restart_10min" ? "restart.later_body" : "restart.body")),
       h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, t("restart.save"))),
-      h("div", { class: "line" }, yes, no));
+      h("div", { class: "line wrap gap-3" }, yes, no));
     let answer = false;
     yes.addEventListener("click", () => { answer = true; closeDialog(dialog); });
     no.addEventListener("click", () => closeDialog(dialog));
@@ -170,6 +170,6 @@ export function restartChoices(ctx, done) {
   now.classList.add("rs-btn-primary");
   const skip = h("button", { class: "rs-btn rs-btn-ghost", type: "button", onclick: done }, t("restart.not_now"));
   return h("div", { class: "stack gap-2" },
-    h("p", { class: "tiny muted" }, t("restart.reverify")),
+    h("p", { class: "rs-muted" }, t("restart.reverify")),
     h("div", { class: "line wrap gap-2" }, now, later, skip));
 }

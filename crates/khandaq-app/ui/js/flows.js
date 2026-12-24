@@ -130,7 +130,7 @@ function panel(eyebrow, title, body, footer) {
  */
 export async function runFix(ctx, actionId, args = {}) {
   lastFocus = document.activeElement;
-  const line = h("p", { class: "lede small" }, t("plan.asking_detail"));
+  const line = h("p", {}, t("plan.asking_detail"));
   panel(t("plan.eyebrow"), t("plan.asking"), [line, indeterminate(t("plan.asking"))]);
   let planned;
   try {
@@ -139,9 +139,9 @@ export async function runFix(ctx, actionId, args = {}) {
     const by = byHand(ctx.info.os, actionId, args);
     panel(t("plan.eyebrow"), t("plan.failed"),
       [h("div", { class: "rs-state" }, h("span", {}, errorText(e))),
-       by ? h("div", { class: "stack gap-2" }, h("span", { class: "small muted" }, t("remedy.or_command")), commandBlock(by)) : null],
-      [h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", onclick: () => runFix(ctx, actionId, args) }, t("plan.retry")),
-       h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: closePanel }, t("action.close"))]);
+       by ? h("div", { class: "stack gap-2" }, h("span", { class: "rs-muted" }, t("remedy.or_command")), commandBlock(by)) : null],
+      [h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => runFix(ctx, actionId, args) }, t("plan.retry")),
+       h("button", { class: "rs-btn", type: "button", onclick: closePanel }, t("action.close"))]);
     return;
   }
   showPlan(ctx, planned, args);
@@ -260,10 +260,10 @@ function showPlan(ctx, planned, args = {}) {
   const pickable = isUpdate && choices.length > 1 && choices.every((c) => c.key);
   const asked = !!(args.package || args.only);
   const boxes = [];
-  const count = h("span", { class: "small muted", "aria-live": "polite" });
+  const count = h("span", { class: "rs-muted", "aria-live": "polite" });
   const empty = items.length === 0;
-  const approve = h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", disabled: empty }, t("plan.approve"));
-  const cancel = h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: closePanel }, empty ? t("action.close") : t("action.cancel"));
+  const approve = h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: empty }, t("plan.approve"));
+  const cancel = h("button", { class: "rs-btn", type: "button", onclick: closePanel }, empty ? t("action.close") : t("action.cancel"));
   const chosen = () => choices.filter((_, n) => boxes[n]?.checked);
   const refresh = () => {
     if (!pickable) return;
@@ -286,28 +286,28 @@ function showPlan(ctx, planned, args = {}) {
     return h("li", {},
       head,
       change(plan.action_id, i),
-      preview[n]?.change ? h("code", { class: "cmd tiny", dir: "ltr" }, preview[n].change) : null,
-      preview[n]?.reboot ? h("span", { class: "tiny muted" }, t("plan.item_reboot")) : null);
+      preview[n]?.change ? h("code", { class: "cmd", dir: "ltr" }, preview[n].change) : null,
+      preview[n]?.reboot ? h("small", { class: "rs-muted" }, t("plan.item_reboot")) : null);
   };
   const meta = ctx.actions.get(plan.action_id);
   // Why there is nothing to approve, in the plan's own words where it has them.
   const nothing = plan.action_id === "fix.batch" ? t("plan.nothing_batch") : t("plan.nothing_done");
   const body = [
-    empty ? null : h("p", { class: "lede small" }, items.length === 1 && meta?.description && !plan.action_id.startsWith("fix.") ? meta.description : t("plan.order")),
+    empty ? null : h("p", {}, items.length === 1 && meta?.description && !plan.action_id.startsWith("fix.") ? meta.description : t("plan.order")),
     pickable ? h("div", { class: "line wrap gap-2" },
-      h("b", { class: "small" }, t("plan.apps_pick")), count, h("span", { class: "rs-spacer" }),
+      h("b", {}, t("plan.apps_pick")), count, h("span", { class: "rs-spacer" }),
       h("button", { class: "rs-btn rs-btn-ghost small", type: "button", onclick: () => { boxes.forEach((b) => { b.checked = true; }); refresh(); } }, t("plan.select_all")),
       h("button", { class: "rs-btn rs-btn-ghost small", type: "button", onclick: () => { boxes.forEach((b) => { b.checked = false; }); refresh(); } }, t("plan.select_none"))) : null,
-    pickable && choices.some((c) => c.major) ? h("p", { class: "tiny muted" }, t("plan.major_hint")) : null,
+    pickable && choices.some((c) => c.major) ? h("p", { class: "rs-muted" }, t("plan.major_hint")) : null,
     items.length
       ? h("ul", { class: "plain plan-items" }, items.map(row))
-      : h("div", { class: "rs-state" }, h("span", {}, t("plan.nothing")), h("span", { class: "small muted" }, nothing)),
+      : h("div", { class: "rs-state" }, h("span", {}, t("plan.nothing")), h("span", { class: "rs-muted" }, nothing)),
     plan.reboot_may_be_required ? h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, h("b", {}, t("plan.reboot")), " ", t("plan.reboot_detail"))) : null,
     (plan.warnings || []).map((w) => h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, w))),
-    empty ? null : (plan.args?.run ? h("p", { class: "tiny muted" }, t("plan.undo_note")) : null),
-    planned.planned_by ? h("p", { class: "tiny muted" }, t("plan.planned_by", { who: planned.planned_by.account })) : null,
-    empty ? null : h("p", { class: "tiny muted" }, t("plan.expires", { time: clock(planned.expires_at) })),
-    empty ? null : h("p", { class: "tiny muted line admin-note" }, icon("shield"), h("span", {}, t(ctx.info.os === "linux" ? "plan.needs_admin_linux" : "plan.needs_admin"))),
+    empty ? null : (plan.args?.run ? h("p", { class: "rs-muted" }, t("plan.undo_note")) : null),
+    planned.planned_by ? h("p", { class: "rs-muted" }, t("plan.planned_by", { who: planned.planned_by.account })) : null,
+    empty ? null : h("p", { class: "rs-muted" }, t("plan.expires", { time: clock(planned.expires_at) })),
+    empty ? null : h("p", { class: "rs-muted line admin-note" }, icon("shield"), h("span", {}, t(ctx.info.os === "linux" ? "plan.needs_admin_linux" : "plan.needs_admin"))),
   ];
   const aside = panel(t("plan.eyebrow"), planTitle(ctx, plan), body, [empty ? null : approve, cancel]);
   refresh();
@@ -366,7 +366,7 @@ async function approveAsAdmin(ctx, planned, aside, approve) {
   const body = aside.querySelector(".pb");
   body.querySelectorAll(".rs-banner").forEach((b) => b.remove());
   const detail = ctx.info.os === "linux" ? "plan.waiting_admin_detail_linux" : ctx.info.os === "macos" ? "plan.waiting_admin_detail_macos" : "plan.waiting_admin_detail";
-  const waiting = h("div", { class: "rs-state", role: "status" }, h("b", { class: "small" }, t("plan.waiting_admin")), h("span", { class: "small muted" }, t(detail)));
+  const waiting = h("div", { class: "rs-state", role: "status" }, h("b", {}, t("plan.waiting_admin")), h("span", { class: "rs-muted" }, t(detail)));
   body.prepend(waiting);
   waiting.scrollIntoView?.({ block: "nearest" });
   const since = Date.now();
@@ -390,8 +390,8 @@ async function approveAsAdmin(ctx, planned, aside, approve) {
 function showNoRun(ctx, title) {
   panel(t("plan.done_eyebrow"), title,
     h("div", { class: "rs-banner rs-solid", role: "alert" }, glyph("warn"), h("span", {}, t("plan.no_run"))),
-    [h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", onclick: () => { closePanel(); ctx.nav("history"); } }, t("plan.open_history")),
-     h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: closePanel }, t("action.close"))]);
+    [h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => { closePanel(); ctx.nav("history"); } }, t("plan.open_history")),
+     h("button", { class: "rs-btn", type: "button", onclick: closePanel }, t("action.close"))]);
   ctx.refresh();
 }
 
@@ -429,7 +429,7 @@ function itemLine(i) {
   const pct = i.percent != null && (i.state === "downloading" || i.state === "installing") ? ` · ${i.percent}%` : "";
   return h("li", { class: `run-item is-${i.state}` },
     h("span", { class: "line" }, glyph(ITEM_GLYPH[i.state] || "unknown"), i.name),
-    h("span", { class: "tiny muted" }, t(`run.item.${i.state}`) + pct, i.detail && i.state !== "pending" ? ` · ${i.detail}` : ""));
+    h("small", { class: "rs-muted" }, t(`run.item.${i.state}`) + pct, i.detail && i.state !== "pending" ? ` · ${i.detail}` : ""));
 }
 
 /**
@@ -440,12 +440,12 @@ function itemLine(i) {
  */
 function progressPanel(ctx, title, poll, stopRun, onDone) {
   const bar = h("span");
-  const line = h("div", { class: "rs-mono small", "aria-live": "polite" });
+  const line = h("div", { class: "rs-mono", "aria-live": "polite" });
   const list = h("ul", { class: "plain plan-items run-items" });
   const stop = h("button", { class: "rs-btn", type: "button" }, t("plan.stop"));
   panel(t("plan.running_eyebrow"), title,
     [h("div", { class: "stack gap-2" }, line, h("span", { class: "progress", role: "progressbar", "aria-label": title }, bar)), list,
-     h("p", { class: "tiny muted" }, t("plan.keeps_running"))],
+     h("p", { class: "rs-muted" }, t("plan.keeps_running"))],
     [stop]);
   let current = null;
   const draw = () => {
@@ -519,8 +519,8 @@ export function followUserRun(ctx, title) {
 function showGone(ctx, title) {
   panel(t("plan.done_eyebrow"), title,
     h("div", { class: "rs-state" }, h("span", {}, t("plan.gone"))),
-    [h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", onclick: () => { closePanel(); ctx.nav("history"); } }, t("plan.open_history")),
-     h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: closePanel }, t("action.close"))]);
+    [h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => { closePanel(); ctx.nav("history"); } }, t("plan.open_history")),
+     h("button", { class: "rs-btn", type: "button", onclick: closePanel }, t("action.close"))]);
   ctx.refresh();
 }
 
@@ -532,21 +532,21 @@ function showOutcome(ctx, plan, outcome) {
   fixOutcome(ctx, planTitle(ctx, plan), outcome.status);
   const body = [
     h("div", { class: "line" }, done,
-      mono(`${clock(outcome.started_at)}–${clock(outcome.finished_at)}`, "muted tiny")),
+      mono(`${clock(outcome.started_at)}–${clock(outcome.finished_at)}`, "rs-muted")),
     h("ul", { class: "plain plan-items" }, outcome.items.map((i) => h("li", {},
       h("span", { class: "line" }, glyph(i.succeeded ? "ok" : "bad"), i.name),
-      i.detail ? h("span", { class: "tiny muted" }, i.detail) : null))),
+      i.detail ? h("small", { class: "rs-muted" }, i.detail) : null))),
     outcome.reboot_required ? h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, t("plan.reboot_now"))) : null,
     outcome.reboot_required ? restartChoices(ctx, closePanel) : null,
-    h("p", { class: "tiny muted" }, diamond(), " ", t("plan.approved_by", { name: outcome.approved_by, time: clock(outcome.finished_at) }), " · ", t("plan.in_history")),
+    h("p", { class: "rs-muted" }, diamond(), " ", t("plan.approved_by", { name: outcome.approved_by, time: clock(outcome.finished_at) }), " · ", t("plan.in_history")),
   ];
   // Fixes are journalled like profile runs, AI fixes keep the old file: offer their Undo right here.
   const undoId = plan.action_id === "sw.ai.fix" ? "sw.ai.fix.undo"
     : (plan.action_id === "fix.setting" || plan.action_id === "fix.batch") ? "expert.profile.rollback" : null;
   const undoable = undoId && plan.args?.run && outcome.items.some((i) => i.succeeded) && ctx.actions.has(undoId);
   panel(t("plan.done_eyebrow"), planTitle(ctx, plan), body,
-    [h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "button", onclick: closePanel }, t("action.close")),
-     undoable ? h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: () => runFix(ctx, undoId, { run: plan.args.run }) }, t("plan.undo")) : null]);
+    [h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: closePanel }, t("action.close")),
+     undoable ? h("button", { class: "rs-btn", type: "button", onclick: () => runFix(ctx, undoId, { run: plan.args.run }) }, t("plan.undo")) : null]);
   ctx.refresh();
 }
 
@@ -559,22 +559,22 @@ export function decide(ctx, finding, kind = "risk") {
   const name = h("input", { type: "text", id: "dec-by", required: true, value: ctx.user, autocomplete: "off" });
   const note = h("textarea", { id: "dec-note" });
   const review = h("input", { type: "date", id: "dec-review", value: isoDay(kind === "risk" ? 30 : 180), min: isoDay(1) });
-  const err = h("p", { class: "small", role: "alert", hidden: true });
+  const err = h("p", { role: "alert", hidden: true });
   // Without a subject an acceptance covers every finding of the check; say so.
   const siblings = subject ? 0 : ctx.m.findings.filter((x) => x.check_id === finding.check_id && x.key !== finding.key && (x.status === "fail" || x.status === "warn")).length;
-  const submit = h("button", { class: "rs-btn rs-btn-primary kq-btn-lg", type: "submit" }, t(`decide.${kind}.confirm`), " ", diamond());
+  const submit = h("button", { class: "rs-btn rs-btn-primary", type: "submit" }, t(`decide.${kind}.confirm`), " ", diamond());
   const dialog = h("dialog", { class: "sheet", "aria-labelledby": "dec-h" },
     h("form", { method: "dialog" },
       h("h2", { class: "title", id: "dec-h" }, t(`decide.${kind}.title`)),
-      h("p", { class: "lede small" }, t(`decide.${kind}.body`)),
-      h("div", { class: "rs-state" }, h("span", { class: "line" }, glyph(finding.level), finding.summary), h("span", { class: "rs-mono tiny muted" }, finding.check_id, subject ? ` · ${subject}` : "")),
+      h("p", {}, t(`decide.${kind}.body`)),
+      h("div", { class: "rs-state" }, h("span", { class: "line" }, glyph(finding.level), finding.summary), h("small", { class: "rs-mono rs-muted" }, finding.check_id, subject ? ` · ${subject}` : "")),
       siblings ? h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, t("decide.covers_all", { n: siblings }))) : null,
       h("label", { class: "field", for: "dec-by" }, h("span", {}, t("decide.by")), name),
       h("label", { class: "field", for: "dec-note" }, h("span", {}, t("decide.note")), note),
       h("label", { class: "field", for: "dec-review" }, h("span", {}, t("decide.review")), review),
       err,
-      h("div", { class: "line" }, submit,
-        h("button", { class: "rs-btn kq-btn-lg", type: "button", onclick: () => closeDialog(dialog) }, t("action.cancel")))));
+      h("div", { class: "line wrap gap-3" }, submit,
+        h("button", { class: "rs-btn", type: "button", onclick: () => closeDialog(dialog) }, t("action.cancel")))));
   wireDialog(dialog);
   dialog.addEventListener("close", () => dialog.remove());
   dialog.querySelector("form").addEventListener("submit", async (e) => {
@@ -634,7 +634,7 @@ export function decisionLine(a, kind = "risk") {
   return h("span", {}, diamond(), " ",
     t(`decide.${kind}.line`, { name: a.by }), " · ", mono(date(a.at)),
     a.review_on ? [" · ", t("decide.review_again"), " ", mono(date(a.review_on, false))] : null,
-    a.note ? [" · ", h("span", { class: "muted" }, a.note)] : null);
+    a.note ? [" · ", h("span", { class: "rs-muted" }, a.note)] : null);
 }
 
 export { when };
