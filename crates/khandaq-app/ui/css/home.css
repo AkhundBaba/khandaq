@@ -1,0 +1,72 @@
+/* Home: the four lines behind the words (screens/overview.js, lines.js).
+   --h, --slot and --pit are set by the layout in overview.js. */
+.page.home { padding: 0; overflow-x: hidden; scrollbar-gutter: stable; }
+.stage { position: relative; height: var(--h, 100%); min-height: 540px; padding-inline: var(--gutter); }
+.stage.open { height: auto; min-height: var(--h, 100%); padding-block-end: 48px; }
+.lines { position: absolute; inset: 0 0 auto; height: var(--h, 100%); overflow: hidden; }
+.lines canvas { display: block; width: 100%; height: 100%; color: CanvasText; }
+
+.say { position: absolute; z-index: 3; inset-inline-start: var(--gutter); inset-block-start: clamp(10px, 3.4vh, 44px); max-width: min(580px, 56%); }
+.say p { margin: 8px 0 16px; max-width: 52ch; color: var(--soft); text-wrap: pretty; }
+.stage .back { position: absolute; z-index: 3; inset-inline-start: var(--gutter); inset-block-start: clamp(10px, 3.4vh, 44px); color: var(--soft); }
+.stage .back:hover { color: var(--ink); }
+
+.score { position: absolute; z-index: 2; inset-inline-end: var(--gutter); inset-block-start: clamp(8px, 3vh, 40px); text-align: end; }
+.score p { margin: 6px 0 0; }
+.kq-score { font-size: clamp(76px, 15vh, 136px); font-weight: 300; line-height: 0.86; letter-spacing: -0.065em; font-variant-numeric: tabular-nums; }
+.score .word { display: flex; justify-content: flex-end; align-items: baseline; gap: 10px; }
+.score .count { font-size: var(--fs-5); }
+.score .scale { display: block; width: 200px; height: 14px; margin-block-start: 16px; margin-inline-start: auto; overflow: visible; fill: none; stroke: var(--soft); stroke-width: var(--stroke); }
+.scale circle { fill: var(--ink); stroke: none; transform: translateX(var(--at)); }
+[dir="rtl"] .scale { scale: -1 1; }
+.score.is-stale .kq-score { color: var(--soft); }
+.stale-note { font-size: 14px; }
+
+/* The words stand on the lines; lines.js moves them with each paint. */
+.strata .lay, .strata .tag, .strands > li { position: absolute; inset-block-start: 0; inset-inline-start: 0; z-index: 2; white-space: nowrap; }
+.lay { display: flex; align-items: center; gap: 8px; min-height: 28px; max-width: max(24%, 210px); padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; }
+.lay .rs-ico { width: 18px; height: 18px; }
+.lay small { font-size: 14px; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+.tag { display: inline-flex; gap: 7px; max-width: var(--slot, 160px); min-height: 26px; padding: 3px 6px 5px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; line-height: 18px; cursor: pointer; }
+.tag span { overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
+.tag i { font-style: normal; color: var(--hot-ink); }
+.tag.unk { color: var(--soft); }
+button.lay { cursor: pointer; }
+button.lay:hover > span, .tag:hover > span { text-decoration: underline; text-underline-offset: 4px; }
+/* The trench above the words belongs to the button. */
+.tag::before { content: ""; position: absolute; inset: -40px 0 0; }
+.strata .tag:focus-visible, .strata .lay:focus-visible { outline-offset: 1px; }
+.strands .link { display: block; max-width: min(60vw, 560px); overflow: hidden; text-overflow: ellipsis; font-size: 14px; line-height: 20px; text-decoration: none; }
+.strands .link:hover { text-decoration: underline; }
+
+/* An opened trench: its words under its floor. */
+.behind { display: grid; grid-template-columns: 1.25fr 1fr 1.2fr; gap: 16px 48px; padding-block-start: var(--pit, 50vh); position: relative; }
+.behind.solo { grid-template-columns: minmax(0, 1fr); max-width: 820px; }
+.behind > * { min-width: 0; }
+.behind > :nth-child(2):last-child { grid-column: span 2; }
+.behind .display { font-size: clamp(22px, 2.1vw, 32px); line-height: 1.18; }
+[dir="rtl"] .behind .display { font-size: clamp(20px, 1.8vw, 27px); line-height: 1.6; }
+.behind h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--soft); }
+.behind p { margin: 0 0 10px; }
+.behind .why li { padding-block: 4px; color: var(--soft); }
+.behind ol.how { margin: 0; padding-inline-start: 1.3em; }
+.behind ol.how.plain { padding: 0; }
+@media (max-width: 1100px) { .behind { gap: 14px 30px; font-size: 14px; } }
+
+.find { position: absolute; z-index: 5; inset-inline: var(--gutter); inset-block-end: 6px; display: flex; align-items: center; gap: 12px; color: var(--soft); }
+.find:focus-within { color: var(--ink); }
+.find input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 0; border: 0; background: none; color: var(--ink); font: inherit; caret-color: var(--hot); }
+.find input::placeholder { color: var(--soft); opacity: 1; }
+.find ul { position: absolute; inset-block-end: 100%; inset-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter); background: var(--bg); border-block-start: 1px solid var(--hair); }
+.find ul:empty { display: none; }
+.find li { display: flex; align-items: center; gap: 14px; min-height: 32px; color: var(--soft); cursor: pointer; }
+.find li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find li[aria-selected="true"], .find li:hover { color: var(--ink); }
+.find li[aria-selected="true"] > span { text-decoration: underline; text-underline-offset: 4px; }
+
+.under { padding: 34px var(--gutter) 64px; }
+.under > p { margin: 0 0 16px; }
+.home .kq-card { padding: 0; border: 0; background: none; }
+.under .kq-card .title { font-size: var(--fs-5); font-weight: 400; font-stretch: 108%; }
+@media (max-width: 860px) { .under .two { display: block; } }
+@media (forced-colors: active) { .scale { stroke: CanvasText; } .scale circle { fill: CanvasText; } }
