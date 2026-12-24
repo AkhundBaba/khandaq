@@ -228,7 +228,7 @@ export function trendSection(ctx) {
   const points = st.data?.points || [];
   const title = h("h2", { class: "sr-only", id: "tr-h" }, t("trend.title", { n: DAYS }));
   if (!points.length) {
-    const say = st.data ? t("trend.empty") : st.error || t("trend.loading");
+    const say = st.data ? t("trend.empty") : st.error || t(ctx.m.online ? "trend.loading" : "state.offline");
     return h("section", { class: "group", "aria-labelledby": "tr-h" }, title, h("p", { class: "rs-muted", role: "status" }, say));
   }
   const has = (d) => points.some((p) => valueOf(d)(p) != null);

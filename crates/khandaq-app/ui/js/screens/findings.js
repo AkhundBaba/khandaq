@@ -196,7 +196,7 @@ function picture(ctx, ui, way) {
   if (!steps.length) return null;
   const now = steps[0].from;
   const lo = Math.min(now, SAFE - 4);
-  const Y = (v) => Math.round(H - 44 - ((v - lo) / (100 - lo)) * (H - 66));
+  const Y = (v) => Math.round(H - 44 - ((v - lo) / (100 - lo)) * (H - 84));
   const w = (1000 - LEAD) / steps.length;
   const causes = new Map([...way.needed, ...way.one, ...way.hand].map((x) => [x.id, x]));
   const part = (s, i) => {
@@ -219,15 +219,17 @@ function picture(ctx, ui, way) {
   };
   const label = (s, i) => {
     const x = causes.get(s.id);
-    const el = at(h("span", { class: "climb-step" }, h("span", {}, shortName(x.findings[0], ctx.m.runs.find((r) => r.check_id === s.id)?.title))), LEAD + w * i + 9, Y(s.to) + 5);
+    const el = at(h("span", { class: "climb-step" }, h("span", {}, shortName(x.findings[0], ctx.m.runs.find((r) => r.check_id === s.id)?.title))), LEAD + w * i + 9, Y(s.to));
+    // Away from the Safe line, so the dots never run through a name.
+    if (s.to >= SAFE) el.classList.add("over");
     el.style.setProperty("--w", `${((w - 18) / 10).toFixed(2)}%`);
     return el;
   };
   // The list under it says the same in words, so the picture is one image to a screen reader.
   return h("figure", { class: "climb", role: "img", "aria-label": `${t("trend.now", { score: now })}. ${t("trend.safe_line")}` }, svg,
-    at(h("span", { class: "climb-now", dir: "ltr" }, String(now)), 0, Y(now)),
+    at(h("span", { class: `climb-now${now >= SAFE ? " over" : ""}` }, String(now)), 0, Y(now)),
     at(h("span", { class: "climb-bead" }), LEAD - 14, Y(now)),
-    at(h("span", { class: "climb-safe" }, t("trend.safe_line")), 100, Y(SAFE)),
+    at(h("span", { class: `climb-safe${now >= SAFE ? "" : " over"}` }, t("trend.safe_line")), 0, Y(SAFE)),
     steps.map(label));
 }
 

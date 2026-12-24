@@ -1053,7 +1053,7 @@
   "ir.agent.now.what": "AI agent settings and MCP servers, start-up items and listening ports from the last scan. Each fix shows the exact change first and can be undone.",
   "ir.agent.steps": "What to do next",
   "ir.agent.step.pause": "Stop the agent's task yourself",
-  "ir.agent.step.pause.how": "Cancel the task in the agent's own window. Al-Khandaq never stops an agent; for a program the agent started, use “Stop a detected program” on its detection above.",
+  "ir.agent.step.pause.how": "Cancel the task in the agent's own window. Al-Khandaq never stops an agent; for a program the agent started, use “Stop a detected program” on its detection below.",
   "ir.agent.step.keep": "Keep its transcripts",
   "ir.agent.step.keep.how": "They show what the agent was asked and what it ran. Don't delete them until you, or whoever helps you, has read them.",
   "ir.agent.step.keys": "Rotate keys it could reach",

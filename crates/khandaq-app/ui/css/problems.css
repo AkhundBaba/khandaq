@@ -19,14 +19,18 @@
 .climb .rest { stroke: var(--soft); }
 .climb .part { stroke: transparent; stroke-width: 2.4px; transition: stroke var(--dur-2) var(--ease); }
 .climb .part.on { stroke: var(--hot); }
-.climb span { position: absolute; inset-inline-start: var(--x); inset-block-start: var(--y); font-size: 13px; line-height: 17px; }
-.climb .climb-now { translate: 0 6px; font-size: 24px; line-height: 1.2; font-stretch: 104%; letter-spacing: -0.03em; }
-.climb .climb-bead { width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--ink); }
-.climb .climb-safe { translate: 0 -20px; color: var(--soft); }
+.climb span { position: absolute; inset-inline-start: var(--x); inset-block-start: var(--y); translate: 0 5px; font-size: 13px; line-height: 17px; white-space: nowrap; }
+.climb .over { translate: 0 calc(-100% - 5px); }
+.climb .climb-now { font-size: 24px; line-height: 1.2; font-stretch: 104%; letter-spacing: -0.03em; }
+.climb .climb-bead { width: 9px; height: 9px; margin: -4.5px; translate: none; border-radius: 50%; background: var(--ink); }
+.climb .climb-safe { color: var(--soft); }
 .climb .climb-step { inline-size: var(--w); container-type: inline-size; color: var(--soft); }
-.climb .climb-step > span { position: static; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.climb .climb-step > span { position: static; translate: none; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 /* A step too narrow for its words keeps them in the list alone. */
 @container (max-width: 72px) { .climb .climb-step > span { display: none; } }
+
+/* The person's mark takes the button's own ink: gold is the page's ink, unseen on the dark button. */
+.rs-btn-primary .gold { color: inherit; }
 
 /* ---- a row and its body ---- */
 .prob { border-block-start: 1px solid var(--hair); }
