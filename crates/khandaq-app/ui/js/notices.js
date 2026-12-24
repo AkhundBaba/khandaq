@@ -357,8 +357,7 @@ const MAX_BANNERS = 3;
  * a Details button.
  */
 export function bannerStack(ctx) {
-  // "I think I've been hacked" stays calm: only new problems may cover it, the bell keeps the rest.
-  const all = (ctx.ui.banners || []).filter((b) => b.kind === "problem" || ctx.route?.section !== "triage");
+  const all = ctx.ui.banners || [];
   if (!all.length) return null;
   const probs = all.filter((b) => b.kind === "problem");
   let list = all.filter((b) => b.kind !== "problem");

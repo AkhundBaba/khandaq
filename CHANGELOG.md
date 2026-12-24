@@ -5,13 +5,16 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## 1.1.0
 
-- New look for the app's frame and Home. A side rail holds Scan now, the
+- New look for the whole app. A side rail holds Scan now, the
   sections, the score with the last scan's time, and a light and dark switch.
   Home draws the computer as four lines (network, software, operating system,
   hardware) with a trench for each problem: press one to see what is behind it
   and how to fix it, or type in the find box ("/" goes there). The light behind
   every page follows the verdict. During a full scan the lines show only the
-  agent's real progress. The other pages keep their layout in the new colours.
+  agent's real progress. Problems shows the climb to a safe score and which
+  fix gives how many points, Protection shows today as one line of events, and
+  Settings is one page with a search box. Notices sit above the page instead
+  of covering it, and first run follows its scan live.
 
 - Machine health at start and while running: `os.health.startup` (boot time
   as Windows' boot performance events or `systemd-analyze` measured it, and

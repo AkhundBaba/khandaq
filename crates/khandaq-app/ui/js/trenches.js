@@ -73,7 +73,9 @@ export function shortName(f, englishTitle) {
   const { product, group, app } = f.summary_key?.args || {};
   const subject = [subjectOf(f), product, group, app].find((s) => s && f.summary.includes(s));
   const title = WANTED.test(englishTitle) ? null : f.title;
-  return [subject, f.summary, title].find((s) => s && s.length <= SHORT) ?? f.summary;
+  return [subject, f.summary, title].find((s) => s && s.length <= SHORT)
+    // Cut at the left, a long Latin name in a Pashto or Dari sentence would lose its first letters.
+    ?? (/^[\u200f\u2068]/.test(f.summary) && title ? title : f.summary);
 }
 
 /**

@@ -20,6 +20,7 @@
 .pr-ev b .rs-ico { color: var(--soft); }
 .pr-ev b.hot .rs-ico { color: var(--hot); }
 .pr-ev .out { font-size: 14px; }
+.pr-ev .out::first-letter { text-transform: uppercase; }
 .pr-ev .more { padding-inline-start: 146px; font-size: 14px; }
 .pr-ev .more p { margin: 0 0 6px; color: var(--soft); }
 .pr-ev .more .line { margin-block-start: 10px; }

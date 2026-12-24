@@ -71,8 +71,8 @@ function countOf(vars) {
  */
 const isolated = (v) => (rtl() && /[A-Za-z]/.test(v) && !v.startsWith("\u2068") ? `\u2068${v}\u2069` : v);
 
-/** `text` without bidi isolates, for values saved outside the screen. */
-export const withoutIsolates = (text) => String(text).replace(/[\u2066-\u2069]/g, "");
+/** `text` without bidi isolates and marks, for values saved outside the screen. */
+export const withoutIsolates = (text) => String(text).replace(/[\u200f\u2066-\u2069]/g, "");
 
 function value(v) {
   if (typeof v === "number") return localDigits(v);
@@ -83,6 +83,11 @@ function value(v) {
 /** The string for `key` when the table has one, else null. */
 export const known = (key, vars) => (key in strings || key in fallback ? t(key, vars) : null);
 
+// Text that follows its first strong letter (unicode-bidi: plaintext) would run left
+// to right in a Pashto or Dari sentence that starts with a Latin name ("LLMNR فعال دی").
+const LATIN_FIRST = /^[^\p{L}\u200e\u200f\u2066-\u2069]*\p{Script=Latin}.*\p{Script=Arabic}/su;
+const rightToLeft = (text) => (rtl() && LATIN_FIRST.test(text) ? `\u200f${text}` : text);
+
 export function t(key, vars = {}) {
   let k = key;
   const count = countOf(vars);
@@ -92,7 +97,7 @@ export function t(key, vars = {}) {
     if (`${key}_${form}` in strings) k = `${key}_${form}`;
   }
   const template = strings[k] ?? fallback[k] ?? key;
-  return template.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? value(vars[name]) : m));
+  return rightToLeft(template.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? value(vars[name]) : m)));
 }
 
 /** Like t(), but splits the template so values can be DOM nodes (e.g. mono numbers). */

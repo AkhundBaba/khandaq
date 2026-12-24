@@ -1,7 +1,8 @@
 // The app's screenshots in docs/screenshots/: every screen in English, Pashto and
 // Dari, dark and light, with the built-in demo data ("free for personal use").
-// The app (1280 x 768) sits under a drawn window title bar (the real frame only
-// exists in the Tauri app) on a 1360 x 880 canvas, at device scale 1.
+// The app (1280 x 800) draws its own window buttons, as in the Tauri app on
+// Windows, and sits on a 1360 x 880 canvas, at device scale 1. The clock stands
+// still at the demo data's day, so the pictures don't change from day to day.
 //
 //   node tools/screenshots.mjs [--out <dir>] [--only <screen>,...] [--langs en,ps,fa-AF] [--themes dark,light]
 //
@@ -48,7 +49,7 @@ const SCREENS = [
   ["history", "expert", "history"],
 ].filter(([stem]) => !only || only.includes(stem));
 
-const licensedDir = process.env.KHANDAQ_LICENSED_FONTS_DIR || path.join(root, "ui", "fonts", "licensed");
+const licensedDir = path.resolve(process.env.KHANDAQ_LICENSED_FONTS_DIR || path.join(root, "ui", "fonts", "licensed"));
 const bahij = existsSync(path.join(licensedDir, "BahijTheSansArabic-Plain.woff2"));
 if (!bahij && langs.some((l) => l !== "en")) {
   console.error(`Bahij TheSansArabic not found in ${licensedDir}: Pashto and Dari need it.\nSet KHANDAQ_LICENSED_FONTS_DIR, or pass --langs en.`);
@@ -59,44 +60,35 @@ const browser = [process.env.CHROME, "C:/Program Files (x86)/Microsoft/Edge/Appl
   "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find((p) => p && existsSync(p));
 if (!browser) { console.error("No Chrome or Edge found; set CHROME."); process.exit(2); }
 
-const MARK = readFileSync(path.join(root, "ui", "js", "dom.js"), "utf8").match(/const MARK =\s*"([^"]+)"/)[1];
-const NAME = { en: "Al-Khandaq", ps: "الخندق", "fa-AF": "الخندق" };
-
-// The canvas and the window frame around the app. Colours follow the app's
-// --bg-void and ink for each theme; the window's corners have a 9 px radius.
-const frame = (src, lang, theme) => {
-  const dark = theme === "dark";
-  const c = dark
-    ? { canvas: "radial-gradient(140% 140% at 0% 0%, #3a4551 0%, #2c353e 45%, #1f252d 100%)", bar: "#0b1016", ink: "#c3cad2", border: "#414a54", shadow: "rgba(0,0,0,.5)" }
-    : { canvas: "radial-gradient(140% 140% at 0% 0%, #d8d3c9 0%, #c9c3b7 45%, #b2aa9d 100%)", bar: "#ece7dd", ink: "#3b3833", border: "#99938a", shadow: "rgba(60,50,30,.35)" };
-  const glyph = (d) => `<span class="cap"><svg viewBox="0 0 10 10" width="10" height="10"><path d="${d}"/></svg></span>`;
+// The canvas and the window's edge around the app; the corners have a 9 px radius.
+const frame = (src, theme) => {
+  const c = theme === "dark" ? { canvas: "#1f252d", border: "#414a54", shadow: "rgba(0,0,0,.5)" } : { canvas: "#dfe4e8", border: "#99a3ab", shadow: "rgba(20,35,45,.3)" };
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 html, body { margin: 0; width: 1360px; height: 880px; overflow: hidden; background: ${c.canvas}; }
-.win { position: absolute; left: 40px; top: 40px; width: 1280px; height: 800px; border-radius: 9px; overflow: hidden;
-  box-shadow: 0 0 0 1px ${c.border}, 0 24px 60px ${c.shadow}, 0 4px 14px ${c.shadow}; background: ${c.bar}; }
-.bar { height: 32px; display: flex; align-items: center; background: ${c.bar}; color: ${c.ink}; font: 12px "Segoe UI", system-ui, sans-serif; }
-.bar .mark { width: 16px; height: 16px; margin: 0 8px 0 12px; }
-.bar .title { flex: 1; }
-.cap { width: 46px; height: 32px; display: grid; place-items: center; }
-.cap svg { fill: none; stroke: ${c.ink}; stroke-width: 1; shape-rendering: crispEdges; }
-iframe { display: block; width: 1280px; height: 768px; border: 0; }
-</style></head><body><div class="win">
-<div class="bar" dir="ltr"><svg class="mark" viewBox="0 0 256 256"><path fill="currentColor" d="${MARK}"/></svg>
-<span class="title" lang="${lang}">${NAME[lang]}</span>${glyph("M0 5h10")}${glyph("M.5.5h9v9h-9z")}${glyph("M0 0l10 10M10 0 0 10")}</div>
-<iframe id="app" src="${src}"></iframe></div></body></html>`;
+iframe { position: absolute; left: 40px; top: 40px; width: 1280px; height: 800px; border: 0; border-radius: 9px;
+  box-shadow: 0 0 0 1px ${c.border}, 0 24px 60px ${c.shadow}, 0 4px 14px ${c.shadow}; }
+</style></head><body><iframe id="app" src="${src}"></iframe></body></html>`;
 };
+
+// The demo scan is older than the demo protection events: serve it as minutes old.
+const NOW = Date.parse("2026-11-18T11:26:00Z");
+const today = (file, body) => (path.basename(file) === "status.json" ? body.toString().replaceAll("2026-10-31T06:4", "2026-11-18T11:1") : body);
+const CLOCK = `{ const D = Date; window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(${NOW}); } static now() { return ${NOW}; } }; }`;
+// What ui/js/frame.js adds in the real window.
+const GLYPHS = ["M0 5h10", "M.5.5h9v9h-9z", "M0 0l10 10M10 0 0 10"];
+const CAPTIONS = `d.documentElement.classList.add("frameless"); d.body.insertAdjacentHTML("beforeend", ${JSON.stringify(`<div class="captions" dir="ltr">${GLYPHS.map((g) => `<button class="cap"><svg viewBox="0 0 10 10"><path d="${g}"/></svg></button>`).join("")}</div>`)});`;
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".png": "image/png" };
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/__frame") {
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(frame(url.searchParams.get("src"), url.searchParams.get("lang"), url.searchParams.get("theme")));
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(frame(url.searchParams.get("src"), url.searchParams.get("theme")));
     return;
   }
   const rel = decodeURIComponent(url.pathname);
   const file = rel.startsWith("/ui/fonts/licensed/") ? path.join(licensedDir, path.basename(rel)) : path.join(root, rel);
   if (!(file.startsWith(root) || file.startsWith(licensedDir)) || !existsSync(file)) { res.writeHead(404).end(); return; }
-  try { res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" }).end(readFileSync(file)); } catch { res.writeHead(404).end(); }
+  try { res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" }).end(today(file, readFileSync(file))); } catch { res.writeHead(404).end(); }
 }).listen(0, "127.0.0.1");
 await new Promise((r) => server.once("listening", r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -119,6 +111,7 @@ const ev = async (expression) => {
 };
 
 await send("Page.enable");
+await send("Page.addScriptToEvaluateOnNewDocument", { source: CLOCK });
 await send("Emulation.setDeviceMetricsOverride", { width: 1360, height: 880, deviceScaleFactor: 1, mobile: false });
 await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 
@@ -132,9 +125,10 @@ const READY = (tab) => `(async () => {
     await new Promise((r) => setTimeout(r, 100));
   }
   const d = win().document;
+  ${CAPTIONS}
   await d.fonts.ready;
   await new Promise((r) => setTimeout(r, 900));
-  ${tab ? `d.querySelector('[data-key="seg:expert:${tab}"]').click(); await new Promise((r) => setTimeout(r, 600));` : ""}
+  ${tab ? `d.querySelector('[data-key$=":${tab}"][role="tab"], [data-key$=":${tab}"][role="radio"]').click(); await new Promise((r) => setTimeout(r, 600));` : ""}
   await d.fonts.ready;
   // Toasts leave on their own after a few seconds and would cover the screen.
   d.querySelectorAll(".rs-toast").forEach((e) => e.remove());
@@ -158,7 +152,7 @@ for (const [stem, mode, section, tab] of SCREENS) {
       await sleep(150);
       await ev(`localStorage.clear(); localStorage.setItem("kq.prefs", ${JSON.stringify(JSON.stringify({ lang, theme, mode, motion: "reduce", firstRunDone: section !== "firstrun" }))}); true`);
       const src = `/ui/index.html?free#${section}/${lang}`;
-      await send("Page.navigate", { url: `${base}/__frame?${new URLSearchParams({ src, lang, theme })}` });
+      await send("Page.navigate", { url: `${base}/__frame?${new URLSearchParams({ src, theme })}` });
       await sleep(300);
       const r = await ev(READY(tab));
       if (r.lang !== lang) problems.push(`${file}: page language is ${r.lang}`);
