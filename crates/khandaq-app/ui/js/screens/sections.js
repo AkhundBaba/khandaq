@@ -1,24 +1,47 @@
-// Devices & privacy, Remote access (Updates and Protection have their own files). Each draws the
+// Devices & privacy and Remote access, and the few pieces the converted pages
+// share (a finding as a row, a note, a progress track). Each screen draws the
 // findings and actions the agent already has for its area and says plainly
 // what is not available in this build of the agent yet.
-import { diamond, glyph, h, icon, mono, sev } from "../dom.js";
-import { decide, decisionLine, runFix, undoDecision } from "../flows.js";
-import { clock, date, when } from "../format.js";
+import { diamond, glyph, h, icon } from "../dom.js";
+import { decide, decisionLine, undoDecision } from "../flows.js";
+import { when } from "../format.js";
 import { t } from "../i18n.js";
-import { said, worst } from "../model.js";
+import { said } from "../model.js";
 import { collapseUsb } from "../noise.js";
-import { findingRow, fixButton, levelWord, notAvailable, offlineState, sectionHero, unknownCard } from "./common.js";
+import { line } from "../parts.js";
+import { fixButton, levelWord, offlineState, unknownCard } from "./common.js";
 
-const problemsOf = (list) => list.filter((f) => (f.status === "fail" || f.status === "warn") && !f.accepted);
-const heroLevel = (list) => {
-  const p = problemsOf(list);
-  // Skipped checks show in "What we couldn't check"; they don't decide the headline.
-  return p.length ? worst(p.map((f) => f.level)) : list.some((f) => f.level === "ok") ? "ok" : "unknown";
-};
+/* ---------- shared pieces ---------- */
 
-/* ---------- Protection: screens/protection.js ---------- */
+/** A page's heading: title, one or two sentences, and its main button. */
+export const heading = (title, text, action = null) => h("header", { class: "hd" },
+  h("div", {}, h("h1", { class: "display" }, title), text ? h("p", {}, text) : null), action);
 
-/* ---------- Updates: screens/updates.js ---------- */
+/** A titled part of a page. */
+export const group = (id, title, ico, ...children) => h("section", { class: "group", "aria-labelledby": id },
+  h("h2", { id }, ico ? icon(ico) : null, title), ...children);
+
+/** One sentence with the state it is about: straight, a trench or dots. */
+export const note = (level, ...text) => h("p", { class: "pg-note" }, line(level), h("span", {}, ...text));
+
+/** A finding as a row: its line, title, level and summary, and what can be done. */
+export function checkRow(ctx, f, ...actions) {
+  const quiet = f.level === "ok" && f.fix?.action_id !== "os.persistence.disable";
+  return h("li", { class: "row" }, line(f.level),
+    h("span", { class: "grow" },
+      h("b", {}, f.title, f.accepted ? [" ", h("span", { class: "gold", role: "img", "aria-label": t("decide.marked") }, "◆")] : null),
+      h("small", {}, levelWord(f.level), " · ", f.summary)),
+    actions.length ? actions : quiet ? null : fixButton(ctx, f));
+}
+
+/** Real progress as a line that turns from dots to solid. `label` null: the words beside it say it. */
+export function track(done, total, label = null) {
+  const pct = Math.min(100, Math.round((100 * done) / total));
+  const el = h("div", { class: "track", ...(label ? { role: "progressbar", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(done) } : { "aria-hidden": "true" }) }, h("i"));
+  // Through the CSSOM: the page's CSP allows no inline style attributes.
+  el.style.setProperty("--p", `${pct}%`);
+  return el;
+}
 
 // The agent marks runs a user's own session reported (`updates::SELF_REPORTED`).
 const SELF_REPORTED = " (self-reported)";
@@ -38,25 +61,19 @@ export function devices(ctx) {
   const m = ctx.m;
   if (!m.report) return offlineState(ctx);
   const all = m.section("devices");
+  const first = all.find((f) => (f.status === "fail" || f.status === "warn") && !f.accepted);
   const events = ctx.events.filter((e) => /^(dev\.|privacy\.|hw\.usb|hw\.bluetooth)/.test(e.check_id));
-  const lvl = heroLevel(all);
-  return h("div", { class: "page" },
-    h("div", { class: "col" },
-      sectionHero("d-title", all.length ? sev(lvl, levelWord(lvl)) : sev("unknown", t("na.privacy.title")),
-        all.length ? (problemsOf(all)[0]?.summary || t("devices.title_ok")) : t("devices.title_none"),
-        all.length ? null : t("devices.lede_none")),
-      h("section", { class: "kq-card", "aria-labelledby": "acc-h" },
-        h("div", { class: "card-head" }, h("h2", { class: "title", id: "acc-h" }, t("devices.access"))),
-        all.length ? all.map((f) => findingRow(ctx, f)) : h("div", { class: "card-pad" }, notAvailable("privacy")))),
-    h("aside", { class: "col" },
-      h("section", { class: "kq-card card-pad", "aria-labelledby": "usb-h" },
-        h("div", { class: "line" }, icon("devices"), h("h2", { class: "title", id: "usb-h" }, t("devices.usb_bt"))),
-        events.length ? h("ul", { class: "plain glyph-list" }, collapseUsb(events).slice(0, 8).map((r) => h("li", {},
-          glyph(r.event.status === "pass" ? "ok" : "warn"),
-          h("span", { class: "stack" },
-            h("span", {}, r.count > 1 ? t("devices.usb_churn", { name: r.device, n: r.count }) : said(r.event)),
-            h("span", { class: "tiny muted" }, when(r.last))))))
-          : notAvailable("devices"))));
+  return h("div", { class: "page flat pg" },
+    heading(all.length ? first?.summary || t("devices.title_ok") : t("devices.title_none"), all.length ? null : t("devices.lede_none")),
+    h("div", { class: "two" },
+      group("acc-h", t("devices.access"), "devices",
+        all.length ? h("ul", { class: "rows" }, all.map((f) => checkRow(ctx, f))) : note("unknown", t("na.privacy.body"))),
+      group("usb-h", t("devices.usb_bt"), "usb",
+        events.length ? h("ul", { class: "rows" }, collapseUsb(events).slice(0, 8).map((r) => h("li", { class: "row" },
+          line(r.event.status === "pass" ? "ok" : "warn"),
+          h("span", { class: "grow" }, r.count > 1 ? t("devices.usb_churn", { name: r.device, n: r.count }) : said(r.event)),
+          h("small", {}, when(r.last)))))
+          : note("unknown", t("na.devices.body")))));
 }
 
 /* ---------- Remote access ---------- */
@@ -65,41 +82,31 @@ export function remote(ctx) {
   const m = ctx.m;
   if (!m.report) return offlineState(ctx);
   const all = m.section("remote");
-  const apps = all.filter((f) => f.status === "fail" || f.status === "warn");
-  const open = apps.filter((f) => !f.accepted);
-  const expected = apps.filter((f) => f.accepted);
-  const lvl = heroLevel(all);
-  const rmmFindings = all.filter((f) => /^(sw\.remote|ra\.)/.test(f.check_id));
+  const found = all.filter((f) => f.status === "fail" || f.status === "warn");
+  const open = found.filter((f) => !f.accepted);
+  const expected = found.filter((f) => f.accepted);
+  const isApp = (f) => /^(sw\.remote|ra\.)/.test(f.check_id);
 
-  return h("div", { class: "page" },
-    h("div", { class: "col" },
-      sectionHero("ra-title", sev(lvl, lvl === "ok" ? t("level.ok") : levelWord(lvl)),
-        open.length ? t("remote.title", { n: open.length }) : t("remote.title_none"),
-        open.length ? t("remote.lede") : t("remote.lede_none", { n: all.filter((f) => f.level === "ok").length })),
-      open.length ? h("section", { class: "kq-card", "aria-label": t("remote.found") },
-        open.map((f) => h("article", { class: "app-card", "aria-labelledby": `app-${f.key}` },
-          sev(f.level, levelWord(f.level)),
-          h("div", { class: "stack gap-1" },
-            h("h2", { id: `app-${f.key}` }, f.summary),
-            h("p", {}, f.remediation || f.title)),
-          h("div", { class: "actions" },
-            f.fix ? fixButton(ctx, f) : h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("findings", f.key) }, icon("eye"), t("action.see_details")),
-            h("button", { class: "rs-btn rs-btn-ghost", type: "button", onclick: () => decide(ctx, f, "expected") }, t("decide.expected.button"), " ", diamond())))))
-        : null,
-      h("section", { class: "kq-card", "aria-labelledby": "ra-checks" },
-        h("div", { class: "card-head" }, h("h2", { class: "title", id: "ra-checks" }, t("remote.windows_tools"))),
-        all.filter((f) => !/^(sw\.remote|ra\.)/.test(f.check_id) && !open.includes(f)).map((f) => findingRow(ctx, f))),
-      rmmFindings.length ? null : notAvailable("rmm")),
-    h("aside", { class: "col" },
-      h("section", { class: "kq-card card-pad", "aria-labelledby": "exp-h" },
-        h("h2", { class: "title", id: "exp-h" }, t("remote.expected")),
-        expected.length ? expected.map((f) => h("div", { class: "stack gap-2 small" },
-          h("span", {}, f.summary), decisionLine(f.accepted, "expected"),
-          h("button", { class: "rs-btn rs-btn-ghost self-start", type: "button", onclick: () => undoDecision(ctx, f.accepted) }, t("decide.undo"))))
-          : h("p", { class: "small muted" }, t("remote.expected_none"))),
-      h("section", { class: "kq-card card-pad", "aria-labelledby": "look-h" },
-        h("h2", { class: "title", id: "look-h" }, t("remote.look")),
-        h("ul", { class: "stack gap-1 small" }, h("li", {}, t("remote.look_1")), h("li", {}, t("remote.look_2")), h("li", {}, t("remote.look_3"))),
-        h("p", { class: "small muted" }, t("remote.look_note"))),
-      unknownCard(ctx, all.filter((f) => f.level === "unknown"))));
+  return h("div", { class: "page flat pg" },
+    heading(open.length ? t("remote.title", { n: open.length }) : t("remote.title_none"),
+      open.length ? t("remote.lede") : t("remote.lede_none", { n: all.filter((f) => f.level === "ok").length })),
+    open.length ? group("ra-found", t("remote.found"), "remote",
+      h("ul", { class: "rows" }, open.map((f) => h("li", { class: "row", dataset: { key: `ra:${f.check_id}:${f.key}` } }, line(f.level),
+        h("span", { class: "grow" }, h("b", {}, f.summary), h("small", {}, levelWord(f.level), " · ", f.remediation || f.title)),
+        fixButton(ctx, f),
+        h("button", { class: "link", type: "button", onclick: () => decide(ctx, f, "expected") }, t("decide.expected.button"), " ", diamond()))))) : null,
+    h("div", { class: "two" },
+      group("ra-checks", t("remote.windows_tools"), "os",
+        h("ul", { class: "rows" }, all.filter((f) => !isApp(f) && !open.includes(f)).map((f) => checkRow(ctx, f))),
+        all.some(isApp) ? null : note("ok", t("na.rmm.body"))),
+      h("div", {},
+        group("exp-h", t("remote.expected"), "tick",
+          expected.length ? h("ul", { class: "rows" }, expected.map((f) => h("li", { class: "row" },
+            h("span", { class: "grow" }, h("b", {}, f.summary), h("small", {}, decisionLine(f.accepted, "expected"))),
+            h("button", { class: "link", type: "button", onclick: () => undoDecision(ctx, f.accepted) }, icon("undo"), t("decide.undo")))))
+            : h("p", { class: "rs-muted" }, t("remote.expected_none"))),
+        group("look-h", t("remote.look"), "search",
+          h("ul", { class: "rows" }, [1, 2, 3].map((n) => h("li", { class: "row" }, t(`remote.look_${n}`)))),
+          h("p", { class: "rs-muted" }, t("remote.look_note"))))),
+    unknownCard(ctx, all.filter((f) => f.level === "unknown")));
 }

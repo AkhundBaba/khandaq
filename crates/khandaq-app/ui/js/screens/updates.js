@@ -1,15 +1,18 @@
 // Updates: what is waiting, per source, from the agent's structured
-// `pending_updates` list (never from finding evidence). Each item can be
-// selected or skipped, an update version ignored, or an app pinned. Runs
-// that are going show their progress; per-user apps go through the helper in
-// this session. The "When updates install" card edits the update settings.
+// `pending_updates` list (never from finding evidence). Each program is a line
+// from the version here to the newest one: tick it, skip that version, or pin
+// the app. Runs that are going show their progress on those lines; per-user
+// apps go through the helper in this session. "When to install" edits the
+// update settings. Styles: ui/css/pages.css.
 import { call, userUpdates } from "../api.js";
-import { diamond, glyph, h, icon, mono } from "../dom.js";
+import { h, icon, mono } from "../dom.js";
 import { asAdminIfNeeded, errorText, followUserRun, reattach, runFix, toast } from "../flows.js";
 import { ago, clock, date } from "../format.js";
 import { t } from "../i18n.js";
-import { findingRow, lockIfManaged, managedNote, offlineState } from "./common.js";
-import { approver } from "./sections.js";
+import { choice, toggle } from "../parts.js";
+import { isManaged, managedNote, offlineState } from "./common.js";
+import { approver, checkRow, group, heading, note, track } from "./sections.js";
+import { draft, lockable, saveButton, setRow } from "./settings.js";
 
 const UPDATE_ACTIONS = ["os.update.install", "sw.package.upgrade"];
 const SYSTEM = ["wua", "apt", "softwareupdate"];
@@ -53,31 +56,29 @@ export function updates(ctx) {
   const pastRuns = ctx.audit.filter((o) => /update|upgrade/.test(o.action_id));
 
   const title = !list ? t("updates.loading") : waiting.length ? t("updates.title", { n: waiting.length }) : t("updates.title_none");
-  return h("div", { class: "page" },
-    h("div", { class: "col" },
-      h("section", { class: "hero", "aria-labelledby": "u-title" },
-        h("div", { class: "text" },
-          h("h1", { class: "display", id: "u-title" }, title),
-          h("p", { class: "lede" }, listedLine(list)))),
-      u.error ? h("div", { class: "rs-banner rs-solid", role: "alert" }, glyph("bad"), h("span", {}, u.error)) : null,
-      running.map((r) => runningBanner(ctx, r)),
-      restartBanner(ctx, list),
-      sourceCard(ctx, u, "sys", t(`updates.system_${os}`), system, sourcesOf(list, SYSTEM, "machine"), "os.update.install", "only"),
-      sourceCard(ctx, u, "apps", t("updates.apps"), apps, sourcesOf(list, APPS, "machine"), "sw.package.upgrade", "package"),
-      os === "windows" ? mineCard(ctx, u, mine, sourcesOf(list, ["winget"], "user")) : null,
-      heldCard(ctx, u, items.filter(held)),
-      osFindings.length ? h("section", { class: "kq-card", "aria-labelledby": "os-h" },
-        h("div", { class: "card-head" }, h("h2", { class: "title", id: "os-h" }, t("updates.support"))),
-        osFindings.map((f) => findingRow(ctx, f))) : null),
-    h("aside", { class: "col" },
-      policyCard(ctx, u),
-      h("section", { class: "kq-card card-pad", "aria-labelledby": "hist-h" },
-        h("div", { class: "line" }, h("h2", { class: "title", id: "hist-h" }, t("updates.past")), h("span", { class: "rs-spacer" }),
-          h("button", { class: "rs-btn rs-btn-ghost kq-link small", type: "button", onclick: () => ctx.nav("history") }, t("nav.history"))),
-        pastRuns.length ? pastRuns.slice(0, 4).map((o) => h("div", { class: "stack gap-1 small" },
-          h("div", {}, approver(o), " · ", mono(date(o.finished_at, false))),
-          h("div", { class: "muted" }, t("updates.past_line", { n: o.items.length, status: t(`outcome.${o.status}`) }))))
-          : h("p", { class: "small muted" }, t("updates.past_none")))));
+  // What runs now, by name: its row's line fills with the agent's own numbers.
+  const going = new Map(running.flatMap((r) => (r.items || []).map((i) => [i.name, i])));
+  // One main button: the first list with something ticked gets it.
+  const main = [system, apps, mine].find((l) => l.some((i) => selected(u, i)));
+  return h("div", { class: "page flat pg" },
+    heading(title, listedLine(list)),
+    u.error ? h("div", { role: "alert" }, note("bad", u.error)) : null,
+    running.map((r) => runningRow(ctx, r)),
+    restartRow(ctx, list),
+    sourceGroup(ctx, u, { id: "sys", title: t(`updates.system_${os}`), all: system, states: sourcesOf(list, SYSTEM, "machine"), actionId: "os.update.install", arg: "only", main: main === system, going }),
+    sourceGroup(ctx, u, { id: "apps", title: t("updates.apps"), all: apps, states: sourcesOf(list, APPS, "machine"), actionId: "sw.package.upgrade", arg: "package", main: main === apps, going }),
+    os === "windows" ? mineGroup(ctx, u, mine, sourcesOf(list, ["winget"], "user"), main === mine, going) : null,
+    heldGroup(ctx, u, items.filter(held)),
+    h("div", { class: "two" },
+      policy(ctx, u),
+      h("div", {},
+        osFindings.length ? group("os-h", t("updates.support"), "os", h("ul", { class: "rows" }, osFindings.map((f) => checkRow(ctx, f)))) : null,
+        group("hist-h", t("updates.past"), "history",
+          pastRuns.length ? h("ul", { class: "rows" }, pastRuns.slice(0, 4).map((o) => h("li", { class: "row" },
+            h("span", { class: "grow" }, t("updates.past_line", { n: o.items.length, status: t(`outcome.${o.status}`) }), h("small", {}, approver(o))),
+            h("small", {}, date(o.finished_at, false)))))
+            : h("p", { class: "rs-muted" }, t("updates.past_none")),
+          h("button", { class: "link", type: "button", onclick: () => ctx.nav("history") }, t("nav.history"), icon("arrow", true))))));
 }
 
 function sourcesOf(list, sources, scope) {
@@ -90,95 +91,88 @@ function listedLine(list) {
   return times.length ? t("updates.lede_listed", { ago: ago(times[0]) }) : t("updates.lede_waiting");
 }
 
-function runningBanner(ctx, r) {
-  const title = ctx.actions.get(r.action_id)?.title || r.action_id;
-  const what = r.state === "queued" ? t("updates.run_queued", { what: title }) : r.stopping ? t("updates.run_stopping", { what: title }) : t("updates.run_running", { what: title });
-  return h("div", { class: "rs-banner rs-solid", role: "status" }, glyph("info"), h("span", {}, what), h("span", { class: "rs-spacer" }),
-    h("button", { class: "rs-btn", type: "button", onclick: () => reattach(ctx, r) }, t("updates.show_progress")));
+function runningRow(ctx, r) {
+  const what = ctx.actions.get(r.action_id)?.title || r.action_id;
+  return h("div", { class: "row", role: "status", dataset: { key: `run:${r.run_id}` } }, icon("updates"),
+    h("span", { class: "grow" }, t(r.state === "queued" ? "updates.run_queued" : r.stopping ? "updates.run_stopping" : "updates.run_running", { what })),
+    h("button", { class: "link", type: "button", onclick: () => reattach(ctx, r) }, t("updates.show_progress")));
 }
 
-function restartBanner(ctx, list) {
+function restartRow(ctx, list) {
   if (!list?.reboot_pending && !list?.restart_at) return null;
   const restart = (minutes) => asAdminIfNeeded(minutes ? { cmd: "schedule_restart", in_minutes: minutes } : { cmd: "cancel_restart" }, "restart", minutes)
     .then(() => { toast(minutes ? t("updates.restart_set", { n: minutes }) : t("updates.restart_cancelled"), "info"); ctx.ui.upd.for = null; ctx.rerender(); })
     .catch((e) => toast(errorText(e), "bad"));
-  return h("div", { class: "rs-banner rs-solid", role: "status" }, glyph("warn"),
-    h("span", {}, list.restart_at ? t("updates.restart_at", { time: clock(list.restart_at) }) : t("updates.restart_needed")),
-    h("span", { class: "rs-spacer" }),
-    list.restart_at
-      ? h("button", { class: "rs-btn", type: "button", onclick: () => restart(0) }, t("updates.restart_cancel"))
-      : [h("button", { class: "rs-btn", type: "button", onclick: () => restart(10) }, t("updates.restart_in", { n: 10 })),
-         h("button", { class: "rs-btn rs-btn-ghost", type: "button", onclick: () => restart(120) }, t("updates.restart_in", { n: 120 }))]);
+  const button = (minutes, label) => h("button", { class: "link", type: "button", onclick: () => restart(minutes) }, label);
+  return h("div", { class: "row", role: "status" }, icon("power"),
+    h("span", { class: "grow" }, list.restart_at ? t("updates.restart_at", { time: clock(list.restart_at) }) : t("updates.restart_needed")),
+    list.restart_at ? button(0, t("updates.restart_cancel")) : [10, 120].map((n) => button(n, t("updates.restart_in", { n }))));
 }
 
 /** How a source's list was read: when, how fresh, and anything wrong. */
 function sourceNotes(states) {
-  return states.map((s) => h("div", { class: "card-foot stack gap-1 small" },
-    h("span", { class: "muted" }, t(`updates.src.${s.source}`), " · ", s.listed_at ? t("updates.listed_ago", { ago: ago(s.listed_at) }) : t("updates.not_listed"),
+  return states.map((s) => h("div", { class: "upd-src" },
+    h("p", { class: "rs-muted" }, t(`updates.src.${s.source}`), " · ", s.listed_at ? t("updates.listed_ago", { ago: ago(s.listed_at) }) : t("updates.not_listed"),
       s.refreshed_at ? [" · ", t("updates.refreshed_ago", { ago: ago(s.refreshed_at) })] : null),
-    s.managed_by ? h("span", { class: "line" }, glyph("info"), h("span", {}, t("updates.managed", { by: s.managed_by }))) : null,
-    s.stale ? h("span", { class: "line" }, glyph("warn"), h("span", {}, t("updates.stale"))) : null,
-    s.error ? h("span", { class: "line" }, glyph("bad"), h("span", {}, t("updates.list_error", { message: s.error }))) : null,
-    (s.unreadable || []).length ? h("span", { class: "line" }, glyph("warn"), h("span", {}, t("updates.unreadable", { names: s.unreadable.join(", ") }))) : null));
+    s.managed_by ? note("info", t("updates.managed", { by: s.managed_by })) : null,
+    s.stale ? note("unknown", t("updates.stale")) : null,
+    s.error ? note("bad", t("updates.list_error", { message: s.error })) : null,
+    (s.unreadable || []).length ? note("unknown", t("updates.unreadable", { names: s.unreadable.join(", ") })) : null));
 }
 
-function version(i) {
-  // A Windows update has no installed version, only its KB.
-  if (i.source === "wua") return mono(i.to || "", "mono-ltr");
-  return mono(`${i.from || t("plan.version_unknown")} → ${i.to || "?"}`, "mono-ltr");
-}
+const tags = (i) => [i.pinned ? "updates.pinned" : i.ignored ? "updates.ignored" : null, i.security ? "updates.tag_security" : null, i.reboot ? "updates.tag_restart" : null, i.major ? "updates.major" : null]
+  .filter(Boolean).map((k) => t(k)).join(" · ");
 
-function tags(i) {
-  return [
-    i.security ? h("span", { class: "rs-mark" }, t("updates.tag_security")) : null,
-    i.reboot ? h("span", { class: "rs-mark" }, t("updates.tag_restart")) : null,
-    i.major ? h("span", { class: "rs-mark" }, t("updates.major")) : null,
-  ].filter(Boolean).flatMap((x) => [" ", x]);
+/** From the version here to the newest one. A Windows update has no version here, only its KB. */
+function way(i, run) {
+  const done = run ? (run.state === "succeeded" ? 100 : run.percent || 0) : 0;
+  return h("span", { class: "upd-way" },
+    i.source === "wua" ? null : mono(i.from || t("plan.version_unknown"), "mono-ltr"),
+    track(done, 100, run ? i.name : null),
+    mono(i.to || (i.source === "wua" ? "" : "?"), "mono-ltr"));
 }
 
 /** One pending item: select/skip, name, versions, and ignore/pin. */
-function itemRow(ctx, u, i, disabled) {
-  const box = h("input", { type: "checkbox", checked: selected(u, i), disabled, "aria-label": t("updates.select", { name: i.name }),
+function itemRow(ctx, u, i, disabled, going) {
+  const box = h("input", { type: "checkbox", checked: selected(u, i), disabled, "aria-label": t("updates.select", { name: i.name }), dataset: { key: `upd:${keyOf(i)}` },
     onchange: (e) => { u.sel[keyOf(i)] = e.target.checked; ctx.rerender(); } });
-  return h("li", { class: "upd-row upd-item" },
-    h("label", { class: "line" }, box, h("span", {}, i.name, tags(i))),
-    h("span", { class: "line" }, version(i),
-      i.source === "wua" ? null : h("button", { class: "rs-btn rs-btn-ghost small", type: "button", title: t("updates.ignore_hint"), onclick: () => hold(ctx, u, i, "ignore") }, t("updates.ignore")),
-      h("button", { class: "rs-btn rs-btn-ghost small", type: "button", title: t("updates.pin_hint"), onclick: () => hold(ctx, u, i, "pin") }, t("updates.pin"))));
+  return h("li", { class: "row upd" },
+    h("label", {}, box, h("span", {}, h("b", {}, i.name), h("small", {}, tags(i)))),
+    way(i, going.get(i.name)),
+    h("span", { class: "upd-acts" },
+      i.source === "wua" ? null : h("button", { class: "link", type: "button", title: t("updates.ignore_hint"), "aria-label": `${t("updates.ignore")}: ${i.name}`, onclick: () => hold(ctx, u, i, "ignore") }, t("updates.ignore")),
+      h("button", { class: "link", type: "button", title: t("updates.pin_hint"), "aria-label": `${t("updates.pin")}: ${i.name}`, onclick: () => hold(ctx, u, i, "pin") }, t("updates.pin"))));
 }
 
-function sourceCard(ctx, u, id, title, all, states, actionId, arg) {
+const installButton = (main, n, disabled, onclick) => h("button", { class: `rs-btn${main ? " rs-btn-primary" : ""}`, type: "button", disabled, onclick }, icon("download"), t("updates.install_selected", { n }));
+
+function sourceGroup(ctx, u, { id, title, all, states, actionId, arg, main, going }) {
   if (!all.length && !states.length) return null;
   const items = all.filter((i) => !held(i));
   const managed = states.some((s) => s.managed_by);
   const chosen = items.filter((i) => selected(u, i));
   const showAll = u[`all_${id}`];
   const action = ctx.actions.has(actionId);
-  const install = h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: !action || managed || !chosen.length,
-    // Always the named updates, never "everything": what is ticked here is what gets planned.
-    onclick: () => runFix(ctx, actionId, { [arg]: chosen.map((i) => i.id).join(",") }) },
-    icon("download"), t("updates.install_selected", { n: chosen.length }));
-  return h("section", { class: "kq-card", "aria-labelledby": `${id}-h` },
-    h("div", { class: "card-head" }, icon("updates"), h("h2", { class: "title", id: `${id}-h` }, title), mono(`· ${items.length}`, "rs-muted"),
-      h("span", { class: "rs-spacer" }), items.length ? install : null),
-    items.length ? h("ul", { class: "plain" }, (showAll ? items : items.slice(0, 12)).map((i) => itemRow(ctx, u, i, managed))) : h("p", { class: "card-foot" }, t("updates.none_here")),
-    items.length > 12 ? h("div", { class: "upd-row" }, h("button", { class: "rs-btn rs-btn-ghost self-start", type: "button", "aria-expanded": String(!!showAll),
-      onclick: () => { u[`all_${id}`] = !showAll; ctx.rerender(); } }, showAll ? t("updates.fewer") : t("updates.more", { n: items.length - 12 }))) : null,
-    action ? null : h("p", { class: "card-foot" }, t("updates.no_action")),
+  return group(`${id}-h`, title, id === "sys" ? "os" : "software",
+    items.length ? h("ul", { class: "rows" }, (showAll ? items : items.slice(0, 12)).map((i) => itemRow(ctx, u, i, managed, going))) : h("p", {}, t("updates.none_here")),
+    items.length ? h("div", { class: "row" },
+      // Always the named updates, never "everything": what is ticked here is what gets planned.
+      installButton(main, chosen.length, !action || managed || !chosen.length, () => runFix(ctx, actionId, { [arg]: chosen.map((i) => i.id).join(",") })),
+      items.length > 12 ? h("button", { class: "link", type: "button", "aria-expanded": String(!!showAll),
+        onclick: () => { u[`all_${id}`] = !showAll; ctx.rerender(); } }, showAll ? t("updates.fewer") : t("updates.more", { n: items.length - 12 })) : null) : null,
+    action ? null : h("p", {}, t("updates.no_action")),
     sourceNotes(states));
 }
 
 /** Apps in this person's own profile: updated by the helper in this session. */
-function mineCard(ctx, u, all, states) {
+function mineGroup(ctx, u, all, states, main, going) {
   const items = all.filter((i) => !held(i));
   const chosen = items.filter((i) => selected(u, i));
-  const check = h("button", { class: "rs-btn rs-btn-ghost", type: "button" }, t("updates.mine_check"));
-  check.addEventListener("click", async () => {
+  const check = h("button", { class: "link", type: "button", onclick: async () => {
     check.disabled = true;
     try { await userUpdates.refresh(); u.for = null; ctx.rerender(); } catch (e) { toast(errorText(e), "bad"); check.disabled = false; }
-  });
-  const install = h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: !chosen.length }, icon("download"), t("updates.install_selected", { n: chosen.length }));
-  install.addEventListener("click", async () => {
+  } }, t("updates.mine_check"));
+  const install = installButton(main, chosen.length, !chosen.length, async () => {
     install.disabled = true;
     try {
       // The helper installs exactly what it listed itself.
@@ -190,22 +184,20 @@ function mineCard(ctx, u, all, states) {
       install.disabled = false;
     }
   });
-  return h("section", { class: "kq-card", "aria-labelledby": "mine-h" },
-    h("div", { class: "card-head" }, icon("updates"), h("h2", { class: "title", id: "mine-h" }, t("updates.mine")), mono(`· ${items.length}`, "rs-muted"),
-      h("span", { class: "rs-spacer" }), check, items.length ? install : null),
-    h("p", { class: "card-foot small muted" }, t("updates.mine_lede")),
-    items.length ? h("ul", { class: "plain" }, items.map((i) => itemRow(ctx, u, i, false))) : null,
+  return group("mine-h", t("updates.mine"), "software",
+    h("p", { class: "rs-muted" }, t("updates.mine_lede")),
+    items.length ? h("ul", { class: "rows" }, items.map((i) => itemRow(ctx, u, i, false, going))) : null,
+    h("div", { class: "row" }, items.length ? install : null, check),
     sourceNotes(states));
 }
 
-function heldCard(ctx, u, items) {
+function heldGroup(ctx, u, items) {
   if (!items.length) return null;
-  return h("details", { class: "kq-card" },
-    h("summary", { class: "card-head" }, h("h2", { class: "title" }, t("updates.held", { n: items.length }))),
-    h("ul", { class: "plain" }, items.map((i) => h("li", { class: "upd-row" },
-      h("span", {}, i.name, " ", h("span", { class: "rs-mark" }, i.pinned ? t("updates.pinned") : t("updates.ignored"))),
-      h("span", { class: "line" }, version(i),
-        h("button", { class: "rs-btn rs-btn-ghost small", type: "button", onclick: () => hold(ctx, u, i, "release") }, t("updates.unhold")))))));
+  return h("details", { class: "fold upd-held", dataset: { key: "upd-held" } },
+    h("summary", {}, t("updates.held", { n: items.length })),
+    h("ul", { class: "rows" }, items.map((i) => h("li", { class: "row upd" },
+      h("span", {}, h("b", {}, i.name), h("small", {}, tags(i))), way(i),
+      h("span", { class: "upd-acts" }, h("button", { class: "link", type: "button", "aria-label": `${t("updates.unhold")}: ${i.name}`, onclick: () => hold(ctx, u, i, "release") }, t("updates.unhold")))))));
 }
 
 /** Saves settings; the agent wants an administrator for that. */
@@ -234,58 +226,47 @@ function hold(ctx, u, i, what) {
   saveSettings(ctx, u, s, t(`updates.held_${what}`, { name: i.name }));
 }
 
-/** "When updates install": the update settings as a form. */
-function policyCard(ctx, u) {
+/** "When to install": the update settings, saved together. */
+function policy(ctx, u) {
   const s = u.settings;
-  if (!s) return h("section", { class: "kq-card card-pad", "aria-labelledby": "pol-h" },
-    h("h2", { class: "title", id: "pol-h" }, t("updates.when")), h("p", { class: "small muted" }, t("updates.loading")));
-  const mode = (id, value) => h("select", { id }, ["ask", "automatic"].map((v) => h("option", { value: v, selected: value === v }, t(`updates.mode_${v}`))));
-  const time = (id, value) => h("input", { type: "time", id, value: value || "" });
-  const num = (id, value, max) => h("input", { type: "number", id, min: "0", max: String(max), value: value ?? "" });
-  const check = (id, value) => h("input", { type: "checkbox", id, checked: !!value });
-  const f = {
-    security: mode("pol-sec", s.security), other: mode("pol-other", s.other),
-    winOn: check("pol-win-on", !!s.window), winStart: time("pol-win-start", s.window?.start || "02:00"), winEnd: time("pol-win-end", s.window?.end || "05:00"),
-    defer: num("pol-defer", s.defer_days || 0, 60), metered: check("pol-metered", s.on_metered), battery: check("pol-battery", s.on_battery),
-    restart: mode("pol-restart", s.restart?.mode), quietOn: check("pol-quiet-on", !!s.restart?.never_between),
-    quietStart: time("pol-quiet-start", s.restart?.never_between?.start || "08:00"), quietEnd: time("pol-quiet-end", s.restart?.never_between?.end || "18:00"),
-    deadline: num("pol-deadline", s.restart?.deadline_days ?? "", 30),
-  };
-  const field = (label, input) => h("label", { class: "field" }, h("span", {}, label), input);
-  const inline = (box, label) => h("label", { class: "line small" }, box, h("span", {}, label));
+  if (!s) return group("pol-h", t("updates.when"), "history", h("p", { class: "rs-muted" }, t("updates.loading")));
+  const d = draft((ctx.ui.updDraft ||= {}), s);
+  const put = (path, value) => { d.set(path, value); ctx.rerender(); };
   // Organisation policy (docs/policy.md): those fields show the managed value, locked.
-  const MANAGED = { security: "updates.security", other: "updates.other", winOn: "updates.window", winStart: "updates.window", winEnd: "updates.window",
-    defer: "updates.defer_days", restart: "updates.restart_mode", quietOn: "updates.restart_never_between", quietStart: "updates.restart_never_between",
-    quietEnd: "updates.restart_never_between", deadline: "updates.restart_deadline_days" };
-  for (const [k, key] of Object.entries(MANAGED)) lockIfManaged(ctx, f[k], key);
-  const save = h("button", { class: "rs-btn rs-btn-primary self-start", type: "submit" }, t("updates.policy_save"), " ", diamond());
-  const form = h("form", { class: "stack gap-2" },
-    managedNote(ctx, Object.values(MANAGED)),
-    field(t("updates.policy_security"), f.security),
-    field(t("updates.policy_other"), f.other),
-    inline(f.winOn, t("updates.policy_window")), h("div", { class: "line" }, f.winStart, "–", f.winEnd),
-    field(t("updates.policy_defer"), f.defer),
-    inline(f.metered, t("updates.policy_metered")),
-    inline(f.battery, t("updates.policy_battery")),
-    field(t("updates.policy_restart"), f.restart),
-    inline(f.quietOn, t("updates.policy_quiet")), h("div", { class: "line" }, f.quietStart, "–", f.quietEnd),
-    field(t("updates.policy_deadline"), f.deadline),
-    h("p", { class: "tiny muted" }, t("updates.policy_note")),
-    save);
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const days = (el) => (el.value === "" ? null : Math.max(0, Math.round(Number(el.value))));
-    const next = {
-      ...s,
-      security: f.security.value, other: f.other.value,
-      window: f.winOn.checked ? { start: f.winStart.value, end: f.winEnd.value } : null,
-      defer_days: days(f.defer) || 0, on_metered: f.metered.checked, on_battery: f.battery.checked,
-      restart: { mode: f.restart.value, never_between: f.quietOn.checked ? { start: f.quietStart.value, end: f.quietEnd.value } : null, deadline_days: days(f.deadline) || null },
-    };
+  const MANAGED = { security: "updates.security", other: "updates.other", window: "updates.window", defer_days: "updates.defer_days",
+    "restart.mode": "updates.restart_mode", "restart.never_between": "updates.restart_never_between", "restart.deadline_days": "updates.restart_deadline_days" };
+  const locked = (path) => !!MANAGED[path] && isManaged(ctx, MANAGED[path]);
+  const mode = (id, path, label) => setRow({ id, label, locked: locked(path),
+    control: choice(id, lockable(["ask", "automatic"].map((v) => [v, t(`updates.mode_${v}`)]), locked(path)), d.get(path) || "ask", (v) => put(path, v)) });
+  const on = (id, path, label) => setRow({ id, label, control: toggle(id, !!d.get(path), (v) => put(path, v)) });
+  const between = (id, path, label, start, end) => {
+    const v = d.get(path);
+    const time = (k) => h("input", { type: "time", id: `${id}-${k}`, value: v[k], dir: "ltr", disabled: locked(path), "aria-label": `${label}: ${t(k === "start" ? "settings.quiet_from" : "settings.quiet_to")}`,
+      onchange: (e) => e.target.value && put(path, { ...v, [k]: e.target.value }) });
+    return setRow({ id, label, locked: locked(path), control: toggle(id, !!v, (yes) => put(path, yes ? { start, end } : null), locked(path)),
+      below: v ? h("div", { class: "line gap-3" }, time("start"), "–", time("end")) : null });
+  };
+  const days = (id, path, label, max) => setRow({ id: `${id}-l`, label, labelFor: id, locked: locked(path),
+    control: h("input", { type: "number", id, min: "0", max: String(max), value: d.get(path) ?? "", disabled: locked(path),
+      onchange: (e) => put(path, e.target.value === "" ? null : Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0)))) }) });
+  const save = () => {
+    const next = d.merged();
+    next.defer_days ||= 0;
+    if (next.restart) next.restart.deadline_days ||= null;
     saveSettings(ctx, u, next, t("updates.policy_saved"));
-  });
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "pol-h" },
-    h("h2", { class: "title", id: "pol-h" }, t("updates.when")),
-    h("p", { class: "small muted" }, s.security === "automatic" || s.other === "automatic" ? t("updates.policy_on") : t("updates.policy_off")),
-    form);
+  };
+  return group("pol-h", t("updates.when"), "history",
+    h("p", {}, s.security === "automatic" || s.other === "automatic" ? t("updates.policy_on") : t("updates.policy_off")),
+    managedNote(ctx, Object.values(MANAGED)),
+    mode("pol-sec", "security", t("updates.policy_security")),
+    mode("pol-other", "other", t("updates.policy_other")),
+    between("pol-win", "window", t("updates.policy_window"), "02:00", "05:00"),
+    days("pol-defer", "defer_days", t("updates.policy_defer"), 60),
+    on("pol-metered", "on_metered", t("updates.policy_metered")),
+    on("pol-battery", "on_battery", t("updates.policy_battery")),
+    mode("pol-restart", "restart.mode", t("updates.policy_restart")),
+    between("pol-quiet", "restart.never_between", t("updates.policy_quiet"), "08:00", "18:00"),
+    days("pol-deadline", "restart.deadline_days", t("updates.policy_deadline"), 30),
+    h("p", { class: "rs-muted" }, t("updates.policy_note")),
+    saveButton(d, "pol-save", t("updates.policy_save"), save));
 }
