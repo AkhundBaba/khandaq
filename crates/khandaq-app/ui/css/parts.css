@@ -111,9 +111,6 @@ dialog.sheet > .title, dialog.sheet h2 { font-size: 24px; font-weight: 400; font
 .boot-card { height: 120px; background: var(--wash); }
 .rs-skel.w40 { width: 40%; } .rs-skel.w55 { width: 55%; } .rs-skel.w70 { width: 70%; } .rs-skel.tall { height: 28px; }
 
-/* ---- list beside a detail (Findings, until it is converted) ---- */
-.rs-dock-head { display: flex; align-items: center; gap: var(--sp-2); }
-.rs-dock-head h2 { margin: 0; font-size: var(--fs-5); font-weight: 400; }
 .rs-list { display: flex; flex-direction: column; }
 
 @media (forced-colors: active) {

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-const APP = ["../ui/css/tokens.css", "../ui/css/parts.css", "../ui/css/shell.css", "../ui/css/home.css", "../ui/css/problems.css", "../ui/css/history.css", "../ui/css/pages.css", "../ui/css/protection.css", "../ui/css/settings.css", "../ui/css/firstrun.css", "../ui/kq.css", "../ui/app.css", "../ui/settings.css"];
+const APP = ["../ui/css/tokens.css", "../ui/css/parts.css", "../ui/css/shell.css", "../ui/css/home.css", "../ui/css/problems.css", "../ui/css/history.css", "../ui/css/pages.css", "../ui/css/protection.css", "../ui/css/settings.css", "../ui/css/firstrun.css", "../ui/kq.css", "../ui/app.css"];
 const FLEET = ["../../khandaq-fleet/assets/kq.css", "../../khandaq-fleet/assets/bundle.css", "../../khandaq-fleet/assets/fleet.css"];
 const ALL = [...APP, ...FLEET];
 

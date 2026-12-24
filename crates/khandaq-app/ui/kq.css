@@ -12,12 +12,8 @@
 .kq-g.crit { width: 11px; height: 11px; border-radius: 50%; background: var(--critical); }
 .kq-g.unknown { width: 8px; height: 8px; border-radius: 50%; border: 1.5px dashed var(--ink-2); }
 
-.kq-card { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-3); }
-
 .kq-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px var(--sp-4); margin: 0; font-size: 13px; }
 .kq-kv dt { color: var(--ink-2); } .kq-kv dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
-.kq-link { color: var(--accent); text-decoration: none; font-weight: 500; }
-.kq-link:hover { color: var(--accent-hover); text-decoration: underline; }
 
 /* ---- Motion ----
    Four durations, one easing family, and a direction that flips in RTL so
