@@ -178,7 +178,8 @@ function today(ctx, s, findings) {
   const since = shown.filter(isNew);
   return group("day-h", t("protection.today"), "history",
     day(since, midnight),
-    shown.length ? h("div", { class: "pr-events" }, shown.map((e) => event(e, since.indexOf(e)))) : h("p", {}, t("protection.today_none")),
+    since.length ? null : h("p", {}, t("protection.today_none")),
+    shown.length ? h("div", { class: "pr-events" }, shown.map((e) => event(e, since.indexOf(e)))) : null,
     older.length ? h("details", { class: "fold", dataset: { key: "pr-older" } }, h("summary", {}, t("protection.earlier", { n: older.length })),
       h("div", { class: "pr-events" }, older.map((e) => event(e, -1)))) : null,
     h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t("bh.note")));

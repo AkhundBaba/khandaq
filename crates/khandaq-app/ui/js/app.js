@@ -395,7 +395,7 @@ async function onSnapshot(snapshot) {
 // Don't redraw under an open dialog or plan panel, or while the person is
 // selecting text: it would lose their place. The next snapshot catches up.
 function quiet() {
-  if (document.querySelector("dialog[open]") || !document.getElementById("layer")?.hidden) return true;
+  if (document.querySelector("dialog[open]") || document.getElementById("layer")?.hidden === false) return true;
   const sel = document.getSelection();
   return !!sel && !sel.isCollapsed && root.contains(sel.anchorNode);
 }
