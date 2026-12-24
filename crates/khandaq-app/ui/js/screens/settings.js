@@ -16,6 +16,7 @@
 // Styles: ui/settings.css.
 import { breachAccount, breachPassword, call, collectDiagnostics, getNotifyPrefs, setNotifyPrefs } from "../api.js";
 import { h, icon } from "../dom.js";
+import { choice, toggle } from "../parts.js";
 import { asAdminIfNeeded, errorText, toast } from "../flows.js";
 import { clock } from "../format.js";
 import { LANGS, rtl, t, withoutIsolates } from "../i18n.js";
@@ -25,32 +26,12 @@ import { isManaged } from "./common.js";
 import { licenceCard } from "./licence.js";
 import { selfUpdateCard } from "./selfupdate.js";
 import { soundControls } from "../sound.js";
-import { rovingRadio } from "./findings.js";
 
 // ------------------------------------------------------------------ controls
-
-/** A row of radio buttons (one choice of a few), labelled by element `id`. */
-function choice(id, options, value, onPick) {
-  const group = h("div", { class: "rs-seg", role: "radiogroup", "aria-labelledby": id },
-    options.map(([v, text, attrs]) => h("button", {
-      type: "button", role: "radio", "aria-checked": String(v === value), tabindex: v === value ? "0" : "-1",
-      dataset: { key: `seg:${id}:${v}` }, onclick: () => onPick(v), ...(attrs || {}),
-    }, text)));
-  rovingRadio(group);
-  return group;
-}
 
 /** Label and choice as one set-row (the Privacy screen uses this too). */
 export function seg(label, id, options, value, onPick) {
   return h("div", { class: "set-row" }, h("span", { id }, label), h("div", {}, choice(id, options, value, onPick)));
-}
-
-/** An on/off switch, labelled by element `id`. */
-function toggle(id, on, onChange, disabled = false) {
-  return h("button", {
-    type: "button", class: "sx-switch", role: "switch", "aria-checked": String(on), "aria-labelledby": id,
-    disabled, title: disabled ? t("managed.locked") : null, dataset: { key: `sw:${id}` }, onclick: () => onChange(!on),
-  }, h("span", { class: "sx-knob", "aria-hidden": "true" }));
 }
 
 /** Choices of a setting the organisation may lock: disabled, with the reason. */

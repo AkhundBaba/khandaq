@@ -59,15 +59,6 @@
 .sx-lock .rs-ico { width: 12px; height: 12px; }
 .sx-row.is-locked .sx-label { color: var(--ink-2); }
 
-/* On/off switch: role="switch", aria-checked. */
-.sx-switch { position: relative; flex: none; width: 42px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-pill);
-  background: var(--panel-2); cursor: pointer; transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
-.sx-knob { position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ink-2);
-  transition: inset-inline-start var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
-.sx-switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
-.sx-switch[aria-checked="true"] .sx-knob { inset-inline-start: 21px; background: var(--panel); }
-.sx-switch:hover:not(:disabled) { border-color: var(--accent); }
-
 /* Forms inside a setting (the breach check). */
 .sx-sub { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); border-block-start: 1px solid var(--line-soft); }
 .sx-sub > p { margin: 0; }
@@ -94,10 +85,6 @@
 }
 
 @media (forced-colors: active) {
-  .sx-switch { border-color: CanvasText; }
-  .sx-knob { background: CanvasText; }
-  .sx-switch[aria-checked="true"] { background: Highlight; border-color: Highlight; }
-  .sx-switch[aria-checked="true"] .sx-knob { background: Canvas; }
   .sx-tab[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 

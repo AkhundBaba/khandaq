@@ -1,3 +1,11 @@
+/* Taut's faces, both variable and self-hosted. Until the two files are in
+   fonts/, these rules fail to load and the stacks in css/tokens.css fall
+   through to Inter and Noto Naskh Arabic below. */
+@font-face { font-family: "Mona Sans"; font-weight: 200 900; font-stretch: 75% 125%; font-display: swap;
+  src: url(fonts/MonaSans-Variable.woff2) format("woff2"); }
+@font-face { font-family: "Noto Sans Arabic"; font-weight: 100 900; font-display: swap;
+  src: url(fonts/NotoSansArabic-Variable.woff2) format("woff2"); }
+
 /* Bundled Al-Rasid faces (SIL Open Font License 1.1, see fonts/OFL.txt).
    Only three cuts ship with the design kit: Inter SemiBold, JetBrains Mono
    Medium and Noto Naskh Arabic Bold. Lighter weights use the same family

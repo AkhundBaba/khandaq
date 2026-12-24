@@ -334,30 +334,57 @@ export const diamond = () => h("span", { class: "gold", "aria-hidden": "true" },
 const SVG_NS = "http://www.w3.org/2000/svg";
 const parser = new DOMParser();
 
-// Lucide-style 24px stroke icons, the same paths the boards use.
+// One set on a 20 px grid, drawn like the four lines: 1.5 px, round ends. An
+// icon stands beside its word (or, in the narrow rail, carries it as its name).
+const EYE = "M1.5 10C4 6.2 7 4.5 10 4.5S16 6.2 18.5 10C16 13.8 13 15.5 10 15.5S4 13.8 1.5 10Z";
+const LOCK = "M4.5 9H15.5V17H4.5ZM6.8 9V6.2A3.2 3.2 0 0 1 13.2 6.2V9";
+const RING = "M17 10A7 7 0 1 1 3 10 7 7 0 0 1 17 10Z";
 const ICONS = {
-  overview: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
-  findings: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/>',
-  protection: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
-  updates: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
-  devices: '<circle cx="12" cy="10" r="8"/><circle cx="12" cy="10" r="3"/><path d="M7 22h10"/><path d="M12 22v-4"/>',
-  remote: '<path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/>',
-  history: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
-  scan: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
-  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
-  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
-  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
-  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
-  check: '<path d="M20 6 9 17l-5-5"/>',
-  expert: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
-  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
-  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
-  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
-  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
-  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  // the sections
+  overview: "M3 9.2 10 3.5 17 9.2V16.5H12V11.5H8V16.5H3Z",
+  findings: "M1.5 6H5.5C8 6 7 14 9.2 14H10.8C13 14 12 6 14.5 6H18.5",
+  expert: "M3.6 15A7.8 7.8 0 1 1 16.4 15M10 11.5 13.4 7",
+  protection: `${EYE}M12.4 10A2.4 2.4 0 1 1 7.6 10 2.4 2.4 0 0 1 12.4 10Z`,
+  updates: "M10 13.5V3.5M5.8 7.7 10 3.5 14.2 7.7M3 16.8H17",
+  devices: "M2.5 6H6L7.5 3.8H12.5L14 6H17.5V15.8H2.5ZM12.8 10.6A2.8 2.8 0 1 1 7.2 10.6 2.8 2.8 0 0 1 12.8 10.6Z",
+  remote: "M8 14.5H2.5V4H17.5V8.5M5.5 17.5H8M17.5 17.5 11.5 11.5M11.5 15.8V11.5H15.8",
+  history: `${RING}M10 6V10.3L13 12`,
+  settings: "M2 6H10.5M15 6H18M2 14H5M9.5 14H18M15 6A2.2 2.2 0 1 1 10.6 6 2.2 2.2 0 0 1 15 6ZM9.4 14A2.2 2.2 0 1 1 5 14 2.2 2.2 0 0 1 9.4 14Z",
+  info: `${RING}M10 9V14M10 6.3V6.4`,
+  privacy: `${EYE}M4.2 16.5 15.8 3.5`,
+  // the layers
+  network: "M2.5 8.3C7 4.3 13 4.3 17.5 8.3M5.4 11.6C8.2 9.2 11.8 9.2 14.6 11.6M10 15.2V15.3",
+  software: "M2.5 4H17.5V16H2.5ZM2.5 7.5H17.5M5 5.8H5.1M7 5.8H7.1",
+  os: "M2.5 3.5H17.5V13H2.5ZM10 13V16.5M6.5 16.5H13.5",
+  hardware: "M5.5 5.5H14.5V14.5H5.5ZM8 2.5V5.5M12 2.5V5.5M8 14.5V17.5M12 14.5V17.5M2.5 8H5.5M2.5 12H5.5M14.5 8H17.5M14.5 12H17.5",
+  // things to do, and things
+  scan: "M3 6.5V3H6.5M13.5 3H17V6.5M17 13.5V17H13.5M6.5 17H3V13.5M1.5 10H18.5",
+  sun: "M13.2 10A3.2 3.2 0 1 1 6.8 10 3.2 3.2 0 0 1 13.2 10ZM10 2V3.8M10 16.2V18M2 10H3.8M16.2 10H18M4.4 4.4 5.6 5.6M14.4 14.4 15.6 15.6M4.4 15.6 5.6 14.4M14.4 5.6 15.6 4.4",
+  moon: "M16.8 11.8A7 7 0 1 1 8.2 3.2 5.6 5.6 0 0 0 16.8 11.8Z",
+  check: "M4 10.5 8.2 14.7 16 6",
+  undo: "M4 7.5H12A4.2 4.2 0 0 1 12 16H7.5M7.3 4.2 4 7.5 7.3 10.8",
+  arrow: "M3.5 10H16.5M11.5 5 16.5 10 11.5 15",
+  back: "M16.5 10H3.5M8.5 5 3.5 10 8.5 15",
+  search: "M14 8.8A5.2 5.2 0 1 1 3.6 8.8 5.2 5.2 0 0 1 14 8.8ZM12.6 12.6 17 17",
+  close: "M5 5 15 15M15 5 5 15",
+  download: "M10 3.5V13.5M5.8 9.3 10 13.5 14.2 9.3M3 16.8H17",
+  copy: "M7 7H17V17H7ZM13 7V3H3V13H7",
+  external: "M11.5 3.5H16.5V8.5M16.5 3.5 9 11M14 11.5V16.5H3.5V6H8.5",
+  trash: "M3.5 5.5H16.5M7.5 5.5V3.2H12.5V5.5M5 5.5 5.8 17H14.2L15 5.5M8.5 8.5V14M11.5 8.5V14",
+  pin: "M7 3H13L12.3 8.5 15 11.5H5L7.7 8.5ZM10 11.5V17.5",
+  skip: "M4 5 10 10 4 15ZM11 5 17 10 11 15Z",
+  power: "M10 2.5V10M14.6 5.4A6.6 6.6 0 1 1 5.4 5.4",
+  usb: "M7 2.5H13V8H7ZM5.5 8H14.5V14.5L12.5 17.5H7.5L5.5 14.5ZM9 5V5.1M11 5V5.1",
+  file: "M5 2.5H11.5L15.5 6.5V17.5H5ZM11.5 2.5V6.5H15.5",
+  stop: "M7 2.5H13L17.5 7V13L13 17.5H7L2.5 13V7ZM7 7 13 13M13 7 7 13",
+  tick: `${RING}M6.8 10.3 9 12.5 13.3 7.8`,
+  bell: "M4.5 14C5.8 12.5 5.8 11 5.8 8.5A4.2 4.2 0 0 1 14.2 8.5C14.2 11 14.2 12.5 15.5 14ZM8.3 16.5H11.7",
+  globe: `${RING}M3 10H17M10 3C6.5 6.5 6.5 13.5 10 17M10 3C13.5 6.5 13.5 13.5 10 17`,
+  alert: "M10 3.2 18 16.5H2ZM10 8.2V12M10 14.2V14.3",
+  eye: `${EYE}M12.4 10A2.4 2.4 0 1 1 7.6 10 2.4 2.4 0 0 1 12.4 10Z`,
+  lock: LOCK,
+  // Administrator rights. The name is older than the drawing: no shields.
+  shield: LOCK,
 };
 
 const MARK =
@@ -368,12 +395,16 @@ function svg(markup) {
   return document.importNode(doc.documentElement, true);
 }
 
-export function icon(name, large = false) {
-  const el = svg(`<svg xmlns="${SVG_NS}" viewBox="0 0 24 24">${ICONS[name] || ICONS.info}</svg>`);
-  el.setAttribute("class", large ? "rs-ico rs-ico-lg" : "rs-ico");
+/** A decorative line drawing from constant markup; meaning goes in the words beside it. */
+export function drawing(viewBox, cls, body) {
+  const el = svg(`<svg xmlns="${SVG_NS}" viewBox="${viewBox}">${body}</svg>`);
+  el.setAttribute("class", cls);
   el.setAttribute("aria-hidden", "true");
   return el;
 }
+
+/** `flip`: an arrow that points the reading way. */
+export const icon = (name, flip = false) => drawing("0 0 20 20", `rs-ico${flip ? " flip" : ""}`, `<path d="${ICONS[name] || ICONS.info}"/>`);
 
 /** The Strata mark. Never recoloured, never mirrored in RTL. */
 export function brandMark(size = 22) {
