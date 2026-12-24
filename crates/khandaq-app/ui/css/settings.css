@@ -1,0 +1,37 @@
+/* Settings (screens/settings.js): quiet sections, each with its name at the
+   side, and the setting row that Protection and Updates use too. */
+.sec { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 3.4fr); gap: 0 48px; padding-block-start: 22px; border-block-start: 1px solid var(--soft); }
+.sec > * { min-width: 0; }
+.sec header h2 { margin: 0; font-size: var(--fs-5); font-weight: 400; font-stretch: 108%; line-height: 1.35; }
+.sec header p { margin: 4px 0 16px; font-size: 14px; color: var(--soft); }
+@media (max-width: 900px) { .sec { grid-template-columns: minmax(0, 1fr); } }
+.set-panel + .set-panel { margin-block-start: 26px; }
+.set-panel > h3:first-child { margin-block-start: 0; }
+.set-panel > p { margin: 0 0 10px; }
+.set-panel > ul:not(.rows) { margin: 0 0 12px; padding-inline-start: 1.2em; }
+.set-panel > .row.set:first-child { border-block-start: 0; padding-block-start: 0; }
+
+.set { flex-wrap: wrap; justify-content: space-between; }
+.set > .grow { flex: 1 1 220px; }
+.set small { max-width: 60ch; }
+.set.is-locked .set-lock { display: flex; align-items: center; gap: 6px; }
+.set-lock .rs-ico { width: 15px; height: 15px; }
+.set-below { flex: 1 0 100%; font-size: 14px; }
+.set-below p { margin: 0; overflow-wrap: anywhere; }
+.set-save { display: flex; justify-content: flex-end; padding-block: 12px; border-block-start: 1px solid var(--hair); }
+
+.set-search { flex: 0 1 300px; }
+.set-search label { font-size: 14px; color: var(--soft); }
+.set-search input { display: block; width: 100%; }
+.set-search p { min-height: 24px; margin: 4px 0 0; }
+
+.field { display: flex; flex-flow: row wrap; font-size: inherit; }
+.field label { flex: 1 0 100%; font-size: 14px; color: var(--soft); }
+.field input { flex: 1 1 200px; }
+
+/* Quiet hours: the day as a line that dips for the night. */
+.night { flex: 0 1 242px; height: 24px; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.5; }
+[dir="rtl"] .night { scale: -1 1; }
+.quiet label { display: inline-flex; align-items: center; gap: 10px; }
+.lic-key { display: grid; gap: 6px; justify-items: start; }
+.lic-key p { margin: 0; }

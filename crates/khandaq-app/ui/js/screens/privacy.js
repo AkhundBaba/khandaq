@@ -16,9 +16,10 @@
 // When the service is not running the list is the built-in one with its
 // default states, and the switches wait for the service.
 import { call, privacyConnections } from "../api.js";
-import { h } from "../dom.js";
+import { h, icon } from "../dom.js";
 import { runFix } from "../flows.js";
 import { known, t } from "../i18n.js";
+import { heading } from "./sections.js";
 import { loadPrivacy, openSettings, savePrivacy, seg } from "./settings.js";
 
 /** The registry as last read, and for which agent state. */
@@ -72,7 +73,7 @@ function control(ctx, c, live) {
   const onoff = [["off", t("privacy.screen.off")], ["on", t("privacy.screen.on")]];
   if (c.switch === "software_lookups") {
     const p = live ? loadPrivacy(ctx) : null;
-    if (p?.nvd_managed) return h("p", { class: "tiny muted" }, t("privacy.managed"));
+    if (p?.nvd_managed) return h("p", { class: "rs-muted" }, t("privacy.managed"));
     if (!live) return null;
     return seg(t("privacy.screen.switch_lookups"), id, onoff, c.state === "on" ? "on" : "off",
       (v) => savePrivacy(ctx, { nvd_lookups: v === "on" }).then(() => loadConnections(ctx, true)));
@@ -95,13 +96,11 @@ function control(ctx, c, live) {
 function row(ctx, c, live, toggles) {
   const hosts = (c.hosts || []).join(", ");
   return h("li", { class: "pc-row", dataset: { key: `pc:${c.id}` } },
-    h("div", { class: "pc-head" },
-      h("span", { class: "pc-name" }, text(c, "name", c.name)),
-      h("span", { class: `rs-chip pc-state pc-${c.state}` }, t(`privacy.state.${c.state}`)),
-      c.machine_data ? h("span", { class: "rs-chip pc-machine" }, t("privacy.screen.machine_data")) : null),
-    hosts ? h("span", { class: "rs-mono tiny muted pc-hosts", dir: "ltr" }, hosts) : null,
-    h("p", { class: "small" }, text(c, "purpose", c.purpose)),
-    h("details", { class: "small pc-more", dataset: { key: `pc-more:${c.id}` } },
+    h("div", { class: "pc-head" }, h("b", {}, text(c, "name", c.name)),
+      h("span", { class: "rs-micro" }, t(`privacy.state.${c.state}`), c.machine_data ? ` · ${t("privacy.screen.machine_data")}` : null)),
+    hosts ? h("p", { class: "pg-path", dir: "ltr" }, hosts) : null,
+    h("p", {}, text(c, "purpose", c.purpose)),
+    h("details", { dataset: { key: `pc-more:${c.id}` } },
       h("summary", {}, t("privacy.screen.more")),
       h("dl", { class: "kq-kv" },
         h("dt", {}, t("privacy.field.data")), h("dd", {}, text(c, "data", c.data_sent)),
@@ -117,28 +116,25 @@ function row(ctx, c, live, toggles) {
  */
 export function connectionList(ctx, { toggles = true } = {}) {
   const d = loadConnections(ctx);
-  if (!d) return h("p", { class: "small muted", role: "status" }, t("privacy.screen.loading"));
+  if (!d) return h("p", { class: "rs-muted", role: "status" }, t("privacy.screen.loading"));
   const list = forThisSystem(d.connections || [], ctx.info.os);
-  return h("div", { class: "pc-list stack gap-3" },
-    d.live ? null : h("p", { class: "rs-state small", role: "note" }, t(toggles ? "privacy.screen.not_live" : "privacy.screen.defaults")),
+  return h("div", { class: "pc-list" },
+    d.live ? null : h("p", { class: "rs-state", role: "note" }, t(toggles ? "privacy.screen.not_live" : "privacy.screen.defaults")),
     GROUPS.map(([g, inGroup]) => {
       const items = list.filter(inGroup);
       if (!items.length) return null;
-      return h("section", { class: "pc-group", "aria-labelledby": `pc-g-${g}` },
-        h("h3", { class: "small pc-group-h", id: `pc-g-${g}` }, t(`privacy.group.${g}`)),
-        h("ul", { class: "plain" }, items.map((c) => row(ctx, c, d.live, toggles))));
+      return h("section", { class: "group", "aria-labelledby": `pc-g-${g}` },
+        h("h2", { id: `pc-g-${g}` }, t(`privacy.group.${g}`)),
+        h("ul", { class: "rows" }, items.map((c) => row(ctx, c, d.live, toggles))));
     }));
 }
 
 /** The page itself (route "privacy", reached from Settings). */
 export function privacy(ctx) {
-  return h("div", { class: "page one privacy-page" },
-    h("div", { class: "col" },
-      h("div", { class: "line" },
-        h("button", { class: "rs-btn rs-btn-ghost small", type: "button", onclick: () => openSettings(ctx, "privacy") }, t("privacy.screen.back"))),
-      h("h1", { class: "display" }, t("nav.privacy")),
-      h("p", { class: "lede" }, t("privacy.screen.intro")),
-      h("section", { class: "kq-card card-pad", "aria-label": t("privacy.screen.list") }, connectionList(ctx))));
+  return h("div", { class: "page flat pg" },
+    h("button", { class: "link", type: "button", onclick: () => openSettings(ctx, "privacy") }, icon("back", true), t("privacy.screen.back")),
+    heading(t("nav.privacy"), t("privacy.screen.intro")),
+    h("section", { "aria-label": t("privacy.screen.list") }, connectionList(ctx)));
 }
 
 /** For tests: forget what was loaded. */

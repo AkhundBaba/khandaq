@@ -104,7 +104,7 @@ test("the scan shows the layer being checked, and the layers it has been through
   ctx = makeCtx(scanning("sw.vuln.kev", 20, 40));
   el = draw(ctx);
   assert.deepEqual(layerStates(ctx.m), { network: "done", software: "active", os: "waiting", hardware: "waiting" });
-  assert.ok(el.querySelector(".fr-band.is-active").textContent.includes(t("domain.software")));
+  assert.ok(el.querySelector(".fr-layer.is-active").textContent.includes(t("domain.software")));
   assert.equal(el.querySelector("[role='status'][aria-live]").textContent, t("firstrun.now_checking", { layer: t("domain.software") }));
 
   // Finished: every layer is done.
@@ -143,7 +143,7 @@ test("see every connection lists the registry for this system, read-only", async
   const ctx = makeCtx(online(fixture("status.json")));
   primary(draw(ctx)).click();
   let el = draw(ctx);
-  const details = el.querySelector("details.fr-connections");
+  const details = el.querySelector("details.fr-all");
   details.open = true;
   details.dispatchEvent(new Event("toggle"));
   draw(ctx);
@@ -168,7 +168,7 @@ test("step 3 names the one thing to fix first and opens it", async () => {
   assert.equal(el.querySelector("h1").textContent, t("firstrun.result.problems", { n }));
   const first = fixFirst(ctx);
   assert.equal(first.text, prioritySummary(ctx.m, ctx.insights.priorities[0]));
-  assert.ok(el.querySelector(".fr-first").textContent.includes(first.text));
+  assert.ok(el.querySelector(".fr-one").textContent.includes(first.text));
   const fix = primary(el);
   assert.equal(fix.textContent, t("firstrun.result.fix"));
   fix.click();

@@ -1,0 +1,35 @@
+/* First run (screens/firstrun.js): the language on top, one decision, and the
+   four lines (lines.js draws them; .lines is in home.css). */
+.first { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px clamp(28px, 6vw, 96px) 18px; overflow-y: auto; }
+.frameless .first { padding-block-start: 44px; }
+.fr-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 40px; }
+.fr-top .arrival { display: flex; align-items: center; gap: 14px; }
+.fr-top b { display: block; font-size: var(--fs-5); font-weight: 500; line-height: 1.4; }
+.fr-top small { display: block; font-size: 13px; color: var(--soft); unicode-bidi: plaintext; }
+.fr-tongue { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; }
+
+.fr-step { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-block: 20px; }
+.fr-step > p { margin: 8px 0 0; max-width: 68ch; }
+.fr-step > .rs-muted:first-child { margin: 0 0 4px; }
+.fr-step .lede { font-size: var(--fs-4); line-height: 1.6; color: var(--soft); }
+.fr-scan { margin-block-start: 22px; }
+.fr-scan > p { margin: 0; font-variant-numeric: tabular-nums; }
+.fr-stage { position: relative; }
+.fr-layer { position: relative; display: flex; align-items: baseline; gap: 14px; height: clamp(52px, 10vh, 92px); font-size: 14px; }
+.fr-layer b { font-size: var(--fs-3); font-weight: 500; line-height: 24px; }
+.fr-layer .what { flex: 1; min-width: 0; overflow: hidden; color: var(--soft); text-overflow: ellipsis; white-space: nowrap; }
+.fr-layer .state { color: var(--soft); }
+.fr-layer.is-active .state { color: var(--ink); }
+
+.fr-choice { align-items: flex-start; padding-block: 14px; cursor: pointer; }
+.fr-choice input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--ink); }
+.fr-choice small { font-size: 14px; }
+.fr-choice:has(:disabled) { color: var(--soft); cursor: default; }
+.fr-step [role="radiogroup"] { margin-block-start: 18px; }
+.fr-all { margin-block-start: 12px; }
+.fr-all .group { margin-block-start: 16px; }
+.fr-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-block-start: 12px; }
+.fr-one h2 { margin: 6px 0 0; font-size: 14px; font-weight: 400; color: var(--soft); }
+.fr-one b { font-size: var(--fs-4); }
+.fr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 22px; }
+.first footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-block-start: 12px; border-block-start: 1px solid var(--hair); }
