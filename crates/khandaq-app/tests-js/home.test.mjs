@@ -13,7 +13,8 @@ const ui = new URL("../ui/", import.meta.url);
 globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(fileURLToPath(new URL(String(url), ui)), "utf8")) });
 globalThis.location = { search: "", hash: "" };
 const { Lines, dip, spread, trenchSize } = await import("../ui/js/lines.js");
-const { trenches } = await import("../ui/js/trenches.js");
+const { labelWidths, shortName, trenches } = await import("../ui/js/trenches.js");
+const api = await import("../ui/js/api.js");
 const { build, fullScan, toneOf } = await import("../ui/js/model.js");
 const { match, overview } = await import("../ui/js/screens/overview.js");
 const { setLang } = await import("../ui/js/i18n.js");
@@ -127,6 +128,40 @@ test("a gain shows only where the score is sure of it", () => {
   for (const x of list) assert.equal(x.gain !== null, named.has(x.id), x.id);
 });
 
+test("a trench's short name is real, and never says the opposite of the problem", () => {
+  const m = model();
+  const name = (id, change = {}) => shortName({ ...m.problems.find((f) => f.check_id === id), ...change }, m.runs.find((r) => r.check_id === id).title);
+  assert.equal(name("sw.eol"), "Microsoft Office 2021");
+  assert.equal(name("net.firewall.remote_rules"), "File and Printer Sharing");
+  assert.equal(name("os.hardening.llmnr"), "LLMNR is enabled", "a short sentence stays");
+  assert.equal(name("sw.browser.extensions"), "Browser extensions", "else the check's title");
+
+  const long = "Something long is wrong here and it needs a whole sentence";
+  assert.equal(name("os.hardening.llmnr", { summary: long }), long, 'not "LLMNR disabled"');
+  assert.equal(name("sw.browser.extensions", { summary: long, evidence: { subject: "S-1-5-21-7" } }), "Browser extensions", "an id is no name");
+  assert.equal(name("sw.browser.extensions", { summary: `${long}: AnyDesk`, evidence: { subject: "AnyDesk" } }), "AnyDesk");
+});
+
+test("labels take the free width up to their neighbours and never overlap", () => {
+  assert.deepEqual(labelWidths([500], [180], 300, 1000), [180]);
+  const xs = [400, 560, 900];
+  const got = labelWidths(xs, [300, 60, 300], 260, 1000);
+  assert.equal(got[1], 60);
+  assert.ok(got[0] > 160, "a short neighbour leaves its room");
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i - 1] + got[i - 1] / 2 <= xs[i] - got[i] / 2);
+  assert.ok(xs[0] - got[0] / 2 >= 260 && xs[2] + got[2] / 2 <= 1000);
+});
+
+test("the browser preview is one backend, however its first calls fall", async () => {
+  const seen = [];
+  const first = [api.getState(), api.call({ cmd: "status" })];
+  api.onState((s) => seen.push(s));
+  await Promise.all(first);
+  await api.call({ cmd: "accept", check_id: "sw.eol" });
+  assert.equal(seen.length, 1);
+  assert.equal((await api.getState()).acceptances.length, 1);
+});
+
 // --------------------------------------------------------------- the screen
 
 function home(m, extra = {}) {
@@ -147,7 +182,8 @@ test("Home says the verdict, the score and every trench in words", () => {
   assert.match(text, /At risk/);
   const tags = el.querySelectorAll(".tag");
   assert.equal(tags.length, items(trenches(m, insights)).length);
-  for (const b of tags) assert.ok(b.getAttribute("aria-label"));
+  for (const b of tags) assert.ok(b.getAttribute("aria-label").includes(b.children[0].textContent), "the words on screen are in its name");
+  assert.match(tags.find((b) => b.dataset.cut === "net.firewall.remote_rules").getAttribute("aria-label"), /10 inbound/, "the whole sentence too");
   assert.equal(el.querySelectorAll(".stage .rs-btn-primary").length, 1);
 });
 

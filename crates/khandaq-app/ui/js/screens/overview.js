@@ -9,7 +9,7 @@ import { Lines, spread, strandAt, trenchSize } from "../lines.js";
 import { checkTitle, fullScan, prioritySummary, said } from "../model.js";
 import { band, gainIfFixed, isExpert } from "../mode.js";
 import { glossed } from "../glossary.js";
-import { trenches } from "../trenches.js";
+import { labelWidths, shortName, trenches } from "../trenches.js";
 import { levelWord, offlineState, unknownCard } from "./common.js";
 import { fixAllButton, remedyParts } from "../remedy.js";
 import { homeUpdateLine } from "./selfupdate.js";
@@ -134,8 +134,10 @@ function tag(ctx, x, domain) {
   const lead = x.findings[0];
   const rest = x.findings.length - 1;
   const gain = x.gain ? t("score.gain", { n: x.gain }) : null;
-  const text = x.more ? t("prio.more", { n: x.more }) : x.unknown ? t("overview.layer_unknown", { n: new Set(x.findings.map((f) => f.check_id)).size }) : lead.summary;
-  const name = x.more || x.unknown ? text : [`${levelWord(lead.level)}: ${text}`, rest ? t("prio.more", { n: rest }) : null, gain].filter(Boolean).join(", ");
+  const text = x.more ? t("prio.more", { n: x.more }) : x.unknown ? t("overview.layer_unknown", { n: new Set(x.findings.map((f) => f.check_id)).size }) : shortName(lead, ctx.m.runs.find((r) => r.check_id === x.id)?.title);
+  // The words on screen, then the whole sentence when it does not hold them already.
+  const full = lead.summary.includes(text) ? lead.summary : `${text}: ${lead.summary}`;
+  const name = x.more || x.unknown ? text : [`${levelWord(lead.level)}: ${full}`, rest ? t("prio.more", { n: rest }) : null, gain].filter(Boolean).join(", ");
   return h("button", { class: `tag${x.unknown ? " unk" : ""}`, type: "button", title: name, "aria-label": name, dataset: { key: `tag:${x.id}`, cut: x.id },
     onclick: () => (x.more ? ctx.nav("findings", null, domain) : openTrench(ctx, x.id)) },
   h("span", {}, text), x.gain ? h("i", { dir: "ltr" }, `+${x.gain}`) : null);
@@ -226,14 +228,17 @@ function fit() {
   const lo = from(W);
   const hi = W - edge(W);
   const slot = (hi - lo) / room;
+  const tags = new Map([...stage.querySelectorAll(".tag")].map((el) => [el.dataset.cut, el]));
+  for (const el of tags.values()) el.style.setProperty("--slot", "none");
+  const wants = new Map([...tags].map(([id, el]) => [id, el.offsetWidth + 1]));
   layers.forEach(({ items }, i) => {
     const xs = spread(items.map((x) => lo + x.at * (hi - lo)), slot, lo + slot / 2, hi - slot / 2);
     lines.set(i, Math.round(top + gap * i) + 0.5, scan === null ? items.map((x, j) => ({
       id: x.id, x: xs[j], unknown: !!x.unknown, ...(x.unknown ? { w: Math.min(slot * 0.4, W * 0.055), D: 0 } : trenchSize(x.cost, { W, gap, slot })),
     })) : []);
+    labelWidths(xs, items.map((x) => wants.get(x.id) ?? 0), lo, W - 8).forEach((w, j) => tags.get(items[j].id)?.style.setProperty("--slot", `${w}px`));
   });
   lines.scan(scan);
-  stage.style.setProperty("--slot", `${Math.floor(slot) - 6}px`);
 
   lines.zoomed = !!open;
   if (open) {
