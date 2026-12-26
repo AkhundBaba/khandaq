@@ -63,6 +63,10 @@ pub fn broad_permissions(permissions: &[String]) -> Vec<String> {
         out.push(all.clone());
     }
     out.extend(POWERFUL_APIS.iter().filter(|api| permissions.iter().any(|p| p == *api)).map(|api| api.to_string()));
+    // Alone it only reaches a program already installed here that names this extension: not broad.
+    if out == ["nativeMessaging"] {
+        out.clear();
+    }
     out
 }
 
@@ -514,6 +518,7 @@ pub(crate) mod tests {
         assert_eq!(broad_permissions(&perms(&["https://*/"])), ["https://*/"]);
         // A wildcard sub-domain is not every site.
         assert!(broad_permissions(&perms(&["https://*.google.com/*"])).is_empty());
+        assert!(broad_permissions(&perms(&["nativeMessaging", "storage"])).is_empty(), "talks to one installed program only");
         assert_eq!(broad_permissions(&perms(&["debugger", "nativeMessaging"])), ["nativeMessaging", "debugger"]);
     }
 

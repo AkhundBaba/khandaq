@@ -397,6 +397,8 @@ mod tests {
             "headers": {"Authorization": "Bearer ${input:token}"}
         });
         assert!(server("x", &v, &p).inline_secrets.is_empty());
+        let unfilled = json!({"url": "https://mcp.example.net", "headers": {"Authorization": "Bearer <your key>"}});
+        assert!(server("z", &unfilled, &p).inline_secrets.is_empty(), "a placeholder is not a secret");
         let real = json!({"command": "tool", "args": ["--header", "X-Api-Key: abcd1234efgh"]});
         assert_eq!(server("y", &real, &p).inline_secrets, ["X-Api-Key"]);
     }
