@@ -30,8 +30,9 @@ Versions follow [semantic versioning](https://semver.org/).
   number or wording of a known one is not new, and a check that starts failing is
   no longer counted twice. A notification's number equals the list it opens.
 - A file sharing port that stays a problem now names the firewall rule that
-  opens it. Rules for this PC's own loopback address, and "Block all incoming
-  connections", are understood.
+  opens it. Rules for this PC's own loopback address, "Block all incoming
+  connections", Store apps' rules on newer Windows versions, and Windows' own
+  Wi-Fi Direct and Network Discovery rules are understood.
 
 - Ransomware protection no longer mistakes a browser updating its Safe
   Browsing lists, or an app its web cache, for ransomware (it could freeze and

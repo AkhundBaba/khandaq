@@ -175,7 +175,7 @@ pub(crate) struct Rule {
     pub protocol: i32,
     /// `LocalPorts`, e.g. "3389", "139,445", "5985-5986", "*" or "RPC".
     pub local_ports: String,
-    /// The program, Store app or service the rule is limited to; empty for any.
+    /// The program, Store app, service or user the rule is limited to (see [`limited_to`]); empty for any.
     pub owner: String,
     /// `LocalAddresses` and `RemoteAddresses`, e.g. "*", "LocalSubnet" or "127.0.0.1/255.255.255.255"; empty when not read.
     pub local_addresses: String,
@@ -197,6 +197,22 @@ fn only_loopback(list: &str) -> bool {
         })
 }
 
+/// What a rule is limited to: its program, Store app, service or user; empty for any. Newer
+/// Windows versions name no package on a Store app's rule, only the user it belongs to. A rule
+/// of LocalSystem could still cover Windows' own SMB server, unless its name or group is a
+/// Store app's (`@{package?resource}`).
+#[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
+fn limited_to(app: String, package: String, service: String, user: String, name: &str, group_ref: &str) -> String {
+    let store_app = name.starts_with("@{") || group_ref.starts_with("@{");
+    let user = if user == "S-1-5-18" && !store_app { String::new() } else { user };
+    [app, package, service, user].into_iter().find(|s| !s.is_empty()).unwrap_or_default()
+}
+
+/// Built-in rule groups whose rules can read as "any port" here though Windows limits them in a
+/// way this interface does not show: Wi-Fi Direct drivers, and Network Discovery over Teredo
+/// (TCP 2869). Both are on by default on PCs whose SMB ports are closed to the network.
+const HIDDEN_LIMIT_GROUPS: &[&str] = &["@wlansvc.dll,-36865", "@FirewallAPI.dll,-32752"];
+
 /// What lets other devices reach SMB (ports 445 and 139) through Windows Firewall on some kind
 /// of network; `None` when nothing does: every profile is on and blocks inbound, and no allow
 /// rule reaches it. Windows itself serves SMB (`System`), so a rule for another program does
@@ -206,9 +222,11 @@ fn only_loopback(list: &str) -> bool {
 pub(crate) fn smb_opening(profiles: &[ProfileState], rules: &[Rule]) -> Option<String> {
     let opens_smb = |r: &Rule| {
         let ports = r.local_ports.trim();
+        let any_port =
+            (ports.is_empty() || ports == "*") && !HIDDEN_LIMIT_GROUPS.iter().any(|g| r.group_ref.trim().eq_ignore_ascii_case(g));
         matches!(r.protocol, PROTO_TCP | PROTO_ANY)
             && (r.owner.is_empty() || r.owner.eq_ignore_ascii_case("System"))
-            && (ports.is_empty() || ports == "*" || names_port(ports, 445) || names_port(ports, 139))
+            && (any_port || names_port(ports, 445) || names_port(ports, 139))
             && !only_loopback(&r.local_addresses)
             && !only_loopback(&r.remote_addresses)
     };
@@ -373,7 +391,7 @@ mod sys {
     use windows::Win32::UI::Shell::SHLoadIndirectString;
     use windows::core::{Interface, PCWSTR};
 
-    use super::{ProfileState, Rule, assess_profile, assess_rules};
+    use super::{ProfileState, Rule, assess_profile, assess_rules, limited_to};
     use crate::win::{ComGuard, from_wide, wide};
 
     fn win32(what: &str) -> impl Fn(windows::core::Error) -> CheckError + '_ {
@@ -471,15 +489,17 @@ mod sys {
             if !wanted {
                 continue;
             }
-            let package = || rule.cast::<INetFwRule3>().and_then(|r| unsafe { r.LocalAppPackageId() });
-            let owner = [unsafe { rule.ApplicationName() }, package(), unsafe { rule.ServiceName() }]
-                .into_iter()
-                .filter_map(|r| r.ok().map(|b| b.display().to_string()))
-                .find(|s| !s.is_empty())
-                .unwrap_or_default();
-            let group_ref = unsafe { rule.Grouping() }.map(|g| g.display().to_string()).unwrap_or_default();
+            let text = |r: windows::core::Result<windows::core::BSTR>| r.map(|b| b.display().to_string()).unwrap_or_default();
+            let rule3 = rule.cast::<INetFwRule3>();
+            let (package, user) = match &rule3 {
+                Ok(r) => unsafe { (text(r.LocalAppPackageId()), text(r.LocalUserOwner())) },
+                Err(_) => Default::default(),
+            };
+            let name = text(unsafe { rule.Name() });
+            let group_ref = text(unsafe { rule.Grouping() });
+            let owner = unsafe { limited_to(text(rule.ApplicationName()), package, text(rule.ServiceName()), user, &name, &group_ref) };
             out.push(Rule {
-                name: unsafe { rule.Name() }.map(|n| n.display().to_string()).unwrap_or_default(),
+                name,
                 group: resolve(&group_ref, &mut cache),
                 group_ref,
                 profiles: unsafe { rule.Profiles() }.unwrap_or(0),
@@ -536,6 +556,36 @@ mod tests {
         assert!(open(&[profile(true, false, true)], &[]));
         assert!(open(&[], &[]));
         assert_eq!(smb_opening(&on, &[custom("Share", PROTO_TCP, "445", 2)]).unwrap(), "inbound rules that allow it: 'Share'");
+    }
+
+    #[test]
+    fn a_store_app_rule_known_only_by_its_user_does_not_open_smb() {
+        let on = [profile(true, true, true)];
+        let open = |user: &str, name: &str, group: &str| {
+            let owner = limited_to(String::new(), String::new(), String::new(), user.into(), name, group);
+            smb_opening(&on, &[Rule { name: name.into(), owner, protocol: PROTO_ANY, ..Rule::default() }]).is_some()
+        };
+        let store = "@{Microsoft.LockApp_10.0_neutral__cw5n1h2txyewy?ms-resource://Microsoft.LockApp/resources/AppDisplayName}";
+        assert!(!open("S-1-5-21-1-2-3-1001", "Armoury Crate", ""));
+        assert!(!open("S-1-5-18", store, "") && !open("S-1-5-18", "Lock screen", store));
+        // Windows' SMB server runs as LocalSystem, and a name alone is no limit.
+        assert!(open("S-1-5-18", "Share", "") && open("", store, ""));
+        let owner = |app: &str, service: &str| limited_to(app.into(), String::new(), service.into(), "S-1-5-21-1".into(), "", "");
+        assert_eq!((owner("System", "x").as_str(), owner("", "svc").as_str()), ("System", "svc"));
+    }
+
+    #[test]
+    fn built_in_rules_with_a_hidden_limit_do_not_open_smb() {
+        let on = [profile(true, true, true)];
+        let open = |group: &str, ports: &str| {
+            let rule = Rule { group_ref: group.into(), owner: "System".into(), ..custom("r", PROTO_TCP, ports, 4) };
+            smb_opening(&on, &[rule]).is_some()
+        };
+        for group in HIDDEN_LIMIT_GROUPS {
+            assert!(!open(group, "*") && !open(group, ""), "{group}");
+            assert!(open(group, "445"), "{group} names the port");
+        }
+        assert!(open("@FirewallAPI.dll,-28502", "*") && open("", "*"));
     }
 
     #[test]
