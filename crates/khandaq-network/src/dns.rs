@@ -5,6 +5,7 @@
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
+use khandaq_core::finding::{Watch, Watched, watch_all};
 use khandaq_core::{CheckMeta, Domain, Finding, Severity};
 
 use crate::{NetCheck, WithSeverity, probe};
@@ -119,6 +120,16 @@ pub(crate) struct Adapter {
     pub servers: Vec<IpAddr>,
     /// Server addresses that have a DoH template configured on this adapter.
     pub doh: Vec<String>,
+    /// The servers were typed in (or set by a program), not handed out by the network.
+    pub manual: bool,
+}
+
+/// The adapter for the drift baseline. Adapters come and go, and another
+/// network hands out other servers; servers set by hand are a person's or a program's doing.
+pub(crate) fn watched(name: &str, servers: &[IpAddr], manual: bool) -> Watched {
+    let mut list: Vec<String> = servers.iter().map(IpAddr::to_string).collect();
+    list.sort();
+    Watched::new(name, name).state("servers", list.join(", ")).as_a(Watch::Setting).routine(!manual)
 }
 
 pub(crate) fn assess(meta: &CheckMeta, adapters: &[Adapter], doh_policy: Option<u32>) -> Vec<Finding> {
@@ -160,10 +171,12 @@ pub(crate) fn assess(meta: &CheckMeta, adapters: &[Adapter], doh_policy: Option<
             f.with_severity(Severity::Info)
                 .evidence("adapter", &a.name)
                 .evidence("servers", described.join(", "))
+                .watch(watched(&a.name, &servers, a.manual))
                 .evidence("doh", if a.doh.is_empty() { "off".to_string() } else { format!("on for {}", a.doh.join(", ")) })
                 .evidence("doh_policy", policy)
         })
         .collect();
+    watch_all(&mut out, [Watched::new("DoHPolicy", "DNS over HTTPS policy").state("value", policy).as_a(Watch::Setting)]);
     if out.is_empty() {
         out.push(meta.not_applicable("No connected adapter has DNS servers configured").key("sum.net.dns.servers.none", &[]));
     }
@@ -320,8 +333,18 @@ mod sys {
     }
 
     pub fn run(meta: &CheckMeta) -> Result<Vec<Finding>, CheckError> {
-        let adapters: Vec<Adapter> =
-            connected()?.into_iter().map(|(guid, name, servers)| Adapter { name, servers, doh: doh_servers(&guid) }).collect();
+        let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let typed_in = |guid: &str| {
+            ["Tcpip", "Tcpip6"].iter().any(|ip| {
+                hklm.open_subkey_with_flags(format!(r"SYSTEM\CurrentControlSet\Services\{ip}\Parameters\Interfaces\{guid}"), KEY_READ)
+                    .and_then(|k| k.get_value::<String, _>("NameServer"))
+                    .is_ok_and(|s| !s.trim().is_empty())
+            })
+        };
+        let adapters: Vec<Adapter> = connected()?
+            .into_iter()
+            .map(|(guid, name, servers)| Adapter { name, servers, doh: doh_servers(&guid), manual: typed_in(&guid) })
+            .collect();
         let doh_policy = RegKey::predef(HKEY_LOCAL_MACHINE)
             .open_subkey_with_flags(r"SOFTWARE\Policies\Microsoft\Windows NT\DNSClient", KEY_READ)
             .ok()
@@ -384,9 +407,9 @@ mod tests {
     fn findings() {
         let m = test_meta(Severity::Info);
         let adapters = vec![
-            Adapter { name: "Wi-Fi".into(), servers: vec![ip("192.168.1.1"), ip("1.1.1.1")], doh: vec!["1.1.1.1".into()] },
-            Adapter { name: "VPN".into(), servers: vec![ip("203.0.113.7")], doh: vec![] },
-            Adapter { name: "Ethernet 2".into(), servers: vec![ip("fec0:0:0:ffff::1")], doh: vec![] },
+            Adapter { name: "Wi-Fi".into(), servers: vec![ip("192.168.1.1"), ip("1.1.1.1")], doh: vec!["1.1.1.1".into()], manual: false },
+            Adapter { name: "VPN".into(), servers: vec![ip("203.0.113.7")], doh: vec![], manual: true },
+            Adapter { name: "Ethernet 2".into(), servers: vec![ip("fec0:0:0:ffff::1")], doh: vec![], manual: false },
         ];
         let f = assess(&m, &adapters, Some(2));
         assert_eq!(f.len(), 2);
@@ -394,6 +417,7 @@ mod tests {
         assert_eq!(f[0].evidence["doh"], "on for 1.1.1.1");
         assert_eq!((f[1].status, f[1].severity), (Status::Warn, Severity::Info));
         assert_eq!(f[1].evidence["doh_policy"], "allowed");
+        assert_eq!((f[0].watched[0].routine, f[1].watched[0].routine), (true, false), "only the network's own are routine");
 
         assert_eq!(assess(&m, &[], None)[0].status, Status::NotApplicable);
     }

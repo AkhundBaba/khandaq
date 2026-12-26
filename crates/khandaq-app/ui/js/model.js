@@ -7,7 +7,9 @@ import { known, lang, t } from "./i18n.js";
 export function said(f) {
   const m = f.summary_key;
   if (!m || !m.key) return f.summary;
-  const text = t(m.key, m.args || {});
+  // A change names its check by the check's title, which has a translation of its own.
+  const args = f.check_id === "agent.drift" ? { ...m.args, title: checkTitle(f.evidence?.check, m.args?.title) } : m.args || {};
+  const text = t(m.key, args);
   return text === m.key ? f.summary : text;
 }
 

@@ -1,6 +1,7 @@
 //! Microsoft Defender and third-party antivirus (ANTIVIRUS / DEFENDER section
 //! of the audit script).
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Edition, Finding, Severity, Status};
 
 use crate::util::{Spec, join_or_none, probe, with_severity};
@@ -487,6 +488,7 @@ pub fn evaluate_exclusions(meta: &CheckMeta, entries: &[(ExclusionKind, String)]
                 .evidence("kind", label)
                 .evidence("value", value)
                 .evidence("source", source_label)
+                .watch(Watched::new(format!("{label}|{value}"), value))
                 .remediation("If you do not recognise this exclusion, remove it in Windows Security > Virus & threat protection > Manage settings > Exclusions, then run a full scan.")
         })
         .collect()

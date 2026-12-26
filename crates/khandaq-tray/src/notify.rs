@@ -155,10 +155,25 @@ pub struct Context {
     pub holding: bool,
 }
 
-/// Identity of a problem for de-duplication: check and summary. Summaries
-/// stand in for a stable per-item key until findings carry one.
+/// Identity of a problem for de-duplication: check and item ([`Finding::identity`]).
+/// A warning has its own, so one that becomes a failure is told.
 pub fn fingerprint(f: &Finding) -> String {
-    format!("{}|{}", f.check_id, f.summary)
+    let warn = if f.status == Status::Warn { "warn " } else { "" };
+    format!("{warn}{}|{}", f.check_id, f.identity())
+}
+
+/// Whether `f` was toasted or present lately. States of older versions hold the summary.
+fn seen(state: &NotifyState, f: &Finding) -> bool {
+    let (now, text) = (fingerprint(f), format!("{}|{}", f.check_id, f.summary));
+    state.seen_fails.keys().any(|before| *before == text || khandaq_core::finding::same_problem(before, &now))
+}
+
+/// The problems the app lists and counts (`score.counted`): no notes, nothing
+/// accepted, each item once. An older agent does not say, so then every one.
+fn counted(report: &Report) -> Vec<&Finding> {
+    let s = &report.score;
+    let old_agent = s.counted.is_empty() && s.failed > 0;
+    report.findings().enumerate().filter(|(i, _)| old_agent || s.counted.contains(i)).map(|(_, f)| f).collect()
 }
 
 fn glyph(sev: Severity) -> &'static str {
@@ -252,17 +267,14 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
     let verdict = score.verdict;
 
     state.seen_fails.retain(|_, seen| i64::from((today - *seen).get_days()) <= FORGET_AFTER_DAYS);
-    let mut fails: Vec<&Finding> = report.findings().filter(|f| f.status == Status::Fail).collect();
+    let mut fails: Vec<&Finding> = counted(report).into_iter().filter(|f| f.status == Status::Fail).collect();
     let live: Vec<&Finding> = events.iter().filter(|e| matches!(e.status, Status::Fail | Status::Warn)).collect();
     fails.sort_by_key(|f| std::cmp::Reverse(f.severity));
-    let mut new: Vec<&Finding> = fails
-        .iter()
-        .chain(&live)
-        .copied()
-        .filter(|f| wanted(cx.level, f.severity) && !state.seen_fails.contains_key(&fingerprint(f)))
-        .collect();
+    let mut new: Vec<&Finding> = fails.iter().chain(&live).copied().filter(|f| wanted(cx.level, f.severity) && !seen(state, f)).collect();
     new.sort_by_key(|f| std::cmp::Reverse(f.severity));
-    new.dedup_by_key(|f| fingerprint(f));
+    // The agent's new problems are in the report too: each counts once.
+    let mut once = std::collections::BTreeSet::new();
+    new.retain(|f| once.insert(fingerprint(f)));
     let worsened = match state.last_verdict {
         Some(prev) => verdict.rank() > prev.rank(),
         None => verdict != Verdict::Safe,
@@ -552,6 +564,48 @@ mod tests {
         let f = &r.runs[0].findings;
         assert_eq!(t.launch, problems_link(&[&f[1], &f[0], &f[2]]), "opens the three it counts, worst first");
         assert_eq!(t.buttons, vec![("See problems".to_owned(), t.launch.clone())]);
+    }
+
+    #[test]
+    fn a_toast_counts_each_problem_once_and_opens_as_many() {
+        let mut st = NotifyState::default();
+        let mut r = report(&[
+            (Severity::High, Status::Fail, "a"),
+            (Severity::High, Status::Fail, "b"),
+            (Severity::High, Status::Fail, "accepted"),
+            (Severity::Info, Status::Fail, "a note"),
+        ]);
+        r.score.counted = vec![0, 1];
+        // The agent also names them as new since the last scan.
+        let new = r.runs[0].findings[..2].to_vec();
+        let t = super::decide(&mut st, &r, &new, &Context { level: Level::All, ..cx(0) }).unwrap();
+        assert!(t.body.starts_with("And 1 more"), "{}", t.body);
+        assert_eq!(t.launch, problems_link(&[&new[0], &new[1]]));
+    }
+
+    #[test]
+    fn another_number_or_an_update_does_not_toast_again() {
+        let low = |free: &str| {
+            let mut r = report(&[(Severity::High, Status::Fail, "")]);
+            let f = &mut r.runs[0].findings[0];
+            f.summary = format!("Only {free} free");
+            *f = f.clone().key("sum.free", &[("drive", "C:"), ("free", free)]);
+            r
+        };
+        // Kept by an older version, which knew problems by their text.
+        let mut st = NotifyState { last_verdict: Some(Verdict::Critical), ..Default::default() };
+        let id = low("9 GB").runs[0].findings[0].check_id.clone();
+        st.seen_fails.insert(format!("{id}|Only 9 GB free"), day(0));
+        for free in ["9 GB", "8 GB", "7 GB"] {
+            assert!(decide(&mut st, &low(free), 0).is_none_or(|t| !t.title.contains("free")), "{free}");
+        }
+
+        // A warning that became a failure is told.
+        let mut st = NotifyState { last_verdict: Some(Verdict::Critical), ..Default::default() };
+        let mut warned = low("9 GB").runs[0].findings[0].clone();
+        warned.status = Status::Warn;
+        st.seen_fails.insert(super::fingerprint(&warned), day(0));
+        assert!(decide(&mut st, &low("7 GB"), 0).is_some_and(|t| t.title.contains("free")));
     }
 
     /// The page finds a problem by the same mark (tests-js/links.test.mjs has these values too).

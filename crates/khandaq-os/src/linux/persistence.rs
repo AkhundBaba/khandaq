@@ -5,6 +5,7 @@
 //! (`Pass`) findings for review. Only entries with a concrete red flag (a
 //! program in a temporary directory) become a Low-severity `Warn`.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use super::{Spec, join_capped, probe, strip_comment};
@@ -85,6 +86,7 @@ fn listing(meta: &CheckMeta, what: &str, key_listed: &str, key_flagged: &str, en
         )
     };
     f = f.evidence("entries", join_capped(entries, 40));
+    f.watched = entries.iter().map(|e| Watched::new(e, e)).collect();
     if !unreadable.is_empty() {
         f = f.evidence("unreadable", join_capped(unreadable, 20));
     }

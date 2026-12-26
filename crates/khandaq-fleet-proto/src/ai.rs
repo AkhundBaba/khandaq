@@ -225,6 +225,7 @@ pub fn scrub(f: &mut Finding) {
             fix: None,
             references: Vec::new(),
             observed_at: f.observed_at,
+            watched: Vec::new(),
         };
         f.summary = f.check_id.clone();
         return;
@@ -260,6 +261,7 @@ pub fn scrub(f: &mut Finding) {
         fix: None,
         references: Vec::new(),
         observed_at: f.observed_at,
+        watched: Vec::new(),
     };
     f.summary = f.check_id.clone();
 }

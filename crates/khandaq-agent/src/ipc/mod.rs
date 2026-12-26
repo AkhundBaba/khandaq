@@ -780,6 +780,9 @@ fn status(shared: &Shared, viewer: &scope::Viewer, known: Option<&str>) -> Statu
         }
     }
     viewer.findings(&mut new_problems);
+    // What happened again within the hour is still one.
+    let mut seen = HashSet::new();
+    new_problems.retain(|f| seen.insert(f.problem_key()));
     StatusData {
         agent_version: env!("CARGO_PKG_VERSION").into(),
         scanning: shared.scanning(),

@@ -19,6 +19,20 @@ Versions follow [semantic versioning](https://semver.org/).
   and a Wi-Fi connection Windows would not describe was shown as "not
   connected".
 
+- "Changed" now means something changed, and says what: the task, service,
+  start-up entry, certificate, DNS server, hosts name or administrator that was
+  added, removed or altered. An app update, another order, a count, a VPN coming
+  and going, or a program updating itself raises nothing. DNS servers another
+  network hands out are a note, not a possible intrusion; ones typed in by hand
+  still count. A new start-up item is now reported even while its check already
+  has another problem.
+- "New problems" counts only problems that were not there before: another
+  number or wording of a known one is not new, and a check that starts failing is
+  no longer counted twice. A notification's number equals the list it opens.
+- A file sharing port that stays a problem now names the firewall rule that
+  opens it. Rules for this PC's own loopback address, and "Block all incoming
+  connections", are understood.
+
 - Ransomware protection no longer mistakes a browser updating its Safe
   Browsing lists, or an app its web cache, for ransomware (it could freeze and
   close Chrome), and no longer blames a program for a file another one had open before it.

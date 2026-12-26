@@ -4,6 +4,7 @@
 //! for the user to review. Only entries with a concrete red flag become a
 //! Low-severity `Warn`.
 
+use khandaq_core::finding::{Watch, Watched, watch_all};
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use crate::users::{self, Coverage};
@@ -159,7 +160,13 @@ pub fn list_entries(
                 ),
                 None => meta.pass(label).key(format!("sum.os.persistence.{id}.{entry}"), &args),
             };
-            let finding = finding.evidence("location", &e.location).evidence("command", &e.command);
+            // A RunOnce entry goes away by itself once it has run.
+            let watch = if e.location.ends_with("RunOnce") { Watch::Once } else { Watch::Item };
+            let item = Watched::new(format!("{}|{}|{}", e.user.as_deref().unwrap_or_default(), e.location, e.name), &e.name)
+                .user(e.user.as_deref())
+                .state("command", &e.command)
+                .as_a(watch);
+            let finding = finding.evidence("location", &e.location).evidence("command", &e.command).watch(item);
             // One item at a time: the button turns off this entry only (after a plan and approval).
             let finding = match entry_fix(meta.id, e) {
                 Some(fix) => finding.fix(fix),
@@ -250,7 +257,7 @@ pub fn evaluate_services(meta: &CheckMeta, services: &[Service]) -> Vec<Finding>
                 )
         })
         .collect();
-    if flagged.is_empty() {
+    let mut out = if flagged.is_empty() {
         vec![
             meta.pass("No automatic services run from user-writable folders")
                 .key("sum.os.persistence.services.ok", &[])
@@ -258,7 +265,18 @@ pub fn evaluate_services(meta: &CheckMeta, services: &[Service]) -> Vec<Finding>
         ]
     } else {
         flagged
-    }
+    };
+    let items = services.iter().filter(|s| !is_session_copy(s, services));
+    watch_all(&mut out, items.map(|s| Watched::new(&s.name, &s.name).state("command", &s.path).state("account", &s.account)));
+    out
+}
+
+/// Windows copies its per-user services at each sign-in under a new name
+/// (`CDPUserSvc_5f3a2` of `CDPUserSvc`), running the same command.
+fn is_session_copy(s: &Service, all: &[Service]) -> bool {
+    s.name.rsplit_once('_').is_some_and(|(template, id)| {
+        id.len() >= 4 && id.chars().all(|c| c.is_ascii_hexdigit()) && all.iter().any(|t| t.name == template && t.path == s.path)
+    })
 }
 
 /// Windows ships one consumer; anything else was added by software or an attacker.
@@ -654,6 +672,33 @@ mod tests {
         let f = list_entries(&m, "Run entry", &[], Some(&Coverage::current_user_only()), |_| None);
         assert_eq!((f[0].status, f[0].evidence["scope"].as_str()), (Status::Pass, "current user only"));
         assert!(f[0].summary.contains("current user only"));
+    }
+
+    #[test]
+    fn a_new_service_is_named_and_sign_in_copies_are_not() {
+        use khandaq_core::expert::drift;
+        let m = meta("os.persistence.services");
+        let svc = |n: &str, p: &str| Service { name: n.into(), path: p.into(), account: "LocalSystem".into() };
+        let host = r"C:\WINDOWS\system32\svchost.exe -k UnistackSvcGroup";
+        let run = |s: &[Service]| khandaq_core::CheckRun {
+            check_id: m.id.into(),
+            title: m.title.into(),
+            duration_ms: 0,
+            findings: evaluate_services(&m, s),
+        };
+        let now = khandaq_time::UtcTimestamp::now();
+        let before = [svc("CDPUserSvc", host), svc("CDPUserSvc_5f3a2", host), svc("Spooler", "spoolsv.exe")];
+        let (_, base) = drift::compare(None, &run(&before), now);
+        let next = [svc("Spooler", "spoolsv.exe"), svc("CDPUserSvc", host), svc("CDPUserSvc_9a01b", host), svc("CDPUserSvc_9a01c", host)];
+        assert!(drift::compare(base.as_ref(), &run(&next), now).0.is_empty());
+        // Attacks: a new service, one posing as a sign-in copy, and one that now runs something else.
+        let bad = [svc("CDPUserSvc", host), svc("CDPUserSvc_beef1", r"C:\Windows\x.exe"), svc("Upd", "u.exe"), svc("Spooler", "evil.exe")];
+        let d = drift::compare(base.as_ref(), &run(&bad), now).0;
+        assert_eq!(d.iter().map(|d| d.items.join(",")).collect::<Vec<_>>(), ["CDPUserSvc_beef1,Upd", "Spooler"]);
+        // From a user folder it is the scan's own problem, and the others stay known.
+        let writable = [before.as_slice(), &[svc("Tmp", r"C:\Users\a\x.exe")]].concat();
+        let d = drift::compare(base.as_ref(), &run(&writable), now).0;
+        assert!(d.iter().all(|d| d.kind != drift::DriftKind::Removed), "{d:?}");
     }
 
     #[test]

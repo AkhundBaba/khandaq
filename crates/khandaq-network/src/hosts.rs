@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::time::Duration;
 
+use khandaq_core::finding::{Watched, watch_all};
 use khandaq_core::{CheckMeta, Domain, Finding, Severity, Status};
 
 use crate::{NetCheck, WithSeverity, probe};
@@ -315,6 +316,11 @@ pub(crate) fn assess(meta: &CheckMeta, entries: &[HostsEntry], relocated_to: Opt
             f.evidence.insert("known_entries".into(), list.join("; "));
         }
     }
+    // Docker rewrites the address of its own names on every network.
+    let address = |e: &HostsEntry| if known_tool(e).is_some() { "unknown".to_owned() } else { e.ip.clone() };
+    // Only names sent elsewhere: a blocklist has thousands of blocked ones.
+    let items = entries.iter().filter(|e| !is_sink(&e.ip)).map(|e| Watched::new(&e.name, &e.name).state("value", address(e)));
+    watch_all(&mut out, items);
     out
 }
 

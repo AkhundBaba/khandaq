@@ -11,7 +11,7 @@
 import { attention } from "./frame.js";
 import { h, icon } from "./dom.js";
 import { line } from "./parts.js";
-import { refOf, said } from "./model.js";
+import { markOf, refOf, said } from "./model.js";
 import { clock } from "./format.js";
 import { lang, t } from "./i18n.js";
 import { play } from "./sound.js";
@@ -35,7 +35,8 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(entries)); } catch { /* private mode: keep in memory */ }
 }
 
-const fingerprint = (f) => `${f.check_id}|${f.summary}`;
+// A warning that became a failure is told again.
+const fingerprint = (f) => `${markOf(f)}|${f.status}`;
 
 // The agent's own update news ("Al-Khandaq 1.1.0 is available", a failed
 // upgrade) arrives in new_problems as `agent.update`. It is told once per
@@ -140,7 +141,8 @@ export function observe(ctx, prev, m) {
     // A burst stays one row: a later scan's problems join the unread entry, whose
     // banner updates in place. Only a critical problem cues and alerts again.
     const burst = entries.find((e) => e.kind === "problem" && !e.read && Date.now() - new Date(e.at).getTime() < BURST_MS);
-    const n = fresh.length + (burst ? burst.args?.n || 1 : 0);
+    const refs = once([...(burst ? refsOf(burst) : []), ...fresh.map(refOf)]);
+    const n = refs.length;
     const critical = fresh.filter((f) => f.severity === "critical").length + (burst?.args?.crit || (burst?.level === "crit" ? 1 : 0));
     if (burst) {
       entries = entries.filter((e) => e !== burst);
@@ -155,7 +157,7 @@ export function observe(ctx, prev, m) {
         ? { key: critical ? "notices.new_problems_crit" : "notices.new_problems", args: { n, crit: critical } }
         : { sum: { key: lead.summary_key?.key || null, args: lead.summary_key?.args || {}, english: lead.summary, domain } }),
       detail: "",
-      refs: [...(burst ? refsOf(burst) : []), ...fresh.map(refOf)],
+      refs,
       quiet: !!burst && !crit,
     }, true);
     if (crit || !burst) {
@@ -235,6 +237,9 @@ const detailOf = (e) => (e.detailKey ? t(e.detailKey, e.detailArgs || {}) : e.de
 const unread = () => entries.filter((e) => !e.read).length;
 
 /** The problems an entry is about; one kept from an older version named its check only. */
+/** Each problem once, so the number told is the number the list opens. */
+const once = (refs) => [...new Map(refs.map((r) => [`${r.check_id}|${r.mark ?? r.subject}`, r])).values()];
+
 const refsOf = (e) => e.refs || (e.check_id ? [{ check_id: e.check_id, subject: e.subject }] : []);
 
 function openTarget(ctx, e) {
@@ -363,9 +368,10 @@ export function bannerStack(ctx) {
   const probs = all.filter((b) => b.kind === "problem");
   let list = all.filter((b) => b.kind !== "problem");
   if (probs.length) {
-    const n = probs.reduce((a, b) => a + (b.args?.n || 1), 0);
+    const refs = once(probs.flatMap(refsOf));
+    const n = refs.length;
     list.unshift(n > 1
-      ? { ...probs[0], id: "problems", key: "notices.new_problems", args: { n }, sum: null, refs: probs.flatMap(refsOf), group: probs }
+      ? { ...probs[0], id: "problems", key: "notices.new_problems", args: { n }, sum: null, refs, group: probs }
       : { ...probs[0], group: probs });
   }
   list = list.slice(0, MAX_BANNERS);

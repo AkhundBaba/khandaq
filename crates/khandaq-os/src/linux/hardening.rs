@@ -4,6 +4,7 @@
 //! keys in the deprecated global keyring. DISA STIG / Ubuntu Security
 //! Guide values; nothing is changed.
 
+use khandaq_core::finding::{Watched, watch_all};
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use super::{Spec, join_capped, probe};
@@ -170,13 +171,13 @@ pub fn evaluate_suid(meta: &CheckMeta, files: &[SetId]) -> Vec<Finding> {
     if out.is_empty() {
         let mut list: Vec<String> = files.iter().map(|f| f.path.clone()).collect();
         list.sort();
-        // The full list is the baseline the drift engine compares.
         out.push(
             meta.pass(format!("{} set-ID programs, all from installed packages", files.len()))
                 .key("sum.os.hardening.suid_files.ok", &[("n", &files.len().to_string())])
                 .evidence("files", list.join("; ")),
         );
     }
+    watch_all(&mut out, files.iter().map(|f| Watched::new(&f.path, &f.path)));
     out
 }
 

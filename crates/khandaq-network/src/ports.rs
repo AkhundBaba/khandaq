@@ -118,11 +118,12 @@ pub(crate) fn expected_on_server(proto: Proto, port: u16) -> bool {
     matches!((proto, port), (_, 3389) | (Proto::Tcp, 5985 | 5986 | 445 | 139))
 }
 
-/// `smb_blocked`: see [`crate::firewall::smb_blocked`].
-pub(crate) fn assess(meta: &CheckMeta, edition: Edition, smb_blocked: bool, listeners: &[Listener]) -> Vec<Finding> {
+/// `smb_opening`: see [`crate::firewall::smb_opening`]; it is named in the evidence of an open port.
+pub(crate) fn assess(meta: &CheckMeta, edition: Edition, smb_opening: Option<&str>, listeners: &[Listener]) -> Vec<Finding> {
     let expected = |proto, port| edition.is_server() && expected_on_server(proto, port);
-    let blocked = |proto, port| smb_blocked && proto == Proto::Tcp && matches!(port, 445 | 139);
-    assess_with(meta, listeners, risky_service, &expected, &blocked, |name| {
+    let smb = |proto, port| proto == Proto::Tcp && matches!(port, 445 | 139);
+    let blocked = |proto, port| smb_opening.is_none() && smb(proto, port);
+    let mut out = assess_with(meta, listeners, risky_service, &expected, &blocked, |name| {
         // Windows itself serves SMB: it cannot be stopped like a program or bound to 127.0.0.1.
         if name.contains("SMB") {
             return "Turn off 'File and printer sharing' for Public networks (Settings > Network & internet > Advanced network settings > Advanced sharing settings), and keep the firewall on.".into();
@@ -130,7 +131,14 @@ pub(crate) fn assess(meta: &CheckMeta, edition: Edition, smb_blocked: bool, list
         format!(
             "If you do not need {name} reachable from other devices, stop the service or bind it to 127.0.0.1, and keep the firewall blocking it on Public networks."
         )
-    })
+    });
+    if let Some(why) = smb_opening {
+        let smb_ports = [445, 139].map(|p| format!("{}/{p}", Proto::Tcp));
+        for f in out.iter_mut().filter(|f| f.is_problem() && f.evidence.get("port").is_some_and(|p| smb_ports.contains(p))) {
+            f.evidence.insert("reachable_because".into(), why.to_owned());
+        }
+    }
+    out
 }
 
 /// [`assess`] with a platform-specific risk table, the services expected on
@@ -276,12 +284,12 @@ pub(crate) mod sys {
     }
 
     pub fn run(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        // Unreadable firewall state counts as not blocked.
-        let smb_blocked = match (firewall::profile_states(), firewall::inbound_allow_rules()) {
-            (Ok(profiles), Ok(rules)) => firewall::smb_blocked(&profiles, &rules),
-            _ => false,
+        // Unreadable firewall state counts as open.
+        let smb_opening = match (firewall::profile_states(), firewall::inbound_allow_rules()) {
+            (Ok(profiles), Ok(rules)) => firewall::smb_opening(&profiles, &rules),
+            _ => Some("the firewall state could not be read".into()),
         };
-        Ok(assess(meta, ctx.platform.edition, smb_blocked, &listeners()?))
+        Ok(assess(meta, ctx.platform.edition, smb_opening.as_deref(), &listeners()?))
     }
 
     pub fn listeners() -> Result<Vec<Listener>, CheckError> {
@@ -355,7 +363,7 @@ mod tests {
     #[test]
     fn exposed_service_advice_has_no_stray_spaces() {
         let m = test_meta(Severity::Medium);
-        let f = assess(&m, Edition::Workstation, false, &[l(Proto::Tcp, Ipv4Addr::UNSPECIFIED.into(), 6379, "redis-server.exe")]);
+        let f = assess(&m, Edition::Workstation, Some("rule"), &[l(Proto::Tcp, Ipv4Addr::UNSPECIFIED.into(), 6379, "redis-server.exe")]);
         let fix = f.iter().find_map(|f| f.remediation.as_deref()).expect("a remediation");
         assert!(fix.contains("127.0.0.1, and keep the firewall") && !fix.contains("  "), "{fix}");
     }
@@ -365,19 +373,21 @@ mod tests {
         let m = test_meta(Severity::Medium);
         let any = |port, process| l(Proto::Tcp, Ipv4Addr::UNSPECIFIED.into(), port, process);
         let listeners = [any(445, "System"), any(6379, "redis-server.exe")];
-        let f = assess(&m, Edition::Workstation, true, &listeners);
+        let f = assess(&m, Edition::Workstation, None, &listeners);
         assert_eq!(f[0].summary_key.as_ref().unwrap().key, "sum.net.ports.listening.blocked");
         assert_eq!((f[0].status, f[0].severity), (Status::Pass, Severity::Info));
         assert_eq!(f[1].status, Status::Warn, "only SMB is known to be blocked");
-        let open = assess(&m, Edition::Workstation, false, &listeners);
+        let open = assess(&m, Edition::Workstation, Some("rule"), &listeners);
         assert_eq!((open[0].status, open[0].severity), (Status::Warn, Severity::Low));
+        assert_eq!(open[0].evidence["reachable_because"], "rule");
+        assert!(!open[1].evidence.contains_key("reachable_because"));
         assert!(!open[0].remediation.as_ref().unwrap().contains("127.0.0.1"), "Windows' own SMB cannot be bound elsewhere");
     }
 
     #[test]
     fn loopback_risky_service_is_fine() {
         let m = test_meta(Severity::Medium);
-        let f = assess(&m, Edition::Workstation, false, &[l(Proto::Tcp, Ipv4Addr::LOCALHOST.into(), 6379, "redis-server.exe")]);
+        let f = assess(&m, Edition::Workstation, Some("rule"), &[l(Proto::Tcp, Ipv4Addr::LOCALHOST.into(), 6379, "redis-server.exe")]);
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].status, Status::Pass);
         assert_eq!(f[0].evidence["loopback_only_count"], "1");
@@ -389,7 +399,7 @@ mod tests {
         let f = assess(
             &m,
             Edition::Workstation,
-            false,
+            Some("rule"),
             &[
                 l(Proto::Tcp, Ipv4Addr::UNSPECIFIED.into(), 445, "System"),
                 l(Proto::Tcp, Ipv6Addr::UNSPECIFIED.into(), 445, "System"),
@@ -421,12 +431,12 @@ mod tests {
         ];
         let port = |f: &[Finding], p: &str| f.iter().find(|f| f.evidence.get("port").is_some_and(|x| x == p)).unwrap().clone();
 
-        let ws = assess(&m, test_platform(Edition::Workstation).edition, false, &listeners);
+        let ws = assess(&m, test_platform(Edition::Workstation).edition, Some("rule"), &listeners);
         assert_eq!((port(&ws, "tcp/3389").status, port(&ws, "tcp/3389").severity), (Status::Warn, Severity::Medium));
         assert_eq!(port(&ws, "tcp/445").status, Status::Warn);
 
         for edition in [Edition::Server, Edition::DomainController] {
-            let f = assess(&m, test_platform(edition).edition, false, &listeners);
+            let f = assess(&m, test_platform(edition).edition, Some("rule"), &listeners);
             for p in ["tcp/3389", "tcp/5985", "tcp/445"] {
                 assert_eq!((port(&f, p).status, port(&f, p).severity), (Status::Pass, Severity::Info), "{p}");
             }

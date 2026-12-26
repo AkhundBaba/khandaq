@@ -12,7 +12,7 @@ installDom();
 const ui = new URL("../ui/", import.meta.url);
 globalThis.fetch = async (url) => ({ ok: true, json: async () => JSON.parse(fs.readFileSync(fileURLToPath(new URL(String(url), ui)), "utf8")) });
 globalThis.location = { search: "", hash: "" };
-const { build, markOf, refOf, resolve } = await import("../ui/js/model.js");
+const { said, build, markOf, refOf, resolve } = await import("../ui/js/model.js");
 const { findings } = await import("../ui/js/screens/findings.js");
 const { bannerStack, noticeBell, observe } = await import("../ui/js/notices.js");
 const { setLang } = await import("../ui/js/i18n.js");
@@ -147,4 +147,23 @@ test("the banner and the bell open the new problems they count, also after a sec
   document.getElementById("bell").click();
   document.querySelector(".nrow").click();
   assert.deepEqual(ctx.went.at(-1).only.map((r) => r.mark).sort(), names(6), "from the bell");
+});
+
+test("a problem whose numbers moved is told once, and the number told is the number opened", () => {
+  const row = (subject, summary) => ({ check_id: "sw.updates.winget", domain: "software", severity: "high", status: "fail", summary, evidence: { subject } });
+  const step = (rows) => { const s = status(); s.new_problems = rows; return model(s); };
+  const ctx = ctxFor(step([]));
+  observe(ctx, null, ctx.m);
+  observe(ctx, ctx.m, step([row("App", "72 flaws"), row("Other", "3 flaws")]));
+  observe(ctx, ctx.m, step([row("App", "73 flaws"), row("Other", "3 flaws"), row("Third", "1 flaw")]));
+  const banner = bannerStack(ctx);
+  assert.match(banner.textContent, /3 new problems/);
+  [...banner.querySelectorAll("button")].find((b) => /Details/.test(b.textContent)).click();
+  assert.equal(ctx.went.at(-1).only.length, 3);
+});
+
+test("a change names its check in the reader's language, and its items", () => {
+  const e = { check_id: "agent.drift", summary: "x", evidence: { check: "net.dns.servers" }, summary_key: { key: "sum.drift.added", args: { title: "agent's own title", items: "'a'" } } };
+  assert.match(said(e), /'a'/);
+  assert.doesNotMatch(said(e), /agent's own title/);
 });

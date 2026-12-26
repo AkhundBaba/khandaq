@@ -69,7 +69,9 @@ pub fn insights(i: Inputs<'_>) -> Insights {
         .collect();
     let essential_eight = i.report.map(|r| coverage::essential_eight(r, i.acceptances)).unwrap_or_default();
     let controls = i.report.map(|r| crate::controls::coverage(r, i.acceptances)).unwrap_or_default();
-    let mut drift: Vec<Finding> = i.events.iter().filter(|e| e.check_id == drift::EVENT_CHECK_ID).cloned().collect();
+    // Older versions recorded changes in which nothing had changed.
+    let empty = |e: &Finding| e.evidence.get("before").is_some_and(|b| Some(b) == e.evidence.get("after"));
+    let mut drift: Vec<Finding> = i.events.iter().filter(|e| e.check_id == drift::EVENT_CHECK_ID && !empty(e)).cloned().collect();
     drift.sort_by_key(|e| std::cmp::Reverse(e.observed_at));
     Insights {
         role: i.role,
