@@ -312,11 +312,35 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
     toast
 }
 
+/// A program frozen until a person decides (`khandaq_av::behaviour::ask`).
+fn is_question(f: &Finding) -> bool {
+    f.check_id == "av.behaviour" && f.evidence.get("response").is_some_and(|r| r == "held")
+}
+
 /// "⬤ Critical: WinRAR has a flaw attackers are using". The toast and its button
 /// open the problems it counts; one with a fix is opened at its fix.
 fn problem_toast(new: &[&Finding], live: bool, cx: &Context) -> ToastMsg {
     let lang = cx.lang;
     let (lead, more) = (new[0], new.len() - 1);
+    if is_question(lead) {
+        // It opens the question and nothing else: the answer is given in the app.
+        let link = problems_link(&[lead]);
+        let mut body = tf(lang, "notify.body_held", &[("time", &cx.clock)]);
+        if more > 0 {
+            body = format!("{body} {}", tf(lang, "notify.body_and_more", &[("n", &more)]));
+        }
+        return ToastMsg {
+            title: tf(
+                lang,
+                "notify.title_held",
+                &[("glyph", &glyph(lead.severity)), ("process", &lead.evidence.get("process").map_or("?", String::as_str))],
+            ),
+            body,
+            kind: Kind::Critical,
+            launch: link.clone(),
+            buttons: vec![(t(lang, "notify.decide").into(), link)],
+        };
+    }
     let title = tf(
         lang,
         "notify.title_problem",
@@ -471,6 +495,21 @@ mod tests {
         ]);
         assert_eq!(super::decide(&mut st, &later, &[], &at(240)), None);
         assert!(super::decide(&mut st, &later, &[], &at(800)).is_some(), "the summary comes after the window");
+    }
+
+    #[test]
+    fn a_frozen_program_asks_once_and_the_toast_only_opens_the_question() {
+        let mut st = NotifyState::default();
+        let r = report(&[(Severity::Low, Status::Pass, "ok")]);
+        let held = Finding::new("av.behaviour", Domain::Software, Severity::Critical, Status::Fail, "browser.exe (process 7) is frozen")
+            .evidence("process", "browser.exe")
+            .evidence("response", "held");
+        let t = super::decide(&mut st, &r, std::slice::from_ref(&held), &Context { holding: true, ..cx(0) }).expect("not held back");
+        assert_eq!(t.title, "⬤ browser.exe is frozen. Let it continue?");
+        assert_eq!(t.kind, Kind::Critical);
+        assert_eq!((t.launch.as_str(), t.buttons.len()), (problems_link(&[&held]).as_str(), 1));
+        assert_eq!(t.buttons[0].1, t.launch, "a link that opens a page, no answer");
+        assert!(super::decide(&mut st, &r, &[held], &cx(0)).is_none_or(|t| !t.title.contains("browser.exe")), "once");
     }
 
     #[test]

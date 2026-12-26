@@ -18,12 +18,26 @@ struct Fake {
     /// Programs a user exclusion covers.
     excluded: Vec<String>,
     folders: Vec<PathBuf>,
+    /// Al-Khandaq's own programs.
+    own: Vec<String>,
+    /// Freezing fails.
+    unfreezable: bool,
+    /// Processes that have exited.
+    gone: Vec<u32>,
+    /// What was started by a process, frozen with it.
+    children: HashMap<u32, Vec<u32>>,
+    /// What a person was asked or allowed, by top process.
+    answers: HashMap<u32, State>,
+    original: Option<String>,
 }
 
 impl Effects for Fake {
     fn suspend(&mut self, root: u32) -> Vec<u32> {
         self.suspended.push(root);
-        vec![root]
+        if self.unfreezable {
+            return Vec::new();
+        }
+        [vec![root], self.children.get(&root).cloned().unwrap_or_default()].concat()
     }
     fn sample(&mut self, path: &Path) -> Option<(bool, bool)> {
         let p = path.display().to_string();
@@ -40,6 +54,18 @@ impl Effects for Fake {
     }
     fn is_folder(&mut self, path: &Path) -> bool {
         self.folders.iter().any(|f| f == path)
+    }
+    fn own_program(&mut self, image: &str) -> bool {
+        self.own.iter().any(|o| o == image)
+    }
+    fn original_name(&mut self, _image: &str) -> Option<String> {
+        self.original.clone()
+    }
+    fn started(&mut self, pid: u32) -> Option<u64> {
+        (!self.gone.contains(&pid)).then_some(u64::from(pid))
+    }
+    fn answer(&mut self, root: u32) -> Option<State> {
+        self.answers.get(&root).copied()
     }
 }
 
@@ -105,6 +131,170 @@ fn ransomware_is_suspended_with_tree_and_attribution() {
     let f = finding(d);
     assert_eq!(f.status, Status::Fail);
     assert_eq!(f.evidence.get("response").map(String::as_str), Some("suspended"));
+}
+
+/// Rewrites files in place: only their contents look encrypted.
+fn rewrite_burst(e: &mut Engine, fx: &mut dyn Effects, pid: u32) -> Vec<(Kind, State)> {
+    let mut out = Output::default();
+    rewrite(e, fx, pid, &mut out);
+    out.detections.iter().map(|d| (d.kind, d.state)).collect()
+}
+
+fn rewrite(e: &mut Engine, fx: &mut dyn Effects, pid: u32, out: &mut Output) {
+    for i in 0..20 {
+        let file = format!(r"C:\Users\a\Documents\r{i}.docx");
+        e.handle(Event::new(Category::FileEvent, Source::Test, pid).with("TargetFilename", file), fx, out);
+    }
+    std::thread::sleep(SAMPLE_DELAY + Duration::from_millis(50));
+    for _ in 0..10 {
+        e.tick(fx, out);
+    }
+}
+
+const BROWSER: &str = r"C:\Program Files\Example\browser.exe";
+
+fn signed(images: &[&str]) -> Fake {
+    Fake { signers: images.iter().map(|p| (p.to_string(), "Example Browser Inc".to_string())).collect(), ..Default::default() }
+}
+
+#[test]
+fn weak_evidence_freezes_the_whole_signed_program_and_asks_once() {
+    let mut fx = signed(&[BROWSER]);
+    fx.children.insert(700, vec![701, 702]);
+    let mut e = engine(false);
+    start(&mut e, &mut fx, 700, 100, BROWSER, "browser.exe");
+    start(&mut e, &mut fx, 701, 700, BROWSER, "browser.exe --type=utility");
+    start(&mut e, &mut fx, 702, 700, BROWSER, "browser.exe --type=renderer");
+    let mut out = Output::default();
+    rewrite(&mut e, &mut fx, 701, &mut out);
+    let [d] = &out.detections[..] else { panic!("{:?}", out.detections) };
+    assert_eq!((d.kind, d.state, d.pid), (Kind::Ransomware, State::Held, 701));
+    assert_eq!(d.suspended, [700, 701, 702], "not only the process that wrote");
+    assert_eq!((ask::root_of(d), d.started.get(&700)), (700, Some(&700)));
+    assert_eq!(finding(d).evidence.get("response").map(String::as_str), Some("held"));
+    // Another of its processes: the same question, not a second one.
+    fx.answers.insert(700, State::Held);
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 702), []);
+    assert_eq!(fx.suspended.last(), Some(&700));
+}
+
+#[test]
+fn only_a_trusted_program_that_runs_its_own_code_is_asked_about() {
+    let app = r"C:\Program Files\Al-Khandaq\khandaq-app.exe";
+    let ps = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+    let svchost = r"C:\Windows\System32\svchost.exe";
+    let mut e = engine(false);
+    let mut fx = signed(&[BROWSER, app, ps, svchost]);
+    fx.own = vec![app.into()];
+    // Unsigned, a script host, a service host, a child of our own window: stopped at once.
+    start(&mut e, &mut fx, 711, 100, r"C:\Users\a\Downloads\browser.exe", "browser.exe");
+    start(&mut e, &mut fx, 712, 100, ps, "powershell.exe -File a.ps1");
+    start(&mut e, &mut fx, 713, 100, svchost, "svchost.exe");
+    start(&mut e, &mut fx, 714, 100, app, "khandaq-app.exe");
+    start(&mut e, &mut fx, 715, 714, BROWSER, "browser.exe");
+    for pid in [711, 712, 713, 715] {
+        assert_eq!(rewrite_burst(&mut e, &mut fx, pid), [(Kind::Ransomware, State::Suspended)], "{pid}");
+    }
+    // A script host under another name says who it is in its version resource.
+    fx.original = Some("PowerShell.EXE".into());
+    start(&mut e, &mut fx, 716, 100, BROWSER, "browser.exe");
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 716), [(Kind::Ransomware, State::Suspended)]);
+    fx.original = None;
+    // A detection rule on the file.
+    start(&mut e, &mut fx, 717, 100, BROWSER, "browser.exe");
+    let mut flagged = RuleMatch(fx);
+    assert_eq!(rewrite_burst(&mut e, &mut flagged, 717), [(Kind::Ransomware, State::Suspended)]);
+}
+
+#[test]
+fn clear_evidence_stops_a_trusted_program_at_once() {
+    let mut e = engine(false);
+    let mut fx = signed(&[BROWSER]);
+    let canary = PathBuf::from(r"C:\Users\a\Documents\~$khandaq-canary-0.docx");
+    e.tracker.set_canaries([canary.clone()]);
+    start(&mut e, &mut fx, 720, 100, BROWSER, "browser.exe");
+    let out = encrypt_burst(&mut e, &mut fx, 720, 20);
+    assert_eq!(out.detections[0].state, State::Suspended, "documents renamed in bulk");
+    start(&mut e, &mut fx, 721, 100, BROWSER, "browser.exe");
+    let mut out = Output::default();
+    e.handle(Event::new(Category::FileEvent, Source::Test, 721).with("TargetFilename", canary.display().to_string()), &mut fx, &mut out);
+    assert_eq!((out.detections[0].kind, out.detections[0].state), (Kind::Canary, State::Suspended));
+    start(&mut e, &mut fx, 722, 100, BROWSER, "browser.exe");
+    let vss = r"C:\Windows\System32\vssadmin.exe";
+    let out = start(&mut e, &mut fx, 723, 722, vss, "vssadmin.exe delete shadows /all /quiet");
+    let d = out.detections.iter().find(|d| d.kind == Kind::Recovery).expect("backups deleted");
+    assert_eq!((d.state, ask::root_of(d)), (State::Suspended, 722));
+}
+
+#[test]
+fn clear_evidence_while_frozen_or_allowed_to_continue_still_stops_it() {
+    for answer in [State::Held, State::Released] {
+        let mut e = engine(false);
+        let mut fx = signed(&[BROWSER]);
+        fx.children.insert(730, vec![731]);
+        start(&mut e, &mut fx, 730, 100, BROWSER, "browser.exe");
+        start(&mut e, &mut fx, 731, 730, BROWSER, "browser.exe --type=utility");
+        assert_eq!(rewrite_burst(&mut e, &mut fx, 731), [(Kind::Ransomware, State::Held)]);
+        fx.answers.insert(730, answer);
+        // Weak evidence again: this run was asked about.
+        assert_eq!(rewrite_burst(&mut e, &mut fx, 730), []);
+        let out = encrypt_burst(&mut e, &mut fx, 731, 20);
+        let [d] = &out.detections[..] else { panic!("{answer:?}: {:?}", out.detections) };
+        assert_eq!(d.state, State::Suspended, "{answer:?}");
+        assert!(!ask::is_question(d), "the automatic response stops it");
+        if answer == State::Held {
+            assert_eq!(ask::root_of(d), 730, "with the rest of the frozen program");
+        }
+    }
+}
+
+#[test]
+fn a_program_resumed_by_something_else_is_frozen_again() {
+    let mut e = engine(false);
+    let mut fx = signed(&[BROWSER]);
+    start(&mut e, &mut fx, 740, 100, BROWSER, "browser.exe");
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 740), [(Kind::Ransomware, State::Held)]);
+    let write = |e: &mut Engine, fx: &mut Fake| {
+        let ev = Event::new(Category::FileEvent, Source::Test, 740).with("TargetFilename", r"C:\Users\a\Documents\next.docx");
+        e.handle(ev, fx, &mut Output::default());
+        fx.suspended.len()
+    };
+    fx.answers.insert(740, State::Held);
+    assert_eq!(write(&mut e, &mut fx), 1, "an event from before the freeze");
+    let long_ago = |e: &mut Engine| e.frozen.values_mut().for_each(|(_, at)| *at = at.checked_sub(LATE_EVENTS).unwrap());
+    long_ago(&mut e);
+    assert_eq!(write(&mut e, &mut fx), 2, "frozen again");
+    fx.answers.insert(740, State::Released);
+    long_ago(&mut e);
+    assert_eq!(write(&mut e, &mut fx), 2, "a person let it continue");
+    assert!(e.frozen.is_empty());
+}
+
+#[test]
+fn a_program_that_cannot_be_frozen_is_no_question() {
+    let mut e = engine(false);
+    let mut fx = Fake { unfreezable: true, ..signed(&[BROWSER]) };
+    start(&mut e, &mut fx, 750, 100, BROWSER, "browser.exe");
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 750), [(Kind::Ransomware, State::Failed)], "runs on: stopped at once");
+    start(&mut e, &mut fx, 751, 100, BROWSER, "browser.exe");
+    fx.gone.push(751);
+    let mut out = Output::default();
+    rewrite(&mut e, &mut fx, 751, &mut out);
+    assert_eq!((out.detections[0].state, finding(&out.detections[0]).status), (State::Ended, Status::Warn), "closed by itself");
+}
+
+#[test]
+fn a_canary_touched_after_weak_evidence_still_counts() {
+    let mut t = ransom::Tracker::new(ransom::Thresholds::default());
+    let canary = PathBuf::from("/home/a/canary.docx");
+    t.set_canaries([canary.clone()]);
+    let now = Instant::now();
+    let weak = (0..20).find_map(|i| {
+        let p = PathBuf::from(format!("/home/a/r{i}.docx"));
+        t.on_file(9, FileOp::Write, &p, now).0.or_else(|| t.on_sample(9, &p, true, false, now))
+    });
+    assert!(weak.is_some_and(|v| v.is_weak()));
+    assert!(matches!(t.on_file(9, FileOp::Write, &canary, now).0, Some(Verdict::Canary { .. })));
 }
 
 /// A script of side effects in which every program matches a YARA rule.

@@ -41,6 +41,10 @@ pub enum State {
     Learning,
     /// Frozen; the automatic response will stop it and quarantine its program.
     Suspended,
+    /// Frozen on weak evidence; a person decides ([`super::ask`]).
+    Held,
+    /// Its program exited before anyone answered.
+    Ended,
     /// Stopped (and its program quarantined, when that was safe).
     Contained,
     /// A person resumed it as a false alarm.
@@ -91,6 +95,10 @@ pub struct Detection {
     /// Processes frozen by the monitor (for resume or kill).
     #[serde(default)]
     pub suspended: Vec<u32>,
+    /// When each frozen process started (Unix seconds), for a question that may
+    /// wait for days ([`super::ask`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub started: BTreeMap<u32, u64>,
     /// Quarantine id of the program, once quarantined.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quarantined: Option<String>,
@@ -165,13 +173,33 @@ fn save(list: &[Detection]) -> std::io::Result<()> {
     std::fs::rename(tmp, p)
 }
 
-/// Adds a detection (newest first), keeping [`KEEP`].
+/// Adds a detection (newest first), keeping [`KEEP`] and every open question.
 pub fn record(d: Detection) -> std::io::Result<()> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut list = load();
     list.insert(0, d);
-    list.truncate(KEEP);
+    trim(&mut list);
     save(&list)
+}
+
+/// A program frozen for a person stays listed: dropped, nobody could resume it.
+fn trim(list: &mut Vec<Detection>) {
+    let mut n = 0;
+    list.retain(|d| {
+        n += 1;
+        n <= KEEP || d.state == State::Held
+    });
+}
+
+/// Changes every detection `f` returns `true` for.
+pub fn update_all(mut f: impl FnMut(&mut Detection) -> bool) -> std::io::Result<()> {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = load();
+    let mut changed = false;
+    for d in &mut list {
+        changed |= f(d);
+    }
+    if changed { save(&list) } else { Ok(()) }
 }
 
 /// Changes the detection with `id`. Returns the updated record.
@@ -232,8 +260,17 @@ pub(crate) fn sample(id: &str, state: State) -> Detection {
         evidence: BTreeMap::new(),
         state,
         suspended: vec![4242],
+        started: BTreeMap::new(),
         quarantined: None,
         simulated: false,
         attack: vec!["T1486".into()],
     }
+}
+
+#[test]
+fn an_open_question_is_never_trimmed() {
+    let mut list = vec![sample("n", State::Contained); KEEP + 5];
+    list.push(sample("q", State::Held));
+    trim(&mut list);
+    assert_eq!((list.len(), list.last().map(|d| d.id.as_str())), (KEEP + 1, Some("q")));
 }

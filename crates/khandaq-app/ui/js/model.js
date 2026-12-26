@@ -111,6 +111,12 @@ export function resolve(m, events, refs) {
   return { found: [...found.values()].sort((a, b) => rank(b.level) - rank(a.level) || order(a) - order(b)), gone };
 }
 
+/** The Protection entry that waits for an answer, when that is what `refs` name: a program frozen until a person decides. */
+export function questionOf(m, events, refs) {
+  const f = refs.length === 1 && refs[0].check_id === "av.behaviour" ? resolve(m, events, refs).found[0] : null;
+  return f?.evidence?.response === "held" ? f.evidence.detection_id : null;
+}
+
 /** Strata order, top to bottom: most exposed first, the floor last. */
 export const DOMAINS = ["network", "software", "os", "hardware"];
 

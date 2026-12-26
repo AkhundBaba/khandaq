@@ -191,6 +191,43 @@ const HOSTS: &[&str] = &[
     "wine64",
 ];
 
+/// More programs that run whatever they are given, for [`runs_others_code`]
+/// only: file name stems.
+const MORE_HOSTS: &[&str] = &[
+    "powershell_ise",
+    "wsl",
+    "deno",
+    "bun",
+    "tclsh",
+    "autoit3",
+    "autohotkey",
+    "autohotkey64",
+    "msbuild",
+    "installutil",
+    "regasm",
+    "regsvcs",
+    "wmic",
+];
+
+/// Whether a program of this file name is a script host or interpreter: its
+/// publisher's signature says nothing about the code it runs.
+pub fn runs_others_code(name: &str) -> bool {
+    let name = file_name(name);
+    let stem = |s: &str| s.split('.').next().unwrap_or_default().to_string();
+    let s = stem(&name);
+    s.starts_with("python") || MORE_HOSTS.contains(&s.as_str()) || HOSTS.iter().any(|h| stem(h) == s)
+}
+
+/// When the process started (Unix seconds); `None` when it is gone. With the
+/// pid, this names one run of a program: pids are used again.
+pub fn started(pid: u32) -> Option<u64> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    let mut sys = System::new().ok()?;
+    let pid = Pid::from_u32(pid);
+    sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
+    sys.process(pid).map(|p| p.start_time())
+}
+
 fn norm(s: &str) -> String {
     let s = s.replace('\\', "/");
     if cfg!(windows) { s.to_lowercase() } else { s }
@@ -438,6 +475,26 @@ mod tests {
             p(4000, 2000, "lsass.exe", r"C:\Windows\System32\lsass.exe", "pretend child that must be spared"),
             p(5000, 1000, "notepad.exe", r"C:\Windows\System32\notepad.exe", "notepad"),
         ]
+    }
+
+    #[test]
+    fn script_hosts_are_known_by_name_and_version() {
+        for n in [
+            "PowerShell.EXE",
+            r"C:\x\pwsh.dll",
+            "Cmd.Exe.MUI",
+            "python3.12",
+            "pythonw.exe",
+            "node.exe",
+            "wscript.exe",
+            "bash.exe",
+            "MSBuild.exe",
+        ] {
+            assert!(runs_others_code(n), "{n}");
+        }
+        for n in ["browser.exe", "WINWORD.EXE", "", "shell32.dll", "nodepad.exe"] {
+            assert!(!runs_others_code(n), "{n}");
+        }
     }
 
     #[test]

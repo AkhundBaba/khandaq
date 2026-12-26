@@ -24,6 +24,13 @@ Versions follow [semantic versioning](https://semver.org/).
   close Chrome), and no longer blames a program for a file another one had open before it.
 - Word's own recovery shortcuts ("report.docx.lnk") and npm modules called
   "index.doc.js" are no longer quarantined as disguised programs.
+- A signed program that only looks like ransomware is now frozen until you
+  decide, instead of being closed. One notification opens the question in
+  Protection: "Let it continue", for as long as it runs now, or "Stop it". An
+  administrator approves the answer, so no other program can give it. Clear
+  signs (a canary file touched, backups deleted, files renamed in bulk),
+  unsigned programs and script hosts are still stopped at once. If Al-Khandaq
+  itself is stopped or updated meanwhile, it closes the frozen program first.
 - When Windows' Controlled folder access keeps Al-Khandaq out of Documents or
   Pictures, the app now says so and offers to allow it, with your approval and
   an undo. Windows shows one notice instead of one at every start.

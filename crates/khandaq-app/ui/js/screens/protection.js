@@ -23,7 +23,7 @@ import { contentCard } from "./selfupdate.js";
 import { draft, saveButton, setRow } from "./settings.js";
 
 /** Behaviour detection states a person can still act on, as `bh.state.*` keys. */
-const BH_ACTIVE = new Set(["alerted", "learning", "failed"]);
+const BH_ACTIVE = new Set(["alerted", "learning", "failed", "held"]);
 const BH_RANSOM = new Set(["ransomware", "canary", "recovery"]);
 /** Settings the organisation can lock: path in the settings, policy key. */
 const MANAGED = {
@@ -145,21 +145,36 @@ function fileEvent(ctx, s, d, kept, waiting) {
 /** What the second opinions said, in the reader's language when the agent sent keys. */
 const opinions = (d) => (d.second_opinion_keys?.length ? d.second_opinion_keys.map((m, i) => localText(m, d.second_opinion?.[i] ?? m.key)) : d.second_opinion || []);
 
+/** How a question about a frozen program stands, as a `bh.state.*` key. */
+function askState(d) {
+  if (d.state === "released") return "continued";
+  if (d.state === "contained") return d.evidence.contained_by === "agent:stopping" ? "stopped_closing" : "stopped";
+  return d.state;
+}
+
 function behaviourEvent(ctx, d) {
   const act = (cls, label, id, args) => h("button", { class: cls, type: "button", onclick: () => runFix(ctx, id, args) }, label);
+  // Weak evidence against a signed program: a person decides.
+  const signer = d.evidence?.signed_by;
+  const held = d.state === "held";
   return {
-    id: d.id, at: d.at, icon: "stop", hot: d.state !== "released" && d.state !== "allowed", open: BH_ACTIVE.has(d.state), title: d.title,
+    id: d.id, at: d.at, icon: "stop", hot: d.state !== "released" && d.state !== "allowed", open: BH_ACTIVE.has(d.state), title: signer ? t("bh.ask_title") : d.title,
     text: [d.simulated ? `${t("bh.simulated")} · ` : "", t("bh.summary", { process: fileName(d.image) || t("bh.unknown_process"), pid: d.pid, summary: localText(d.summary_key, d.summary) })],
-    out: t(`bh.state.${d.state}`),
+    out: t(`bh.state.${signer ? askState(d) : d.state}`),
     more: [
+      signer ? h("p", {}, t("bh.ask_what", { process: fileName(d.image), signer })) : null,
+      held ? h("p", {}, t("bh.ask_answers")) : null,
       d.tree?.length ? h("p", {}, t("bh.tree"), " ", h("span", { class: "pg-path", dir: "ltr" }, d.tree.map((n) => `${fileName(n.image) || "?"} (${n.pid})`).join(" › "))) : null,
       h("p", {}, t(`bh.kind.${d.kind}`), " · ", t("bh.rule_by", { author: d.rule_author || "?", license: d.rule_license ? licenceName(d.rule_license) : "?" }),
         d.attack?.length ? ` · ATT&CK ${d.attack.join(", ")}` : ""),
     ],
-    acts: [
+    acts: held ? [
+      act("rs-btn small", t("bh.continue"), "av.behaviour.release", { id: d.id }),
+      act("rs-btn small", t("bh.stop"), "av.behaviour.contain", { id: d.id }),
+    ] : [
       BH_ACTIVE.has(d.state) && d.kind !== "network" ? act("rs-btn small", t("bh.contain"), "av.behaviour.contain", { id: d.id }) : null,
       d.kind === "network" && d.evidence?.ip ? act("rs-btn small", t("bh.block_ip", { ip: d.evidence.ip }), "av.net.block", { ip: d.evidence.ip, id: d.id }) : null,
-      ["suspended", "contained", "learning"].includes(d.state) ? act("link", t("bh.release"), "av.behaviour.release", { id: d.id, allow: "1" }) : null,
+      ["suspended", "contained", "learning"].includes(d.state) && !signer ? act("link", t("bh.release"), "av.behaviour.release", { id: d.id, allow: "1" }) : null,
       BH_RANSOM.has(d.kind) && ctx.info.os === "windows" ? act("link", t("bh.cfa"), "fix.setting", { setting: "win.defender_cfa" }) : null,
     ],
   };

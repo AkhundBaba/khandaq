@@ -1234,8 +1234,33 @@ makes heuristic ransomware verdicts alert-only for that many days after
 behaviour protection first starts; canary hits and backup deletion act from
 day one. A false alarm: **False alarm** on the detection resumes what was
 frozen and adds the program to `behaviour.allow_programs`. Detections are
-kept in `behaviour.json` (newest 200) and the monitor's state in
+kept in `behaviour.json` (newest 200, and every open question) and the monitor's state in
 `behaviour-status.json`, both in the AV data folder.
+
+**Weak evidence against a signed program (Windows).** When only the look of
+rewritten or replaced files speaks for ransomware, and the program file has a
+valid, trusted signature, the whole program is frozen and a person decides.
+Clear signs (a canary touched, backups or shadow copies deleted, files renamed
+in bulk) still stop it at once, also while it is frozen or after it was allowed
+to continue. So do weak signs from anything unsigned, script hosts and
+interpreters (also renamed ones), programs a detection rule matches, the
+Windows shell and service hosts. Linux programs carry no such signature, so
+nothing changes there.
+
+- One notification, which only opens the entry in Protection. The answer is an
+  approved action like any other: it needs an administrator (or a member of
+  `khandaq-admin`), so a program running as the same user cannot give it. If
+  something else resumes the program, it is frozen again.
+- **Let it continue** (`av.behaviour.release`): this run only, no exemption.
+  **Stop it** (`av.behaviour.contain`): closes it; the program file stays.
+- No answer: it stays frozen, also on a computer nobody watches. If it exits,
+  or the person signs out or restarts, the question closes.
+- The agent restarts after a crash: the program is still frozen and the question
+  still there. The agent is stopped on purpose (service stop, update, uninstall,
+  shutdown): it stops the frozen program first. Resumed, nothing would watch it;
+  left frozen, nobody could resume it. Unsaved work in it is lost.
+- `av.behaviour_stop_ransomware` set to off by an organisation still means
+  report only: nothing is frozen.
 
 **Controlled folder access (Windows).** With it on, Windows keeps programs it
 does not know, Al-Khandaq included, from writing to Documents, Pictures and
