@@ -11,7 +11,7 @@ import { ago, clock, date } from "../format.js";
 import { t } from "../i18n.js";
 import { choice, toggle } from "../parts.js";
 import { isManaged, managedNote, offlineState } from "./common.js";
-import { approver, checkRow, group, heading, note, track } from "./sections.js";
+import { approver, checkRows, group, heading, note, track } from "./sections.js";
 import { draft, lockable, saveButton, setRow } from "./settings.js";
 
 const UPDATE_ACTIONS = ["os.update.install", "sw.package.upgrade"];
@@ -72,7 +72,7 @@ export function updates(ctx) {
     h("div", { class: "two" },
       policy(ctx, u),
       h("div", {},
-        osFindings.length ? group("os-h", t("updates.support"), "os", h("ul", { class: "rows" }, osFindings.map((f) => checkRow(ctx, f)))) : null,
+        osFindings.length ? group("os-h", t("updates.support"), "os", checkRows(ctx, osFindings, "updates")) : null,
         group("hist-h", t("updates.past"), "history",
           pastRuns.length ? h("ul", { class: "rows" }, pastRuns.slice(0, 4).map((o) => h("li", { class: "row" },
             h("span", { class: "grow" }, t("updates.past_line", { n: o.items.length, status: t(`outcome.${o.status}`) }), h("small", {}, approver(o))),
@@ -260,13 +260,14 @@ function policy(ctx, u) {
     managedNote(ctx, Object.values(MANAGED)),
     mode("pol-sec", "security", t("updates.policy_security")),
     mode("pol-other", "other", t("updates.policy_other")),
+    mode("pol-restart", "restart.mode", t("updates.policy_restart")),
+    h("details", { class: "fold", dataset: { key: "pol-more" } }, h("summary", {}, t("updates.policy_rules")), h("div", {},
     between("pol-win", "window", t("updates.policy_window"), "02:00", "05:00"),
     days("pol-defer", "defer_days", t("updates.policy_defer"), 60),
     on("pol-metered", "on_metered", t("updates.policy_metered")),
     on("pol-battery", "on_battery", t("updates.policy_battery")),
-    mode("pol-restart", "restart.mode", t("updates.policy_restart")),
     between("pol-quiet", "restart.never_between", t("updates.policy_quiet"), "08:00", "18:00"),
-    days("pol-deadline", "restart.deadline_days", t("updates.policy_deadline"), 30),
+    days("pol-deadline", "restart.deadline_days", t("updates.policy_deadline"), 30))),
     h("p", { class: "rs-muted" }, t("updates.policy_note")),
     saveButton(d, "pol-save", t("updates.policy_save"), save));
 }

@@ -17,9 +17,15 @@ globalThis.fetch = async (url) => {
 globalThis.location = { search: "", hash: "" };
 const { setLang } = await import("../ui/js/i18n.js");
 const { approver } = await import("../ui/js/screens/sections.js");
-const { runOf } = await import("../ui/js/screens/history.js");
+const { runOf, touched } = await import("../ui/js/screens/history.js");
 const { linePath, plot } = await import("../ui/js/screens/trend.js");
 await setLang("en");
+
+test("a change names what it touched, once each with a count", () => {
+  const said = (names) => [touched({ items: names.map((name) => ({ name })) })].flat(9).map((x) => x?.textContent ?? x ?? "").join("");
+  assert.equal(said(["chrome.exe (process 12)", "chrome.exe (process 40)", "C:\\Temp\\a.bin"]), "chrome.exe × 2, a.bin");
+  assert.match(said(["a", "b", "c", "d", "e"]), /^a, b, c \+?2/);
+});
 
 test("a self-reported run is not shown as approved", () => {
   assert.equal(approver({ approved_by: "PC\\amr (self-reported)" }).textContent, "Reported by PC\\amr (not seen by the service)");

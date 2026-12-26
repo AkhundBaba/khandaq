@@ -11,6 +11,9 @@ export function said(f) {
   return text === m.key ? f.summary : text;
 }
 
+/** What a finding says on its own: a check that could not run by its title, and a sentence many checks share after its check's title. */
+export const headline = (f) => (f.level === "unknown" ? f.title : f.summary_key?.key?.startsWith("sum.common.") ? `${f.title}: ${f.summary}` : f.summary);
+
 /** Agent text that came with a `{ key, args }` message: the reader's language when the table has the key, else the English. */
 export const localText = (m, english) => (m?.key ? known(m.key, m.args || {}) ?? english : english);
 
@@ -40,7 +43,10 @@ export function advice(f) {
 }
 
 /** A Fix-first row in the reader's language: the agent ranks by English text, the finding has the key. */
-export const prioritySummary = (m, p) => m.findings.find((f) => f.check_id === p.check_id && f.english === p.summary)?.summary ?? p.summary;
+export const prioritySummary = (m, p) => {
+  const f = m.findings.find((x) => x.check_id === p.check_id && x.english === p.summary);
+  return f ? headline(f) : p.summary;
+};
 
 /** An action from the agent whose title reads in the current language (the agent's title is English). */
 export const localAction = (a) => ({

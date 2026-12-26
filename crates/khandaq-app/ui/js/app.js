@@ -27,7 +27,7 @@ import { expert } from "./screens/expert.js";
 import { triage } from "./screens/triage.js";
 import { settings } from "./screens/settings.js";
 import { licenceStrip } from "./screens/licence.js";
-import { startButton } from "./screens/common.js";
+import { canStartService, sayAgain, startButton } from "./screens/common.js";
 import { navKey, railSections, readPrefs } from "./mode.js";
 
 const SECTIONS = [
@@ -175,9 +175,11 @@ function topbar() {
   } else if (stale && m.report && m.online) {
     checked = h("span", { class: "checked" }, glyph("warn"), " ", t("topbar.stale", { ago: ago(m.report.started_at) }));
   }
+  // Home has the start button itself then (screens/overview.js).
+  const onStart = canStartService(ctx) && ctx.route.section === "overview";
   const desk = h("span", { class: "desk" }, `${ctx.info.host || t("overview.machine")} · ${p ? p.name : ctx.info.os === "linux" ? "Linux" : "Windows"}`);
   const spacer = h("div", { class: "rs-spacer" });
-  const header = h("header", { class: "topbar" }, desk, spacer, checked, strip, startButton(ctx), noticeBell(ctx));
+  const header = h("header", { class: "topbar" }, desk, spacer, checked, strip, onStart ? null : startButton(ctx), noticeBell(ctx));
   dragRegion(header, desk, spacer, checked);
   return header;
 }
@@ -388,6 +390,7 @@ async function onSnapshot(snapshot) {
   observe(ctx, prev, ctx.m);
   await loadSide();
   if (!quiet()) render({ leaving: prev });
+  sayAgain(ctx);
   // The verdict just turned safe: a calm moment (motion.js). Not on start-up.
   if (prev.score && prev.score.verdict !== "safe" && ctx.m.score?.verdict === "safe") safeMoment();
 }

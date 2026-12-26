@@ -4,7 +4,7 @@ import { call, errorOf, openUrl, service } from "../api.js";
 import { errorText, runFix, toast } from "../flows.js";
 import { when } from "../format.js";
 import { t } from "../i18n.js";
-import { whyKey } from "../model.js";
+import { headline, whyKey } from "../model.js";
 import { fixLabel, fixOf } from "../remedy.js";
 import { line } from "../parts.js";
 
@@ -31,6 +31,33 @@ export function lockIfManaged(ctx, el, key) {
 export function managedNote(ctx, keys) {
   if (!keys.some((k) => isManaged(ctx, k))) return null;
   return h("p", { class: "managed-note small", id: "managed-note" }, icon("lock"), h("span", {}, t("managed.note")));
+}
+
+/** Runs one check again. What came of it is said when its new result arrives (app.js). */
+export async function checkAgain(ctx, f, btn) {
+  btn.disabled = true;
+  try {
+    await call({ cmd: "scan_now", only: f.check_id });
+    (ctx.again ||= new Map()).set(f.check_id, f);
+    toast(t("detail.queued", { check: f.title }), "info");
+  } catch (e) {
+    toast(errorText(e), "bad");
+  }
+  btn.disabled = false;
+}
+
+/** The answer to a "Check again", once the check has a newer result than the one it was pressed on. */
+export function sayAgain(ctx) {
+  for (const [id, was] of ctx.again || []) {
+    const now = ctx.m.findings.filter((f) => f.check_id === id);
+    if (!now.some((f) => f.observed_at > was.observed_at)) continue;
+    ctx.again.delete(id);
+    const open = now.find((f) => f.counted);
+    const unread = now.find((f) => f.level === "unknown");
+    if (open) toast(was.counted ? t("detail.again_same", { check: was.title }) : `${levelWord(open.level)}: ${headline(open)}`, "warn");
+    else if (unread) toast(t("detail.again_unknown", { check: was.title }), "warn");
+    else toast(was.counted ? t("detail.again_fixed", { check: was.title }) : `${levelWord("ok")}: ${was.title}`, "ok");
+  }
 }
 
 /**
@@ -169,14 +196,16 @@ export function offlineState(ctx) {
   return h("div", { class: "page flat" },
     h("section", { class: "offline", "aria-labelledby": "off-h" },
       h("header", { class: "hd" }, h("div", {},
-        h("span", { class: "kq-sev" }, line("unknown"), t("state.offline")),
         h("h1", { class: "display", id: "off-h" },
           err?.code === "old_agent" ? t("offline.old_title") : err?.code === "unverified" ? t("offline.unverified_title") : err ? t("offline.title") : t("offline.connecting")),
-        h("p", {}, err ? t(`error.${err.code}`, { message: err.message }) : t("offline.connecting_detail")))),
+        // "Nothing to show yet" is only true before the first scan.
+        err?.code === "offline" && m.report ? null
+          : h("p", {}, err ? t(`error.${err.code}`, { message: err.message }) : t("offline.connecting_detail")))),
       // Still connecting: the shape of what is coming, not a fake result.
       err ? null : h("div", { class: "skeleton stack gap-3", "aria-hidden": "true" },
         h("div", { class: "rs-skel w55" }), h("div", { class: "boot-card" }), h("div", { class: "boot-card" })),
-      canStartService(ctx) ? startCard(ctx, os) : null));
+      canStartService(ctx) ? startCard(ctx, os) : null,
+      m.report ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings") }, t("home.last_results"), icon("arrow", true)) : null));
 }
 
 /**
@@ -185,24 +214,14 @@ export function offlineState(ctx) {
  */
 export function unknownCard(ctx, list, hint) {
   if (!list.length) return null;
-  const again = async (btn, f) => {
-    btn.disabled = true;
-    try {
-      await call({ cmd: "scan_now", only: f ? f.check_id : undefined });
-      toast(t(f ? "detail.queued" : "scan.queued", { check: f?.title }), "info");
-    } catch (e) {
-      toast(errorText(e), "bad");
-    }
-    btn.disabled = false;
-  };
-  const all = h("button", { class: "rs-btn", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, null) }, icon("scan"), t("cant.retry_all"));
+  const all = h("button", { class: "rs-btn", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => ctx.scanNow(e.currentTarget) }, icon("scan"), t("cant.retry_all"));
   return h("section", { class: "cant", "aria-labelledby": "cant" },
     h("h2", { id: "cant" }, t("cant.title")),
     h("p", { class: "rs-muted" }, hint || t("cant.lede")),
     h("ul", { class: "rows" }, list.map((f) => h("li", { class: "row" },
       line("unknown"),
       h("span", { class: "grow" }, h("b", {}, f.title), h("small", {}, t(whyKey(f)))),
-      h("button", { class: "link", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => again(e.currentTarget, f) }, t("action.check_again"))))),
+      h("button", { class: "link", type: "button", disabled: !ctx.m.online || ctx.m.scanning, onclick: (e) => checkAgain(ctx, f, e.currentTarget) }, t("action.check_again"))))),
     all);
 }
 

@@ -28,6 +28,20 @@ export function runOf(outcome, runs = []) {
   return found.length === 1 ? found[0] : null;
 }
 
+const NAMES = 3;
+
+/** What a change was about: "chrome.exe × 14, conhost.exe". Process numbers and folders say nothing here; the failed ones are listed in full. */
+export function touched(outcome) {
+  const names = new Map();
+  for (const i of outcome.items) {
+    const name = /^([A-Za-z]:\\|\/)/.test(i.name) ? i.name.split(/[\\/]/).pop() : i.name.replace(/ \(process \d+\)$/, "");
+    names.set(name, (names.get(name) || 0) + 1);
+  }
+  if (!names.size) return t("history.items", { n: 0 });
+  const shown = [...names].slice(0, NAMES).map(([name, n]) => h("bdi", {}, n > 1 ? `${name} × ${n}` : name));
+  return [shown.flatMap((x, i) => (i ? [", ", x] : [x])), names.size > NAMES ? [" ", t("history.others", { n: names.size - NAMES })] : null];
+}
+
 function undoRun(ctx, outcome) {
   const run = runOf(outcome, ctx.insights?.profile_runs);
   if (run?.rolled_back_at) return h("span", { class: "rs-muted" }, t("profile.undone", { time: when(run.rolled_back_at) }));
@@ -52,7 +66,7 @@ export function history(ctx) {
     group("h-actions", t("history.changes"), audit.length ? h("ol", { class: "rows" }, audit.map((o) => {
       const failed = o.items.filter((i) => !i.succeeded);
       return logRow(o.finished_at, sev(OUTCOME_GLYPH[o.status] || "info", t(`outcome.${o.status}`)), [
-        h("b", {}, title(o.action_id)), h("small", {}, t("history.items", { n: o.items.length }), o.reboot_required ? [" · ", t("history.restart")] : null, " · ", approver(o)),
+        h("b", {}, title(o.action_id)), h("small", {}, touched(o), o.reboot_required ? [" · ", t("history.restart")] : null, " · ", approver(o)),
         failed.length ? h("ul", { class: "plain hist-failed" }, failed.map((i) => h("li", {}, i.name, i.detail ? ` · ${i.detail}` : ""))) : null,
       ], undoRun(ctx, o));
     })) : none(ctx.auditError || t("history.changes_none"))),

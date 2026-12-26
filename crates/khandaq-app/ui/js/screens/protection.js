@@ -17,7 +17,8 @@ import { groupDetections } from "../noise.js";
 import { licenceName, localText } from "../model.js";
 import { choice, line, toggle } from "../parts.js";
 import { isManaged, managedNote, offlineState, unknownCard } from "./common.js";
-import { checkRow, group, heading, note, track } from "./sections.js";
+import { isExpert } from "../mode.js";
+import { checkRow, checkRows, group, heading, note, track } from "./sections.js";
 import { contentCard } from "./selfupdate.js";
 import { draft, saveButton, setRow } from "./settings.js";
 
@@ -80,20 +81,24 @@ export function protection(ctx) {
   return h("div", { class: "page flat pg" },
     heading(title, t("protection.lede", { time: clock(m.report.started_at) })),
     a.error && !s ? h("div", { role: "alert" }, note("bad", t("av.state_error", { message: a.error }))) : null,
+    problems.length ? group("pr-fix", t("protection.fix"), "findings", h("ul", { class: "rows" }, problems.map((f) => checkRow(ctx, f)))) : null,
     today(ctx, s, all),
     scans(ctx, running),
     h("div", { class: "two" },
       switches(ctx, s),
       h("div", {}, quarantine(ctx, s), ways(ctx))),
-    h("div", { class: "two" },
+    more(ctx, h("div", { class: "two" },
       h("div", {},
         group("rt-h", t("protection.realtime"), "protection",
-          defender.length ? h("ul", { class: "rows" }, defender.map((f) => checkRow(ctx, f))) : h("p", { class: "rs-muted" }, t("protection.no_defender")),
+          defender.length ? checkRows(ctx, defender.filter((f) => !f.counted), "defender") : h("p", { class: "rs-muted" }, t("protection.no_defender")),
           h("p", { class: "rs-muted" }, t(ctx.info.os === "linux" ? "protection.note_linux" : "protection.note_windows"))),
-        other.length ? group("av-o-h", t("av.checks"), "scan", h("ul", { class: "rows" }, other.map((f) => checkRow(ctx, f)))) : null),
-      h("div", {}, selfTest(ctx, s), s ? exclusions(ctx, s) : null, contentCard(ctx), s ? engine(s) : null)),
+        other.length ? group("av-o-h", t("av.checks"), "scan", checkRows(ctx, other.filter((f) => !f.counted), "av")) : null),
+      h("div", {}, selfTest(ctx, s), s ? exclusions(ctx, s) : null, contentCard(ctx), s ? engine(s) : null))),
     unknownCard(ctx, all.filter((f) => f.level === "unknown"), t("protection.cant")));
 }
+
+/** What few people need every day: folded in simple mode, open on the page for experts. */
+const more = (ctx, body, key = "protection.more") => (isExpert(ctx) ? body : h("details", { class: "fold pr-more", dataset: { key } }, h("summary", {}, t(key)), body));
 
 // ------------------------------------------------------------- since midnight
 
@@ -177,12 +182,12 @@ function today(ctx, s, findings) {
   const older = all.filter((e) => !shown.includes(e));
   const since = shown.filter(isNew);
   return group("day-h", t("protection.today"), "history",
-    day(since, midnight),
+    since.length ? day(since, midnight) : null,
     since.length ? null : h("p", {}, t("protection.today_none")),
     shown.length ? h("div", { class: "pr-events" }, shown.map((e) => event(e, since.indexOf(e)))) : null,
     older.length ? h("details", { class: "fold", dataset: { key: "pr-older" } }, h("summary", {}, t("protection.earlier", { n: older.length })),
       h("div", { class: "pr-events" }, older.map((e) => event(e, -1)))) : null,
-    h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t("bh.note")));
+    h("details", { class: "fold", dataset: { key: "pr-rules" } }, h("summary", {}, t("protection.rules")), h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t("bh.note"))));
 }
 
 /** Midnight to now. A bead for each event; what was found or stopped stands above the line. */
@@ -239,8 +244,9 @@ function scans(ctx, running) {
     running.map((r) => progress(ctx, r)),
     own.length ? h("div", { class: "line wrap gap-3 pr-scans" }, own) : null,
     path,
-    defender.length ? h("div", { class: "row pr-links" }, h("b", {}, "Microsoft Defender"), defender) : null,
-    upkeep.length ? h("div", { class: "row pr-links" }, h("b", {}, t("av.upkeep")), upkeep) : null);
+    defender.length || upkeep.length ? more(ctx, h("div", {},
+      defender.length ? h("div", { class: "row pr-links" }, h("b", {}, "Microsoft Defender"), defender) : null,
+      upkeep.length ? h("div", { class: "row pr-links" }, h("b", {}, t("av.upkeep")), upkeep) : null), "protection.more_scans") : null);
 }
 
 function pathScan(ctx) {
@@ -335,6 +341,7 @@ function switches(ctx, s) {
 function behaviourLine(ctx, s, learning) {
   const st = s.behaviour?.status || {};
   if (!s.settings.behaviour?.enabled) return note("unknown", t("bh.off"));
+  if (st.running && !learning && !isExpert(ctx)) return note("ok", t("bh.running_simple"));
   const canaries = st.canaries || [];
   const facts = [
     t("bh.canaries", { ok: canaries.filter((x) => x.state === "ok").length, total: canaries.length }),
