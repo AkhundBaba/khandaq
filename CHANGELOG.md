@@ -3,7 +3,7 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## 1.1.0
+## Unreleased
 
 - New look for the whole app. A side rail holds Scan now, the
   sections, the score with the last scan's time, and a light and dark switch.
@@ -40,6 +40,20 @@ Versions follow [semantic versioning](https://semver.org/).
   Windows' own Balanced plan, and keep one developer folder out of the Search
   index. Defender gets advice only: no exclusions, ever.
 
+- Every other reader of users' folders now lists and probes through handles as
+  well, never through a junction or symbolic link: AI tools, skills, rules and
+  models, browser profiles and extensions, Safe Browsing (whose `Preferences`
+  file is now read only as its owner's own file), developer tools, SSH keys,
+  Startup folders, File History, remote-access logs, and the antivirus's scan,
+  browser download and canary folders. A linked folder there is skipped rather
+  than followed, and a browser download folder on a network share is no longer
+  scanned. Profiles whose folder or `AppData` is a junction (moved to another
+  drive) are reported as "not checked (reached through a link)" by the per-user
+  checks instead of passing. Canary files and the Startup-item rename are now
+  written through handles as well.
+
+## 1.1.0
+
 - Self-protection against a normal user (and so an AI agent running as one):
   muted alerts and a stopped tray are recorded in the service's signed audit
   trail and shown as `agent.self.alerts` (with the program that muted them when
@@ -49,17 +63,7 @@ Versions follow [semantic versioning](https://semver.org/).
   never let a same-account client change an unelevated agent. On Windows,
   users' files read through `safe::userfile` and the storage walkers are opened
   name by name through handles, so a junction or symbolic link partway along
-  those paths is never followed. Every other reader of users' folders now
-  lists and probes the same way: AI tools, skills, rules and models, browser
-  profiles and extensions, Safe Browsing (whose `Preferences` file is now read
-  only as its owner's own file), developer tools, SSH keys, Startup folders,
-  File History, remote-access logs, and the antivirus's scan, browser download
-  and canary folders. A linked folder there is skipped rather than followed,
-  and a browser download folder on a network share is no longer scanned.
-  Profiles whose folder or `AppData` is a junction (moved to another drive)
-  are reported as "not checked (reached through a link)" by the per-user
-  checks instead of passing. Canary files and the Startup-item rename are
-  now written through handles as well.
+  those paths is never followed.
 
 - Safe, undoable fixes for AI agent findings, always shown first and approved:
   turn an agent's approval or sandbox bypass back off in the tool's own

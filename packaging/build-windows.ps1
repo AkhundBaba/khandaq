@@ -103,7 +103,7 @@ try {
         # Akhund Baba's licence allows shipping Bahij TheSansArabic in the installer.
         # The files stay out of git; build.rs embeds them from this folder.
         if (-not $env:KHANDAQ_LICENSED_FONTS_DIR -or -not (Test-Path $env:KHANDAQ_LICENSED_FONTS_DIR)) {
-            Write-Warning 'KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari will fall back to Noto Naskh Arabic. Point it at the Bahij web fonts folder for a release build.'
+            Write-Warning 'KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari will fall back to Noto Sans Arabic. Point it at the Bahij web fonts folder for a release build.'
         }
         # khandaq-update/build.rs fails the build when an update-key file is empty.
         if ($AllowMissingUpdateKeys) {

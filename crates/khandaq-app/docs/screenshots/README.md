@@ -1,8 +1,8 @@
 # Screenshots
 
 The desktop app with the built-in demo data (keyless, "free for personal use" state), taken on
-2026-11-19 from the final 1.0 UI (after the launch polish round). Every screen comes in three languages and two themes, at
-1280 x 768 inside the same window frame on a 1360 x 880 canvas:
+2026-12-24 from the "Taut" redesign. Every screen comes in three languages and two themes, at
+1280 x 800 on a 1360 x 880 canvas:
 
 | File name | Language | Theme |
 |---|---|---|
