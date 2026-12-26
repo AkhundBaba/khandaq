@@ -321,7 +321,14 @@ const MAX_NAMES: usize = 200_000;
 const WRITE_DEDUP: Duration = Duration::from_secs(2);
 
 impl State {
+    /// Windows reuses a closed file's key and object address. A name we do not
+    /// keep still ends the old one, or this file's writes would be reported
+    /// under the path another program had there.
     fn remember_name(&mut self, key: u64, path: String) {
+        if ignored(&path, &self.own_dirs) {
+            self.names.remove(&key);
+            return;
+        }
         if self.names.insert(key, path).is_none() {
             self.name_order.push_back(key);
             if self.name_order.len() > MAX_NAMES
@@ -332,7 +339,12 @@ impl State {
         }
     }
 
+    /// As [`State::remember_name`], for file objects.
     fn remember_object(&mut self, object: u64, path: String) {
+        if ignored(&path, &self.own_dirs) {
+            self.objects.remove(&object);
+            return;
+        }
         if self.objects.insert(object, path).is_none() {
             self.object_order.push_back(object);
             if self.object_order.len() > MAX_NAMES
@@ -439,10 +451,7 @@ impl State {
             (KERNEL_FILE, 10) | (KERNEL_FILE, 32) => {
                 if let (Some(k), Some(name)) = (get(&props, "FileKey").and_then(Val::u), get(&props, "FileName").and_then(Val::s)) {
                     let dos = self.devices.to_dos(name);
-                    // Only names whose writes could matter are kept.
-                    if !ignored(&dos, &self.own_dirs) {
-                        self.remember_name(k, dos);
-                    }
+                    self.remember_name(k, dos);
                 }
             }
             (KERNEL_FILE, 12) => {
@@ -454,9 +463,7 @@ impl State {
                     if !self.watch.is_empty() && self.watch.hit(&dos) {
                         self.em.send(Event::new(Category::FileAccess, Source::Etw, pid).with("TargetFilename", dos.clone()));
                     }
-                    if !ignored(&dos, &self.own_dirs) {
-                        self.remember_object(o, dos);
-                    }
+                    self.remember_object(o, dos);
                 }
             }
             (KERNEL_FILE, 11) => {
@@ -817,6 +824,41 @@ mod tests {
         assert!(ignored_path(r"\device\namedpipe\x", &own));
         assert!(!ignored_path(r"c:\users\a\documents\report.docx", &own));
         assert!(!ignored_path(r"d:\photos\a.jpg", &own));
+    }
+
+    #[test]
+    fn a_reused_file_address_drops_the_old_name() {
+        let (tx, _rx) = std::sync::mpsc::sync_channel(1);
+        let mut s = State {
+            em: Emitter::new(tx, "etw"),
+            layouts: HashMap::new(),
+            devices: DeviceMap(Vec::new()),
+            names: HashMap::new(),
+            name_order: VecDeque::new(),
+            objects: HashMap::new(),
+            object_order: VecDeque::new(),
+            recent: HashMap::new(),
+            recent_order: VecDeque::new(),
+            own_dirs: Vec::new(),
+            watch: Default::default(),
+            own_pid: 1,
+            process_events: false,
+            debug: None,
+        };
+        let layout = vec![
+            Prop { name: "FileKey".into(), in_type: 16, out_type: 0, flags: 0, length: 0 },
+            Prop { name: "FileObject".into(), in_type: 16, out_type: 0, flags: 0, length: 0 },
+        ];
+        let write = Props { layout: &layout, vals: vec![Val::U(7), Val::U(9)] };
+        let kept = r"C:\Users\a\Documents\report.docx";
+        s.remember_object(9, kept.into());
+        assert_eq!(s.path_of(&write).map(String::as_str), Some(kept));
+        s.remember_object(9, r"C:\Windows\Temp\x".into());
+        assert_eq!(s.path_of(&write), None, "another program's file at the same address");
+        s.remember_name(7, kept.into());
+        assert_eq!(s.path_of(&write).map(String::as_str), Some(kept));
+        s.remember_name(7, r"C:\Program Files\x\y".into());
+        assert_eq!(s.path_of(&write), None);
     }
 
     #[test]

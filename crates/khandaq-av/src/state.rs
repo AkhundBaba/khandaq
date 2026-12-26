@@ -295,6 +295,7 @@ fn demo_behaviour(now: UtcTimestamp) -> BehaviourView {
             checked_at: Some(ago(1)),
             sysmon: Some("not_installed".into()),
             cpu_percent: 0.23,
+            refused_under: None,
         },
         detections: vec![ransom, office],
     }

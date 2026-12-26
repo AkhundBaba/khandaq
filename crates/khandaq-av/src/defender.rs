@@ -568,7 +568,7 @@ fn namespace_unavailable(defender_installed: bool, err: &str) -> Result<Option<V
 }
 
 #[cfg(windows)]
-mod live {
+pub(crate) mod live {
     use std::collections::HashMap;
     use std::path::PathBuf;
 
@@ -687,7 +687,7 @@ mod live {
 }
 
 #[cfg(not(windows))]
-mod live {
+pub(crate) mod live {
     use std::path::PathBuf;
 
     use khandaq_core::CheckError;

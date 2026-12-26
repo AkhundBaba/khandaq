@@ -42,6 +42,8 @@ pub enum State {
     Changed,
     /// Could not be created (no permission, read-only folder).
     Failed,
+    /// Windows' Controlled folder access refused it (see [`crate::folder_access`]).
+    Blocked,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +151,25 @@ fn homes() -> Vec<PathBuf> {
 
 /// Creates (or repairs) canaries in `folders`. Returns every canary with its state.
 pub fn plant(folders: &[PathBuf]) -> Vec<Canary> {
+    plant_guarded(folders, false, &[])
+}
+
+/// [`plant`] while Controlled folder access may refuse writes (`guarded`).
+/// `before`: the canaries as last seen under the same Windows settings. What
+/// was refused then is not tried again, and one refusal now stands for every
+/// folder Windows protects by default: each try is a notice on the screen.
+pub fn plant_guarded(folders: &[PathBuf], guarded: bool, before: &[Canary]) -> Vec<Canary> {
+    plant_with(folders, guarded, before, &mut canary_io::write)
+}
+
+type Write<'a> = &'a mut dyn FnMut(&Path, &[u8]) -> std::io::Result<()>;
+
+fn plant_with(folders: &[PathBuf], guarded: bool, before: &[Canary], write: Write<'_>) -> Vec<Canary> {
+    use std::io::ErrorKind::{NotFound, PermissionDenied};
+    // The Desktop is not protected unless someone added it, so it is judged on its own.
+    let desktop = |f: &Path| f.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Desktop"));
+    let mut refused: Vec<PathBuf> =
+        before.iter().filter(|c| guarded && c.state == State::Blocked).filter_map(|c| c.path.parent()).map(Path::to_path_buf).collect();
     let mut out = Vec::new();
     for folder in folders {
         let bytes = content(folder);
@@ -160,8 +181,15 @@ pub fn plant(folders: &[PathBuf]) -> Vec<Canary> {
             let state = match (!linked).then(|| canary_io::read(&path)) {
                 None => State::Failed,
                 Some(Ok(existing)) if existing == bytes => State::Ok,
-                _ => match canary_io::write(&path, &bytes) {
+                _ if refused.contains(folder) || (!desktop(folder) && refused.iter().any(|r| !desktop(r))) => State::Blocked,
+                _ => match write(&path, &bytes) {
                     Ok(()) => State::Ok,
+                    // Windows answers either way for a folder it guards.
+                    Err(e) if guarded && matches!(e.kind(), PermissionDenied | NotFound) => {
+                        tracing::warn!(path = %path.display(), error = %e, "Controlled folder access refused a canary");
+                        refused.push(folder.clone());
+                        State::Blocked
+                    }
                     Err(e) => {
                         tracing::debug!(path = %path.display(), error = %e, "could not place a canary");
                         State::Failed
@@ -271,7 +299,7 @@ mod canary_io {
 
 /// Re-checks every canary's content.
 pub fn verify(canaries: &mut [Canary]) {
-    for c in canaries.iter_mut().filter(|c| c.state != State::Failed) {
+    for c in canaries.iter_mut().filter(|c| !matches!(c.state, State::Failed | State::Blocked)) {
         // A link in a canary's place is a change; it is not followed.
         if userfile::kind(&c.path).is_some_and(|k| k != Kind::File) {
             c.state = State::Changed;
@@ -572,6 +600,37 @@ mod tests {
         assert!(plant(&folders).iter().all(|c| c.state == State::Ok), "repaired");
         remove(&folders);
         assert!(!c[0].path.exists() && !c[1].path.exists());
+    }
+
+    /// Controlled folder access on: one refused write, then quiet until Windows' settings change.
+    #[test]
+    fn a_refused_folder_is_tried_once_and_the_others_keep_their_canaries() {
+        let dir = tempfile::tempdir().unwrap();
+        let folders: Vec<PathBuf> = ["Documents", "Desktop", "Pictures"].map(|f| dir.path().join(f)).into();
+        folders.iter().for_each(|f| std::fs::create_dir(f).unwrap());
+        let run = |guarded: bool, before: &[Canary]| {
+            let mut tried = Vec::new();
+            let got = plant_with(&folders, guarded, before, &mut |p, b| {
+                tried.push(p.to_path_buf());
+                if p.starts_with(&folders[1]) { canary_io::write(p, b) } else { Err(std::io::ErrorKind::PermissionDenied.into()) }
+            });
+            (got.iter().map(|c| c.state).collect::<Vec<_>>(), tried.len(), got)
+        };
+        use State::{Blocked, Failed, Ok};
+        let (states, tried, mut seen) = run(true, &[]);
+        assert_eq!(states, [Blocked, Blocked, Ok, Ok, Blocked, Blocked]);
+        assert_eq!(tried, 3, "Documents once, the Desktop twice, Pictures not at all");
+        // The minute check and the next start try nothing again.
+        verify(&mut seen);
+        assert_eq!(seen[0].state, Blocked);
+        assert_eq!(run(true, &seen).1, 0);
+        // A canary that is there already is read, never written, so it stays good.
+        canary_io::write(&folders[0].join(NAMES[0]), &content(&folders[0])).unwrap();
+        assert_eq!(run(true, &seen).0[..2], [Ok, Blocked]);
+        // Not Controlled folder access: an ordinary failure.
+        assert_eq!(run(false, &[]).0[1], Failed);
+        // Allowed since (the caller drops `before`): everything is placed.
+        assert!(plant_guarded(&folders, true, &[]).iter().all(|c| c.state == Ok));
     }
 
     /// Unix: a canary folder reached through a symbolic link (at it or above

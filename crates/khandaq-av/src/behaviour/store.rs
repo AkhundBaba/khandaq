@@ -121,6 +121,10 @@ pub struct Status {
     #[serde(default)]
     pub rule_problems: Vec<String>,
     pub canaries: Vec<Canary>,
+    /// The Controlled folder access settings under which a canary was last
+    /// refused ([`crate::folder_access::settings`]); none when none was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused_under: Option<String>,
     pub learning_until: Option<UtcTimestamp>,
     pub events_seen: u64,
     pub started_at: Option<UtcTimestamp>,

@@ -127,9 +127,10 @@ fn ext_of(p: &Path) -> Option<String> {
 }
 
 /// Folders of developer tools and caches that write compressed data all
-/// day (git objects, package caches): never counted.
+/// day (git objects, package caches, the web cache of Chromium browsers and
+/// Electron apps): never counted.
 const QUIET_DIRS: &[&str] =
-    &[".git", ".svn", ".hg", "node_modules", "__pycache__", ".cargo", ".rustup", ".npm", ".gradle", ".m2", ".nuget"];
+    &[".git", ".svn", ".hg", "node_modules", "__pycache__", ".cargo", ".rustup", ".npm", ".gradle", ".m2", ".nuget", "cache_data"];
 
 /// Compiler and linker output: rewritten in bulk by every build. Archives
 /// (zip, gz, jar...) are left out: encrypting a user's backups in place must still count.
@@ -148,15 +149,28 @@ fn is_build_output(op: &FileOp, p: &Path) -> bool {
     !matches!(op, FileOp::Rename { .. }) && ext_of(p).is_some_and(|e| BUILD_OUTPUT_EXT.contains(&e.as_str()))
 }
 
+/// The letters of an extension that is a generation stamp (`4_13442582344573047`),
+/// one with a run of at least eight digits; `None` for any other.
+fn generation(p: &Path) -> Option<String> {
+    let ext = p.extension()?.to_string_lossy();
+    let stamped = ext.split(|c: char| !c.is_ascii_digit()).any(|run| run.len() >= 8);
+    stamped.then(|| ext.chars().filter(|c| !c.is_ascii_digit()).collect())
+}
+
 /// Whether `new` (created by the process) replaces a file it removed:
 /// `a.docx` deleted and `a.docx.locked` written, or `a.docx` -> `a.enc`.
+/// A newer generation of a stamped file (Chrome's Safe Browsing lists:
+/// `UrlMalware.store.4_<time>` written, the older `<time>` deleted) is not
+/// one: the *removed* file must carry the stamp too, and a program that
+/// encrypts someone's files cannot choose the names those had.
 fn replaces(new: &Path, removed: &HashSet<PathBuf>) -> bool {
     let k = key(new);
     if removed.contains(&k.with_extension("")) {
         return true;
     }
     let (Some(dir), Some(stem)) = (k.parent(), k.file_stem()) else { return false };
-    removed.iter().any(|r| r.parent() == Some(dir) && r.file_stem() == Some(stem))
+    let stamp = generation(&k);
+    removed.iter().any(|r| r.parent() == Some(dir) && r.file_stem() == Some(stem) && (stamp.is_none() || generation(r) != stamp))
 }
 
 /// Extensions programs commonly rename files to on their own (downloads in
@@ -218,7 +232,9 @@ impl Tracker {
     /// (then not again until [`Tracker::forget`]), and whether the file
     /// should be sampled (`want_sample`).
     pub fn on_file(&mut self, pid: u32, op: FileOp, path: &Path, now: Instant) -> (Option<Verdict>, bool) {
-        if (in_quiet_dir(path) || is_build_output(&op, path)) && !self.is_canary(path) {
+        // A file moved in from elsewhere still counts: a quiet folder is no place to hide documents.
+        let moved_in = matches!(&op, FileOp::Rename { from } if !in_quiet_dir(from));
+        if (in_quiet_dir(path) && !moved_in || is_build_output(&op, path)) && !self.is_canary(path) {
             return (None, false);
         }
         if self.is_canary(path) || matches!(&op, FileOp::Rename { from } if self.is_canary(from)) {
@@ -566,6 +582,75 @@ mod tests {
             t.on_file(5, FileOp::Write, &enc, t0);
             t.on_file(5, FileOp::Delete, &orig, t0);
             verdict = verdict.or(t.on_sample(5, &enc, true, false, t0));
+        }
+        assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
+    }
+
+    /// A browser updating its Safe Browsing lists: each list gets a new
+    /// high-entropy file named after the time, and the old one is deleted.
+    #[test]
+    fn newer_generations_of_stamped_files_are_not_ransomware() {
+        let dir = "/home/a/browser/Safe Browsing";
+        let list = |i: usize, end: &str| PathBuf::from(format!("{dir}/List{i}.store{end}"));
+        let mut t = Tracker::new(Thresholds::default());
+        let t0 = Instant::now();
+        // The same running browser updates again and again, both stamp styles.
+        for n in 0..100 {
+            let (i, round) = (n % 20, n / 20);
+            let stamp = |r: usize| list(i, &format!("{}1344258234{r:03}{i:04}", [".4_", "."][i % 2]));
+            let (new, old) = (stamp(round + 1), stamp(round));
+            let ops = [
+                (FileOp::Create, list(i, "_new")),
+                (FileOp::Create, new.clone()),
+                (FileOp::Write, new.clone()),
+                (FileOp::Rename { from: list(i, "_new") }, list(i, "")),
+                (FileOp::Delete, old),
+            ];
+            for (op, path) in ops {
+                assert_eq!(t.on_file(20, op, &path, t0).0, None, "list {i}");
+            }
+            assert_eq!(t.on_sample(20, &new, true, false, t0), None, "list {i}");
+            assert_eq!(t.on_sample(20, &list(i, ""), true, false, t0), None, "list {i}");
+        }
+        // No way round it: documents replaced by stamped names, and stamped files encrypted in
+        // place or given another ending, still count.
+        type Case = (&'static str, fn(usize) -> (PathBuf, PathBuf));
+        let cases: [Case; 3] = [
+            ("documents", |i| (p(i, "docx"), p(i, &format!("4_1344258234457{i:04}")))),
+            ("appended stamp", |i| (p(i, "docx"), p(i, &format!("docx.4_1344258234457{i:04}")))),
+            ("stamped originals", |i| (p(i, "20261201"), p(i, "locked"))),
+        ];
+        for (pid, (what, files)) in (30..).zip(cases) {
+            let mut verdict = None;
+            for i in 0..20 {
+                let (old, new) = files(i);
+                t.on_file(pid, FileOp::Create, &new, t0);
+                t.on_file(pid, FileOp::Delete, &old, t0);
+                verdict = verdict.or(t.on_sample(pid, &new, true, false, t0));
+            }
+            assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{what}: {verdict:?}");
+        }
+        let mut verdict = None;
+        for i in 0..20 {
+            let f = p(i, "4_13442582344573047");
+            verdict = verdict.or(t.on_file(40, FileOp::Write, &f, t0).0);
+            verdict = verdict.or(t.on_sample(40, &f, true, false, t0));
+        }
+        assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "in place: {verdict:?}");
+    }
+
+    #[test]
+    fn a_web_cache_is_quiet_but_hides_no_documents() {
+        let mut t = Tracker::new(Thresholds::default());
+        let t0 = Instant::now();
+        let cached = |i: usize| PathBuf::from(format!("/home/a/app/Cache/Cache_Data/56d23884ffe64c{i:02}_0"));
+        for i in 0..40 {
+            assert_eq!(t.on_file(50, FileOp::Write, &cached(i), t0), (None, false));
+        }
+        let mut verdict = None;
+        for i in 0..20 {
+            verdict = verdict.or(t.on_file(51, FileOp::Rename { from: p(i, "docx") }, &cached(i), t0).0);
+            verdict = verdict.or(t.on_sample(51, &cached(i), true, false, t0));
         }
         assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
     }

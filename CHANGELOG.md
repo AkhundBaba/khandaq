@@ -19,6 +19,15 @@ Versions follow [semantic versioning](https://semver.org/).
   and a Wi-Fi connection Windows would not describe was shown as "not
   connected".
 
+- Ransomware protection no longer mistakes a browser updating its Safe
+  Browsing lists, or an app its web cache, for ransomware (it could freeze and
+  close Chrome), and no longer blames a program for a file another one had open before it.
+- When Windows' Controlled folder access keeps Al-Khandaq out of Documents or
+  Pictures, the app now says so and offers to allow it, with your approval and
+  an undo. Windows shows one notice instead of one at every start.
+- AI agent alerts: a search by name that only passes a credential folder, and
+  a build of a program called "notify", no longer raise one.
+
 - New look for the whole app. A side rail holds Scan now, the
   sections, the score with the last scan's time, and a light and dark switch.
   Home draws the computer as four lines (network, software, operating system,

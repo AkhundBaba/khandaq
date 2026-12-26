@@ -481,6 +481,7 @@ pub fn apply(shared: &Arc<Shared>, plan_id: &str, approver: &str) -> Result<RunS
 /// file, and the undo actions that turn risky features back on.
 const WEAKENING: &[&str] = &[
     "av.behaviour.release",
+    "av.folder_access.undo",
     "av.net.block.undo",
     "av.restore",
     "os.persistence.enable",

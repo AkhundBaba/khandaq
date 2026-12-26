@@ -156,6 +156,10 @@ pub trait Effects {
     fn excluded(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether `path` is a folder now.
+    fn is_folder(&mut self, _path: &Path) -> bool {
+        false
+    }
     /// Whether the program is one of Al-Khandaq's own installed programs (its hash list).
     fn own_program(&mut self, _image: &str) -> bool {
         false
@@ -179,7 +183,10 @@ impl Effects for System {
     }
 
     fn replant(&mut self, path: &Path) {
-        if let Some(folder) = path.parent() {
+        // Under Controlled folder access the minute check puts it back, minding what was refused.
+        if let Some(folder) = path.parent()
+            && crate::folder_access::settings().is_none()
+        {
             canary::plant(&[folder.to_path_buf()]);
         }
     }
@@ -190,6 +197,10 @@ impl Effects for System {
 
     fn excluded(&mut self, image: &str) -> bool {
         excluded_by_settings(image)
+    }
+
+    fn is_folder(&mut self, path: &Path) -> bool {
+        khandaq_core::safe::userfile::kind(path) == Some(khandaq_core::safe::userfile::Kind::Dir)
     }
 
     fn own_program(&mut self, image: &str) -> bool {
@@ -404,6 +415,8 @@ impl Engine {
             Category::NetworkConnection | Category::DnsQuery => self.on_network(&e, out),
             // A decoy read is its own alert; the credential rules would only repeat it.
             Category::FileAccess if self.on_access(&e, fx, out) => return,
+            // Walking past a folder (`find`, `dir`) reads no key in it; opening a file there still counts.
+            Category::FileAccess if e.target().is_some_and(|p| fx.is_folder(&p)) => return,
             _ => {}
         }
         self.on_rules(&e, fx, out);
@@ -858,10 +871,23 @@ impl Monitor for BehaviourMonitor {
 
     fn run(&self, _ctx: &CheckContext, sink: &dyn EventSink, stop: &StopToken) -> Result<(), CheckError> {
         // Turned off: idle, re-reading the settings every minute.
+        let mut removed_under = None;
         while !AvConfig::load().behaviour.enabled {
-            store::save_status(&store::Status { running: false, checked_at: Some(UtcTimestamp::now()), ..Default::default() });
-            if AvConfig::load().behaviour.canaries {
+            // What Windows refused is kept, so turning protection back on does not try it all again.
+            let last = store::load_status();
+            let canaries = last.canaries.into_iter().filter(|c| c.state == canary::State::Blocked).collect();
+            store::save_status(&store::Status {
+                running: false,
+                canaries,
+                refused_under: last.refused_under,
+                checked_at: Some(UtcTimestamp::now()),
+                ..Default::default()
+            });
+            // Under Controlled folder access one try per change of its settings, not one a minute.
+            let guard = crate::folder_access::settings();
+            if AvConfig::load().behaviour.canaries && (guard.is_none() || guard != removed_under) {
                 canary::remove(&canary::folders());
+                removed_under = guard;
             }
             // Nothing watches them while protection is off.
             canary::remove_decoys();
@@ -883,6 +909,19 @@ impl Monitor for BehaviourMonitor {
 pub struct RunOptions {
     /// Plant canaries here instead of the people's folders (and no decoys).
     pub canary_folders: Option<Vec<PathBuf>>,
+}
+
+/// Places the canaries in `folders`, leaving alone what Windows refused in
+/// `last` while its Controlled folder access settings are still the same.
+fn plant_canaries(status: &mut store::Status, folders: &[PathBuf], simulated: bool, last: store::Status) {
+    let guard = if simulated { None } else { crate::folder_access::settings() };
+    let before = if guard.is_some() && guard == last.refused_under { last.canaries } else { Vec::new() };
+    status.canaries = canary::plant_guarded(folders, guard.is_some(), &before);
+    status.refused_under = guard.filter(|_| status.canaries.iter().any(|c| c.state == canary::State::Blocked));
+}
+
+fn placed(status: &store::Status) -> impl Iterator<Item = PathBuf> + '_ {
+    status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone())
 }
 
 /// The monitor body, shared with `khandaq-agent simulate` (which runs it
@@ -914,7 +953,7 @@ pub fn run_engine(
         None if cfg.canaries => canary::folders(),
         None => Vec::new(),
     };
-    status.canaries = canary::plant(&folders);
+    plant_canaries(&mut status, &folders, simulated, store::load_status());
     // macOS reports no file reads (see `sources`), so a decoy there would catch nothing.
     let decoys = match (cfg.decoys && !cfg!(target_os = "macos"), simulated) {
         (true, false) => canary::plant_decoys(),
@@ -929,7 +968,7 @@ pub fn run_engine(
     engine.decoys = decoys.iter().map(|d| d.path.display().to_string().to_lowercase()).collect();
     let files = decoys.iter().map(|d| d.path.display().to_string()).collect();
     let watch = sources::ReadWatch::new(engine.rules.read_needles(), files);
-    engine.tracker.set_canaries(status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone()));
+    engine.tracker.set_canaries(placed(&status));
     // The lists only, not the whole YARA engine (compiling rules is costly).
     let iocs = crate::ioc::IocSet::load_with(crate::content::active_iocs(&crate::content::content_dir()).as_deref(), &config::iocs_dir());
     engine.set_c2(&iocs.c2_ips);
@@ -1002,8 +1041,16 @@ pub fn run_engine(
         if last_housekeeping.elapsed() >= Duration::from_secs(60) {
             last_housekeeping = Instant::now();
             canary::verify(&mut status.canaries);
-            if status.canaries.iter().any(|c| c.state != canary::State::Ok && c.state != canary::State::Failed) {
-                status.canaries = canary::plant(&folders);
+            let guard = if simulated { None } else { crate::folder_access::settings() };
+            if status.canaries.iter().any(|c| match c.state {
+                canary::State::Ok | canary::State::Failed => false,
+                // Allowed since, or Controlled folder access turned off.
+                canary::State::Blocked => guard != status.refused_under,
+                canary::State::Missing | canary::State::Changed => true,
+            }) {
+                let last = status.clone();
+                plant_canaries(&mut status, &folders, simulated, last);
+                engine.tracker.set_canaries(placed(&status));
             }
             let fresh = AvConfig::load().behaviour;
             if !fresh.enabled {

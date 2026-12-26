@@ -720,6 +720,7 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .ps("[System.Text.Encoding]::ASCII.GetString((Get-SecureBootUEFI dbx).bytes) -match 'Microsoft Windows Production PCA 2011'", true)
             .done(),
         "os.privacy.recall" => r(Auto).settings_of(f, id).ps("Get-WindowsOptionalFeature -Online -FeatureName Recall", true).done(),
+        "av.folder_access" => r(Auto).fix(FixRef::new("av.folder_access.allow")).open("defender_virus").done(),
         "av.defender.detections" => r(Manual).open("defender_virus").ps("Get-MpThreatDetection | Select-Object -First 20", true).done(),
 
         // --------------------------------------------------------- BitLocker
