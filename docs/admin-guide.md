@@ -1232,7 +1232,11 @@ an author and a licence, and copyleft or non-commercial rules are refused.
 **Tuning.** Learning mode (Protection, or `av.behaviour_learning_days`)
 makes heuristic ransomware verdicts alert-only for that many days after
 behaviour protection first starts; canary hits and backup deletion act from
-day one. A false alarm: **False alarm** on the detection resumes what was
+day one. A program with a valid signature that is flagged only because its
+files look encrypted (no canary touched, no mass rename, no detection rule on
+it) is frozen and stays frozen until a person chooses **Stop and quarantine**
+or **False alarm**; on a computer nobody watches, it waits. Windows' shell and
+service hosts are still stopped at once. A false alarm: **False alarm** on the detection resumes what was
 frozen and adds the program to `behaviour.allow_programs`. Detections are
 kept in `behaviour.json` (newest 200) and the monitor's state in
 `behaviour-status.json`, both in the AV data folder.

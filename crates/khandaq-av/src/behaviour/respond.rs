@@ -77,7 +77,10 @@ pub fn quarantinable(image: &Path) -> Result<(), String> {
 /// The processes to stop for a detection: its tree, plus anything frozen.
 /// A pid whose image no longer matches the detection (reused) is left alone.
 fn stop_targets(d: &Detection) -> Vec<u32> {
-    let snap = crate::procs::snapshot();
+    stop_targets_in(d, &crate::procs::snapshot())
+}
+
+fn stop_targets_in(d: &Detection, snap: &[crate::procs::ProcInfo]) -> Vec<u32> {
     let root = d.evidence.get("containment_root").and_then(|r| r.parse().ok()).unwrap_or(d.pid);
     let alive = |pid: u32| snap.iter().find(|p| p.pid == pid);
     let image_ok = |pid: u32| {
@@ -90,7 +93,11 @@ fn stop_targets(d: &Detection) -> Vec<u32> {
     };
     let mut out: Vec<u32> = Vec::new();
     if image_ok(root) {
-        out.extend(crate::procs::tree(&snap, &[root], std::process::id()));
+        out.extend(crate::procs::tree(snap, &[root], std::process::id()));
+    }
+    // A question can wait for days: with its program gone, the other pids may belong to anyone.
+    if d.state == State::Held && out.is_empty() {
+        return out;
     }
     for pid in &d.suspended {
         if alive(*pid).is_some() && !out.contains(pid) {
@@ -520,7 +527,7 @@ impl Action for NetBlock {
 }
 
 /// What the automatic response should plan for behaviour detections:
-/// stop and quarantine frozen ones; block C2 addresses when settings say so.
+/// stop and quarantine frozen ones, except those a person decides about; block C2 addresses when settings say so.
 /// `tried` holds detection ids already attempted.
 pub fn auto_candidates(records: &[Detection], cfg: &crate::config::Behaviour, tried: &HashSet<String>) -> Vec<FixRef> {
     let mut out = Vec::new();
@@ -528,7 +535,13 @@ pub fn auto_candidates(records: &[Detection], cfg: &crate::config::Behaviour, tr
         // Failed: the process could not be frozen (often: it had already
         // exited). Its program is still quarantined when that is safe.
         let ransom = matches!(d.kind, Kind::Ransomware | Kind::Canary | Kind::Recovery);
-        if d.state == State::Suspended || (d.state == State::Failed && ransom && cfg.stop_ransomware && d.quarantined.is_none()) {
+        if d.state == State::Suspended
+            || (d.state == State::Failed
+                && ransom
+                && cfg.stop_ransomware
+                && d.quarantined.is_none()
+                && !d.evidence.contains_key(super::ASK_FIRST))
+        {
             out.push(FixRef::new("av.behaviour.contain").arg("id", &d.id));
         } else if d.kind == Kind::Network
             && cfg.block_c2
@@ -569,6 +582,35 @@ mod tests {
         assert_eq!(c[1].args.get("ip").map(String::as_str), Some("192.0.2.7"));
         let tried: HashSet<String> = ["s1".to_string()].into();
         assert_eq!(auto_candidates(&recs, &cfg, &tried).len(), 1);
+    }
+
+    #[test]
+    fn a_held_program_waits_for_a_person() {
+        let cfg = crate::config::Behaviour::default();
+        let mut d = store::sample("h1", State::Held);
+        assert!(auto_candidates(std::slice::from_ref(&d), &cfg, &HashSet::new()).is_empty());
+        d.state = State::Failed;
+        d.evidence.insert(super::super::ASK_FIRST.into(), "Example Browser Inc".into());
+        assert!(auto_candidates(&[d], &cfg, &HashSet::new()).is_empty(), "could not be frozen: still not stopped unasked");
+    }
+
+    #[test]
+    fn a_late_answer_stops_no_program_that_reused_the_pid() {
+        let proc = |pid, exe: &str| crate::procs::ProcInfo {
+            pid,
+            parent: None,
+            name: "x".into(),
+            exe: Some(exe.into()),
+            cmd: String::new(),
+            args: Vec::new(),
+        };
+        let mut d = store::sample("h2", State::Held);
+        d.tree[1].image = d.image.clone();
+        d.suspended = vec![4242, 4243];
+        let there = [proc(4242, &d.image), proc(4243, "/opt/child")];
+        assert_eq!(stop_targets_in(&d, &there), [4242, 4243]);
+        let restarted = [proc(4242, "/opt/other"), proc(4243, "/opt/another")];
+        assert!(stop_targets_in(&d, &restarted).is_empty());
     }
 
     #[test]

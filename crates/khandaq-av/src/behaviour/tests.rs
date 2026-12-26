@@ -18,12 +18,16 @@ struct Fake {
     /// Programs a user exclusion covers.
     excluded: Vec<String>,
     folders: Vec<PathBuf>,
+    /// Al-Khandaq's own programs.
+    own: Vec<String>,
+    /// Freezing fails.
+    unfreezable: bool,
 }
 
 impl Effects for Fake {
     fn suspend(&mut self, root: u32) -> Vec<u32> {
         self.suspended.push(root);
-        vec![root]
+        if self.unfreezable { Vec::new() } else { vec![root] }
     }
     fn sample(&mut self, path: &Path) -> Option<(bool, bool)> {
         let p = path.display().to_string();
@@ -40,6 +44,9 @@ impl Effects for Fake {
     }
     fn is_folder(&mut self, path: &Path) -> bool {
         self.folders.iter().any(|f| f == path)
+    }
+    fn own_program(&mut self, image: &str) -> bool {
+        self.own.iter().any(|o| o == image)
     }
 }
 
@@ -105,6 +112,72 @@ fn ransomware_is_suspended_with_tree_and_attribution() {
     let f = finding(d);
     assert_eq!(f.status, Status::Fail);
     assert_eq!(f.evidence.get("response").map(String::as_str), Some("suspended"));
+}
+
+/// Rewrites files in place: only their contents look encrypted.
+fn rewrite_burst(e: &mut Engine, fx: &mut dyn Effects, pid: u32) -> Vec<(Kind, State)> {
+    let mut out = Output::default();
+    for i in 0..20 {
+        let file = format!(r"C:\Users\a\Documents\r{i}.docx");
+        e.handle(Event::new(Category::FileEvent, Source::Test, pid).with("TargetFilename", file), fx, &mut out);
+    }
+    std::thread::sleep(SAMPLE_DELAY + Duration::from_millis(50));
+    for _ in 0..10 {
+        e.tick(fx, &mut out);
+    }
+    out.detections.iter().map(|d| (d.kind, d.state)).collect()
+}
+
+#[test]
+fn weak_evidence_freezes_a_signed_program_and_asks() {
+    let browser = r"C:\Program Files\Example\browser.exe";
+    let app = r"C:\Program Files\Al-Khandaq\khandaq-app.exe";
+    let svchost = r"C:\Windows\System32\svchost.exe";
+    let mut fx = Fake { own: vec![app.into()], ..Default::default() };
+    for p in [browser, app, svchost] {
+        fx.signers.insert(p.into(), "Example Browser Inc".into());
+    }
+    let mut e = engine(false);
+    start(&mut e, &mut fx, 700, 100, browser, "browser.exe");
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 700), [(Kind::Ransomware, State::Held)]);
+    assert_eq!(fx.suspended, [700], "frozen all the same");
+    // The same program then renames what it encrypts: no longer weak.
+    let out = encrypt_burst(&mut e, &mut fx, 700, 20);
+    assert_eq!(out.detections.iter().map(|d| d.state).collect::<Vec<_>>(), [State::Suspended]);
+
+    // Unsigned, a service host, and a child of our own window: stopped at once.
+    start(&mut e, &mut fx, 701, 100, r"C:\Users\a\Downloads\tool.exe", "tool.exe");
+    start(&mut e, &mut fx, 702, 100, svchost, "svchost.exe");
+    start(&mut e, &mut fx, 703, 100, app, "khandaq-app.exe");
+    start(&mut e, &mut fx, 704, 703, browser, "browser.exe");
+    for pid in [701, 702, 704] {
+        assert_eq!(rewrite_burst(&mut e, &mut fx, pid), [(Kind::Ransomware, State::Suspended)], "{pid}");
+    }
+    // Strong evidence, and a detection rule on the file: the signature does not help.
+    start(&mut e, &mut fx, 705, 100, browser, "browser.exe");
+    let out = encrypt_burst(&mut e, &mut fx, 705, 20);
+    assert_eq!(out.detections[0].state, State::Suspended);
+    start(&mut e, &mut fx, 706, 100, browser, "browser.exe");
+    let mut flagged = RuleMatch(fx);
+    assert_eq!(rewrite_burst(&mut e, &mut flagged, 706), [(Kind::Ransomware, State::Suspended)]);
+
+    let mut fx = Fake { unfreezable: true, signers: flagged.0.signers, ..Default::default() };
+    start(&mut e, &mut fx, 707, 100, browser, "browser.exe");
+    assert_eq!(rewrite_burst(&mut e, &mut fx, 707), [(Kind::Ransomware, State::Failed)]);
+}
+
+#[test]
+fn a_canary_touched_after_weak_evidence_still_counts() {
+    let mut t = ransom::Tracker::new(ransom::Thresholds::default());
+    let canary = PathBuf::from("/home/a/canary.docx");
+    t.set_canaries([canary.clone()]);
+    let now = Instant::now();
+    let weak = (0..20).find_map(|i| {
+        let p = PathBuf::from(format!("/home/a/r{i}.docx"));
+        t.on_file(9, FileOp::Write, &p, now).0.or_else(|| t.on_sample(9, &p, true, false, now))
+    });
+    assert!(weak.is_some_and(|v| v.is_weak()));
+    assert!(matches!(t.on_file(9, FileOp::Write, &canary, now).0, Some(Verdict::Canary { .. })));
 }
 
 /// A script of side effects in which every program matches a YARA rule.

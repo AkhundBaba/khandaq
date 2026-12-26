@@ -41,6 +41,8 @@ pub enum State {
     Learning,
     /// Frozen; the automatic response will stop it and quarantine its program.
     Suspended,
+    /// Frozen on weak evidence; stays so until a person stops or releases it.
+    Held,
     /// Stopped (and its program quarantined, when that was safe).
     Contained,
     /// A person resumed it as a false alarm.

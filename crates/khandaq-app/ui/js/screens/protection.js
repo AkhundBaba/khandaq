@@ -23,7 +23,7 @@ import { contentCard } from "./selfupdate.js";
 import { draft, saveButton, setRow } from "./settings.js";
 
 /** Behaviour detection states a person can still act on, as `bh.state.*` keys. */
-const BH_ACTIVE = new Set(["alerted", "learning", "failed"]);
+const BH_ACTIVE = new Set(["alerted", "learning", "failed", "held"]);
 const BH_RANSOM = new Set(["ransomware", "canary", "recovery"]);
 /** Settings the organisation can lock: path in the settings, policy key. */
 const MANAGED = {
@@ -159,7 +159,7 @@ function behaviourEvent(ctx, d) {
     acts: [
       BH_ACTIVE.has(d.state) && d.kind !== "network" ? act("rs-btn small", t("bh.contain"), "av.behaviour.contain", { id: d.id }) : null,
       d.kind === "network" && d.evidence?.ip ? act("rs-btn small", t("bh.block_ip", { ip: d.evidence.ip }), "av.net.block", { ip: d.evidence.ip, id: d.id }) : null,
-      ["suspended", "contained", "learning"].includes(d.state) ? act("link", t("bh.release"), "av.behaviour.release", { id: d.id, allow: "1" }) : null,
+      ["suspended", "held", "contained", "learning"].includes(d.state) ? act("link", t("bh.release"), "av.behaviour.release", { id: d.id, allow: "1" }) : null,
       BH_RANSOM.has(d.kind) && ctx.info.os === "windows" ? act("link", t("bh.cfa"), "fix.setting", { setting: "win.defender_cfa" }) : null,
     ],
   };

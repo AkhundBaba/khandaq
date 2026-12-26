@@ -26,7 +26,9 @@
 //! ([`allowed`]), canaries are hidden and kept out of cloud sync, Explorer
 //! deleting a canary only recreates it, and a learning period (default three
 //! days) makes heuristic verdicts alert-only while it runs. Canary hits and
-//! recovery tampering (shadow copy deletion) act from day one.
+//! recovery tampering (shadow copy deletion) act from day one. A signed
+//! program flagged only for how its files look is frozen and a person decides
+//! ([`State::Held`]).
 //!
 //! **AI agents.** Every event is tagged with the nearest AI agent in its
 //! process ancestry (`AgentName`, `AgentProcessId`; the agent list is
@@ -632,8 +634,17 @@ impl Engine {
         } else if heuristic && self.learning() && !self.rule_flagged.contains(&image.to_ascii_lowercase()) && !fx.matches_rule(&image) {
             d.state = State::Learning;
         } else if self.cfg.stop_ransomware {
+            let signer = if v.is_weak() { self.ask_first(pid, &image, fx) } else { None };
             d.suspended = fx.suspend(pid);
-            d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+            d.state = match (d.suspended.is_empty(), &signer) {
+                (true, _) => State::Failed,
+                (false, Some(_)) => State::Held,
+                (false, None) => State::Suspended,
+            };
+            if let Some(s) = signer {
+                // Also keeps the automatic response away when freezing failed.
+                d.evidence.insert(ASK_FIRST.into(), s);
+            }
         } else {
             d.state = State::Alerted;
         }
@@ -692,6 +703,18 @@ impl Engine {
         }
     }
 
+    /// The signer of a program that weak evidence may only freeze, not stop.
+    /// Not for the shell, service hosts and Al-Khandaq's own window: frozen
+    /// for long they would lock the computer, or the very place to answer.
+    fn ask_first(&self, pid: u32, image: &str, fx: &mut dyn Effects) -> Option<String> {
+        if is_host(image) || self.rule_flagged.contains(&image.to_ascii_lowercase()) {
+            return None;
+        }
+        let signer = fx.signer(image).filter(|s| !s.trim().is_empty())?;
+        let ours = self.procs.ancestry(pid).iter().any(|p| fx.own_program(&p.image));
+        (!ours && !fx.matches_rule(image)).then_some(signer)
+    }
+
     fn detection(&self, pid: u32, kind: Kind, title: &str, level: &str, summary: &str) -> Detection {
         let chain = self.procs.ancestry(pid);
         let me = chain.first();
@@ -732,6 +755,9 @@ fn add_agent(d: &mut Detection, agent: &str, pid: Option<u32>) {
     }
 }
 
+/// Evidence key: the program's signer, when a person decides instead of the automatic response.
+pub(crate) const ASK_FIRST: &str = "signed_by";
+
 /// The event a detection becomes, for history, notifications and SIEM.
 pub fn finding(d: &Detection) -> Finding {
     let severity = match d.level.as_str() {
@@ -750,34 +776,34 @@ pub fn finding(d: &Detection) -> Finding {
     let name = event::file_name(&d.image).unwrap_or("a program");
     let response = match d.state {
         State::Suspended => " It was frozen and will be stopped.",
+        State::Held => " It is frozen until you decide: open Protection to stop it or mark it as a false alarm.",
         State::Contained => " It was stopped.",
         State::Learning => " Learning mode: it was not stopped.",
         State::Failed => " It could not be stopped.",
         _ => "",
     };
-    let mut f =
-        Finding::new(MONITOR_ID, Domain::Software, severity, status, format!("{name} (process {}) {}.{response}", d.pid, d.summary))
-            .key(
-                "sum.av.behaviour.detected",
-                &[
-                    ("process", name),
-                    ("pid", &d.pid.to_string()),
-                    ("title", &d.title),
-                    ("author", &d.rule_author),
-                    ("state", state_name(d.state)),
-                ],
-            )
-            .evidence("detection_id", &d.id)
-            .evidence("kind", kind_name(d.kind))
-            .evidence("title", &d.title)
-            .evidence("rule", if d.rule_id.is_empty() { &d.title } else { &d.rule_id })
-            .evidence("rule_author", &d.rule_author)
-            .evidence("rule_license", &d.rule_license)
-            .evidence("process", name)
-            .evidence("pid", d.pid)
-            .evidence("path", &d.image)
-            .evidence("tree", d.tree_label())
-            .evidence("response", state_name(d.state));
+    let pid = d.pid.to_string();
+    let f = Finding::new(MONITOR_ID, Domain::Software, severity, status, format!("{name} (process {pid}) {}.{response}", d.summary));
+    let f = if d.state == State::Held {
+        f.key("sum.av.behaviour.held", &[("process", name), ("pid", &pid)])
+    } else {
+        f.key(
+            "sum.av.behaviour.detected",
+            &[("process", name), ("pid", &pid), ("title", &d.title), ("author", &d.rule_author), ("state", state_name(d.state))],
+        )
+    };
+    let mut f = f
+        .evidence("detection_id", &d.id)
+        .evidence("kind", kind_name(d.kind))
+        .evidence("title", &d.title)
+        .evidence("rule", if d.rule_id.is_empty() { &d.title } else { &d.rule_id })
+        .evidence("rule_author", &d.rule_author)
+        .evidence("rule_license", &d.rule_license)
+        .evidence("process", name)
+        .evidence("pid", d.pid)
+        .evidence("path", &d.image)
+        .evidence("tree", d.tree_label())
+        .evidence("response", state_name(d.state));
     if !d.attack.is_empty() {
         f = f.evidence("attack", d.attack.join(","));
     }
@@ -795,6 +821,7 @@ pub fn state_name(s: State) -> &'static str {
         State::Alerted => "alerted",
         State::Learning => "learning",
         State::Suspended => "suspended",
+        State::Held => "held",
         State::Contained => "contained",
         State::Released => "released",
         State::Failed => "failed",

@@ -51,6 +51,12 @@ pub enum Verdict {
 }
 
 impl Verdict {
+    /// Only the look of the contents speaks for encryption: no canary was
+    /// touched and no files were renamed to one new extension.
+    pub fn is_weak(&self) -> bool {
+        matches!(self, Self::Encryption { new_extension: None, .. })
+    }
+
     pub fn summary(&self) -> String {
         match self {
             Self::Canary { path, op } => format!("changed a ransomware canary file ({op} {})", path.display()),
@@ -105,6 +111,8 @@ struct Activity {
     removed: HashSet<PathBuf>,
     simulated: bool,
     reported: bool,
+    /// Reported on [`Verdict::is_weak`] evidence only: stronger evidence is still reported.
+    weak_reported: bool,
 }
 
 const MAX_CHANGES: usize = 4096;
@@ -336,16 +344,23 @@ impl Tracker {
         if !(mass_ext || mass_encrypt) {
             return None;
         }
-        a.reported = true;
         let renames = top.as_ref().map_or(0, |(_, n)| *n);
-        Some(Verdict::Encryption {
+        let v = Verdict::Encryption {
             files: distinct,
             encrypted,
             renames,
             new_extension: top.filter(|(_, n)| *n >= 3).map(|(e, _)| e),
             examples: a.encrypted.iter().rev().take(5).map(|(_, p)| p.clone()).collect(),
             simulated: a.simulated,
-        })
+        };
+        if v.is_weak() {
+            if std::mem::replace(&mut a.weak_reported, true) {
+                return None;
+            }
+        } else {
+            a.reported = true;
+        }
+        Some(v)
     }
 
     /// Drops what is known about `pid` (it exited, or was handled).
