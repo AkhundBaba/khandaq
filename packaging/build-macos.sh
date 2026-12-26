@@ -170,7 +170,7 @@ if [ -n "$SIGNING_KIT" ]; then
 else
 if [ "$SKIP_BUILD" = 0 ]; then
     if [ ! -d "${KHANDAQ_LICENSED_FONTS_DIR:-}" ]; then
-        echo "warning: KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari fall back to Noto Naskh Arabic." >&2
+        echo "warning: KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari fall back to Noto Sans Arabic." >&2
     fi
     PACKAGES=(-p khandaq-agent -p khandaq-av -p khandaq-cli -p khandaq-app)
     [ "$AGENT_ONLY" = 1 ] && PACKAGES=(-p khandaq-agent -p khandaq-av -p khandaq-cli)

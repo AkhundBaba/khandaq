@@ -197,6 +197,12 @@ If Al-Khandaq helps you, you can support it: see <https://www.al-khandaq.com/don
 
 The Overview is the first screen. Press **Alt+1** to return to it from anywhere.
 
+The app has two detail levels (**Settings**, then **Detail**). **Simple**, which a new install starts with, shows five pages: **Home**, **Problems**, **Protection**, **Updates** and **Settings**. **Expert** shows all nine, and calls the first two **Overview** and **Findings**. This guide uses the Expert names. **Alt+1** to **Alt+9** open the pages in the order the side rail shows them, so the numbers in this guide are the Expert ones.
+
+The side rail is on every page. It holds **Scan now**, the pages, the score with the time of the last scan, and a switch between light and dark. The light behind the page follows the verdict.
+
+The Overview draws the computer as four lines: network, software, operating system and hardware. A straight line means nothing was found, a trench is a problem, and dots are checks that couldn't run. Press a trench to see what is behind it and how to fix it; **All four layers** or **Esc** takes you back.
+
 ![The Overview screen](../crates/khandaq-app/docs/screenshots/overview.png)
 
 ### The score
@@ -215,11 +221,11 @@ A check only ever costs its single worst problem. For example, a check that find
 
 These cost nothing: checks that passed, checks that couldn't run, and problems a person accepted.
 
-Under the score you see "*n* failed · *n* warnings · *n* passed", and, when it applies, "*n* checks couldn't run".
+Scroll down, under the lines, to see "Results: *n* failed · *n* warnings · *n* passed". **What does *n* mean?** there explains the score and names the problems that cost the most points.
 
 ### The verdict
 
-Above the headline is one of these verdicts:
+Beside the score is one of these verdicts, and the headline says it in a sentence:
 
 | Verdict | Headline | What it means |
 |---|---|---|
@@ -240,29 +246,30 @@ Things to know:
 
 A check that couldn't run is not a pass. It means Al-Khandaq doesn't know. The setting might be fine, or it might be the problem. That is why an important check that couldn't run makes the verdict Incomplete instead of Safe.
 
-The **What we couldn't check** card on the right lists these checks. In the Findings screen, use the **Couldn't check** filter to see each one and why it didn't run.
+**What we couldn't check**, under the lines, lists these checks. In the Findings screen, open **All results** and use the **Couldn't run** filter to see each one and why it didn't run.
 
 Common reasons:
 
-- **It needs administrator rights** (Windows) or root (Ubuntu). The top bar says "*n* checks need administrator rights" or "*n* checks need root".
+- **It needs administrator rights** (Windows) or root (Ubuntu). **What we couldn't check** says "These need administrator rights" or "These need root".
 - **It took too long.** Each check has a time limit, usually 30 seconds. The finding says "Took too long (over 30 s); stopped waiting for it".
 - **It can't apply here.** For example, attack surface reduction rules are reported as couldn't check when Microsoft Defender is not the active antivirus.
 
 ### Run with administrator rights for full results
 
-The installed service runs as SYSTEM on Windows and as root on Ubuntu, so it can run every check. Look at the **This computer** card: **Rights** should say **Administrator** and **Service** should say **Running** with a version number.
+The installed service runs as SYSTEM on Windows and as root on Ubuntu, so it can run every check. Look at **This computer**, under the lines: **Service rights** should say **Administrator** and **Service** should say **Running** with a version number.
 
-If **Rights** says **Standard user**, the agent is not running as the installed service, and administrator-only checks are skipped. Start the service (see [the app says the background service isn't running](#the-app-says-the-background-service-isnt-running)). Opening the app as administrator does not change this, because the checks run in the agent, not in the app.
+If **Service rights** says **Standard user**, the agent is not running as the installed service, and administrator-only checks are skipped. Start the service (see [the app says the background service isn't running](#the-app-says-the-background-service-isnt-running)). Opening the app as administrator does not change this, because the checks run in the agent, not in the app.
 
 ### The rest of the Overview
 
-- **The four layers**: Network, Software, Operating system, Hardware. Each shows its problems or "All clear". Select a layer to see its findings.
-- **Fix first**: the top three problems in the order Al-Khandaq recommends (see [Fix first](#fix-first)). Choose **Full list** to open the Expert screen.
+- **Show me how**: opens the problem Al-Khandaq recommends fixing first (see [Fix first](#fix-first)).
+- **The names of the four layers**: select one to see only its findings.
+- **Find a check, a problem or an action**: type a few letters to jump to it.
 - **Since the last scan**: problems that are NEW since the previous scan, and how many are unchanged.
 - **Think you've been hacked?**: opens the incident page (see [If you think you've been hacked](#11-if-you-think-youve-been-hacked)).
 - **This computer**: system, role (laptop, desktop, server or domain controller), how many checks ran, how long the last scan took, rights and service version.
 
-The top bar shows when the last scan ran. **Scan now** asks the agent to run all checks again; results replace what you see when it finishes.
+The side rail shows when the last scan ran. **Scan now** asks the agent to run all checks again; results replace what you see when it finishes.
 
 ---
 
@@ -274,15 +281,15 @@ Open **Findings** (Alt+2), or select a problem on the Overview.
 
 ### The list
 
+**What to fix** shows the climb from your score to a safe one, with the points each fix gives, and then the problems in groups: **Needed for Safe**, **One approval each** and **Do it yourself**. **All results** shows every result, with filters.
+
 Each finding has a level:
 
 - **Critical**, **High**, **Warning**: problems, worst first.
 - **Info**: worth knowing, not a problem.
-- **Couldn't check**: the check didn't run.
+- **Couldn't check**: the check didn't run (its filter is called **Couldn't run**).
 
-Checks that passed are not listed here; the layer cards on the Overview name some of them, and `khandaq scan -v` lists them all.
-
-Filter with **All**, **Critical**, **High**, **Warnings** (includes Info), **Couldn't check** and **Decided ◆** (problems someone accepted; shown only when there are some). Accepted problems appear only under **Decided ◆**.
+In **All results**, filter with **All** (every result, checks that passed included), **Problems**, **Critical**, **High**, **Warnings** and **Couldn't run**. **Auto-fixable**, **Info** and **Decided ◆** (problems someone accepted) show only when there are some. `khandaq scan -v` also lists every result.
 
 ### The finding detail
 
@@ -371,7 +378,7 @@ To reverse either decision, open the finding and choose **Undo this decision**. 
 
 ## 10. Use the Expert screen
 
-Open **Expert** (Alt+3). It has four tabs: **Fix first**, **Essential Eight**, **Hardening** and **Changes**.
+Open **Expert** (Alt+3). It is there when **Detail** in Settings is **Expert**, and has five tabs: **Fix first**, **Essential Eight**, **Frameworks**, **Hardening** and **Changes**.
 
 At the top, a line says what kind of computer Al-Khandaq thinks this is, and why, for example "This computer is a Laptop. It has a battery." This changes the order of Fix first and adds notes. It never hides a problem or changes the score.
 
@@ -383,7 +390,7 @@ If the screen says "Not available from this service", the agent is older than th
 
 Every problem, one row per check, in the order Al-Khandaq recommends fixing them. Nothing is hidden.
 
-The order depends on how serious the problem is and on reasons shown as chips:
+The order depends on how serious the problem is and on the reasons shown under it:
 
 - **Attackers use this**: a known exploited vulnerability.
 - **Reachable from the network**.
@@ -392,7 +399,7 @@ The order depends on how serious the problem is and on reasons shown as chips:
 - **Matters for this computer**: for example, Remote Desktop matters more on a laptop than on a server.
 - **Warning only**.
 
-A second chip shows the effort: **One click**, **Manual steps** or **Bigger job** (firmware, hardware or reinstalling the operating system).
+The last word shows the effort: **One click**, **Manual steps** or **Bigger job** (firmware, hardware or reinstalling the operating system).
 
 Each row has the fix button when there is one, and **See details**.
 
@@ -452,7 +459,7 @@ Problems found the first time are not changes. A change nobody planned can be th
 
 ## 11. If you think you've been hacked
 
-On the Overview, in the **Think you've been hacked?** card, choose **I think I've been hacked**.
+On the Overview, under the lines, find **Think you've been hacked?** and choose **I think I've been hacked**.
 
 ![The incident page](../crates/khandaq-app/docs/screenshots/expert-triage.png)
 
@@ -819,7 +826,7 @@ Each check has a time limit, usually 30 seconds. A busy or slow computer can go 
 
 ### The verdict is Incomplete
 
-Nothing known is wrong, but Al-Khandaq couldn't confirm the computer is safe. Open **Findings** and filter by **Couldn't check** to see which checks didn't run and why, then follow the steps above.
+Nothing known is wrong, but Al-Khandaq couldn't confirm the computer is safe. Open **Findings**, then **All results**, and filter by **Couldn't run** to see which checks didn't run and why, then follow the steps above.
 
 ### Something says "This is an organisation feature"
 

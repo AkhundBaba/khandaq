@@ -21,13 +21,13 @@ tells you what needs attention, and only changes something after an administrato
 
 <br>
 
-**181 checks** · **Windows, macOS, Linux** · **English, Dari, Pashto** · **0 telemetry** · **1,700+ tests, 11 fuzz targets** · **signed releases with SBOMs**
+**222 checks** · **Windows, macOS, Linux** · **English, Dari, Pashto** · **0 telemetry** · **1,900+ tests, 11 fuzz targets** · **signed releases with SBOMs**
 
 <br>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/tour-dark.webp">
-  <img src="docs/presentation/readme/tour-light.webp" alt="An animated tour of the app with demonstration data: the Overview, the Problems list, Protection, Expert view's Fix first list, the incident first-steps page, the 90-day History chart and Updates." width="920">
+  <img src="docs/presentation/readme/tour-light.webp" alt="An animated tour of the app with demonstration data: Home with the computer drawn as four lines, the Problems list, Protection, Expert view's Fix first list, the incident first-steps page, the 90-day History chart and Updates." width="920">
 </picture>
 
 <sub><em>Demonstration data only: these screens come from the app’s built-in demo, not from a live system or a real scan.</em></sub>
@@ -40,7 +40,7 @@ Most people cannot tell whether their computer is set up safely, and most securi
 
 | | |
 |---|---|
-| **Four layers** | Hardware and firmware, operating system, installed software and network: more than 180 checks across Windows, Ubuntu and macOS ([full list](docs/features.md)). |
+| **Four layers** | Hardware and firmware, operating system, installed software and network: more than 220 checks across Windows, Ubuntu and macOS ([full list](docs/features.md)). |
 | **Plain language** | Each finding says what was seen, why it matters and what to do, in English, Dari (fa-AF) and Pashto, with right-to-left layouts. |
 | **You stay in charge** | Fixes are planned first, need administrator approval, are audited, and can be undone where the platform allows. Nothing is changed silently. |
 | **Private by default** | No telemetry and no crash reports. Every network connection is [documented](docs/privacy-connections.md), and optional lookups can be turned off. |
@@ -70,15 +70,15 @@ They work well together: on Windows, Al-Khandaq checks that Microsoft Defender i
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/findings-dark.webp">
-        <img src="docs/presentation/readme/findings-light.webp" alt="The Problems screen: a finding about an end-of-life Office release, with steps to fix it and the evidence" width="100%">
+        <img src="docs/presentation/readme/findings-light.webp" alt="The Problems screen: a line climbing from the score of 71 past the safe mark at 80, then an end-of-life Office release with why it matters and how to fix it" width="100%">
       </picture>
       <h4>Findings you can act on</h4>
-      Each problem has a severity, the evidence behind it and the steps to fix it. Accept a risk you cannot fix yet, with a name and a date to look again.
+      Problems shows the climb to a safe score and how many points each fix gives. Each problem has a severity, the evidence behind it and the steps to fix it. Accept a risk you cannot fix yet, with a name and a date to look again.
     </td>
     <td width="50%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/presentation/readme/protection-dark.webp">
-        <img src="docs/presentation/readme/protection-light.webp" alt="The Protection screen: Microsoft Defender status and on-demand malware scans" width="100%">
+        <img src="docs/presentation/readme/protection-light.webp" alt="The Protection screen: Microsoft Defender's status and today's scans and detections on one time line" width="100%">
       </picture>
       <h4>Malware scanning, as a second opinion</h4>
       YARA-X rules, scans on demand, monitored folders and quarantine. On Windows it checks that Microsoft Defender is on and current; it does not replace it.
