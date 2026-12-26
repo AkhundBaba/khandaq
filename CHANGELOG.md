@@ -5,6 +5,20 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## 1.1.0
 
+- Findings checked against a real personal PC, and corrected. Signed-out service
+  and sandbox accounts no longer raise "profiles not checked" (they are named in
+  the details). A PC no organisation manages no longer gets LAPS, AppLocker or
+  Constrained Language Mode advice; Smart App Control is suggested there
+  instead, as an optional step. File sharing ports that Windows Firewall blocks,
+  Hyper-V's internal switches, SYSTEM in `docker-users`, Gradle and Kotlin build
+  daemons, one MCP server per AI session, `<your key>` placeholders and 50 GB or
+  more of free space are not problems. An extension that only talks to its own
+  installed program is no longer called "very broad". Batch files in a path with
+  spaces are found. The BlackLotus revocation is Low and says it cannot be
+  undone. Two passes were wrong: Windows Hello counted accounts without a PIN,
+  and a Wi-Fi connection Windows would not describe was shown as "not
+  connected".
+
 - New look for the whole app. A side rail holds Scan now, the
   sections, the score with the last scan's time, and a light and dark switch.
   Home draws the computer as four lines (network, software, operating system,
