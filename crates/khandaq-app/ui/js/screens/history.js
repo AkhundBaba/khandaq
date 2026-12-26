@@ -8,7 +8,7 @@ import { when } from "../format.js";
 import { t } from "../i18n.js";
 import { level, said } from "../model.js";
 import { approver } from "./sections.js";
-import { levelWord, logRow } from "./common.js";
+import { levelWord, logRow, reach } from "./common.js";
 import { auditTitle } from "./selfupdate.js";
 import { compareAndExport, trendSection } from "./trend.js";
 
@@ -26,6 +26,20 @@ export function runOf(outcome, runs = []) {
   const [from, to] = [outcome.started_at, outcome.finished_at].map((v) => new Date(v).getTime());
   const found = runs.filter((r) => { const at = new Date(r.applied_at).getTime(); return at >= from && at <= to; });
   return found.length === 1 ? found[0] : null;
+}
+
+const NAMES = 3;
+
+/** What a change was about: "chrome.exe × 14, conhost.exe". Process numbers and folders say nothing here; the failed ones are listed in full. */
+export function touched(outcome) {
+  const names = new Map();
+  for (const i of outcome.items) {
+    const name = /^([A-Za-z]:\\|\/)/.test(i.name) ? i.name.split(/[\\/]/).pop() : i.name.replace(/ \(process \d+\)$/, "");
+    names.set(name, (names.get(name) || 0) + 1);
+  }
+  if (!names.size) return t("history.items", { n: 0 });
+  const shown = [...names].slice(0, NAMES).map(([name, n]) => h("bdi", {}, n > 1 ? `${name} × ${n}` : name));
+  return [shown.flatMap((x, i) => (i ? [", ", x] : [x])), names.size > NAMES ? [" ", t("history.others", { n: names.size - NAMES })] : null];
 }
 
 function undoRun(ctx, outcome) {
@@ -51,10 +65,13 @@ export function history(ctx) {
     trendSection(ctx),
     group("h-actions", t("history.changes"), audit.length ? h("ol", { class: "rows" }, audit.map((o) => {
       const failed = o.items.filter((i) => !i.succeeded);
-      return logRow(o.finished_at, sev(OUTCOME_GLYPH[o.status] || "info", t(`outcome.${o.status}`)), [
-        h("b", {}, title(o.action_id)), h("small", {}, t("history.items", { n: o.items.length }), o.reboot_required ? [" · ", t("history.restart")] : null, " · ", approver(o)),
+      const row = logRow(o.finished_at, sev(OUTCOME_GLYPH[o.status] || "info", t(`outcome.${o.status}`)), [
+        h("b", {}, title(o.action_id)), h("small", {}, touched(o), o.reboot_required ? [" · ", t("history.restart")] : null, " · ", approver(o)),
         failed.length ? h("ul", { class: "plain hist-failed" }, failed.map((i) => h("li", {}, i.name, i.detail ? ` · ${i.detail}` : ""))) : null,
       ], undoRun(ctx, o));
+      if (!ctx.target?.key || ctx.target.key !== o.finished_at) return row;
+      row.setAttribute("tabindex", "-1");
+      return reach(ctx, row);
     })) : none(ctx.auditError || t("history.changes_none"))),
     group("h-decisions", t("history.decisions"), decisions.length ? h("ul", { class: "rows" }, decisions.map((a) => logRow(a.at, mono(a.check_id, "mono-ltr"),
       [decisionLine(a), a.subject ? h("small", {}, mono(a.subject)) : null],

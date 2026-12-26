@@ -85,7 +85,7 @@ pub fn on_poll(status: Option<&Value>) {
     if let Some(ev) = event {
         tracing::warn!(?ev, "agent silent / back");
         let msg = notify::silence_toast(ev, lang());
-        show(&msg.title, &msg.body);
+        show(&msg);
     }
     let Some(status) = status else { return };
     let Some(data) = serde_json::from_value::<StatusData>(status.clone()).ok() else { return };
@@ -97,12 +97,22 @@ pub fn on_poll(status: Option<&Value>) {
         save_state(&state);
     }
     if let Some(msg) = msg {
-        show(&msg.title, &msg.body);
+        show(&msg);
     }
 }
 
-fn show(title: &str, body: &str) {
-    if un::show(title, body) {
+/// Opens what an alert names when it is clicked, also one from before this start.
+pub fn listen(app: &tauri::AppHandle) {
+    let app = app.clone();
+    un::on_click(move |link| match crate::links::parse(link) {
+        Some(target) => crate::navigate(&app, target),
+        None => crate::open_main(&app, None),
+    });
+}
+
+fn show(msg: &notify::ToastMsg) {
+    let (title, body) = (&msg.title, &msg.body);
+    if un::show(title, body, &msg.launch) {
         return;
     }
     // Not running from the app bundle (a bare binary in development):
@@ -122,19 +132,60 @@ fn show(title: &str, body: &str) {
 /// app runs from, so alerts show as Al-Khandaq with its icon. macOS asks the
 /// person once whether the app may show alerts.
 mod un {
-    use std::sync::Once;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::{Once, OnceLock};
 
-    use block2::RcBlock;
-    use objc2::runtime::Bool;
+    use block2::{DynBlock, RcBlock};
+    use objc2::rc::Retained;
+    use objc2::runtime::{Bool, NSObject, NSObjectProtocol, ProtocolObject};
+    use objc2::{AnyThread, define_class, msg_send};
     use objc2_foundation::{NSBundle, NSError, NSString};
     use objc2_user_notifications::{
-        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNNotificationSound, UNUserNotificationCenter,
+        UNAuthorizationOptions, UNMutableNotificationContent, UNNotificationRequest, UNNotificationResponse, UNNotificationSound,
+        UNUserNotificationCenter, UNUserNotificationCenterDelegate,
     };
 
-    pub fn show(title: &str, body: &str) -> bool {
-        let bundled = NSBundle::mainBundle().bundleIdentifier().is_some_and(|id| id.to_string() == super::BUNDLE_ID);
-        if !bundled {
+    type OnClick = Box<dyn Fn(&str) + Send + Sync>;
+    static CLICKED: OnceLock<OnClick> = OnceLock::new();
+
+    define_class!(
+        // SAFETY: NSObject has no subclassing requirements, and this has no state.
+        #[unsafe(super(NSObject))]
+        #[name = "KhandaqAlertClicks"]
+        struct Clicks;
+
+        unsafe impl NSObjectProtocol for Clicks {}
+
+        unsafe impl UNUserNotificationCenterDelegate for Clicks {
+            #[unsafe(method(userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:))]
+            fn clicked(&self, _center: &UNUserNotificationCenter, response: &UNNotificationResponse, done: &DynBlock<dyn Fn()>) {
+                let id = response.notification().request().identifier().to_string();
+                if let Some(run) = CLICKED.get() {
+                    run(id.split_once(' ').map_or("", |(_, link)| link));
+                }
+                done.call(());
+            }
+        }
+    );
+
+    fn bundled() -> bool {
+        NSBundle::mainBundle().bundleIdentifier().is_some_and(|id| id.to_string() == super::BUNDLE_ID)
+    }
+
+    /// Calls `run` with the link of each alert that is clicked. macOS wants
+    /// this set while the app starts, to hand over the click that started it.
+    pub fn on_click(run: impl Fn(&str) + Send + Sync + 'static) {
+        if !bundled() || CLICKED.set(Box::new(run)).is_err() {
+            return;
+        }
+        let clicks: Retained<Clicks> = unsafe { msg_send![Clicks::alloc(), init] };
+        UNUserNotificationCenter::currentNotificationCenter().setDelegate(Some(ProtocolObject::from_ref(&*clicks)));
+        // The centre keeps only a weak reference; this one lives as long as the app.
+        std::mem::forget(clicks);
+    }
+
+    pub fn show(title: &str, body: &str, link: &str) -> bool {
+        if !bundled() {
             return false;
         }
         let center = UNUserNotificationCenter::currentNotificationCenter();
@@ -150,7 +201,8 @@ mod un {
         content.setBody(&NSString::from_str(body));
         content.setSound(Some(&UNNotificationSound::defaultSound()));
         static NEXT: AtomicU64 = AtomicU64::new(1);
-        let id = NSString::from_str(&format!("org.alkhandaq.alert.{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        // The identifier carries the link: it outlives this process with the alert.
+        let id = NSString::from_str(&format!("org.alkhandaq.alert.{} {link}", NEXT.fetch_add(1, Ordering::Relaxed)));
         let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&id, &content, None);
         let added = RcBlock::new(|error: *mut NSError| {
             if !error.is_null() {

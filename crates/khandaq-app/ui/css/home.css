@@ -8,6 +8,7 @@
 
 .say { position: absolute; z-index: 3; inset-inline-start: var(--gutter); inset-block-start: clamp(10px, 3.4vh, 44px); max-width: min(580px, 56%); }
 .say p { margin: 8px 0 16px; max-width: 52ch; color: var(--soft); text-wrap: pretty; }
+.say .legend { margin: 14px 0 0; font-size: 13px; line-height: 1.5; }
 .stage .back { position: absolute; z-index: 3; inset-inline-start: var(--gutter); inset-block-start: clamp(10px, 3.4vh, 44px); color: var(--soft); }
 .stage .back:hover { color: var(--ink); }
 

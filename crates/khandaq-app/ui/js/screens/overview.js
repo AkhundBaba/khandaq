@@ -6,11 +6,11 @@ import { diamond, drawing, glyph, h, icon, mono, sev } from "../dom.js";
 import { ago, clock, duration, isStale } from "../format.js";
 import { rtl, t } from "../i18n.js";
 import { Lines, spread, strandAt, trenchSize } from "../lines.js";
-import { checkTitle, fullScan, prioritySummary, said } from "../model.js";
+import { checkTitle, fullScan, headline, prioritySummary, refOf, said } from "../model.js";
 import { band, gainIfFixed, isExpert } from "../mode.js";
 import { glossed } from "../glossary.js";
 import { labelWidths, shortName, trenches } from "../trenches.js";
-import { levelWord, offlineState, unknownCard } from "./common.js";
+import { canStartService, checkAgain, levelWord, offlineState, unknownCard } from "./common.js";
 import { fixAllButton, remedyParts } from "../remedy.js";
 import { homeUpdateLine } from "./selfupdate.js";
 
@@ -24,7 +24,8 @@ let lines = null;
 
 export function overview(ctx) {
   const m = ctx.m;
-  if (!m.report && !m.online) return offlineState(ctx);
+  // Not running: starting it is the one next step. Old results wait behind a link.
+  if (!m.online && (!m.report || canStartService(ctx))) return offlineState(ctx);
   homeUpdateLine(ctx);
   const ui = (ctx.ui.home ||= { open: null });
   const scanning = fullScan(m);
@@ -61,10 +62,12 @@ function close(ctx) {
 /** The headline, the next step in one sentence, and its button: the page's one main button. */
 function say(ctx, layers, scanning) {
   const m = ctx.m;
+  const cuts = !scanning && layers.some((l) => l.items.some((x) => !x.unknown));
   const words = (title, text, ...actions) => h("div", { class: "say" },
     h("h1", { class: "display", id: "verdict", tabindex: "-1" }, title),
     text ? h("p", {}, text) : null,
-    actions.some(Boolean) ? h("div", { class: "line wrap gap-3" }, actions) : null);
+    actions.some(Boolean) ? h("div", { class: "line wrap gap-3" }, actions) : null,
+    cuts ? h("p", { class: "legend" }, t("home.legend")) : null);
   if (scanning) {
     const p = m.status.scan_progress;
     return words(t("scan.running"), p?.current_check ? t("scan.progress", { title: checkTitle(p.current_check, p.current_title || p.current_check, m.platform?.family) }) : null);
@@ -74,7 +77,10 @@ function say(ctx, layers, scanning) {
       h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: (e) => ctx.scanNow(e.currentTarget) }, icon("scan"), t("firstrun.check.start")));
   }
   const s = m.score;
-  const head = t(`overview.head_${s.verdict}`, { n: s.verdict === "critical" ? m.counts.crit : m.problems.length });
+  // The serious ones by number, then how many smaller ones there are: 45 of anything is no place to start.
+  const serious = s.verdict === "critical" ? m.counts.crit : m.counts.crit + m.counts.bad;
+  const smaller = serious ? m.problems.length - serious : 0;
+  const head = s.verdict === "at_risk" && serious ? t("overview.head_serious", { n: serious }) : t(`overview.head_${s.verdict}`, { n: serious || m.problems.length });
   // The agent's first priority, else the worst problem, else what could not be checked.
   const p = ctx.insights?.priorities?.[0];
   const f = p ? m.problems.find((x) => x.check_id === p.check_id) : m.problems[0];
@@ -82,7 +88,7 @@ function say(ctx, layers, scanning) {
   if (p || f) {
     const id = p?.check_id || f.check_id;
     const shown = layers.some((l) => l.items.some((x) => x.id === id));
-    return words(head, glossed(t("overview.lede_top", { summary: p ? prioritySummary(m, p) : f.summary }), "next"),
+    return words(head, [glossed(t("overview.lede_top", { summary: p ? prioritySummary(m, p) : headline(f) }), "next"), smaller ? [" ", t("overview.then_smaller", { n: smaller })] : null],
       go(() => (shown ? openTrench(ctx, id) : ctx.nav("findings", f?.key ?? null))), all);
   }
   if (m.unknown.length) {
@@ -134,14 +140,18 @@ function tag(ctx, x, domain) {
   const lead = x.findings[0];
   const rest = x.findings.length - 1;
   const gain = x.gain ? t("score.gain", { n: x.gain }) : null;
-  const text = x.more ? t("prio.more", { n: x.more }) : x.unknown ? t("overview.layer_unknown", { n: new Set(x.findings.map((f) => f.check_id)).size }) : shortName(lead, ctx.m.runs.find((r) => r.check_id === x.id)?.title);
+  const text = x.more ? t("home.smaller", { n: x.more }) : x.unknown ? t("overview.layer_unknown", { n: new Set(x.findings.map((f) => f.check_id)).size }) : shortName(lead, ctx.m.runs.find((r) => r.check_id === x.id)?.title);
   // The words on screen, then the whole sentence when it does not hold them already.
-  const full = lead.summary.includes(text) ? lead.summary : `${text}: ${lead.summary}`;
+  const says = headline(lead);
+  const full = says.includes(text) ? says : `${text}: ${says}`;
   const name = x.more || x.unknown ? text : [`${levelWord(lead.level)}: ${full}`, rest ? t("prio.more", { n: rest }) : null, gain].filter(Boolean).join(", ");
   return h("button", { class: `tag${x.unknown ? " unk" : ""}`, type: "button", title: name, "aria-label": name, dataset: { key: `tag:${x.id}`, cut: x.id },
-    onclick: () => (x.more ? ctx.nav("findings", null, domain) : openTrench(ctx, x.id)) },
+    onclick: () => (x.more ? ctx.openProblems(x.findings.map(refOf)) : openTrench(ctx, x.id)) },
   h("span", {}, text), x.gain ? h("i", { dir: "ltr" }, `+${x.gain}`) : null);
 }
+
+/** Why a problem comes where it does, without what its level already says. */
+export const whyNow = (p) => (p?.reasons || []).filter((r) => !["severity", "only_warning"].includes(r.code)).map((r) => t(`prio.reason.${r.code}`));
 
 /** An opened trench: what is behind it on the strands, then why it matters and what to do. */
 function opened(ctx, x) {
@@ -152,24 +162,28 @@ function opened(ctx, x) {
       unknownCard(ctx, x.findings));
   }
   const p = ctx.insights?.priorities?.find((q) => q.check_id === x.id);
-  const reasons = (p?.reasons || []).filter((r) => r.code !== "severity").map((r) => t(`prio.reason.${r.code}`));
-  const { items, buttons } = remedyParts(ctx, lead);
+  const reasons = whyNow(p);
+  const { items, buttons, command } = remedyParts(ctx, lead);
   const shown = x.findings.length > STRANDS ? x.findings.slice(0, STRANDS - 1) : x.findings;
   return [
-    x.findings.length > 1 ? h("ul", { class: "plain strands" }, shown.map((f) => h("li", {}, h("button", { class: "link", type: "button", title: f.summary, onclick: () => ctx.nav("findings", f.key) }, f.summary))),
-      shown.length < x.findings.length ? h("li", {}, h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, lead.domain) }, t("prio.more", { n: x.findings.length - shown.length }))) : null) : null,
+    x.findings.length > 1 ? h("ul", { class: "plain strands" }, shown.map((f) => h("li", {}, h("button", { class: "link", type: "button", title: headline(f), onclick: () => ctx.nav("findings", f.key) }, headline(f)))),
+      shown.length < x.findings.length ? h("li", {}, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems(x.findings.map(refOf)) }, t("prio.more", { n: x.findings.length - shown.length }))) : null) : null,
     h("div", { class: "behind" },
       h("div", { class: "stack gap-3" },
-        h("h1", { class: "display", id: "verdict", tabindex: "-1" }, lead.summary),
+        h("h1", { class: "display", id: "verdict", tabindex: "-1" }, headline(lead)),
         h("div", { class: "line wrap gap-3" }, sev(lead.level, levelWord(lead.level)), h("span", { class: "rs-muted" }, t(`domain.${lead.domain}`)),
           isExpert(ctx) ? mono(x.id, "rs-muted mono-ltr") : null)),
-      reasons.length || p?.role_note ? h("div", {},
-        p.role_note ? h("p", {}, t(`role.note.${p.role_note}`)) : null,
-        reasons.length ? h("ul", { class: "plain why" }, reasons.map((r) => h("li", {}, r))) : null) : null,
       h("div", { class: "stack gap-3" },
         h("h2", {}, t("detail.how")),
         items.length ? h("ol", { class: `how${items.length === 1 ? " plain" : ""}` }, items.map((n) => h("li", {}, n))) : h("p", {}, t("detail.no_remediation")),
-        h("div", { class: "line wrap gap-3" }, buttons, h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("findings", lead.key) }, t("action.see_details"))))),
+        h("div", { class: "line wrap gap-3" }, buttons, h("button", { class: "rs-btn", type: "button", onclick: (e) => checkAgain(ctx, lead, e.currentTarget) }, icon("scan"), t("action.check_again"))),
+        command),
+      h("div", {},
+        h("h2", {}, t("problems.why")),
+        h("p", {}, t(`problems.weight.${lead.level}`)),
+        p?.role_note ? h("p", {}, t(`role.note.${p.role_note}`)) : null,
+        reasons.length ? h("ul", { class: "plain why" }, reasons.map((r) => h("li", {}, r))) : null,
+        h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", lead.key) }, t("action.see_details")))),
   ];
 }
 
@@ -298,7 +312,7 @@ export function findable(ctx, layers) {
   layers.forEach(({ domain, items }, i) => {
     const word = t(`domain.${domain}`);
     for (const x of items) for (const f of x.findings) {
-      out.push({ text: f.summary, also: `${f.title} ${f.check_id} ${word}`, note: levelWord(f.level), cut: x.id, line: i, hot: !x.unknown, run: () => (x.more ? ctx.nav("findings", f.key) : openTrench(ctx, x.id)) });
+      out.push({ text: headline(f), also: `${f.title} ${f.check_id} ${word}`, note: levelWord(f.level), cut: x.id, line: i, hot: !x.unknown, run: () => (x.more ? ctx.nav("findings", f.key) : openTrench(ctx, x.id)) });
     }
   });
   const done = new Set(ctx.m.problems.concat(ctx.m.unknown).map((f) => f.check_id));
@@ -375,7 +389,9 @@ function details(ctx) {
     h("h2", { id: "since" }, t("overview.since")),
     h("ul", { class: "rows" },
       m.newProblems.length
-        ? m.newProblems.slice(0, 4).map((f) => h("li", { class: "row" }, h("span", { class: "rs-mark" }, t("overview.new")), h("span", { class: "grow" }, said(f))))
+        ? [m.newProblems.slice(0, 4).map((f) => h("li", { class: "row" }, h("span", { class: "rs-mark" }, t("overview.new")),
+          h("span", { class: "grow" }, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems([refOf(f)]) }, said(f))))),
+        m.newProblems.length > 4 ? h("li", { class: "row" }, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems(m.newProblems.map(refOf)) }, t("prio.more", { n: m.newProblems.length - 4 }))) : null]
         : h("li", { class: "row" }, t("overview.no_new")),
       h("li", { class: "row" }, h("span", { class: "grow" }, t("overview.unchanged", { n: m.problems.filter((f) => !isNew(m, f)).length })),
         m.problems.length ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, null) }, t("overview.all_problems", { n: m.problems.length })) : null)));

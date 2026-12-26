@@ -3,7 +3,7 @@
 // Every number is the agent's: the cost of a problem follows score.rs, and the
 // points a fix gives back show only where they are certain.
 import { PENALTY, gainIfFixed } from "./mode.js";
-import { runDomain, subjectOf } from "./model.js";
+import { headline, runDomain, subjectOf } from "./model.js";
 
 /** What one finding costs, before softening: a warning costs half (score.rs). */
 const costOf = (f) => (PENALTY[f.severity] || 0) / (f.status === "warn" ? 2 : 1);
@@ -23,7 +23,7 @@ function byCheck(problems) {
 /**
  * The four layers, top to bottom, each `{ domain, d, items }`. An item is
  *   { id, findings, cost, gain, at }          a trench: one check's problems
- *   { id: "more:<domain>", more: n, ... }     the smaller ones that did not fit, n problems
+ *   { id: "more:<domain>", more: n, ... }     the smaller ones that did not fit, n problems, as deep as the worst of them
  *   { id: "unknown:<domain>", unknown: true } checks that could not run
  * `at` (0..1) is the check's place among its layer's checks. `room`: the most
  * items a line can hold. `gain` is null when the score does not say.
@@ -52,7 +52,7 @@ export function trenches(m, insights = null, room = 4) {
     const rest = found.slice(items.length);
     if (rest.length) {
       const findings = rest.flatMap((c) => c.findings);
-      items.push({ id: `more:${d.domain}`, more: findings.length, findings, cost: sum(rest, (c) => c.cost), gain: null, at: sum(rest, (c) => c.at) / rest.length });
+      items.push({ id: `more:${d.domain}`, more: findings.length, findings, cost: Math.max(...rest.map((c) => c.cost)), gain: null, at: sum(rest, (c) => c.at) / rest.length });
     }
     if (d.unknown.length) items.push({ id: `unknown:${d.domain}`, unknown: true, findings: d.unknown, cost: 0, gain: null, at: at(d.unknown[0].check_id) });
     return { domain: d.domain, d, items: items.sort((a, b) => a.at - b.at) };
@@ -73,9 +73,9 @@ export function shortName(f, englishTitle) {
   const { product, group, app } = f.summary_key?.args || {};
   const subject = [subjectOf(f), product, group, app].find((s) => s && f.summary.includes(s));
   const title = WANTED.test(englishTitle) ? null : f.title;
-  return [subject, f.summary, title].find((s) => s && s.length <= SHORT)
+  return [subject, headline(f), title].find((s) => s && s.length <= SHORT)
     // Cut at the left, a long Latin name in a Pashto or Dari sentence would lose its first letters.
-    ?? (/^[\u200f\u2068]/.test(f.summary) && title ? title : f.summary);
+    ?? (/^[\u200f\u2068]/.test(f.summary) && title ? title : headline(f));
 }
 
 /**

@@ -11,6 +11,9 @@ export function said(f) {
   return text === m.key ? f.summary : text;
 }
 
+/** What a finding says on its own: a check that could not run by its title, and a sentence many checks share after its check's title. */
+export const headline = (f) => (f.level === "unknown" ? f.title : f.summary_key?.key?.startsWith("sum.common.") ? `${f.title}: ${f.summary}` : f.summary);
+
 /** Agent text that came with a `{ key, args }` message: the reader's language when the table has the key, else the English. */
 export const localText = (m, english) => (m?.key ? known(m.key, m.args || {}) ?? english : english);
 
@@ -40,7 +43,10 @@ export function advice(f) {
 }
 
 /** A Fix-first row in the reader's language: the agent ranks by English text, the finding has the key. */
-export const prioritySummary = (m, p) => m.findings.find((f) => f.check_id === p.check_id && f.english === p.summary)?.summary ?? p.summary;
+export const prioritySummary = (m, p) => {
+  const f = m.findings.find((x) => x.check_id === p.check_id && x.english === p.summary);
+  return f ? headline(f) : p.summary;
+};
 
 /** An action from the agent whose title reads in the current language (the agent's title is English). */
 export const localAction = (a) => ({
@@ -59,6 +65,50 @@ const WHY = ["timeout", "still_running", "too_many_stuck", "not_elevated", "empt
 export function whyKey(f) {
   const r = (f.evidence || {}).reason;
   return `why.${WHY.includes(r) ? r : "failed"}`;
+}
+
+/**
+ * Which of a check's problems `f` is: FNV-1a over its id and its subject, or its
+ * English summary without one. khandaq-tray writes the same into its links (`notify::mark`).
+ */
+export function markOf(f) {
+  let x = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(`${f.check_id}|${f.evidence?.subject ?? f.english ?? f.summary}`)) x = Math.imul(x ^ b, 0x01000193);
+  return (x >>> 0).toString(16).padStart(8, "0");
+}
+
+/** What names a problem from one scan to the next, and across a restart: a finding's `key` is only its place in one report. */
+export const refOf = (f) => ({ check_id: f.check_id, mark: markOf(f) });
+
+/** What a monitor saw between scans, as a finding: `live`, so there is no check to run again and nothing to accept. */
+const liveFinding = (e, i) => ({
+  ...e, summary: said(e), english: e.summary, remediation: advice(e), key: `live.${i}`, title: checkTitle(e.check_id, said(e)),
+  domain: e.domain || PREFIX_DOMAIN[e.check_id.split(".")[0]] || "os", level: level(e), live: true,
+});
+
+/**
+ * The problems a link or a notice names, as they are now: {found, gone}. A
+ * check with one result answers for its old one too ("21 updates" that are 22
+ * now, or passed). `events`: what the monitors saw, newest first. A ref from
+ * an old link has a subject, or nothing: then it means all the check's problems.
+ */
+export function resolve(m, events, refs) {
+  const live = [...m.newProblems, ...events];
+  const found = new Map();
+  const gone = [];
+  for (const r of refs) {
+    const same = m.findings.filter((f) => f.check_id === r.check_id);
+    let hits = same.filter((f) => (r.mark ? markOf(f) === r.mark : r.subject != null ? f.evidence?.subject === r.subject : f.counted));
+    if (r.mark) hits = hits.slice(0, 1);
+    if (!hits.length && r.mark) {
+      const i = live.findIndex((e) => e.check_id === r.check_id && markOf(e) === r.mark);
+      if (i >= 0) hits = [liveFinding(live[i], i)];
+    }
+    if (!hits.length && same.length === 1) hits = same;
+    hits.forEach((f) => found.set(f.key, f));
+    if (!hits.length) gone.push({ title: m.runs.some((x) => x.check_id === r.check_id) ? same[0]?.title : null, now: same.find((f) => f.counted) });
+  }
+  return { found: [...found.values()].sort((a, b) => rank(b.level) - rank(a.level) || order(a) - order(b)), gone };
 }
 
 /** Strata order, top to bottom: most exposed first, the floor last. */

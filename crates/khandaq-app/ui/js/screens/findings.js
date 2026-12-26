@@ -1,14 +1,13 @@
 // Problems: the climb from today's score to Safe, then the causes behind the
 // problems in three groups (climb.js), each opening in place; and a second view
 // with every result, filtered. One row is open at a time.
-import { call } from "../api.js";
 import { drawing, h, icon, longValue, mono, rovingRadio } from "../dom.js";
 import { evidenceLabel, splitEvidence } from "../evidence.js";
-import { decide, decisionLine, errorText, runFix, toast, undoDecision } from "../flows.js";
+import { decide, decisionLine, runFix, undoDecision } from "../flows.js";
 import { when } from "../format.js";
 import { t } from "../i18n.js";
-import { rank, whyKey } from "../model.js";
-import { levelWord, offlineState, unknownCard } from "./common.js";
+import { headline, rank, resolve, whyKey } from "../model.js";
+import { checkAgain, levelWord, offlineState, unknownCard } from "./common.js";
 import { frameworkSection } from "./expert.js";
 import { autoFixable, fixAllButton, fixLabel, remedyParts, tierChip } from "../remedy.js";
 import { isExpert } from "../mode.js";
@@ -16,6 +15,7 @@ import { glossTree, glossed } from "../glossary.js";
 import { choice, line } from "../parts.js";
 import { climb, SAFE } from "../climb.js";
 import { shortName } from "../trenches.js";
+import { whyNow } from "./overview.js";
 
 const FILTERS = [
   { id: "every", test: () => true },
@@ -29,20 +29,23 @@ const FILTERS = [
   { id: "unknown", test: (f) => f.level === "unknown" },
   { id: "accepted", test: (f) => f.decided },
 ];
-const OPTIONAL = ["accepted", "auto", "info"];
 const GROUPS = ["crit", "bad", "warn", "info", "unknown", "ok", "na"];
 /** A closed row cuts its sentence after three lines, so Evidence repeats a longer one with a Copy button. */
 const LONG_TITLE = 160;
 /** The row that stands for the checks Safe waits for. */
 const UNKNOWN = "unknown";
 const byId = (id) => FILTERS.find((x) => x.id === id) || FILTERS[1];
-const headline = (f) => (f.level === "unknown" ? f.title : f.summary);
+/** Rows a group shows before "Show all": a few causes, more of a plain list. */
+const FEW = { causes: 5, all: 20 };
+/** With more steps than this the climb has no room for their names, and says nothing the list does not. */
+const MOST_STEPS = 12;
 const isProblem = (f) => f.status === "fail" || f.status === "warn";
 
 export function findings(ctx) {
   const m = ctx.m;
   if (!m.report) return offlineState(ctx);
   const ui = ctx.ui.findings || (ctx.ui.findings = { domain: null, key: null });
+  if (ui.only) return named(ctx, ui);
   // Links from the top strip, a toast or the tray set only a filter.
   const fresh = !ui.view;
   ui.view ||= ui.filter && ui.filter !== "all" ? "all" : "causes";
@@ -101,6 +104,28 @@ export function findings(ctx) {
   return page;
 }
 
+/** Exactly the problems a notice named, as they are now; what is fixed or changed since says so. */
+function named(ctx, ui) {
+  const m = ctx.m;
+  const { found, gone } = resolve(m, ctx.events, ui.only.refs);
+  const one = found.length === 1 && !gone.length;
+  if (!ui.only.reached) ui.key = one ? found[0].key : null;
+  const left = found.filter((f) => isProblem(f) && !f.accepted).length;
+  const past = found.length + gone.length - left;
+  const page = h("div", { class: "page flat problems" },
+    h("header", { class: "hd" }, h("div", {},
+      h("h1", { class: "display", id: "prob-h", tabindex: "-1" }, left ? t("nav.count", { n: left }) : t("problems.named_none")),
+      past ? h("p", {}, t("problems.named_past", { n: past })) : null),
+    m.problems.length ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, null) }, t("overview.all_problems", { n: m.problems.length })) : null),
+    h("div", { class: "prob-list", onkeydown: arrows }, h("ul", { class: "rows" }, found.map((f) => item(ctx, ui, resultRow(f))),
+      gone.map((g) => h("li", { class: "row prob-gone" }, line("na"),
+        h("span", { class: "grow" }, g.title ? t("problems.named_gone", { check: g.title }) : t("problems.named_gone_other")),
+        g.now ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", g.now.key) }, t("problems.named_now")) : null)))));
+  if (one && !ui.only.reached) queueMicrotask(() => page.querySelector('.f-row[aria-expanded="true"]')?.focus());
+  ui.only.reached = true;
+  return page;
+}
+
 // ------------------------------------------------------------------- the rows
 // A row: { key, level, title, findings, gain, cost }. `key` is a finding's (or UNKNOWN).
 
@@ -108,7 +133,7 @@ const holds = (row, key) => row.key === key || !!row.findings?.some((f) => f.key
 
 const resultRow = (f) => ({ key: f.key, level: f.level, title: headline(f), findings: [f] });
 
-const causeRow = (x) => ({ id: x.id, key: x.findings[0].key, level: x.findings[0].level, title: x.findings[0].summary, findings: x.findings, gain: x.gain });
+const causeRow = (x) => ({ id: x.id, key: x.findings[0].key, level: x.findings[0].level, title: headline(x.findings[0]), findings: x.findings, gain: x.gain });
 
 function causeGroups(ctx, way, inDomain) {
   const rows = (list) => list.filter((x) => inDomain(x.findings[0])).map(causeRow);
@@ -135,7 +160,7 @@ function resultGroups(ui, pool) {
 function filters(ctx, ui, pool) {
   const seg = h("div", { class: "rs-seg prob-filters", role: "radiogroup", "aria-label": t("findings.show") }, FILTERS.map((x) => {
     const n = pool.filter(x.test).length;
-    if (OPTIONAL.includes(x.id) && !n && x.id !== ui.filter) return null;
+    if (!n && x.id !== ui.filter && x.id !== "all") return null;
     return h("button", { type: "button", role: "radio", "aria-checked": String(x.id === ui.filter), tabindex: x.id === ui.filter ? "0" : "-1",
       dataset: { key: `seg:findings:${x.id}` }, onclick: () => { ui.filter = x.id; ui.key = null; ctx.rerender(); } },
     x.id === "every" ? t("problems.every") : t(`findings.filter.${x.id}`), " ", mono(String(n)));
@@ -155,10 +180,17 @@ function arrows(e) {
 
 function section(ctx, ui, g) {
   const id = `prob-${g.id}`;
+  const few = FEW[ui.view];
+  // An open row is never among the hidden ones. One row more is shown rather than a button for it.
+  const all = !!ui.more?.[id] || g.rows.length <= few + 1 || g.rows.slice(few).some((r) => holds(r, ui.key));
   return h("section", { class: "group", "aria-labelledby": id },
-    h("div", { class: "prob-head" }, h("h2", { id }, g.title), g.count ? mono(String(g.count), "rs-muted") : null, g.extra || null),
+    h("div", { class: "prob-head" }, h("h2", { id }, g.title), g.count || g.rows.length > 1 ? mono(String(g.count || g.rows.length), "rs-muted") : null, g.extra || null),
     g.note ? h("p", { class: "rs-muted prob-note" }, g.note) : null,
-    h("ul", { class: "rows" }, g.rows.map((r) => item(ctx, ui, r))));
+    h("ul", { class: "rows" }, (all ? g.rows : g.rows.slice(0, few)).map((r) => item(ctx, ui, r))),
+    all ? null : h("button", { class: "link prob-all", type: "button", onclick: () => {
+      (ui.more ||= {})[id] = true;
+      ctx.rerender({ focusKey: g.rows[few].key });
+    } }, t("prio.all", { n: g.rows.length })));
 }
 
 /** One row and, when open, its body under it. Pointing at a cause marks its step in the picture. */
@@ -176,7 +208,7 @@ function item(ctx, ui, r) {
       // Check ids are for experts; simple mode names the level only.
       lead ? h("small", {}, [levelWord(r.level), lead.accepted ? `${t("decide.marked")} ◆` : null, more].filter(Boolean).join(" · "), isExpert(ctx) ? [" · ", mono(lead.check_id, "mono-ltr")] : null) : null),
     lead ? h("span", { class: "prob-layer-name" }, icon(lead.domain), t(`domain.${lead.domain}`)) : null,
-    r.gain ? h("span", { class: "prob-gain", title: t("score.gain", { n: r.gain }) }, h("span", { "aria-hidden": "true", dir: "ltr" }, `+${r.gain}`), h("span", { class: "sr-only" }, t("score.gain", { n: r.gain }))) : null)),
+    r.gain ? h("span", { class: "prob-gain" }, t("score.gain", { n: r.gain })) : null)),
     open ? h("div", { class: "prob-body", id: body }, r.unknown ? unknownCard(ctx, r.unknown) : detail(ctx, ui, ctx.m.byKey(ui.key) || lead, r.findings)) : null);
 }
 
@@ -193,7 +225,7 @@ function mark(id, on) {
 /** The score as one rising line: today's number, a step for each cause in the order of the list, and the line Safe asks for. */
 function picture(ctx, ui, way) {
   const { steps } = way;
-  if (!steps.length) return null;
+  if (!steps.length || steps.length > MOST_STEPS) return null;
   const now = steps[0].from;
   const lo = Math.min(now, SAFE - 4);
   const Y = (v) => Math.round(H - 44 - ((v - lo) / (100 - lo)) * (H - 84));
@@ -235,74 +267,69 @@ function picture(ctx, ui, way) {
 
 // ------------------------------------------------------------- an opened finding
 
-/** Why it matters, what is behind it and what will change; then the decision and, for experts, the standards. */
+/** What to do, what was found and why it matters; then the decision and, for experts, the standards. */
 function detail(ctx, ui, f, siblings) {
   const expert = isExpert(ctx);
   const problem = isProblem(f);
   const unknown = f.level === "unknown";
   const heading = headline(f);
   const p = problem ? ctx.insights?.priorities?.find((q) => q.check_id === f.check_id) : null;
-  const reasons = (p?.reasons || []).filter((r) => r.code !== "severity").map((r) => t(`prio.reason.${r.code}`));
+  const reasons = whyNow(p);
   const { named, technical } = splitEvidence(f.evidence);
   const copy = t("remedy.copy_aria");
 
-  const checkAgain = h("button", { class: "rs-btn", type: "button" }, icon("scan"), t("action.check_again"));
-  checkAgain.addEventListener("click", async () => {
-    checkAgain.disabled = true;
-    try {
-      await call({ cmd: "scan_now", only: f.check_id });
-      toast(t("detail.queued", { check: f.title }), "info");
-    } catch (e) {
-      toast(errorText(e), "bad");
-    }
-    checkAgain.disabled = false;
-  });
-
-  const { steps, buttons } = howTo(ctx, f, p);
+  const again = h("button", { class: "rs-btn", type: "button", onclick: (e) => checkAgain(ctx, f, e.currentTarget) }, icon("scan"), t("action.check_again"));
+  const { steps, buttons, command } = howTo(ctx, f, p);
+  const facts = [
+    h("dl", { class: "prob-ev" },
+      heading.length > LONG_TITLE ? [h("dt", {}, t("detail.full_text")), h("dd", {}, longValue(heading, copy))] : null,
+      named.flatMap(([k, v]) => [h("dt", { title: k }, evidenceLabel(k)), h("dd", {}, longValue(v, copy))]),
+      h("dt", {}, t("detail.check_id")), h("dd", {}, glossed(f.title, "head"), expert ? [" ", mono(f.check_id, "mono-ltr")] : null),
+      h("dt", {}, t("detail.observed")), h("dd", {}, when(f.observed_at))),
+    technical.length ? h("details", { class: "fold" }, h("summary", {}, t("detail.technical", { n: technical.length })),
+      h("dl", { class: "prob-ev" }, technical.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, longValue(v, copy))]))) : null];
   return [
     h("div", { class: "prob-cols" },
       h("section", {},
-        h("h4", {}, problem ? t("problems.why") : t("detail.status")),
-        h("p", {}, glossed(unknown ? t(whyKey(f)) : t("detail.check", { title: f.title }), "head")),
-        p?.role_note ? h("p", {}, t(`role.note.${p.role_note}`)) : null,
-        reasons.length ? h("ul", { class: "plain prob-why" }, reasons.map((r) => h("li", {}, r))) : null,
+        h("h4", {}, problem ? t("detail.how") : unknown ? t("detail.how_unknown") : t("detail.status")),
+        expert && problem ? tierChip(f) : null,
+        steps.length === 1 ? glossTree(h("p", {}, steps), "steps") : steps.length ? glossTree(h("ol", { class: "prob-steps" }, steps.map((s) => h("li", {}, s))), "steps")
+          : h("p", {}, f.level === "na" ? levelWord("na") : t("detail.passing")),
+        h("div", { class: "line wrap gap-3" }, buttons, f.live ? inProtection(ctx, f) : again),
+        command,
+        expert && f.references?.length ? h("div", { class: "rs-muted prob-refs" }, h("span", {}, t("detail.references")), f.references.map((r) => mono(r, "mono-ltr"))) : null),
+      h("section", {},
+        h("h4", {}, t("problems.behind")),
+        siblings.length > 1 ? h("ul", { class: "plain prob-behind" }, siblings.map((s) => h("li", {}, h("button", { class: "link", type: "button", "aria-pressed": String(s.key === f.key),
+          dataset: { key: `behind:${s.key}` }, onclick: () => { ui.key = s.key; ctx.rerender({ focusKey: `behind:${s.key}` }); } }, headline(s))))) : null,
         // Terms in the title itself: the row stays plain text, the words are explained here.
         glossLine(f),
-        h("p", { class: "rs-muted" }, t("detail.found", { domain: t(`domain.${f.domain}`), time: when(f.observed_at) }))),
-      h("section", {},
-        h("h4", {}, siblings.length > 1 ? t("problems.behind") : t("detail.evidence")),
-        siblings.length > 1 ? h("ul", { class: "plain prob-behind" }, siblings.map((s) => h("li", {}, h("button", { class: "link", type: "button", "aria-pressed": String(s.key === f.key),
-          dataset: { key: `behind:${s.key}` }, onclick: () => { ui.key = s.key; ctx.rerender({ focusKey: `behind:${s.key}` }); } }, s.summary)))) : null,
-        h("dl", { class: "prob-ev" },
-          heading.length > LONG_TITLE ? [h("dt", {}, t("detail.full_text")), h("dd", {}, longValue(heading, copy))] : null,
-          named.flatMap(([k, v]) => [h("dt", { title: k }, evidenceLabel(k)), h("dd", {}, longValue(v, copy))]),
-          expert ? [h("dt", {}, t("detail.check_id")), h("dd", {}, mono(f.check_id, "mono-ltr"))] : null,
-          h("dt", {}, t("detail.observed")), h("dd", {}, when(f.observed_at))),
-        technical.length ? h("details", { class: "fold" }, h("summary", {}, t("detail.technical", { n: technical.length })),
-          h("dl", { class: "prob-ev" }, technical.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, longValue(v, copy))]))) : null),
-      h("section", {},
-        h("h4", {}, problem ? t("detail.how") : unknown ? t("detail.how_unknown") : t("detail.status")),
-        problem ? tierChip(f) : null,
-        steps.length ? glossTree(h("ol", { class: "prob-steps" }, steps.map((s) => h("li", {}, s))), "steps") : h("p", {}, t("detail.passing")),
-        h("div", { class: "line wrap gap-3" }, buttons, checkAgain),
-        f.references?.length ? h("div", { class: "rs-muted prob-refs" }, h("span", {}, t("detail.references")), f.references.map((r) => mono(r, "mono-ltr"))) : null)),
-    decision(ctx, f),
+        expert ? facts : h("details", { class: "fold", dataset: { key: `facts:${f.key}` } }, h("summary", {}, t("detail.evidence")), facts)),
+      problem ? h("section", {},
+        h("h4", {}, t("problems.why")),
+        h("p", {}, t(`problems.weight.${f.level}`)),
+        p?.role_note ? h("p", {}, t(`role.note.${p.role_note}`)) : null,
+        reasons.length ? h("ul", { class: "plain prob-why" }, reasons.map((r) => h("li", {}, r))) : null) : null),
+    f.live ? null : decision(ctx, f),
     expert ? frameworkSection(ctx, f) : null,
   ];
 }
 
+/** What a protection monitor saw is dealt with where it happened: its event on Protection. */
+const inProtection = (ctx, f) => (f.check_id.startsWith("av.") ? h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("protection", f.evidence?.detection_id ?? f.evidence?.sha256) }, t("open.app:protection")) : null);
+
 /** What to do, step by step, and the buttons that do it. */
 function howTo(ctx, f, p) {
-  const again = t("detail.step_check");
-  if (f.level === "unknown") return { steps: [t(whyKey(f)), again], buttons: [] };
+  const again = f.live ? [] : t("detail.step_check");
+  if (f.level === "unknown") return { steps: [t(whyKey(f)), again].flat(), buttons: [] };
   if (!isProblem(f)) return { steps: [], buttons: f.fix ? [fixNow(ctx, f.fix, ctx.actions.get(f.fix.action_id)?.title || t("action.fix"))] : [] };
-  const { items, buttons } = remedyParts(ctx, f);
+  const { items, buttons, command } = remedyParts(ctx, f);
   const steps = items.length ? [...items] : [t("detail.no_remediation")];
-  if (f.remedy) return { steps: [...steps, again], buttons };
+  if (f.remedy) return { steps: [...steps, again].flat(), buttons, command };
   // No structured remedy: the check's own action, else the one Fix first names for this check.
   const ranked = p?.fix && ctx.actions.has(p.fix.action_id) ? p.fix : null;
   const label = f.fix ? ctx.actions.get(f.fix.action_id)?.title || t("action.fix") : ranked ? fixLabel(ctx, ranked) : null;
-  return { steps: label ? [...steps, t("detail.step_plan", { action: label }), again] : [...steps, again], buttons: label ? [fixNow(ctx, f.fix || ranked, label)] : [] };
+  return { steps: label ? [...steps, t("detail.step_plan", { action: label }), again].flat() : [...steps, again].flat(), buttons: label ? [fixNow(ctx, f.fix || ranked, label)] : [] };
 }
 
 const fixNow = (ctx, fix, label) => h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args || {}) }, label);
