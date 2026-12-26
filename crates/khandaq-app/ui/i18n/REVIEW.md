@@ -413,7 +413,9 @@ New terms; please confirm:
 
 ## Added 2026-12-26 (Controlled folder access and Al-Khandaq: `av.folder_access`): machine-translated, unreviewed ⚠
 
-5 keys: `check.av.folder_access`, `sum.av.folder_access.off`, `.ok`, `.blocked`, `rem.av.folder_access`. "Controlled folder access" as in `check.os.defender.cfa`; `Windows Security` stays in English.
+6 keys: `fix.av.folder_access.allow`, `check.av.folder_access`, `sum.av.folder_access.off`, `.ok`, `.blocked`, `rem.av.folder_access`. "Controlled folder access" as in `check.os.defender.cfa`; `Windows Security` stays in English.
+
+2 action titles: `actiontitle.av.folder_access.allow` and `.undo`.
 
 ## Added 2026-12-26 (a signed program is frozen until a person decides): machine-translated, unreviewed ⚠
 
