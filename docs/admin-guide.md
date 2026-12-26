@@ -1237,6 +1237,17 @@ frozen and adds the program to `behaviour.allow_programs`. Detections are
 kept in `behaviour.json` (newest 200) and the monitor's state in
 `behaviour-status.json`, both in the AV data folder.
 
+**Controlled folder access (Windows).** With it on, Windows keeps programs it
+does not know, Al-Khandaq included, from writing to Documents, Pictures and
+other protected folders. Canaries already there keep working, because reading
+is allowed; new ones cannot be placed, and an infected file there cannot be
+moved to quarantine. Al-Khandaq tries once, then stays quiet until the
+allowed list, the mode or its own version changes, and `av.folder_access`
+names the folders. **Allow** (`av.folder_access.allow`) adds
+`khandaq-agent.exe` to Windows' allowed list after an administrator approves;
+`av.folder_access.undo` removes it. The missing canaries are placed within a
+minute. Where the list is managed by policy, add the program there instead.
+
 **Overhead.** The ETW callback filters system folders, the agent's own
 files and pid 4 before decoding paths and forwards at most one write per
 process and file every two seconds. Measured: 0.23 % of one core at idle.

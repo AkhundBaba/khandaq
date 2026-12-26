@@ -27,7 +27,7 @@ fn arg<'a>(args: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, Che
     args.get(key).map(|s| s.trim()).filter(|s| !s.is_empty()).ok_or_else(|| CheckError::Other(format!("missing argument `{key}`")))
 }
 
-fn finish(meta: &ActionMeta, started: khandaq_time::UtcTimestamp, approved_by: &str, items: Vec<ItemOutcome>) -> ActionOutcome {
+pub(crate) fn finish(meta: &ActionMeta, started: khandaq_time::UtcTimestamp, approved_by: &str, items: Vec<ItemOutcome>) -> ActionOutcome {
     ActionOutcome {
         action_id: meta.id.into(),
         status: ActionOutcome::status_from(&items),
