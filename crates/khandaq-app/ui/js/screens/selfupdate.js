@@ -1,6 +1,5 @@
 // Al-Khandaq's own updates, from the agent's read-only `self_update_status`
-// (loaded once per snapshot): the "Update Al-Khandaq" card in Settings and
-// About, a line on Home when a version is waiting, and the antivirus content
+// (loaded once per snapshot): the "Update Al-Khandaq" panel in Settings, a line on Home when a version is waiting, and the antivirus content
 // freshness block on Protection.
 //
 // Checking is open to everyone. Installing, cancelling and rolling content
@@ -8,11 +7,13 @@
 // go through the elevated helper (`--self-update now|tonight|cancel`,
 // `--content rollback`; see src/elevate.rs).
 import { call } from "../api.js";
-import { glyph, h, mono } from "../dom.js";
+import { h, mono } from "../dom.js";
 import { asAdminIfNeeded, errorText, toast } from "../flows.js";
 import { ago, clock, date } from "../format.js";
 import { t } from "../i18n.js";
 import { licenceName } from "../model.js";
+import { group, note } from "./sections.js";
+import { openSettings, panel } from "./settings.js";
 
 /** Loads `self_update_status` once per snapshot; redraws when it arrives. */
 export function ensureSelfUpdate(ctx) {
@@ -91,13 +92,13 @@ function rollbackContent(ctx, previous) {
 function phaseLine(s) {
   const version = s.available?.version || "";
   switch (s.phase) {
-    case "available": return [glyph("info"), t("su.phase.available", { version })];
-    case "downloading": return [glyph("info"), t("su.phase.downloading", { version })];
-    case "scheduled": return [glyph("info"), s.scheduled_for ? t("su.phase.scheduled_at", { version, when: at(s.scheduled_for) }) : t("su.phase.scheduled", { version })];
-    case "installing": return [glyph("info"), t("su.phase.installing", { version })];
-    case "failed": return [glyph("bad"), t("su.phase.failed")];
-    case "up_to_date": return [glyph("ok"), t("su.phase.up_to_date")];
-    default: return [glyph("unknown"), t("su.phase.idle")];
+    case "available": return ["info", t("su.phase.available", { version })];
+    case "downloading": return ["info", t("su.phase.downloading", { version })];
+    case "scheduled": return ["info", s.scheduled_for ? t("su.phase.scheduled_at", { version, when: at(s.scheduled_for) }) : t("su.phase.scheduled", { version })];
+    case "installing": return ["info", t("su.phase.installing", { version })];
+    case "failed": return ["bad", t("su.phase.failed")];
+    case "up_to_date": return ["ok", t("su.phase.up_to_date")];
+    default: return ["unknown", t("su.phase.idle")];
   }
 }
 
@@ -105,59 +106,44 @@ function resultLine(r) {
   if (!r) return null;
   const vars = { from: r.from, to: r.to, when: at(r.finished_at) };
   const key = r.ok ? "su.result_ok" : r.rolled_back ? "su.result_rolled_back" : "su.result_failed";
-  return h("div", { class: "stack gap-1" },
-    h("span", { class: "line small" }, glyph(r.ok ? "ok" : r.rolled_back ? "warn" : "bad"), h("span", {}, t(key, vars))),
-    !r.ok && r.detail ? h("span", { class: "tiny muted" }, r.detail) : null);
+  return note(r.ok ? "ok" : "warn", t(key, vars), !r.ok && r.detail ? h("small", {}, r.detail) : null);
 }
 
-/** The "Update Al-Khandaq" card: version, what is offered, and the buttons. */
-export function selfUpdateCard(ctx, id = "su-h") {
+/** The "Update Al-Khandaq" panel: version, what is offered, and the buttons. */
+export function selfUpdateCard(ctx) {
   const u = ensureSelfUpdate(ctx);
   const s = u.state;
-  const head = h("div", { class: "card-head" }, h("h2", { class: "title", id }, t("su.title")));
-  if (!s) {
-    return h("section", { class: "kq-card", "aria-labelledby": id }, head,
-      h("p", { class: "card-pad small muted" }, u.error ? t("su.unavailable", { message: u.error }) : t("updates.loading")));
-  }
+  if (!s) return panel("su-h", t("su.title"), h("p", { class: "rs-muted" }, u.error ? t("su.unavailable", { message: u.error }) : t("updates.loading")));
   const a = s.available;
   const busy = s.phase === "downloading" || s.phase === "installing";
-  const checkBtn = h("button", { class: "rs-btn rs-btn-ghost", type: "button" }, t("su.check"));
-  checkBtn.onclick = () => checkNow(ctx, checkBtn);
-  const canInstall = a && !s.disabled && !busy;
-  const buttons = h("div", { class: "line wrap" },
-    canInstall && s.phase !== "scheduled" ? [
-      h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => install(ctx, "now", a.version) }, t("su.install_now")),
-      h("button", { class: "rs-btn", type: "button", onclick: () => install(ctx, "tonight", a.version) }, t("su.install_tonight")),
-    ] : null,
-    s.phase === "scheduled" ? [
-      h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => install(ctx, "now", a?.version || "") }, t("su.install_now")),
-      h("button", { class: "rs-btn", type: "button", onclick: () => cancel(ctx) }, t("su.cancel")),
-    ] : null,
-    checkBtn);
+  const scheduled = s.phase === "scheduled";
+  const check = h("button", { class: "link", type: "button", onclick: () => checkNow(ctx, check) }, t("su.check"));
+  const installNow = h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => install(ctx, "now", a?.version || "") }, t("su.install_now"));
 
-  return h("section", { class: "kq-card", "aria-labelledby": id },
-    head,
-    h("div", { class: "card-pad stack gap-2 su-body" },
-      h("p", { class: "line" }, ...phaseLine(s)),
-      s.disabled ? h("div", { class: "rs-banner rs-solid", role: "note" }, glyph("warn"), h("span", {}, s.disabled.startsWith("this copy of Al-Khandaq was built without") ? t("su.disabled_no_key") : t("su.disabled", { reason: s.disabled }))) : null,
-      s.hold && !s.disabled ? h("p", { class: "line small" }, glyph("warn"), h("span", {}, t("su.hold", { reason: s.hold }))) : null,
-      s.stale_since && !s.disabled ? h("div", { class: "rs-banner rs-solid", role: "note" }, glyph("warn"), h("span", {}, t("su.stale", { when: date(s.stale_since) }))) : null,
-      h("dl", { class: "kq-kv" },
-        h("dt", {}, t("su.running")), h("dd", {}, mono(s.running_version, "mono-ltr")),
-        a ? [h("dt", {}, t("su.available")), h("dd", {}, mono(a.version, "mono-ltr"))] : null,
-        a ? [h("dt", {}, t("su.size")), h("dd", {}, mono(size(a.size_bytes), "mono-ltr"))] : null,
-        a ? [h("dt", {}, t("su.published")), h("dd", {}, date(a.published_at))] : null,
-        s.scheduled_for ? [h("dt", {}, t("su.scheduled_for")), h("dd", {}, at(s.scheduled_for))] : null,
-        h("dt", {}, t("su.channel")), h("dd", {}, mono(`${s.channel} · ${s.mode}`, "mono-ltr")),
-        h("dt", {}, t("su.last_check")), h("dd", {}, s.last_check ? ago(s.last_check) : t("su.never_checked"))),
-      a?.notes ? h("div", { class: "stack gap-1" }, h("h3", { class: "small" }, t("su.notes")), h("p", { class: "small", dir: "auto" }, a.notes)) : null,
-      // The release notes address comes from the signed manifest; it is shown, not opened.
-      a?.notes_url ? h("p", { class: "small stack gap-1" }, h("span", {}, t("su.notes_link")), mono(a.notes_url, "mono-ltr tiny")) : null,
-      a?.rollback_available ? h("p", { class: "tiny muted" }, t("su.rollback_note")) : null,
-      s.last_error ? h("p", { class: "line small" }, glyph("bad"), h("span", {}, t("su.last_error", { message: s.last_error }))) : null,
-      resultLine(s.last_result),
-      buttons,
-      a && !s.disabled ? h("p", { class: "tiny muted" }, t("su.admin_note")) : null));
+  return panel("su-h", t("su.title"),
+    note(...phaseLine(s)),
+    s.disabled ? note("warn", s.disabled.startsWith("this copy of Al-Khandaq was built without") ? t("su.disabled_no_key") : t("su.disabled", { reason: s.disabled })) : null,
+    s.hold && !s.disabled ? note("warn", t("su.hold", { reason: s.hold })) : null,
+    s.stale_since && !s.disabled ? note("warn", t("su.stale", { when: date(s.stale_since) })) : null,
+    h("dl", { class: "kq-kv" },
+      h("dt", {}, t("su.running")), h("dd", {}, mono(s.running_version, "mono-ltr")),
+      a ? [h("dt", {}, t("su.available")), h("dd", {}, mono(a.version, "mono-ltr")),
+        h("dt", {}, t("su.size")), h("dd", {}, mono(size(a.size_bytes), "mono-ltr")),
+        h("dt", {}, t("su.published")), h("dd", {}, date(a.published_at))] : null,
+      s.scheduled_for ? [h("dt", {}, t("su.scheduled_for")), h("dd", {}, at(s.scheduled_for))] : null,
+      h("dt", {}, t("su.channel")), h("dd", {}, mono(`${s.channel} · ${s.mode}`, "mono-ltr")),
+      h("dt", {}, t("su.last_check")), h("dd", {}, s.last_check ? ago(s.last_check) : t("su.never_checked"))),
+    a?.notes ? [h("h4", {}, t("su.notes")), h("p", { dir: "auto" }, a.notes)] : null,
+    // The release notes address comes from the signed manifest; it is shown, not opened.
+    a?.notes_url ? h("p", {}, t("su.notes_link"), " ", h("span", { class: "pg-path", dir: "ltr" }, a.notes_url)) : null,
+    a?.rollback_available ? h("p", { class: "rs-muted" }, t("su.rollback_note")) : null,
+    s.last_error ? note("bad", t("su.last_error", { message: s.last_error })) : null,
+    resultLine(s.last_result),
+    h("div", { class: "line wrap gap-4" },
+      scheduled ? [installNow, h("button", { class: "rs-btn", type: "button", onclick: () => cancel(ctx) }, t("su.cancel"))]
+        : a && !s.disabled && !busy ? [installNow, h("button", { class: "rs-btn", type: "button", onclick: () => install(ctx, "tonight", a.version) }, t("su.install_tonight"))] : null,
+      check),
+    a && !s.disabled ? h("p", { class: "rs-muted" }, t("su.admin_note")) : null);
 }
 
 /** A line on Home when a newer Al-Khandaq is waiting; nothing otherwise. */
@@ -173,7 +159,7 @@ export function homeUpdateLine(ctx) {
   if (offered.has(id)) return null;
   offered.add(id);
   toast(scheduled ? t("su.phase.scheduled_at", { version: s.available.version, when: at(s.scheduled_for) }) : t("su.phase.available", { version: s.available.version }),
-    "info", { label: t("su.open"), run: () => { ctx.ui.settings = { q: "", tab: "updates" }; ctx.nav("settings"); } });
+    "info", { label: t("su.open"), run: () => openSettings(ctx, "updates") });
   return null;
 }
 
@@ -202,43 +188,33 @@ function roleText(role) {
 export function contentCard(ctx) {
   const u = ensureSelfUpdate(ctx);
   const c = u.state?.content;
-  const id = "content-h";
-  const checkBtn = h("button", { class: "rs-btn rs-btn-ghost", type: "button" }, t("content.check"));
-  checkBtn.onclick = () => checkNow(ctx, checkBtn);
-  const head = h("div", { class: "card-head" }, h("h2", { class: "title", id }, t("content.title")), h("span", { class: "rs-spacer" }),
-    c?.last_check ? mono(t("content.checked", { ago: ago(c.last_check) }), "rs-muted tiny") : null);
-  if (!c) {
-    return h("section", { class: "kq-card", "aria-labelledby": id }, head,
-      h("p", { class: "card-pad small muted" }, u.error ? t("su.unavailable", { message: u.error }) : t("updates.loading")));
-  }
+  if (!c) return group("content-h", t("content.title"), "download", h("p", { class: "rs-muted" }, u.error ? t("su.unavailable", { message: u.error }) : t("updates.loading")));
+  const check = h("button", { class: "link", type: "button", onclick: () => checkNow(ctx, check) }, t("content.check"));
   const age = c.age_days ?? (c.issued_at ? Math.floor((Date.now() - new Date(c.issued_at)) / 86400000) : null);
   const stale = age !== null && age > STALE_DAYS;
-  return h("section", { class: "kq-card", "aria-labelledby": id },
-    head,
-    h("div", { class: "card-pad stack gap-2 su-body" },
-      !c.enabled ? h("p", { class: "line small" }, glyph("unknown"), h("span", {}, t("content.disabled"))) : null,
-      !c.version ? h("p", { class: "line small" }, glyph("unknown"), h("span", {}, t("content.none"))) : null,
-      stale ? h("div", { class: "rs-banner rs-solid", role: "note" }, glyph("warn"), h("span", {}, t("content.stale", { n: age }))) : null,
-      c.version ? h("dl", { class: "kq-kv" },
-        h("dt", {}, t("content.version")), h("dd", {}, mono(c.version, "mono-ltr"), c.sequence != null ? mono(` #${c.sequence}`, "mono-ltr muted") : null),
-        age !== null ? [h("dt", {}, t("content.published")), h("dd", {}, h("span", { class: stale ? "line content-stale" : "line" }, stale ? glyph("warn") : glyph("ok"), h("span", {}, ageText(age))))] : null,
-        c.applied_at ? [h("dt", {}, t("content.applied")), h("dd", {}, at(c.applied_at))] : null,
-        h("dt", {}, t("content.origin")), h("dd", {}, originText(c.origin)),
-        h("dt", {}, t("content.rules")), h("dd", {}, mono(String(c.rules), "mono-ltr")),
-        h("dt", {}, t("content.previous")), h("dd", {}, c.previous ? mono(c.previous, "mono-ltr") : t("content.previous_none"))) : null,
-      c.files?.length ? h("details", { class: "small" },
-        h("summary", {}, t("content.files", { n: c.files.length })),
-        h("ul", { class: "plain stack gap-1 content-files" }, c.files.map((f) => h("li", { class: "line wrap" },
-          mono(f.path, "mono-ltr tiny"),
-          f.role ? h("span", { class: "rs-chip" }, roleText(f.role)) : null,
-          f.license ? h("span", { class: "tiny muted" }, t("content.license", { license: licenceName(f.license) })) : null,
-          f.source ? h("span", { class: "tiny muted", dir: "ltr" }, f.source) : null)))) : null,
-      c.hold ? h("p", { class: "line small" }, glyph("warn"), h("span", {}, t("content.hold", { reason: c.hold }))) : null,
-      c.last_error ? h("p", { class: "line small" }, glyph("bad"), h("span", {}, t("content.last_error", { message: c.last_error }))) : null,
-      h("div", { class: "line wrap" },
-        c.previous ? h("button", { class: "rs-btn", type: "button", onclick: () => rollbackContent(ctx, c.previous) }, t("content.rollback")) : null,
-        checkBtn),
-      c.previous ? h("p", { class: "tiny muted" }, t("content.rollback_note", { version: c.previous })) : null));
+  return group("content-h", t("content.title"), "download",
+    !c.enabled ? note("unknown", t("content.disabled")) : null,
+    !c.version ? note("unknown", t("content.none")) : null,
+    stale ? note("warn", t("content.stale", { n: age })) : null,
+    c.version ? h("dl", { class: "kq-kv" },
+      h("dt", {}, t("content.version")), h("dd", {}, mono(c.version, "mono-ltr"), c.sequence != null ? mono(` #${c.sequence}`, "mono-ltr rs-muted") : null),
+      age !== null ? [h("dt", {}, t("content.published")), h("dd", {}, ageText(age))] : null,
+      c.applied_at ? [h("dt", {}, t("content.applied")), h("dd", {}, at(c.applied_at))] : null,
+      h("dt", {}, t("content.origin")), h("dd", {}, originText(c.origin)),
+      h("dt", {}, t("content.rules")), h("dd", {}, mono(String(c.rules), "mono-ltr")),
+      h("dt", {}, t("content.previous")), h("dd", {}, c.previous ? mono(c.previous, "mono-ltr") : t("content.previous_none"))) : null,
+    c.files?.length ? h("details", { class: "fold", dataset: { key: "content-files" } },
+      h("summary", {}, t("content.files", { n: c.files.length })),
+      h("ul", { class: "rows" }, c.files.map((f) => h("li", { class: "row" }, h("span", { class: "grow" },
+        h("span", { class: "pg-path", dir: "ltr" }, f.path),
+        h("small", {}, [roleText(f.role), f.license ? t("content.license", { license: licenceName(f.license) }) : null].filter(Boolean).join(" · ")),
+        f.source ? h("small", { class: "pg-path", dir: "ltr" }, f.source) : null))))) : null,
+    c.hold ? note("warn", t("content.hold", { reason: c.hold })) : null,
+    c.last_error ? note("bad", t("content.last_error", { message: c.last_error })) : null,
+    h("div", { class: "line wrap gap-4" },
+      c.previous ? h("button", { class: "rs-btn", type: "button", onclick: () => rollbackContent(ctx, c.previous) }, t("content.rollback")) : null, check,
+      c.last_check ? h("span", { class: "rs-muted" }, t("content.checked", { ago: ago(c.last_check) })) : null),
+    c.previous ? h("p", { class: "rs-muted" }, t("content.rollback_note", { version: c.previous })) : null);
 }
 
 /** History titles for the agent's own update steps (audit `agent.*` ids). */

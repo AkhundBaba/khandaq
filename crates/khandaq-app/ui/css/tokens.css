@@ -1,0 +1,63 @@
+/* Taut design tokens: colour, the verdict's light, type, space and time.
+   Dark (petrol) is the default; `.pearl` on <html> is the light theme (silver).
+   js/theme.js sets the class before the first paint and src/theme.rs opens the
+   window in --bg, so the three must agree (theme.rs has a test).
+   tools/contrast-check.mjs reads this file: plain #rrggbb or var() only. */
+
+:root {
+  --bg: #0b2a33; --ink: #e4eff2; --soft: #a0bdc6; --hot: #ff8098; --hot-ink: #ff9cae; --inv: #0b2a33; --lit: #1b4753;
+  --sky-now: #0b2a33;
+  /* Surfaces of the screens that still use panels. */
+  --panel: #12343e; --panel-2: #0f2f39;
+}
+.pearl {
+  --bg: #c8d1d8; --ink: #0d1a21; --soft: #40525c; --hot: #c2003c; --hot-ink: #9c0030; --inv: #eef3f6; --lit: #eaf0f4;
+  --sky-now: #c8d1d8;
+  --panel: #d6dee3; --panel-2: #cfd7dd;
+}
+
+/* The light above the ground follows the agent's verdict (toneOf in js/model.js,
+   set as data-tone on <html> by js/app.js). No tone: offline or never scanned, the neutral ground.
+   Second text gets stronger where the light would weaken it. */
+:root[data-tone="scan"] { --sky-now: #1d4a74; --soft: #b3cbd3; }
+:root[data-tone="safe"] { --sky-now: #0a5a4a; --soft: #bfd8d8; --hot-ink: #ffbcc8; }
+:root[data-tone="incomplete"] { --sky-now: #5a480e; --soft: #c9d3d4; --hot-ink: #ffbcc8; }
+:root[data-tone="at_risk"] { --sky-now: #7a2f2b; --soft: #c9ced0; --hot-ink: #ffbcc8; }
+:root[data-tone="critical"] { --sky-now: #9c1f26; --soft: #e2d6d8; --hot-ink: #ffd0d7; }
+.pearl[data-tone="scan"] { --sky-now: #a9c6e4; --soft: #40525c; --hot-ink: #9c0030; }
+.pearl[data-tone="safe"] { --sky-now: #8fdcc3; --soft: #35505a; --hot-ink: #9c0030; }
+.pearl[data-tone="incomplete"] { --sky-now: #f3d17c; --soft: #41474f; --hot-ink: #9c0030; }
+.pearl[data-tone="at_risk"] { --sky-now: #f7b9a4; --soft: #41474f; --hot-ink: #9c0030; }
+.pearl[data-tone="critical"] { --sky-now: #f08a78; --soft: #33353b; --hot: #a3002f; --hot-ink: #7d0024; }
+
+:root {
+  --hair: color-mix(in srgb, var(--ink) 20%, transparent);
+  --wash: color-mix(in srgb, var(--ink) 6%, transparent);
+  --wash-2: color-mix(in srgb, var(--ink) 11%, transparent);
+  --stroke: 1.35px;
+
+  --font-latin: "Mona Sans";
+  --font-ui: var(--font-latin), "Noto Sans Arabic", system-ui, sans-serif;
+  --font-arabic: "Noto Sans Arabic", var(--font-latin), system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px; --sp-8: 64px;
+  --fs-1: 13px; --fs-2: 13px; --fs-3: 15px; --fs-4: 16px; --fs-5: 19px; --fs-6: clamp(27px, 2.9vw, 44px);
+  --gutter: 40px; --rail-w: 216px; --topbar-h: 44px;
+
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@media (max-width: 1100px) { :root { --gutter: 28px; --rail-w: 68px; } }
+
+/* The names the screens used before Taut, at the new values. A screen that has
+   been converted uses the names above; the block goes when none is left. */
+:root {
+  --bg-void: var(--bg); --line: var(--soft); --line-soft: var(--hair); --edge: var(--hair); --edge-strong: var(--hair);
+  --ink-2: var(--soft); --ink-3: var(--soft);
+  --accent: var(--ink); --accent-hover: var(--ink); --accent-soft: var(--wash-2); --accent-line: var(--soft); --on-accent: var(--inv);
+  --ok: var(--ink); --info: var(--soft); --warn: var(--hot-ink); --bad: var(--hot); --critical: var(--hot); --gold: var(--ink);
+  --row-hover: var(--wash); --scrim: color-mix(in srgb, var(--bg) 82%, transparent);
+  --glass-edge: var(--hair); --solid-glass: var(--bg);
+  --r-1: 4px; --r-2: 4px; --r-3: 4px; --r-pill: 4px;
+  --e1: none; --e2: none; --e3: 0 0 0 1px var(--soft); --shadow-pop: 0 0 0 1px var(--soft);
+}

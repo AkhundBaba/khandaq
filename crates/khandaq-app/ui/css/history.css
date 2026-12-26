@@ -1,0 +1,50 @@
+/* History: one line over time (screens/trend.js) and the log under it. */
+.trend-now { display: flex; align-items: center; gap: 18px; margin-block: 18px 6px; }
+.trend-now > b { font-size: 56px; font-weight: 300; line-height: 1; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+.trend-now p { margin: 2px 0 0; }
+
+.trend { margin: 14px 0 0; }
+/* As high as the drawing (H in trend.js): only its width stretches. */
+.trend-line { position: relative; height: 240px; cursor: crosshair; }
+.trend-line svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.5px; stroke-linejoin: round; }
+[dir="rtl"] .trend-line svg { scale: -1 1; }
+.trend-line path { vector-effect: non-scaling-stroke; }
+.trend-line .safe { stroke: var(--soft); stroke-dasharray: 1.6 5; }
+.trend-line > span { position: absolute; inset-inline-start: var(--x); inset-block-start: var(--y); font-size: 13px; }
+.trend-safe { translate: 0 -22px; color: var(--soft); }
+.trend-bead { width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--ink); }
+.trend-ends { display: flex; justify-content: space-between; margin-block-start: 6px; font-size: 13px; }
+
+/* Where the pointer or the slider is: a hairline, a bead and its words. */
+.trend-cursor { position: absolute; inset-block: 0; inset-inline-start: var(--x); border-inline-start: 1px solid var(--soft); padding-inline-start: 10px; white-space: nowrap; pointer-events: none; line-height: 1.2; }
+.trend-cursor[hidden] { display: none; }
+.trend-cursor i { position: absolute; inset-block-start: var(--y); inset-inline-start: 0; width: 9px; height: 9px; margin: -4.5px -5px; border-radius: 50%; background: var(--hot); }
+.trend-cursor b { display: block; font-size: 22px; font-weight: 400; }
+.trend-cursor span { font-size: 13px; color: var(--soft); }
+.trend-cursor.late { inset-inline: auto calc(100% - var(--x)); border-inline-start: 0; border-inline-end: 1px solid var(--soft); padding-inline: 0 10px; text-align: end; }
+.trend-cursor.late i { inset-inline: auto 0; }
+/* The slider covers the line, unseen; its focus ring is the line's. */
+.trend-scrub { position: absolute; inset: 0; width: 100%; height: 100%; inline-size: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.trend-line:has(.trend-scrub:focus-visible) { outline: 1.5px solid var(--ink); outline-offset: 8px; }
+
+.trend + .fold { margin-block-start: 18px; }
+.trend-table { max-height: 300px; overflow: auto; }
+.trend-table table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.trend-table :is(th, td) { padding: 6px 12px 6px 0; border-block-end: 1px solid var(--hair); font-weight: 400; text-align: start; }
+.trend-table thead th { color: var(--soft); }
+[dir="rtl"] .trend-table :is(th, td) { padding: 6px 0 6px 12px; }
+
+.hist-failed { margin-block-start: 6px; }
+.hist-failed li { padding-block: 2px; color: var(--soft); }
+.hist-form { align-items: flex-end; margin-block-end: 12px; }
+.hist-form > .line { min-height: 40px; }
+.hist-form .field { min-width: 0; }
+.hist-form select { min-width: 220px; min-height: 40px; max-width: 100%; }
+.hist-diff h3 { margin: 18px 0 0; font-size: 16px; font-weight: 500; }
+.hist-diff h4 { margin: 16px 0 8px; font-size: 14px; font-weight: 500; }
+
+@media (forced-colors: active) {
+  .trend-line svg { stroke: CanvasText; }
+  .trend-bead { background: CanvasText; }
+  .trend-cursor i { background: Highlight; }
+}

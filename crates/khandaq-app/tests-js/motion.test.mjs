@@ -179,14 +179,13 @@ test("a row that is still on screen, or any row with motion off, is left alone",
   assert.deepEqual(motion.captureLeaving(root, { selector: ".f-row", id, leaving: () => true }), []);
 });
 
-test("the safe moment is said to screen readers, and animates only with motion on", () => {
-  motion.safeMoment();
-  assert.equal(document.getElementById("sr-announce").textContent, EN["motion.safe_now"]);
-  assert.ok(document.documentElement.classList.contains("safe-moment"));
-  document.documentElement.classList.remove("safe-moment");
-  motion.setMotionPref("reduce");
-  motion.safeMoment();
-  assert.ok(!document.documentElement.classList.contains("safe-moment"));
+test("the safe moment is said to screen readers, with motion on or off", () => {
+  for (const pref of ["system", "reduce"]) {
+    motion.setMotionPref(pref);
+    document.getElementById("sr-announce")?.remove();
+    motion.safeMoment();
+    assert.equal(document.getElementById("sr-announce").textContent, EN["motion.safe_now"]);
+  }
 });
 
 /** Web Audio stand-in: counts notes and records each cue's output gain. */

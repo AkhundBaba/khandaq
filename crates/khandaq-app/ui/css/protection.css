@@ -1,0 +1,38 @@
+/* Protection (screens/protection.js): the day on one line, its events, scans. */
+.pr-day { position: relative; height: 92px; margin: 6px 0 14px; }
+.pr-day::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 54px; border-block-start: var(--stroke) solid var(--ink); }
+.pr-day > * { position: absolute; inset-inline-start: var(--at); }
+.pr-day .tick { inset-block-start: 66px; font-size: 13px; line-height: 20px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.pr-day .tick::before { content: ""; position: absolute; inset-block-start: -12px; inset-inline-start: 0; height: 6px; border-inline-start: 1px solid var(--soft); }
+.pr-day .tick.now { inset-inline: auto 0; color: var(--ink); }
+.pr-day .tick.now::before { inset-inline: auto 0; }
+.pr-day .ev { inset-block-start: 50px; width: 9px; height: 9px; margin-inline-start: -4.5px; border-radius: 50%; background: var(--ink); transition: scale var(--dur-2) var(--ease); }
+/* Found or stopped: the bead stands above the line, on its own stem. */
+.pr-day .ev.hot { inset-block-start: 18px; background: var(--hot); }
+.pr-day .ev.hot::after { content: ""; position: absolute; inset-block-start: 9px; inset-inline-start: 4px; height: 27px; border-inline-start: 1px solid var(--hot); }
+.pr-day .ev.on { scale: 1.7; }
+.pr-day .ev.hot.on { scale: 1.3; }
+
+.pr-ev > .sum { display: grid; grid-template-columns: 128px minmax(0, 1fr) minmax(0, 1.6fr) minmax(110px, 0.7fr) 16px; align-items: center; gap: 4px 18px; min-height: 44px; padding: 10px 0; }
+.pr-ev time, .pr-ev .what { font-size: 14px; color: var(--soft); }
+.pr-ev .sum > * { min-width: 0; overflow-wrap: anywhere; }
+.pr-ev b { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+.pr-ev b .rs-ico { color: var(--soft); }
+.pr-ev b.hot .rs-ico { color: var(--hot); }
+.pr-ev .out { font-size: 14px; }
+.pr-ev .out::first-letter { text-transform: uppercase; }
+.pr-ev .more { padding-inline-start: 146px; font-size: 14px; }
+.pr-ev .more p { margin: 0 0 6px; color: var(--soft); }
+.pr-ev .more .line { margin-block-start: 10px; }
+@media (max-width: 1000px) {
+  .pr-ev > .sum { grid-template-columns: 116px minmax(0, 1fr) minmax(100px, auto) 16px; }
+  .pr-ev .what { grid-area: 2 / 2 / auto / span 2; }
+  .pr-ev .more { padding-inline-start: 0; }
+}
+
+.pr-scans { padding-block-end: 14px; }
+.pr-run { flex-wrap: wrap; }
+.pr-run .track { flex-basis: 160px; }
+.pr-path { flex-wrap: wrap; }
+.pr-path input { flex: 1 1 200px; }
+.pr-links { flex-wrap: wrap; font-size: 14px; }

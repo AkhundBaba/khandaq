@@ -6,13 +6,13 @@
 //! resolved (`set_window_theme` in main.rs); it is saved here and the
 //! next start opens the window in that colour instead of the webview's white.
 //! Before anything was saved: the system's app theme on Windows, else dark
-//! (Abyss, the app's default).
+//! (the app's default).
 
 use tauri::window::Color;
 
-/// `--bg` of Abyss and Pearl in `ui/kq.css`.
-pub const DARK: Color = Color(0x10, 0x14, 0x18, 0xff);
-pub const LIGHT: Color = Color(0xf4, 0xf1, 0xea, 0xff);
+/// `--bg` of the dark and the light theme in `ui/css/tokens.css`.
+pub const DARK: Color = Color(0x0b, 0x2a, 0x33, 0xff);
+pub const LIGHT: Color = Color(0xc8, 0xd1, 0xd8, 0xff);
 
 pub fn background(light: bool) -> Color {
     if light { LIGHT } else { DARK }
@@ -69,11 +69,11 @@ mod tests {
 
     #[test]
     fn colours_match_the_stylesheet() {
-        let css = include_str!("../ui/kq.css");
+        let css = include_str!("../ui/css/tokens.css");
         let hex = |c: Color| format!("--bg: #{:02x}{:02x}{:02x};", c.0, c.1, c.2);
-        let (abyss, pearl) = css.split_once(".pearl {").expect("kq.css has a .pearl block");
-        assert!(abyss.contains(&hex(DARK)), "Abyss --bg changed in kq.css");
-        assert!(pearl.contains(&hex(LIGHT)), "Pearl --bg changed in kq.css");
+        let (dark, light) = css.split_once(".pearl {").expect("tokens.css has a .pearl block");
+        assert!(dark.contains(&hex(DARK)), "the dark --bg changed in tokens.css");
+        assert!(light.contains(&hex(LIGHT)), "the light --bg changed in tokens.css");
         assert_eq!(background(false), DARK);
         assert_eq!(background(true), LIGHT);
     }

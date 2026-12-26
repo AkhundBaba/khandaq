@@ -22,7 +22,7 @@ documented protocol alone does not relabel an independent endpoint as AGPL.
 Third-party code, fonts, data and downloaded rules retain their own licenses and
 notices; the source licenses above do not relicense those materials. See
 packaging/common/THIRD-PARTY-NOTICES.txt, path-specific notices, and release SBOMs.
-The bundled Inter, JetBrains Mono and Noto fonts carry OFL-1.1 terms. The LOLRMM
+The bundled Mona Sans, Inter, JetBrains Mono and Noto fonts carry OFL-1.1 terms. The LOLRMM
 catalogue is Apache-2.0; Echap-derived indicators carry CC-BY-4.0 attribution.
 Downloaded YARA Forge sections have their own per-rule terms and filters.
 Licensed Bahij fonts are not included in the public source checkout.

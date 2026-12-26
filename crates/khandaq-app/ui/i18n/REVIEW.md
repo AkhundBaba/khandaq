@@ -77,7 +77,7 @@ Pashto (`ps.json`):
 Dari (`fa-AF.json`):
 - "needs you" → به توجه شما نیاز دارد ⚠ (long; alt. باید به آن رسیدگی کنید)
 - monitors → ناظرها ⚠ (مانیتور would mean a screen)
-- `updates.major` "NEW MAJOR" → نسخه بزرگ جدید ⚠
+- `updates.major` "New major version" → نسخه بزرگ جدید ⚠
 - decision → تصمیم ⚠ (alt. فیصله, more Afghan)
 - `edition.workstation` → کمپیوتر کاری ⚠
 - "start the service" → فعال کردن ⚠ (alt. روشن / اجرا کردن)

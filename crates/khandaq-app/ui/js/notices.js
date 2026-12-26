@@ -9,7 +9,8 @@
 // Everything here comes from comparing one agent snapshot with the one
 // before, so nothing fires on boot or on a redraw.
 import { attention } from "./frame.js";
-import { glyph, h, icon } from "./dom.js";
+import { h, icon } from "./dom.js";
+import { line } from "./parts.js";
 import { said } from "./model.js";
 import { clock } from "./format.js";
 import { lang, t } from "./i18n.js";
@@ -276,18 +277,18 @@ function noticePanel(ctx) {
     document.getElementById("notices")?.replaceWith(fresh);
     fresh.focus();
   };
-  return h("section", { class: "notices rs-solid", id: "notices", role: "region", "aria-labelledby": "notices-h", tabindex: "-1" },
+  return h("section", { class: "notices", id: "notices", role: "region", "aria-labelledby": "notices-h", tabindex: "-1" },
     h("div", { class: "nh" },
-      h("h2", { class: "title", id: "notices-h" }, t("notices.title")),
+      h("h2", { id: "notices-h" }, t("notices.title")),
       h("span", { class: "rs-spacer" }),
-      entries.length ? h("button", { class: "rs-btn rs-btn-ghost small", type: "button", onclick: clearAll }, t("notices.clear")) : null),
+      entries.length ? h("button", { class: "link", type: "button", onclick: clearAll }, t("notices.clear")) : null),
     entries.length
       ? h("ul", { class: "plain nlist" }, entries.map((e) => h("li", { class: e.read ? null : "unread" },
           h("button", { type: "button", class: "nrow", dataset: { key: `notice:${e.id}` }, onclick: () => { closeNotices("none"); openTarget(ctx, e); } },
-            h("span", { class: "g" }, glyph(e.level)),
+            line(e.level),
             h("span", {}, h("span", { class: "t" }, textOf(e)), detailOf(e) ? h("span", { class: "s" }, detailOf(e)) : null),
-            h("span", { class: "rs-mono tiny muted" }, clock(e.at))))))
-      : h("p", { class: "small muted empty" }, t("notices.empty")));
+            h("time", {}, clock(e.at))))))
+      : h("p", { class: "rs-muted" }, t("notices.empty")));
 }
 
 /** Opens the panel under the bell and moves focus into it. */
@@ -376,10 +377,10 @@ export function bannerStack(ctx) {
         ctx.rerender();
       };
       const el = h("div", { class: `rs-banner rs-solid banner${b.level === "crit" ? " crit" : ""}${b.fresh ? " enter" : ""}`, role: b.kind === "problem" && b.fresh ? "alert" : "status", dataset: { key: `banner:${b.id}` } },
-        glyph(b.level),
-        h("span", { class: "stack" }, h("b", { title: textOf(b) }, textOf(b)), detailOf(b) && b.kind !== "licence" ? h("span", { class: "small muted" }, detailOf(b)) : null),
+        line(b.level),
+        h("span", { class: "stack" }, h("b", { title: textOf(b) }, textOf(b)), detailOf(b) && b.kind !== "licence" ? h("small", {}, detailOf(b)) : null),
         h("span", { class: "acts" },
-          b.kind === "problem" ? h("button", { class: "rs-btn", type: "button", onclick: () => { gone(); openTarget(ctx, b); } }, t("notices.details")) : null,
+          b.kind === "problem" ? h("button", { class: "link", type: "button", onclick: () => { gone(); openTarget(ctx, b); } }, t("notices.details")) : null,
           h("button", { class: "rs-btn rs-btn-ghost", type: "button", "aria-label": t("notices.dismiss"), title: t("notices.dismiss"), onclick: gone }, icon("close"))));
       for (const x of members) {
         x.fresh = false;

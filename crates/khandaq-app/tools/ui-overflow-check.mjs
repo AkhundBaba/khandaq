@@ -85,7 +85,7 @@ for (const [w, h] of SIZES) for (const lang of LANGS) for (const theme of THEMES
   await sleep(300);
   await ev(`localStorage.setItem("kq.prefs", JSON.stringify({theme:"${theme}", lang:"${lang}", firstRunDone:true${process.env.KQ_MODE ? `, mode:"${process.env.KQ_MODE}"` : ""}})); localStorage.removeItem("kq.notices");`);
   await send("Page.reload");
-  for (let i = 0; i < 80 && !(await ev(`!!document.querySelector(".page .col, .split .rs-list, .page .kq-card")`)); i++) await sleep(250);
+  for (let i = 0; i < 80 && !(await ev(`!!document.querySelector(".page h1")`)); i++) await sleep(250);
   await sleep(700);
   // the Findings detail on a failing item and on a check that did not run
   const views = section === "findings" ? [null, "unknown"] : section === "expert" ? [null, "e8", "frameworks"] : [null];

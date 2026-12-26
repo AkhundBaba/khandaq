@@ -12,7 +12,7 @@ installDom();
 const { h, redraw } = await import("../ui/js/dom.js");
 const mode = await import("../ui/js/mode.js");
 const glossary = await import("../ui/js/glossary.js");
-const { settings } = await import("../ui/js/screens/settings.js");
+const { draft, settings } = await import("../ui/js/screens/settings.js");
 const { build } = await import("../ui/js/model.js");
 
 let root;
@@ -124,24 +124,22 @@ function settingsCtx(m) {
   return ctx;
 }
 
+const sections = () => root.querySelectorAll(".sec").map((g) => g.dataset.key);
+const ALL_SECTIONS = ["general", "notifications", "privacy", "updates", "licence", "advanced", "about"].map((id) => `sg:${id}`);
+
 test("simple Settings hides endpoint, protocol and monitors; expert shows them", () => {
-  const simple = settingsCtx("simple");
-  simple.ui.settings = { tab: "about" };
-  draw({ view: settings(simple) });
+  draw({ view: settings(settingsCtx("simple")) });
   const text = root.textContent;
   assert.ok(!text.includes("khandaq-test"), "no endpoint");
   assert.ok(!text.includes("settings.protocol") && !text.includes("settings.monitors"));
-  assert.equal(root.querySelector("#settings-q"), null, "no search in simple mode");
-  // Both modes: section navigation and one section at a time.
-  assert.deepEqual(root.querySelectorAll(".sx-tab").map((b) => b.dataset.key),
-    ["general", "notifications", "privacy", "updates", "licence", "advanced", "about"].map((id) => `sx-tab:${id}`));
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:about"]);
+  // Both modes: every section on one page, and the search box.
+  assert.ok(root.querySelector("#settings-q"));
+  assert.deepEqual(sections(), ALL_SECTIONS);
+  assert.ok(root.querySelector("#s-reset"), "reset sits under Advanced");
 
   shell = null;
   for (const n of [...root.childNodes]) n.remove();
-  const expert = settingsCtx("expert");
-  expert.ui.settings = { tab: "about" };
-  draw({ view: settings(expert) });
+  draw({ view: settings(settingsCtx("expert")) });
   assert.ok(root.textContent.includes("khandaq-test"));
   assert.ok(root.textContent.includes("settings.protocol"));
   // Panel titles sit one level under their section's heading.
@@ -149,37 +147,38 @@ test("simple Settings hides endpoint, protocol and monitors; expert shows them",
   assert.equal(root.querySelector("#s-agent").tagName, "H3");
 });
 
-test("the section navigation shows one section and marks it current", () => {
-  const ctx = settingsCtx("simple");
-  draw({ view: settings(ctx) });
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:general"], "General first");
-  assert.equal(root.querySelector("[data-key='sx-tab:general']").getAttribute("aria-current"), "page");
-  root.querySelector("[data-key='sx-tab:advanced']").click();
-  assert.equal(ctx.ui.settings.tab, "advanced");
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:advanced"]);
-  assert.equal(root.querySelector("[data-key='sx-tab:general']").getAttribute("aria-current"), null);
-  assert.ok(root.querySelector("#s-reset"), "reset sits under Advanced");
+test("a draft holds only what differs from the saved settings, and saves the rest untouched", () => {
+  const saved = { a: 1, restart: { mode: "ask", days: null } };
+  const store = {};
+  let d = draft(store, saved);
+  assert.equal(d.dirty, false);
+  d.set("restart.mode", "automatic");
+  d.set("a", 2);
+  d = draft(store, saved);
+  assert.equal(d.get("restart.mode"), "automatic");
+  assert.deepEqual(d.merged(), { a: 2, restart: { mode: "automatic", days: null } });
+  assert.deepEqual(saved, { a: 1, restart: { mode: "ask", days: null } }, "the saved settings are not changed");
+  // Set back by hand, or saved meanwhile: no change left.
+  d.set("a", 1);
+  assert.equal(draft(store, { ...saved, restart: { mode: "automatic", days: null } }).dirty, false);
 });
 
 test("an organisation-managed notification level is locked with a reason", () => {
   const ctx = settingsCtx("simple");
   ctx.m = { ...ctx.m, status: { ...(ctx.m.status || {}), managed: { sources: ["GPO"], locked: ["notifications.level"] } } };
-  ctx.ui.settings = { tab: "notifications" };
   draw({ view: settings(ctx) });
   const rowEl = root.querySelector("[data-key='row:s-level']");
   assert.ok(rowEl.className.includes("is-locked"));
   assert.ok(rowEl.textContent.includes("managed.locked"));
   for (const b of rowEl.querySelectorAll("[role=radio]")) assert.ok(b.hasAttribute("disabled"));
   // The page says so once at the top, with a way to the details.
-  assert.ok(root.querySelector(".sx-managed"));
-  root.querySelector("[data-key='sx-managed-more']").click();
+  root.querySelector("[data-key='set-managed-more']").click();
   assert.equal(ctx.ui.settings.tab, "advanced");
   assert.ok(root.querySelector("#s-managed"));
 });
 
 test("quiet hours is a switch that saves notify.json", () => {
   const ctx = settingsCtx("simple");
-  ctx.ui.settings = { tab: "notifications" };
   draw({ view: settings(ctx) });
   const sw = root.querySelector("[data-key='sw:s-quiet']");
   assert.equal(sw.getAttribute("role"), "switch");
@@ -210,10 +209,9 @@ test("searching Settings looks in every section and keeps the caret in the box",
   type(box, "endpoint");
   box.dispatchEvent(new Event("input", { bubbles: true }));
   // Only the panel with the endpoint is left, in its section.
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:about"]);
+  assert.deepEqual(sections(), ["sg:about"]);
   assert.ok(root.querySelector("#s-agent"));
   assert.equal(root.querySelector("#s-keys"), null);
-  assert.equal(root.querySelector(".sx-tab[aria-current]"), null, "no section is current while searching");
   const now = root.querySelector("#settings-q");
   assert.equal(document.activeElement, now, "focus stays in the search box");
   assert.equal(now.value, "endpoint");
@@ -222,16 +220,16 @@ test("searching Settings looks in every section and keeps the caret in the box",
   // A section's own name shows the whole section.
   type(now, "settings.section.privacy");
   now.dispatchEvent(new Event("input", { bubbles: true }));
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:privacy"]);
+  assert.deepEqual(sections(), ["sg:privacy"]);
 
   type(root.querySelector("#settings-q"), "zzzz-nothing");
   root.querySelector("#settings-q").dispatchEvent(new Event("input", { bubbles: true }));
-  assert.equal(root.querySelectorAll(".set-group").length, 0);
+  assert.equal(sections().length, 0);
   assert.equal(root.querySelector("#settings-q-result").textContent, "settings.search_none");
 
-  // Esc empties the box and brings the current section back.
+  // Esc empties the box and brings every section back.
   press("Escape", root.querySelector("#settings-q"));
-  assert.deepEqual(root.querySelectorAll(".set-group").map((g) => g.dataset.key), ["sg:general"]);
+  assert.deepEqual(sections(), ALL_SECTIONS);
   assert.equal(root.querySelector("#settings-q").value, "");
 });
 
@@ -321,7 +319,7 @@ test("every 5A string is in all three languages, with every term defined", () =>
     "score.full", "score.gain", "score.soft", "score.unknown", "score.accepted", "glossary.words_here",
     ...["general", "privacy", "updates", "system"].flatMap((g) => [`settings.group.${g}`, `settings.group.${g}_note`]),
     ...["general", "notifications", "privacy", "updates", "licence", "advanced", "about"].flatMap((g) => [`settings.section.${g}`, `settings.section.${g}_note`]),
-    "settings.sections", "settings.sub.language", "settings.sub.appearance", "settings.managed_details", "settings.first_run_note",
+    "settings.sub.language", "settings.sub.appearance", "settings.managed_details", "settings.first_run_note",
     "settings.reset", "settings.reset_note", "settings.reset_button", "settings.reset_confirm_title", "settings.reset_confirm", "settings.reset_done", "settings.open",
     ...glossary.TERMS.map(([id]) => `glossary.${id}`),
   ];

@@ -4,6 +4,7 @@
 import { openUrl } from "../api.js";
 import { endorsement, h, mono } from "../dom.js";
 import { productName, t, tNodes } from "../i18n.js";
+import { group } from "./sections.js";
 import { selfUpdateCard } from "./selfupdate.js";
 
 let licences = null; // third-party.json, fetched once
@@ -18,56 +19,46 @@ function loadLicences(ctx) {
 }
 
 const link = (target, label) =>
-  h("a", { href: "#", class: "about-link", onclick: (e) => { e.preventDefault(); openUrl(target); } }, label);
+  h("a", { href: "#", class: "link", onclick: (e) => { e.preventDefault(); openUrl(target); } }, label);
 
 function identity(ctx) {
   const info = ctx.info;
-  return h("section", { class: "kq-card card-pad about-id", "aria-labelledby": "about-h" },
+  return h("header", { class: "about-id" },
     h("div", { class: "line gap-4" },
       h("img", { class: "about-icon", src: "brand/al-khandaq-app-icon.svg", width: 64, height: 64, alt: "" }),
-      h("div", { class: "stack gap-1" },
-        h("h1", { class: "display", id: "about-h", tabindex: "-1" },
-          productName()),
-        h("span", { class: "small muted" }, tNodes("about.version", { version: mono(String(info.version), "mono-ltr") })),
-        h("span", { class: "tiny muted" }, tNodes("about.build", {
+      h("div", {},
+        h("h1", { class: "display", id: "about-h", tabindex: "-1" }, productName()),
+        h("p", { class: "rs-muted" }, tNodes("about.version", { version: mono(String(info.version), "mono-ltr") }), " · ", tNodes("about.build", {
           hash: mono(info.git_hash || "unknown", "mono-ltr"), date: mono(info.build_date || "—", "mono-ltr") })))),
-    h("p", { class: "small muted" }, t("settings.about_body")),
-    h("p", { class: "small about-tagline" }, t("about.tagline")),
+    h("p", {}, t("settings.about_body")),
+    h("p", {}, t("about.tagline")),
     h("div", { class: "about-credit" },
       endorsement(t, openUrl),
-      h("p", { class: "tiny muted" }, t("about.copyright"))));
+      h("p", { class: "rs-muted" }, t("about.copyright"))));
 }
 
 function licence() {
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "lic-h" },
-    h("h2", { class: "title", id: "lic-h" }, t("about.license_title")),
-    h("p", { class: "small" }, t("about.license_body")),
-    h("p", { class: "tiny muted" }, t("about.license_tag")),
+  return group("lic-h", t("about.license_title"), "file",
+    h("p", {}, t("about.license_body")),
+    h("p", { class: "rs-muted" }, t("about.license_tag")),
     // The third-party notices stay required: link to the list below.
-    h("p", { class: "small" }, h("a", { href: "#oss-h", class: "about-link",
+    h("p", {}, h("a", { href: "#oss-h", class: "link",
       onclick: (e) => { e.preventDefault(); document.getElementById("oss-h")?.scrollIntoView({ block: "start" }); } },
       t("about.license_oss"))));
 }
 
-function privacy() {
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "priv-h" },
-    h("h2", { class: "title", id: "priv-h" }, t("about.privacy_title")),
-    h("p", { class: "small" }, t("about.privacy_body")),
-    h("p", { class: "small" }, link("privacy", t("about.privacy_full"))));
-}
+const privacy = () => group("priv-h", t("about.privacy_title"), "privacy",
+  h("p", {}, t("about.privacy_body")), h("p", {}, link("privacy", t("about.privacy_full"))));
 
-function help() {
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "help-h" },
-    h("h2", { class: "title", id: "help-h" }, t("about.help_title")),
-    h("dl", { class: "kq-kv" },
-      h("dt", {}, t("about.docs")), h("dd", {}, link("docs", "al-khandaq.com/docs")),
-      h("dt", {}, t("about.website")), h("dd", {}, link("website", "al-khandaq.com")),
-      h("dt", {}, t("about.support")), h("dd", {}, mono("info@akhundbaba.af", "mono-ltr"))));
-}
+const help = () => group("help-h", t("about.help_title"), "info",
+  h("dl", { class: "kq-kv" },
+    h("dt", {}, t("about.docs")), h("dd", {}, link("docs", "al-khandaq.com/docs")),
+    h("dt", {}, t("about.website")), h("dd", {}, link("website", "al-khandaq.com")),
+    h("dt", {}, t("about.support")), h("dd", {}, mono("info@akhundbaba.af", "mono-ltr"))));
 
 function textOf(doc, i) {
   const x = doc.texts[i];
-  return h("div", { class: "lic-text" }, mono(x.file, "tiny muted"), h("pre", { dir: "ltr" }, x.text));
+  return h("div", { class: "lic-text" }, mono(x.file, "rs-muted"), h("pre", { dir: "ltr" }, x.text));
 }
 
 function oss(ctx) {
@@ -80,22 +71,22 @@ function oss(ctx) {
     ? [{ name: "Bahij TheSansArabic", license: "licensed",
         notice: "Bahij TheSansArabic by Luc(as) de Groot and Abdul Hamid Osmani Bahij, licensed to Akhund Baba." }]
     : [];
-  const other = [...bahij, ...(doc?.other || [])].map((o) => h("li", {},
-    h("div", { class: "line" }, h("b", { dir: "ltr" }, o.name), mono(o.license, "tiny muted mono-ltr")),
-    h("p", { class: "tiny muted", dir: "ltr" }, o.notice),
-    o.text ? h("details", {}, h("summary", { class: "tiny" }, t("about.oss_text")), h("pre", { dir: "ltr" }, o.text)) : null));
+  const other = [...bahij, ...(doc?.other || [])].map((o) => h("li", { class: "lic-one" },
+    h("div", { class: "line wrap" }, h("b", { dir: "ltr" }, o.name), mono(o.license, "rs-muted mono-ltr")),
+    h("p", { class: "rs-muted", dir: "ltr" }, o.notice),
+    o.text ? h("details", {}, h("summary", {}, t("about.oss_text")), h("pre", { dir: "ltr" }, o.text)) : null));
 
   let list = null;
   if (open && doc) {
     const q = filter.trim().toLowerCase();
     const rows = doc.packages.filter((p) => !q || p.name.includes(q) || p.license.toLowerCase().includes(q));
-    const ul = h("ul", { class: "plain lic-list", dir: "ltr" }, rows.map((p) => {
+    const ul = h("ul", { class: "rows lic-list", dir: "ltr" }, rows.map((p) => {
       const d = h("details", {},
-        h("summary", {}, mono(`${p.name} ${p.version}`), " ", h("span", { class: "tiny muted" }, p.license)));
+        h("summary", {}, mono(`${p.name} ${p.version}`), " ", h("span", { class: "rs-muted" }, p.license)));
       // Licence texts are large; build them only when opened.
       d.addEventListener("toggle", () => {
         if (d.open && d.childElementCount === 1) {
-          if (p.repository) d.append(h("p", { class: "tiny muted" }, p.repository));
+          if (p.repository) d.append(h("p", { class: "rs-muted" }, p.repository));
           p.texts.forEach((i) => d.append(textOf(doc, i)));
         }
       }, { once: false });
@@ -103,21 +94,21 @@ function oss(ctx) {
     }));
     const input = h("input", { type: "search", id: "lic-filter", value: filter, "aria-label": t("about.oss_filter"), placeholder: t("about.oss_filter"),
       oninput: (e) => { ctx.ui.aboutFilter = e.target.value; ctx.rerender({ focusKey: null }); document.getElementById("lic-filter")?.focus(); } });
-    list = [h("h3", { class: "title small" }, t("about.oss_packages")), input,
-      rows.length ? ul : h("p", { class: "small muted" }, t("about.oss_none"))];
+    list = [h("h3", {}, t("about.oss_packages")), input,
+      rows.length ? ul : h("p", { class: "rs-muted" }, t("about.oss_none"))];
   }
 
-  return h("section", { class: "kq-card card-pad", "aria-labelledby": "oss-h" },
-    h("h2", { class: "title", id: "oss-h" }, t("about.oss_title")),
-    h("p", { class: "small" }, t("about.oss_body", { n: doc ? doc.packages.length : 0 })),
-    h("h3", { class: "title small" }, t("about.oss_other")),
-    h("ul", { class: "plain lic-other" }, other),
-    h("div", { class: "line" }, h("button", { class: "rs-btn", type: "button", "aria-expanded": String(open),
-      onclick: () => { ctx.ui.aboutOss = !open; ctx.rerender(); } }, open ? t("about.oss_hide") : t("about.oss_show"))),
+  return group("oss-h", t("about.oss_title"), "software",
+    h("p", {}, t("about.oss_body", { n: doc ? doc.packages.length : 0 })),
+    h("h3", {}, t("about.oss_other")),
+    h("ul", { class: "rows" }, other),
+    h("button", { class: "rs-btn", type: "button", "aria-expanded": String(open),
+      onclick: () => { ctx.ui.aboutOss = !open; ctx.rerender(); } }, open ? t("about.oss_hide") : t("about.oss_show")),
     list);
 }
 
 export function about(ctx) {
-  return h("div", { class: "page one about" },
-    h("div", { class: "col" }, identity(ctx), licence(), privacy(), help(), selfUpdateCard(ctx, "upd-h"), oss(ctx)));
+  return h("div", { class: "page flat pg" }, identity(ctx),
+    h("div", { class: "two" }, h("div", {}, licence(), privacy()), h("div", {}, help(), h("div", { class: "group" }, selfUpdateCard(ctx)))),
+    oss(ctx));
 }

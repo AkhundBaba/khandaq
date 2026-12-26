@@ -193,10 +193,20 @@ function lastScan(status, report) {
   return { at: report.started_at, ms: report.duration_ms, run: report.runs.length, total: report.runs.length };
 }
 
+/**
+ * Whether the scan running now covers every check. A scheduled pass runs only
+ * the checks that are due, so what is on screen stays true while it runs.
+ */
+export const fullScan = (m) => m.online && m.scanning && (!m.report || (m.status.scan_progress?.total ?? 0) >= m.runs.length);
+
+/** The verdict's light (data-tone, css/tokens.css); "" is the neutral ground: offline, or never scanned. */
+export const toneOf = (m) => (fullScan(m) ? "scan" : m.online && m.score ? m.score.verdict : "");
+
 /** How many distinct checks a list of findings comes from. */
 const checksIn = (list) => new Set(list.map((f) => f.check_id)).size;
 
-function runDomain(run) {
+/** The layer a check belongs to. */
+export function runDomain(run) {
   return run.findings[0]?.domain || PREFIX_DOMAIN[run.check_id.split(".")[0]] || "os";
 }
 

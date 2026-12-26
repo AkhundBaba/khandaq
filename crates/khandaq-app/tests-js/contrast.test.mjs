@@ -1,9 +1,9 @@
-// Token contrast (tools/contrast-check.mjs): --line >= 3:1 and --ink-3 >= 4.5:1
-// against every surface, in both themes, in the app and the fleet console.
+// Token contrast (tools/contrast-check.mjs): text 4.5:1, controls and lines 3:1,
+// on every surface, in both themes, under each of the verdict's lights; and the
+// fleet console, which keeps its own colours, in its two themes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { SHEETS, check, ratio, tokens } from "../tools/contrast-check.mjs";
+import { TONES, check, ratio } from "../tools/contrast-check.mjs";
 
 test("the WCAG ratio matches known values", () => {
   assert.equal(ratio("#000000", "#ffffff").toFixed(2), "21.00");
@@ -11,20 +11,17 @@ test("the WCAG ratio matches known values", () => {
   assert.equal(ratio("#ffffff", "#ffffff"), 1);
 });
 
-test("every token meets its minimum on every surface, in both themes", () => {
+test("every token meets its minimum on every surface, theme and light", () => {
   const rows = check();
-  assert.ok(rows.length >= 2 * 2 * 4 * 4, "app and fleet, two themes, four tokens, four surfaces");
-  const bad = rows.filter((r) => !r.ok).map((r) => `${r.file} ${r.theme} ${r.token} on ${r.surface}: ${r.ratio.toFixed(2)} < ${r.min}`);
+  const bad = rows.filter((r) => !r.ok).map((r) => `${r.sheet} ${r.theme} ${r.tone} ${r.token} on ${r.surface}: ${r.ratio.toFixed(2)} < ${r.min}`);
   assert.deepEqual(bad, []);
 });
 
-test("the fleet console uses the app's colour tokens", () => {
-  const [app, fleet] = SHEETS.map((f) => readFileSync(f, "utf8"));
-  for (const sel of [":root, .abyss", ".pearl"]) {
-    const a = tokens(app, sel);
-    const b = tokens(fleet, sel);
-    for (const name of ["--line", "--line-soft", "--ink", "--ink-2", "--ink-3", "--panel", "--panel-2", "--bg", "--bg-void", "--accent"]) {
-      assert.equal(b[name], a[name], `${sel} ${name}`);
-    }
+test("all five lights, the neutral ground and the fleet console are checked in both themes", () => {
+  const rows = check();
+  for (const tone of ["scan", "safe", "incomplete", "at_risk", "critical"]) assert.ok(TONES.includes(tone), tone);
+  for (const theme of ["dark", "light"]) {
+    for (const tone of TONES) assert.ok(rows.some((r) => r.theme === theme && r.tone === tone), `${theme} ${tone}`);
   }
+  assert.ok(new Set(rows.map((r) => r.sheet)).size === 2, "app and fleet");
 });

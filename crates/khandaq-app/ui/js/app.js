@@ -1,4 +1,4 @@
-// Main window: top bar, rail, eight sections, first run. State arrives from
+// Main window: side rail, top strip, the sections, first run. State arrives from
 // Rust as `kq:state` snapshots; a snapshot that says nothing new is ignored.
 // Screens are built from the model each time, but only the regions whose
 // build changed replace what is on screen, and focus, caret, typed text, open
@@ -13,12 +13,12 @@ import { bannerStack, noticeBell, observe } from "./notices.js";
 import { setSoundPref, setSoundVolume } from "./sound.js";
 import { ago, clock, isStale, setCalendar } from "./format.js";
 import { LANGS, pick, productName, setDigits, setLang, t } from "./i18n.js";
-import { build, checkTitle, localAction } from "./model.js";
+import { build, checkTitle, fullScan, localAction, toneOf } from "./model.js";
 import { about } from "./screens/about.js";
 import { findings } from "./screens/findings.js";
 import { firstRun } from "./screens/firstrun.js";
 import { history } from "./screens/history.js";
-import { overview } from "./screens/overview.js";
+import { mountHome, overview } from "./screens/overview.js";
 import { privacy } from "./screens/privacy.js";
 import { devices, remote } from "./screens/sections.js";
 import { protection } from "./screens/protection.js";
@@ -42,7 +42,7 @@ const SECTIONS = [
   ["settings", "settings", settings],
 ];
 // Reached from Settings and the tray menu, not from the rail.
-const PAGES = [...SECTIONS, ["about", "info", about], ["triage", "alert", triage], ["privacy", "shield", privacy]];
+const PAGES = [...SECTIONS, ["about", "info", about], ["triage", "alert", triage], ["privacy", "privacy", privacy]];
 
 // Per-viewer conveniences only; the agent holds everything that matters.
 function loadPrefs() {
@@ -136,8 +136,8 @@ async function loadSide() {
   ctx.sideLoaded = true;
 }
 
-async function scanNow(btn) {
-  btn.disabled = true;
+async function scanNow(btn = null) {
+  if (btn) btn.disabled = true;
   try {
     await call({ cmd: "scan_now" });
     ctx.scanRequested = true;
@@ -145,13 +145,14 @@ async function scanNow(btn) {
   } catch (e) {
     toast(errorText(e), "bad");
   }
-  btn.disabled = false;
+  if (btn) btn.disabled = false;
 }
+ctx.scanNow = scanNow;
 
+/** The strip over the page: the window's drag area, what is out of the ordinary, and the bell. */
 function topbar() {
   const m = ctx.m;
   const p = m.platform;
-  const linux = ctx.info.os === "linux";
   const stale = isStale(m);
   const licence = licenceStrip(ctx);
   let strip = null;
@@ -167,34 +168,35 @@ function topbar() {
     strip = h("button", { class: "rs-strip", type: "button", onclick: () => { ctx.ui.findings = { filter: "unknown" }; ctx.nav("findings"); } },
       glyph("unknown"), t("strip.unchecked", { n: m.unknownChecks }));
   }
-  // A disabled button says why, to everyone (title) and to screen readers.
-  const why = !m.online ? t("scan.disabled_offline") : m.scanning ? t("scan.disabled_running") : null;
-  const scanBtn = h("button", { class: "rs-btn rs-btn-primary", type: "button", disabled: !!why, title: why, "aria-describedby": why ? "scan-why" : null }, icon("scan"),
-    m.scanning ? t("scan.running") : t("action.scan_now"));
-  scanBtn.addEventListener("click", () => scanNow(scanBtn));
   const progress = m.status?.scan_progress;
   let checked = null;
   if (m.scanning && progress) {
-    checked = h("span", { class: "rs-mono rs-muted checked scanning" }, t("scan.progress", { title: checkTitle(progress.current_check, progress.current_title || progress.current_check || "…", m.platform?.family) }),
-      " · ", t("scan.progress_count", { done: progress.done, total: progress.total }));
-  } else if (m.report && m.online) {
-    // Offline, the strip already says when the last scan was; one time, said once.
-    checked = h("span", { class: "rs-mono rs-muted checked" },
-      stale ? [glyph("warn"), " ", t("topbar.stale", { ago: ago(m.report.started_at) })] : t("topbar.checked", { time: clock(m.report.started_at) }));
+    checked = h("span", { class: "checked" }, t("scan.progress", { title: checkTitle(progress.current_check, progress.current_title || progress.current_check || "…", p?.family) }));
+  } else if (stale && m.report && m.online) {
+    checked = h("span", { class: "checked" }, glyph("warn"), " ", t("topbar.stale", { ago: ago(m.report.started_at) }));
   }
-  const brand = h("div", { class: "rs-brand" }, brandMark(22), h("span", { class: "name" }, productName()));
-  const desk = h("span", { class: "rs-desk" }, `${ctx.info.host || t("overview.machine")} · ${p ? p.name : linux ? "Linux" : "Windows"}`);
+  const desk = h("span", { class: "desk" }, `${ctx.info.host || t("overview.machine")} · ${p ? p.name : ctx.info.os === "linux" ? "Linux" : "Windows"}`);
   const spacer = h("div", { class: "rs-spacer" });
-  const header = h("header", { class: "rs-topbar topbar" },
-    brand, desk, spacer, strip, startButton(ctx), checked, scanBtn, noticeBell(ctx),
-    why ? h("span", { id: "scan-why", class: "sr-only" }, why) : null,
-    scanBar(progress, m.scanning));
-  dragRegion(header, brand, desk, spacer, checked);
+  const header = h("header", { class: "topbar" }, desk, spacer, checked, strip, startButton(ctx), noticeBell(ctx));
+  dragRegion(header, desk, spacer, checked);
   return header;
 }
 
+/** Scan now. While a scan runs it counts the checks, with the real progress along its lower edge. */
+function scanControl() {
+  const m = ctx.m;
+  const progress = m.status?.scan_progress;
+  // A disabled button says why, to everyone (title) and to screen readers.
+  const why = !m.online ? t("scan.disabled_offline") : m.scanning ? t("scan.disabled_running") : null;
+  const word = !m.scanning ? t("action.scan_now") : progress?.total ? t("scan.progress_count", { done: progress.done, total: progress.total }) : t("scan.running");
+  const btn = h("button", { class: `rs-btn rs-btn-primary${m.online ? "" : " off"}`, type: "button", disabled: !!why, title: why || word, "aria-describedby": why ? "scan-why" : null, dataset: { key: "scan" } },
+    icon("scan"), h("span", { class: "rail-label" }, word));
+  btn.addEventListener("click", () => scanNow(btn));
+  return h("div", { class: "scan" }, btn, scanBar(progress, m.scanning), why ? h("span", { id: "scan-why", class: "sr-only" }, why) : null);
+}
+
 /**
- * The scan's real progress as a line along the top bar's lower edge. It
+ * The scan's real progress as a line along Scan now's lower edge. It
  * moves from where it last was, so it glides instead of jumping back to 0 on
  * every redraw. Until the agent reports done/total, a scan that is running
  * shows the indeterminate band (motion.js).
@@ -217,8 +219,24 @@ function scanBar(progress, scanning) {
   return bar;
 }
 
-// At the foot of the rail, apart from the sections: the app's own pages.
-const FOOT = ["settings", "about"];
+/** The score, its word and when the last scan was; dashes while there is nothing true to say. */
+function mini() {
+  const m = ctx.m;
+  const known = m.online && m.score && !fullScan(m);
+  const word = !m.online ? t("verdict.offline") : fullScan(m) ? t("scan.running") : m.score ? t(`verdict.${m.score.verdict}`) : t("na.privacy.title");
+  const when = !m.report ? null : isStale(m) ? t("topbar.stale", { ago: ago(m.report.started_at) }) : t("topbar.checked", { time: clock(m.report.started_at) });
+  return h("a", { href: "#overview", class: "mini", title: [word, when].filter(Boolean).join(" · "), onclick: (e) => { e.preventDefault(); ctx.nav("overview"); } },
+    h("b", { dir: "ltr" }, known ? String(m.score.value) : "–"),
+    h("span", { class: "mini-text" }, word, when ? h("small", {}, when) : null));
+}
+
+/** Light or dark in one press. "Follow system" stays in Settings. */
+function themeButton() {
+  const next = document.documentElement.classList.contains("pearl") ? "dark" : "light";
+  const word = t(`settings.theme_${next}`);
+  return h("button", { type: "button", dataset: { key: "theme" }, title: `${t("settings.theme")}: ${word}`, "aria-label": `${t("settings.theme")}: ${word}`,
+    onclick: () => ctx.setPref("theme", next) }, icon(next === "dark" ? "moon" : "sun"), h("span", { class: "rail-label" }, word));
+}
 
 function rail() {
   const link = (id, ico, label, keys) => h("a", {
@@ -227,13 +245,11 @@ function rail() {
     onclick: (e) => { e.preventDefault(); ctx.nav(id); },
   }, icon(ico), h("span", { class: "rail-label" }, label),
   id === "findings" && ctx.m.problems.length ? h("span", { class: "rs-count", "aria-label": t("nav.count", { n: ctx.m.problems.length }) }, String(ctx.m.problems.length)) : null);
-  // Alt+1..9 keep counting the rail as before, Settings included.
-  const shown = shownSections().map(([id, ico], i) => ({ id, ico, keys: `Alt+${i + 1}` }));
-  const main = shown.filter((s) => !FOOT.includes(s.id));
-  const foot = [...shown.filter((s) => FOOT.includes(s.id)), { id: "about", ico: "info", keys: null }];
-  const nav = h("nav", { class: "rs-rail rail", "aria-label": t("nav.sections") },
-    h("div", { class: "rail-main" }, main.map((s) => link(s.id, s.ico, t(navKey(s.id, ctx.prefs.mode)), s.keys))),
-    h("div", { class: "rail-foot" }, foot.map((s) => link(s.id, s.ico, s.id === "about" ? t("settings.about") : t(navKey(s.id, ctx.prefs.mode)), s.keys))));
+  const brand = h("div", { class: "brand" }, brandMark(24), h("span", { class: "name" }, productName()));
+  dragRegion(brand);
+  const nav = h("nav", { "aria-label": t("nav.sections") },
+    // Alt+1..9 count the sections as shown.
+    shownSections().map(([id, ico], i) => link(id, ico, t(navKey(id, ctx.prefs.mode)), `Alt+${i + 1}`)));
   nav.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const links = [...nav.querySelectorAll("a")];
@@ -242,7 +258,8 @@ function rail() {
     e.preventDefault();
     next.focus();
   });
-  return nav;
+  return h("div", { class: `rail${ctx.prefs.mode === "expert" ? " many" : ""}` }, brand, scanControl(), nav,
+    h("div", { class: "foot" }, mini(), h("div", { class: "tools" }, themeButton(), link("about", "info", t("settings.about"), null))));
 }
 
 // Scrolling panes whose position survives a redraw of the same screen.
@@ -263,6 +280,8 @@ let shell = null;
  */
 function render(opts = {}) {
   ctx.user = ctx.user || ctx.info.user || "";
+  // The verdict's light (css/tokens.css), on every page.
+  document.documentElement.dataset.tone = ctx.prefs.firstRunDone ? toneOf(ctx.m) : "";
   let mode;
   let fresh;
   if (!ctx.prefs.firstRunDone) {
@@ -286,7 +305,7 @@ function render(opts = {}) {
     // The plan panel's layer lives as long as the shell, not one draw.
     const layer = h("div", { id: "layer", hidden: true });
     mountLayer(layer);
-    return h("div", { class: "app" }, skipLink(), f.top, h("div", { class: "app-row" }, f.rail, f.view, layer));
+    return h("div", { class: "app" }, skipLink(), f.rail, h("div", { class: "main" }, f.top, h("div", { class: "app-row" }, f.view, layer)));
   };
   // A fixed problem's row folds away (motion.js): only for a new snapshot.
   const leave = opts.leaving ? rowLeaves(opts.leaving) : null;
@@ -306,6 +325,8 @@ function render(opts = {}) {
     carry: !opts.nav, focus, scrollIntoView: !!opts.focusMain,
   }));
   if (replaced.length) nameLists(root);
+  // The four lines: the live canvas moves into the new page (screens/overview.js).
+  mountHome(ctx, root, replaced.includes("view"));
   if (leave) playLeaving(root, captured, leave.after);
   relabel();
 
@@ -313,7 +334,7 @@ function render(opts = {}) {
   const score = ctx.m.score?.value ?? null;
   if (replaced.includes("view")) {
     const scoreEl = root.querySelector(".kq-score");
-    if (scoreEl && score != null && ctx.shownScore != null && ctx.shownScore !== score) countUp(scoreEl, ctx.shownScore, score);
+    if (scoreEl && ctx.m.online && score != null && ctx.shownScore != null && ctx.shownScore !== score) countUp(scoreEl, ctx.shownScore, score);
   }
   if (score != null) ctx.shownScore = score;
 }
@@ -374,7 +395,7 @@ async function onSnapshot(snapshot) {
 // Don't redraw under an open dialog or plan panel, or while the person is
 // selecting text: it would lose their place. The next snapshot catches up.
 function quiet() {
-  if (document.querySelector("dialog[open]") || !document.getElementById("layer")?.hidden) return true;
+  if (document.querySelector("dialog[open]") || document.getElementById("layer")?.hidden === false) return true;
   const sel = document.getSelection();
   return !!sel && !sel.isCollapsed && root.contains(sel.anchorNode);
 }
@@ -407,12 +428,19 @@ async function boot() {
   setSoundPref(ctx.prefs.sound);
   setSoundVolume(ctx.prefs.soundVolume);
   setMotionPref(ctx.prefs.motion);
-  media.addEventListener("change", applyTheme);
+  media.addEventListener("change", () => { applyTheme(); if (!quiet()) render(); });
   await mountFrame(ctx.info);
   onState(onSnapshot);
   onNavigate(follow);
   // Keyboard: Alt+1..9 jumps to a section, numbered as the rail shows them.
   document.addEventListener("keydown", (e) => {
+    // "/" goes to the page's find box, unless something is being typed.
+    const find = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.target.closest?.("input, textarea, select, [contenteditable], dialog") ? document.getElementById("find") : null;
+    if (find) {
+      e.preventDefault();
+      find.focus();
+      return;
+    }
     const target = e.altKey && e.key >= "1" && e.key <= "9" && ctx.prefs.firstRunDone ? shownSections()[Number(e.key) - 1] : null;
     if (target) {
       e.preventDefault();

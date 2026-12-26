@@ -227,8 +227,10 @@ function demoDiff(status, history, from, to) {
   };
 }
 
-async function previewBackend() {
-  if (preview) return preview;
+/** One backend for the page: the first calls come together, so they share the promise. */
+const previewBackend = () => (preview ||= makePreview());
+
+async function makePreview() {
   const status = await fetch(`../fixtures/status${new URLSearchParams(location.search).get("fixture") === "long" ? "_long" : ""}.json`).then((r) => r.json());
   // As the --demo backend reports it (src/demo.rs).
   const expires = new Date(Date.now() + 23 * 86400000);
@@ -275,7 +277,7 @@ async function previewBackend() {
     ],
     reboot_pending: false,
   };
-  preview = {
+  return {
     state: async () => snapshot(),
     subscribe: (fn) => subs.push(fn),
     async call(req) {
@@ -352,7 +354,7 @@ async function previewBackend() {
         case "update_settings": return updateSettings;
         case "set_update_settings": updateSettings = req.settings; return updateSettings;
         case "start_plan": {
-          const planned = await preview.call({ ...req, cmd: "plan_action" });
+          const planned = await (await preview).call({ ...req, cmd: "plan_action" });
           return { job_id: "preview", action_id: req.action_id, state: "ready", planned };
         }
         case "plan_action": {
@@ -378,5 +380,4 @@ async function previewBackend() {
       }
     },
   };
-  return preview;
 }

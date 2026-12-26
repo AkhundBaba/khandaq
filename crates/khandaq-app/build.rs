@@ -7,7 +7,7 @@
 //! `KHANDAQ_LICENSED_FONTS_DIR` into `ui/fonts/licensed/` (git-ignored; the
 //! files must never be committed) and sets `KHANDAQ_LICENSED_FONTS` to 1 when
 //! they are there, so About credits them. Without them Pashto and Dari fall
-//! back to Noto Naskh Arabic.
+//! back to Noto Sans Arabic.
 
 use std::path::Path;
 use std::process::Command;

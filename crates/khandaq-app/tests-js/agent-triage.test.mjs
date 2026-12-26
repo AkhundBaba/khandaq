@@ -37,7 +37,7 @@ test("the agent view lists events and changed files, with the event's fix", () =
   assert.match(text, /ir\.agent\.file\.credentials/);
   assert.match(text, /bash ran a downloaded script/);
   assert.ok([...el.querySelectorAll("button")].some((b) => b.textContent === "action.fix"), "the contain fix is offered");
-  assert.equal(el.querySelector("ol.hist").querySelectorAll("li").length, 2);
+  assert.equal(el.querySelector("ol.rows").querySelectorAll("li").length, 2);
 });
 
 test("nothing pointing at an agent says so", () => {

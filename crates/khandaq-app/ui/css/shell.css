@@ -1,0 +1,89 @@
+/* The shell: the ground with the verdict's light above it, the side rail with
+   Scan now and the score, and the strip at the top of the page (window
+   dragging, state notices, the bell). */
+
+/* The light fades over in one slow step when the verdict changes. Without
+   @property (older engines) it changes at once. */
+@property --sky { syntax: "<color>"; inherits: false; initial-value: #0b2a33; }
+.app, .boot { --sky: var(--sky-now); height: 100vh; display: flex; overflow: hidden; transition: --sky calc(var(--dur-4) * 3.4) var(--ease);
+  background: linear-gradient(var(--sky), color-mix(in oklab, var(--sky) 45%, var(--bg)) 34%, var(--bg) 78%); }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { flex: none; display: flex; align-items: center; gap: 6px 14px; height: var(--topbar-h); padding-inline: var(--gutter) var(--sp-4); position: relative; font-size: 14px; }
+.topbar > * { min-width: 0; }
+.topbar .desk, .topbar .rs-strip, .topbar .checked { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .desk, .topbar .checked { color: var(--soft); }
+.topbar .desk { unicode-bidi: plaintext; }
+.topbar .rs-btn { flex: none; }
+.rs-strip { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; }
+button.rs-strip { cursor: pointer; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 4px; }
+button.rs-strip:hover { text-decoration-color: currentColor; }
+.rs-strip-alert { color: var(--hot-ink); font-weight: 500; }
+.bell { position: relative; padding-inline: 8px; }
+.bell .rs-count { font-weight: 500; }
+@media (max-width: 1100px) { .topbar .desk { flex: 0 1 auto; } .topbar .checked { max-width: 34ch; } }
+
+/* Windows: the caption buttons sit at the physical top right in every
+   language, over the strip or, right to left, partly over the rail. */
+.frameless .topbar { padding-right: calc(3 * 46px + var(--sp-2)); }
+.frameless[dir="rtl"] .topbar { padding-right: max(var(--gutter), calc(3 * 46px + var(--sp-2) - var(--rail-w))); }
+.frameless[dir="rtl"] .rail { padding-block-start: 40px; }
+
+/* ---- the rail ---- */
+.rail { flex: none; width: var(--rail-w); display: flex; flex-direction: column; padding: 18px 16px 14px; border-inline-end: 1px solid var(--hair); overflow: hidden auto; }
+.rail .brand { display: flex; align-items: center; gap: 9px; margin-block-end: 18px; padding-inline-start: 8px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.rail .brand > * { pointer-events: none; }
+.scan { position: relative; flex: none; }
+.scan button { width: 100%; min-height: 48px; padding: 0 12px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scan button .rs-ico { width: 22px; height: 22px; stroke-width: 1.7; }
+.scan button:disabled { opacity: 1; }
+.scan button.off { background: transparent; color: var(--soft); border-color: var(--soft); }
+.scanbar { position: absolute; inset-inline: 1px; inset-block-end: 1px; height: 3px; overflow: hidden; border-radius: 0 0 3px 3px; background: none; pointer-events: none; }
+.scanbar > span { display: block; height: 3px; background: var(--hot); border-radius: 0; }
+.scanbar .fill { width: 0; transition: width var(--dur-4) var(--ease); }
+:root:not(.pearl) .scanbar > span { background: #9c0030; }
+.rail nav { display: flex; flex-direction: column; gap: 2px; margin-block-start: 18px; }
+.rail a { position: relative; display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 4px 10px; border-radius: 4px; color: var(--soft); text-decoration: none; line-height: 1.25; }
+.rail a:hover { background: var(--wash); color: var(--ink); }
+.rail a[aria-current="page"] { background: var(--wash-2); color: var(--ink); font-weight: 500; }
+.rail a .rs-count { margin-inline-start: auto; }
+.rail .foot { display: flex; flex-direction: column; gap: 2px; margin-block-start: auto; padding-block-start: 12px; }
+.rail .mini { gap: 12px; padding-block: 12px; border-block-start: 1px solid var(--hair); border-radius: 0; color: var(--ink); }
+.mini b { min-width: 1.2em; font-size: 30px; font-weight: 300; line-height: 1; letter-spacing: -0.05em; }
+.mini small { display: block; font-size: 13px; color: var(--soft); font-weight: 400; }
+.rail .tools { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.rail .tools > * { min-height: 40px; border: 0; background: none; font: inherit; color: var(--soft); cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 4px 10px; border-radius: 4px; }
+.rail .tools > :hover { color: var(--ink); background: var(--wash); }
+.rail .tools > a { gap: 8px; }
+
+/* Icons only: the words stay for screen readers and as tooltips. */
+@media (max-width: 1100px) {
+  .rail { align-items: center; padding: 14px 9px 10px; }
+  .rail .brand { padding: 0; margin-block-end: 14px; }
+  .rail :is(.name, .rail-label, .mini-text) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .scan button { width: 48px; padding: 0; }
+  .rail nav { margin-block-start: 12px; }
+  .rail a, .rail .tools > * { width: 48px; padding: 0; justify-content: center; }
+  .rail nav .rs-count { position: absolute; inset-block-start: 3px; inset-inline-end: 5px; font-size: 12px; line-height: 1; }
+  .rail .tools { flex-direction: column; }
+  .mini b { min-width: 0; font-size: 24px; }
+}
+/* Expert mode has nine sections: they still fit the smallest window. */
+@media (max-height: 760px) {
+  .rail { padding-block: 12px 6px; }
+  .rail .brand { margin-block-end: 10px; }
+  .rail nav { gap: 0; margin-block-start: 8px; }
+  .rail.many nav a { min-height: 38px; }
+  .rail .foot { padding-block-start: 6px; }
+  .rail .mini { padding-block: 8px; }
+  .rail.many .tools > * { min-height: 32px; }
+}
+
+/* ---- before the first state: the shell's shape, on the neutral ground ---- */
+.boot-rail { flex: none; width: var(--rail-w); border-inline-end: 1px solid var(--hair); }
+.boot-page { flex: 1; max-width: 900px; padding: 72px var(--gutter); display: flex; flex-direction: column; gap: var(--sp-4); }
+
+@media (forced-colors: active) {
+  .scanbar > span { background: Highlight; }
+  .rail a[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}

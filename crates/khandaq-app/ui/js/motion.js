@@ -13,7 +13,7 @@
 //   copied(btn)            "Copied" on a copy button, then back
 //   indeterminate(label)   a progress bar for work with no known length
 //   captureLeaving / playLeaving   a fixed finding's row folds away
-//   safeMoment()           a calm moment when the verdict turns safe
+//   safeMoment()           says it when the verdict turns safe
 import { h, icon } from "./dom.js";
 import { t } from "./i18n.js";
 
@@ -232,22 +232,8 @@ export function playLeaving(root, captured, { selector, id }) {
   }
 }
 
-/**
- * The verdict just turned safe: the score and the verdict glyph take one slow,
- * soft breath of the safe colour, and screen readers hear it. Nothing else
- * moves; with motion off only the announcement remains.
- */
-export function safeMoment(root = document.body) {
-  say(t("motion.safe_now"));
-  if (!motionOn()) return;
-  const html = document.documentElement;
-  html.classList.remove("safe-moment");
-  void html.offsetWidth;
-  html.classList.add("safe-moment");
-  const ms = duration("--dur-4") * 4;
-  setTimeout(() => html.classList.remove("safe-moment"), ms + 80);
-  return root;
-}
+/** The verdict just turned safe: screen readers hear it. On screen, the light turns (data-tone). */
+export const safeMoment = () => say(t("motion.safe_now"));
 
 /**
  * Runs `update` (a synchronous redraw) as a page transition when the browser
