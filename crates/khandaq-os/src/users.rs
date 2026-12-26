@@ -303,7 +303,7 @@ mod tests {
             |sid, name, ever_loaded, hidden_from_sign_in| SignedOut { sid, name, ever_loaded, hidden_from_sign_in, runs_a_service: false };
         let service = SignedOut { runs_a_service: true, ..p("S-1-5-21-1-2-3-1002", "dbservice", true, false) };
         assert_eq!(not_a_person(&service), Some("account a service runs as"));
-        let local = "S-1-5-21-94911714-2638876236-3170095664-1011";
+        let local = "S-1-5-21-1111111111-2222222222-3333333333-1011";
         assert_eq!(not_a_person(&p(local, "postgres", true, true)), Some("hidden from the sign-in screen"));
         assert_eq!(not_a_person(&p(local, "CodexSandboxOffline", true, true)), Some("hidden from the sign-in screen"));
         assert_eq!(not_a_person(&p(local, "WsiAccount", true, false)), Some("account managed by Windows"));
