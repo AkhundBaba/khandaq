@@ -98,7 +98,7 @@ pub fn evaluate_browser(meta: &CheckMeta, p: &BrowserPolicy) -> Finding {
         } else {
             "SafeBrowsingProtectionLevel (1 or 2) and DisableSafeBrowsingProceedAnyway"
         };
-        f.remediation(format!("Set the {} policies {names} with Group Policy or Intune (ASD and Microsoft browser baselines).", p.browser))
+        f.remediation(format!("Use the fix here, or set the {} policies {names} in Group Policy. Afterwards nobody can continue past a warning, even a mistaken one.", p.browser))
     } else {
         f
     };

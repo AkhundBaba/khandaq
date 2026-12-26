@@ -196,7 +196,9 @@ pub fn evaluate_blacklotus(meta: &CheckMeta, secure_boot: Option<bool>, dbx: Opt
         (_, Some(_)) => with_severity(
             meta.warn("The BlackLotus mitigation is not applied: old, vulnerable boot managers can still start")
                 .key("sum.os.update.blacklotus.open", &[]),
-            Severity::Medium,
+            // The default on every PC: the revocation is opt-in, cannot be undone and stops older boot media,
+            // and the attack needs administrator rights or the PC in hand.
+            Severity::Low,
         ),
         (_, None) => {
             return meta
@@ -449,7 +451,8 @@ mod tests {
     fn blacklotus() {
         let m = meta("os.update.blacklotus");
         let mut dbx = vec![0u8; 64];
-        assert_eq!(evaluate_blacklotus(&m, Some(true), Some(&dbx), None).status, Status::Warn);
+        let open = evaluate_blacklotus(&m, Some(true), Some(&dbx), None);
+        assert_eq!((open.status, open.severity), (Status::Warn, Severity::Low));
         dbx.extend_from_slice(b"..CN=Microsoft Windows Production PCA 2011..");
         assert_eq!(evaluate_blacklotus(&m, Some(true), Some(&dbx), None).status, Status::Pass);
         assert_eq!(evaluate_blacklotus(&m, Some(false), None, None).status, Status::NotApplicable);

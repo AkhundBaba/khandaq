@@ -57,6 +57,7 @@
     "dev_runtimes": ["node", "nodejs", "python", "python3", "pythonw", "ruby", "java", "javaw", "deno", "bun", "php", "dotnet", "beam.smp"],
     "adopters": ["init", "systemd", "launchd"],
     "mcp_words": ["mcp", "modelcontextprotocol"],
+    "daemons": ["org.gradle.launcher.daemon.bootstrap.gradledaemon", "org.jetbrains.kotlin.daemon.kotlincompiledaemon"],
     "rss_warn_mb": 4096,
     "commit_warn_mb": 8192,
     "swap_warn_mb": 2048,

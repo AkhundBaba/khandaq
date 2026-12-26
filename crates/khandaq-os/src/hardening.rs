@@ -344,6 +344,14 @@ pub fn active_netbios_interfaces(all: Vec<(String, u32)>, active_guids: &[String
         .collect()
 }
 
+/// A Hyper-V switch only this PC and its virtual machines are on (WSL, Default Switch): NetBIOS
+/// there never reaches a network, and Windows makes the adapter anew at each start. A switch
+/// bridged to a real network has a gateway and still counts.
+#[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
+pub fn host_only_switch(description: &str, has_gateway: bool) -> bool {
+    !has_gateway && description.starts_with("Hyper-V Virtual Ethernet Adapter")
+}
+
 /// Per-interface `NetbiosOptions` of the active adapters: 0 = DHCP decides
 /// (usually on), 1 = on, 2 = off.
 pub fn evaluate_netbios(meta: &CheckMeta, interfaces: &[(String, u32)]) -> Finding {
@@ -579,18 +587,19 @@ mod live {
         Ok(vec![evaluate_netbios(meta, &active).evidence("interfaces_inactive_ignored", ignored)])
     }
 
-    /// GUIDs (`{...}`) of the network adapters that are up, loopback excluded.
+    /// GUIDs (`{...}`) of the network adapters that are up, loopback and host-only switches excluded.
     fn adapters_up() -> Result<Vec<String>, CheckError> {
         use windows::Win32::NetworkManagement::IpHelper::{
-            GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, GAA_FLAG_SKIP_UNICAST, GetAdaptersAddresses,
-            IP_ADAPTER_ADDRESSES_LH,
+            GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, GAA_FLAG_SKIP_UNICAST,
+            GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
         };
         use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
         use windows::Win32::Networking::WinSock::AF_UNSPEC;
         const ERROR_BUFFER_OVERFLOW: u32 = 111;
         const IF_TYPE_SOFTWARE_LOOPBACK: u32 = 24;
 
-        let flags = GAA_FLAG_SKIP_UNICAST | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+        let flags =
+            GAA_FLAG_SKIP_UNICAST | GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER | GAA_FLAG_INCLUDE_GATEWAYS;
         let mut size = 16 * 1024u32;
         let mut attempts = 0;
         let buf = loop {
@@ -610,6 +619,11 @@ mod live {
             let a = unsafe { &*cur };
             cur = a.Next;
             if a.OperStatus == IfOperStatusUp && a.IfType != IF_TYPE_SOFTWARE_LOOPBACK {
+                // SAFETY: Description is a NUL-terminated string inside `buf`.
+                let description = unsafe { a.Description.to_string() }.unwrap_or_default();
+                if super::host_only_switch(&description, !a.FirstGatewayAddress.is_null()) {
+                    continue;
+                }
                 // SAFETY: AdapterName is a NUL-terminated string inside `buf`.
                 if let Ok(guid) = unsafe { a.AdapterName.to_string() } {
                     up.push(guid);
@@ -792,6 +806,13 @@ mod tests {
     }
 
     #[test]
+    fn host_only_switches_are_not_a_network() {
+        assert!(host_only_switch("Hyper-V Virtual Ethernet Adapter #2", false));
+        assert!(!host_only_switch("Hyper-V Virtual Ethernet Adapter", true), "bridged to a real network");
+        assert!(!host_only_switch("Example Wi-Fi 6 Adapter", false));
+    }
+
+    #[test]
     fn netbios_counts_only_adapters_that_are_up() {
         let all: Vec<(String, u32)> =
             vec![("Tcpip_{AAA-1}".into(), 0), ("Tcpip_{BBB-2}".into(), 2), ("Tcpip_{DEAD-3}".into(), 0), ("Tcpip6_{CCC}".into(), 0)];
@@ -826,7 +847,7 @@ mod tests {
     fn autorun_per_user() {
         let m = meta("os.hardening.autorun");
         let u = |user: &str, autoplay| UserAutoplay { user: user.into(), no_drive_type: None, disable_autoplay: autoplay };
-        let all = Coverage { all_users: true, hives_not_loaded: vec![] };
+        let all = Coverage { all_users: true, hives_not_loaded: vec![], ..Default::default() };
         let f = evaluate_autorun_users(&m, None, &[u("bob", Some(1)), u("alice", None)], &all);
         assert_eq!(f.len(), 2);
         assert_eq!((f[0].status, f[0].evidence["subject"].as_str()), (Status::Pass, r"bob\AutoPlay"));

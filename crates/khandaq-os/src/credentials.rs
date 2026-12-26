@@ -50,6 +50,7 @@ pub enum Rotation {
     Unreadable(String),
 }
 
+#[allow(clippy::too_many_arguments)] // Every input is a separate reading; a struct would only rename them.
 pub fn evaluate_laps(
     meta: &CheckMeta,
     edition: Edition,
@@ -57,6 +58,7 @@ pub fn evaluate_laps(
     legacy_enabled: bool,
     rotation: &Rotation,
     elevated: bool,
+    managed: bool,
     now: UtcTimestamp,
 ) -> Finding {
     if edition == Edition::DomainController {
@@ -100,6 +102,12 @@ pub fn evaluate_laps(
             .pass("Legacy Microsoft LAPS manages the local administrator password")
             .key("sum.os.accounts.laps.legacy", &[])
             .evidence("note", "legacy LAPS is deprecated; Windows LAPS replaces it and also records each rotation"),
+        // LAPS stores the password in a company directory; a personal PC has none.
+        None if !managed => {
+            return meta
+                .not_applicable("No organisation manages this PC, so there is no directory for LAPS to keep its administrator password in")
+                .key("sum.os.accounts.laps.unmanaged", &[]);
+        }
         None => meta
             .warn("The local administrator password is not managed by LAPS, so it may be the same on other PCs")
             .key("sum.os.accounts.laps.off", &[])
@@ -184,7 +192,17 @@ mod live {
             Ok(None) => Rotation::NoneRecorded,
             Err(e) => Rotation::Unreadable(e.to_string()),
         };
-        Ok(vec![evaluate_laps(meta, ctx.platform.edition, policy.as_ref(), legacy, &rotation, ctx.is_elevated, UtcTimestamp::now())])
+        let managed = ctx.platform.edition.is_server() || crate::identity::managed();
+        Ok(vec![evaluate_laps(
+            meta,
+            ctx.platform.edition,
+            policy.as_ref(),
+            legacy,
+            &rotation,
+            ctx.is_elevated,
+            managed,
+            UtcTimestamp::now(),
+        )])
     }
 
     pub fn remote_credential_guard(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
@@ -218,7 +236,7 @@ mod tests {
         let m = meta("os.accounts.laps");
         let entra = LapsPolicy { source: "MDM", backup_directory: Some(1), password_age_days: None };
         let s = |p: Option<&LapsPolicy>, legacy, r: Rotation, elevated| {
-            evaluate_laps(&m, Edition::Workstation, p, legacy, &r, elevated, now()).status
+            evaluate_laps(&m, Edition::Workstation, p, legacy, &r, elevated, true, now()).status
         };
         assert_eq!(s(Some(&entra), false, Rotation::At(now() - Duration::days(10)), false), Status::Pass);
         assert_eq!(s(Some(&entra), false, Rotation::At(now() - Duration::days(60)), false), Status::Warn);
@@ -228,9 +246,12 @@ mod tests {
         let disabled = LapsPolicy { backup_directory: Some(0), ..entra.clone() };
         assert_eq!(s(Some(&disabled), false, Rotation::NoneRecorded, true), Status::Warn);
         assert_eq!(
-            evaluate_laps(&m, Edition::DomainController, None, false, &Rotation::NoneRecorded, true, now()).status,
+            evaluate_laps(&m, Edition::DomainController, None, false, &Rotation::NoneRecorded, true, true, now()).status,
             Status::NotApplicable
         );
+        // A personal PC has no directory to keep the password in; a policy someone did set is still checked.
+        let home = |p| evaluate_laps(&m, Edition::Workstation, p, false, &Rotation::NoneRecorded, true, false, now()).status;
+        assert_eq!((home(None), home(Some(&entra))), (Status::NotApplicable, Status::Warn));
     }
 
     /// Configured but unconfirmed is never a pass; unelevated it is "needs admin".
@@ -239,12 +260,12 @@ mod tests {
         let m = meta("os.accounts.laps");
         let ad = LapsPolicy { source: "Group Policy", backup_directory: Some(2), password_age_days: Some(14) };
         let r = Rotation::Unreadable("access denied".into());
-        let f = evaluate_laps(&m, Edition::Workstation, Some(&ad), false, &r, false, now());
+        let f = evaluate_laps(&m, Edition::Workstation, Some(&ad), false, &r, false, true, now());
         assert_eq!((f.status, f.evidence["reason"].as_str()), (Status::Error, khandaq_core::score::NOT_ELEVATED_REASON));
-        assert_eq!(evaluate_laps(&m, Edition::Workstation, Some(&ad), false, &r, true, now()).status, Status::Error);
+        assert_eq!(evaluate_laps(&m, Edition::Workstation, Some(&ad), false, &r, true, true, now()).status, Status::Error);
         // A 14-day age allows 21 days before the backup counts as stale.
         assert_eq!(
-            evaluate_laps(&m, Edition::Server, Some(&ad), false, &Rotation::At(now() - Duration::days(25)), true, now()).status,
+            evaluate_laps(&m, Edition::Server, Some(&ad), false, &Rotation::At(now() - Duration::days(25)), true, true, now()).status,
             Status::Warn
         );
     }
