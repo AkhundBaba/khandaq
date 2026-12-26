@@ -6,7 +6,7 @@ import { brandMark, clear, h, icon } from "./dom.js";
 import { clock } from "./format.js";
 import { pick, productName, setDigits, setLang, t } from "./i18n.js";
 import { setMotionPref } from "./motion.js";
-import { build, headline, toneOf } from "./model.js";
+import { build, headline, markOf, toneOf } from "./model.js";
 import { line } from "./parts.js";
 import { verdictLine } from "./screens/overview.js";
 
@@ -46,6 +46,9 @@ function rank() {
   }, () => { ranked.ids = []; });
 }
 
+/** The main window at this problem (src/links.rs). */
+const openProblem = (f) => showMain(`problems/${f.check_id}~${markOf(f)}`);
+
 function render() {
   rank();
   document.documentElement.dataset.tone = toneOf(m);
@@ -83,11 +86,11 @@ function render() {
       m.online && s ? [h("span", { class: "n" }, String(s.value)), h("span", { class: "rs-muted", dir: "ltr" }, "/ 100"), verdictLine(s)] : h("b", {}, t("state.offline"))),
     scanError ? h("p", { class: "pg-note", role: "alert" }, line("bad"), h("span", {}, scanError)) : null,
     h("div", { class: "fly-next" },
-      first && m.online ? [h("h2", {}, t("firstrun.result.first")), h("p", { class: "next" }, headline(first)), h("button", { class: "link", type: "button", onclick: () => showMain("findings") }, t("overview.next_best_go"), icon("arrow", true))]
+      first && m.online ? [h("h2", {}, t("firstrun.result.first")), h("p", { class: "next" }, headline(first)), h("button", { class: "link", type: "button", onclick: () => openProblem(first) }, t("overview.next_best_go"), icon("arrow", true))]
         : h("p", { class: "next" }, t(m.online ? "tray.all_clear" : "tray.offline_summary")),
       m.online && rest.length ? h("ul", { class: "rows" }, rest.map((f) => h("li", { class: "row" }, line(f.level),
-        h("span", { class: "grow" }, h("span", { class: "t" }, headline(f)), h("small", {}, `${t(`level.${f.level}`)} · ${t(`domain.${f.domain}`)}`))))) : null,
-      m.unknown.length ? h("p", { class: "pg-note" }, line("unknown"), h("span", {}, t("strip.unchecked", { n: m.unknown.length }))) : null),
+        h("span", { class: "grow" }, h("button", { class: "link t", type: "button", onclick: () => openProblem(f) }, headline(f)), h("small", {}, `${t(`level.${f.level}`)} · ${t(`domain.${f.domain}`)}`))))) : null,
+      m.unknown.length ? h("p", { class: "pg-note" }, line("unknown"), h("button", { class: "link", type: "button", onclick: () => showMain("findings/unknown") }, t("strip.unchecked", { n: m.unknownChecks }))) : null),
     h("footer", {}, open, scan)));
 }
 

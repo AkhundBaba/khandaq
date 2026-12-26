@@ -35,6 +35,8 @@ type Pixmap = (i32, i32, Vec<u8>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
     OpenApp,
+    /// The app's Home, which has "Start protection" while the service is down.
+    StartService,
     ScanNow,
     OpenReport,
     About,
@@ -52,9 +54,9 @@ const ID_QUIT: i32 = 7;
 /// The action behind a dbusmenu item id; `None` for labels and separators.
 pub fn action_for(id: i32) -> Option<MenuAction> {
     match id {
-        // "Start the Al-Khandaq service" (counts line while offline) opens
-        // the app, whose overview has the button.
-        ID_APP | ID_COUNTS => Some(MenuAction::OpenApp),
+        ID_APP => Some(MenuAction::OpenApp),
+        // The counts line can be clicked only while offline ("Start the Al-Khandaq service").
+        ID_COUNTS => Some(MenuAction::StartService),
         ID_SCAN => Some(MenuAction::ScanNow),
         ID_REPORT => Some(MenuAction::OpenReport),
         ID_ABOUT => Some(MenuAction::About),
@@ -565,7 +567,7 @@ mod tests {
     #[test]
     fn clicks_map_to_actions() {
         assert_eq!(action_for(ID_APP), Some(MenuAction::OpenApp));
-        assert_eq!(action_for(ID_COUNTS), Some(MenuAction::OpenApp));
+        assert_eq!(action_for(ID_COUNTS), Some(MenuAction::StartService));
         assert_eq!(action_for(ID_SCAN), Some(MenuAction::ScanNow));
         assert_eq!(action_for(ID_REPORT), Some(MenuAction::OpenReport));
         assert_eq!(action_for(ID_ABOUT), Some(MenuAction::About));

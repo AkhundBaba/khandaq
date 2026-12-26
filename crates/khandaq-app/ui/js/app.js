@@ -13,7 +13,7 @@ import { bannerStack, noticeBell, observe } from "./notices.js";
 import { setSoundPref, setSoundVolume } from "./sound.js";
 import { ago, clock, isStale, setCalendar } from "./format.js";
 import { LANGS, pick, productName, setDigits, setLang, t } from "./i18n.js";
-import { build, checkTitle, fullScan, localAction, toneOf } from "./model.js";
+import { build, checkTitle, fullScan, localAction, markOf, toneOf } from "./model.js";
 import { about } from "./screens/about.js";
 import { findings } from "./screens/findings.js";
 import { firstRun } from "./screens/firstrun.js";
@@ -25,7 +25,7 @@ import { protection } from "./screens/protection.js";
 import { updates } from "./screens/updates.js";
 import { expert } from "./screens/expert.js";
 import { triage } from "./screens/triage.js";
-import { settings } from "./screens/settings.js";
+import { openSettings, settings } from "./screens/settings.js";
 import { licenceStrip } from "./screens/licence.js";
 import { canStartService, sayAgain, startButton } from "./screens/common.js";
 import { navKey, railSections, readPrefs } from "./mode.js";
@@ -103,10 +103,16 @@ ctx.setPref = async (key, value, redraw = true) => {
   if (redraw) render();
 };
 
-ctx.nav = (section, key = null, domain) => {
+/** `key`: the one thing on that page to open or go to. `only`: refs (model.js) of the problems Problems shows by themselves. */
+ctx.nav = (section, key = null, domain, only = null) => {
   ctx.route = { section, key, ...(domain !== undefined ? { domain } : {}) };
+  ctx.target = { key, reached: false };
+  (ctx.ui.findings ||= { domain: null, key: null }).only = only && { refs: only, reached: false };
   transition(() => render({ focusMain: true, nav: true }));
 };
+
+/** Opens exactly the problems a notice, a toast or a list names. The agent's news about itself is in Settings. */
+ctx.openProblems = (refs) => (refs.every((r) => r.check_id === "agent.update") ? openSettings(ctx, "updates") : ctx.nav("findings", null, undefined, refs));
 
 ctx.rerender = (opts) => render(opts);
 // After a change: redraw from the latest snapshot now; the poller pushes the
@@ -387,6 +393,9 @@ async function onSnapshot(snapshot) {
   const prev = ctx.m;
   ctx.snapshot = snapshot;
   ctx.m = build(snapshot);
+  // An open row stays with its problem: `key` is only a place in one report.
+  const open = ctx.ui.findings && prev.byKey(ctx.ui.findings.key);
+  if (open) ctx.ui.findings.key = ctx.m.findings.find((f) => f.check_id === open.check_id && markOf(f) === markOf(open))?.key ?? open.key;
   observe(ctx, prev, ctx.m);
   await loadSide();
   if (!quiet()) render({ leaving: prev });
@@ -412,11 +421,7 @@ function follow(target) {
     ctx.ui.findings = { filter: target.filter, domain: null, key: null };
     return ctx.nav("findings");
   }
-  if (target.kind === "finding") {
-    const f = ctx.m.findings.find((x) => x.check_id === target.check_id && (target.subject == null || (x.evidence || {}).subject === target.subject));
-    ctx.ui.findings = { filter: "all", domain: null, key: f?.key || null };
-    ctx.nav("findings", f?.key || null);
-  }
+  if (target.kind === "problems") ctx.openProblems(target.items);
 }
 
 async function boot() {

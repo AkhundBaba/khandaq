@@ -6,9 +6,10 @@
 //!
 //! - `alkhandaq:overview`, `alkhandaq:history`, ... (a section)
 //! - `alkhandaq:findings` or `alkhandaq:findings/crit` (a list filter)
-//! - `alkhandaq:finding/<check id>[?subject=<subject>]` (one finding)
-//! - `alkhandaq:fix/<check id>[?subject=<subject>]` (one finding, its fix
-//!   offered; approving it is still the person's step in the app)
+//! - `alkhandaq:problems/<check id>~<mark>[~<mark>...][,<check id>~...]`:
+//!   exactly these problems (`khandaq_tray::notify::problems_link`)
+//! - `alkhandaq:finding/<check id>[?subject=<subject>]` and `alkhandaq:fix/...`:
+//!   one problem, as older toasts still in the notification centre say it. Approving a fix is the person's step in the app.
 
 use serde::Serialize;
 
@@ -21,12 +22,40 @@ const FILTERS: &[&str] = &["all", "crit", "bad", "warn", "unknown"];
 pub enum Target {
     Section { section: String },
     Findings { filter: String },
-    Finding { check_id: String, subject: Option<String>, fix: bool },
+    Problems { items: Vec<Problem> },
+}
+
+/// One problem a link names. The page finds it, or says it is gone; the link
+/// itself is never shown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Problem {
+    pub check_id: String,
+    pub mark: Option<String>,
+    pub subject: Option<String>,
+}
+
+fn is_check_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+fn problems(list: &str) -> Option<Vec<Problem>> {
+    let mut items = Vec::new();
+    for group in list.split(',') {
+        let (id, marks) = group.split_once('~')?;
+        for mark in marks.split('~') {
+            if !is_check_id(id) || mark.len() != 8 || !mark.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+                return None;
+            }
+            items.push(Problem { check_id: id.to_owned(), mark: Some(mark.to_owned()), subject: None });
+        }
+    }
+    Some(items)
 }
 
 pub fn parse(link: &str) -> Option<Target> {
     let rest = link.strip_prefix("alkhandaq:")?.trim_start_matches("//").trim_end_matches('/');
-    if rest.len() > 600 {
+    // The tray writes no more than 1,900 (`khandaq_tray::notify::MAX_LINK`).
+    if rest.len() > 1900 {
         return None;
     }
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -36,20 +65,15 @@ pub fn parse(link: &str) -> Option<Target> {
     match (head, tail) {
         ("findings", Some(filter)) if FILTERS.contains(&filter) => Some(Target::Findings { filter: filter.to_owned() }),
         (section, None) if SECTIONS.contains(&section) => Some(Target::Section { section: section.to_owned() }),
-        (verb @ ("finding" | "fix"), Some(id)) => {
-            let check_id = decode(id)?;
-            let id_ok = !check_id.is_empty()
-                && check_id.len() <= 128
-                && check_id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'));
-            if !id_ok {
-                return None;
-            }
+        ("problems", Some(list)) if query.is_empty() => Some(Target::Problems { items: problems(list)? }),
+        ("finding" | "fix", Some(id)) => {
+            let check_id = decode(id).filter(|id| is_check_id(id))?;
             let subject = match query.strip_prefix("subject=") {
                 Some(s) => Some(decode(s).filter(|s| s.chars().count() <= 256 && !s.chars().any(char::is_control))?),
                 None if query.is_empty() => None,
                 None => return None,
             };
-            Some(Target::Finding { check_id, subject, fix: verb == "fix" })
+            Some(Target::Problems { items: vec![Problem { check_id, mark: None, subject }] })
         }
         _ => None,
     }
@@ -84,9 +108,32 @@ mod tests {
         assert_eq!(parse("alkhandaq:findings/crit"), Some(Target::Findings { filter: "crit".into() }));
         assert_eq!(
             parse("alkhandaq:fix/sw.winrar.vuln?subject=C%3A%5Cx%20y"),
-            Some(Target::Finding { check_id: "sw.winrar.vuln".into(), subject: Some("C:\\x y".into()), fix: true })
+            Some(Target::Problems {
+                items: vec![Problem { check_id: "sw.winrar.vuln".into(), mark: None, subject: Some("C:\\x y".into()) }]
+            })
         );
-        assert_eq!(parse("alkhandaq:finding/os.rdp"), Some(Target::Finding { check_id: "os.rdp".into(), subject: None, fix: false }));
+        assert_eq!(
+            parse("alkhandaq:finding/os.rdp"),
+            Some(Target::Problems { items: vec![Problem { check_id: "os.rdp".into(), mark: None, subject: None }] })
+        );
+    }
+
+    /// What the tray writes is what the app reads: one problem, and several of which two share a check.
+    #[test]
+    fn the_trays_problem_links_come_back_whole() {
+        use khandaq_core::{Domain, Finding, Severity, Status};
+        let f = |id: &str, s: &str| Finding::new(id, Domain::Os, Severity::High, Status::Fail, s);
+        let (a, b, c) = (f("sw.eol", "Office"), f("os.rdp", "open"), f("sw.eol", "Visio"));
+        let ids = |link: &str| match parse(link) {
+            Some(Target::Problems { items }) => items.into_iter().map(|p| (p.check_id, p.mark.unwrap())).collect::<Vec<_>>(),
+            other => panic!("{link}: {other:?}"),
+        };
+        let mark = khandaq_tray::notify::mark;
+        assert_eq!(ids(&khandaq_tray::notify::problems_link(&[&a])), [("sw.eol".to_owned(), mark(&a))]);
+        assert_eq!(
+            ids(&khandaq_tray::notify::problems_link(&[&a, &b, &c])),
+            [("sw.eol".to_owned(), mark(&a)), ("sw.eol".to_owned(), mark(&c)), ("os.rdp".to_owned(), mark(&b))]
+        );
     }
 
     #[test]
@@ -104,9 +151,20 @@ mod tests {
             "alkhandaq:finding/os.rdp?subject=%0Aline",
             "alkhandaq:finding/os%2Frdp",
             "alkhandaq:settings/licence",
+            "alkhandaq:problems",
+            "alkhandaq:problems/",
+            "alkhandaq:problems/os.rdp",
+            "alkhandaq:problems/os.rdp~",
+            "alkhandaq:problems/os.rdp~1234567",
+            "alkhandaq:problems/os.rdp~1234567g",
+            "alkhandaq:problems/os.rdp~12345678,",
+            "alkhandaq:problems/a b~12345678",
+            "alkhandaq:problems/<b>~12345678",
+            "alkhandaq:problems/os.rdp~12345678?cmd=apply",
+            "alkhandaq:approve/12345678",
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }
-        assert_eq!(parse(&format!("alkhandaq:finding/{}", "a".repeat(700))), None);
+        assert_eq!(parse(&format!("alkhandaq:finding/{}", "a".repeat(2000))), None);
     }
 }

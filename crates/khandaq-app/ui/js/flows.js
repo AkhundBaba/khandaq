@@ -531,7 +531,7 @@ const OUTCOME_GLYPH = { succeeded: "ok", partial: "warn", failed: "bad", cancell
 function showOutcome(ctx, plan, outcome) {
   const done = sev(OUTCOME_GLYPH[outcome.status] || "info", t(`outcome.${outcome.status}`));
   if (outcome.status === "succeeded") done.classList.add("success");
-  fixOutcome(ctx, planTitle(ctx, plan), outcome.status);
+  fixOutcome(ctx, planTitle(ctx, plan), outcome.status, outcome.finished_at);
   const body = [
     h("div", { class: "line" }, done,
       mono(`${clock(outcome.started_at)}–${clock(outcome.finished_at)}`, "rs-muted")),

@@ -6,7 +6,7 @@ import { diamond, drawing, glyph, h, icon, mono, sev } from "../dom.js";
 import { ago, clock, duration, isStale } from "../format.js";
 import { rtl, t } from "../i18n.js";
 import { Lines, spread, strandAt, trenchSize } from "../lines.js";
-import { checkTitle, fullScan, headline, prioritySummary, said } from "../model.js";
+import { checkTitle, fullScan, headline, prioritySummary, refOf, said } from "../model.js";
 import { band, gainIfFixed, isExpert } from "../mode.js";
 import { glossed } from "../glossary.js";
 import { labelWidths, shortName, trenches } from "../trenches.js";
@@ -146,7 +146,7 @@ function tag(ctx, x, domain) {
   const full = says.includes(text) ? says : `${text}: ${says}`;
   const name = x.more || x.unknown ? text : [`${levelWord(lead.level)}: ${full}`, rest ? t("prio.more", { n: rest }) : null, gain].filter(Boolean).join(", ");
   return h("button", { class: `tag${x.unknown ? " unk" : ""}`, type: "button", title: name, "aria-label": name, dataset: { key: `tag:${x.id}`, cut: x.id },
-    onclick: () => (x.more ? ctx.nav("findings", null, domain) : openTrench(ctx, x.id)) },
+    onclick: () => (x.more ? ctx.openProblems(x.findings.map(refOf)) : openTrench(ctx, x.id)) },
   h("span", {}, text), x.gain ? h("i", { dir: "ltr" }, `+${x.gain}`) : null);
 }
 
@@ -167,7 +167,7 @@ function opened(ctx, x) {
   const shown = x.findings.length > STRANDS ? x.findings.slice(0, STRANDS - 1) : x.findings;
   return [
     x.findings.length > 1 ? h("ul", { class: "plain strands" }, shown.map((f) => h("li", {}, h("button", { class: "link", type: "button", title: headline(f), onclick: () => ctx.nav("findings", f.key) }, headline(f)))),
-      shown.length < x.findings.length ? h("li", {}, h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, lead.domain) }, t("prio.more", { n: x.findings.length - shown.length }))) : null) : null,
+      shown.length < x.findings.length ? h("li", {}, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems(x.findings.map(refOf)) }, t("prio.more", { n: x.findings.length - shown.length }))) : null) : null,
     h("div", { class: "behind" },
       h("div", { class: "stack gap-3" },
         h("h1", { class: "display", id: "verdict", tabindex: "-1" }, headline(lead)),
@@ -389,7 +389,9 @@ function details(ctx) {
     h("h2", { id: "since" }, t("overview.since")),
     h("ul", { class: "rows" },
       m.newProblems.length
-        ? m.newProblems.slice(0, 4).map((f) => h("li", { class: "row" }, h("span", { class: "rs-mark" }, t("overview.new")), h("span", { class: "grow" }, said(f))))
+        ? [m.newProblems.slice(0, 4).map((f) => h("li", { class: "row" }, h("span", { class: "rs-mark" }, t("overview.new")),
+          h("span", { class: "grow" }, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems([refOf(f)]) }, said(f))))),
+        m.newProblems.length > 4 ? h("li", { class: "row" }, h("button", { class: "link", type: "button", onclick: () => ctx.openProblems(m.newProblems.map(refOf)) }, t("prio.more", { n: m.newProblems.length - 4 }))) : null]
         : h("li", { class: "row" }, t("overview.no_new")),
       h("li", { class: "row" }, h("span", { class: "grow" }, t("overview.unchanged", { n: m.problems.filter((f) => !isNew(m, f)).length })),
         m.problems.length ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, null) }, t("overview.all_problems", { n: m.problems.length })) : null)));

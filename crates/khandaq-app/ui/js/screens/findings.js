@@ -6,7 +6,7 @@ import { evidenceLabel, splitEvidence } from "../evidence.js";
 import { decide, decisionLine, runFix, undoDecision } from "../flows.js";
 import { when } from "../format.js";
 import { t } from "../i18n.js";
-import { headline, rank, whyKey } from "../model.js";
+import { headline, rank, resolve, whyKey } from "../model.js";
 import { checkAgain, levelWord, offlineState, unknownCard } from "./common.js";
 import { frameworkSection } from "./expert.js";
 import { autoFixable, fixAllButton, fixLabel, remedyParts, tierChip } from "../remedy.js";
@@ -45,6 +45,7 @@ export function findings(ctx) {
   const m = ctx.m;
   if (!m.report) return offlineState(ctx);
   const ui = ctx.ui.findings || (ctx.ui.findings = { domain: null, key: null });
+  if (ui.only) return named(ctx, ui);
   // Links from the top strip, a toast or the tray set only a filter.
   const fresh = !ui.view;
   ui.view ||= ui.filter && ui.filter !== "all" ? "all" : "causes";
@@ -100,6 +101,28 @@ export function findings(ctx) {
     list);
   // The heading takes focus on arrival (app.js); a finding asked for takes it from there.
   if (asked) queueMicrotask(() => page.querySelector('.f-row[aria-expanded="true"]')?.focus());
+  return page;
+}
+
+/** Exactly the problems a notice named, as they are now; what is fixed or changed since says so. */
+function named(ctx, ui) {
+  const m = ctx.m;
+  const { found, gone } = resolve(m, ctx.events, ui.only.refs);
+  const one = found.length === 1 && !gone.length;
+  if (!ui.only.reached) ui.key = one ? found[0].key : null;
+  const left = found.filter((f) => isProblem(f) && !f.accepted).length;
+  const past = found.length + gone.length - left;
+  const page = h("div", { class: "page flat problems" },
+    h("header", { class: "hd" }, h("div", {},
+      h("h1", { class: "display", id: "prob-h", tabindex: "-1" }, left ? t("nav.count", { n: left }) : t("problems.named_none")),
+      past ? h("p", {}, t("problems.named_past", { n: past })) : null),
+    m.problems.length ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", null, null) }, t("overview.all_problems", { n: m.problems.length })) : null),
+    h("div", { class: "prob-list", onkeydown: arrows }, h("ul", { class: "rows" }, found.map((f) => item(ctx, ui, resultRow(f))),
+      gone.map((g) => h("li", { class: "row prob-gone" }, line("na"),
+        h("span", { class: "grow" }, g.title ? t("problems.named_gone", { check: g.title }) : t("problems.named_gone_other")),
+        g.now ? h("button", { class: "link", type: "button", onclick: () => ctx.nav("findings", g.now.key) }, t("problems.named_now")) : null)))));
+  if (one && !ui.only.reached) queueMicrotask(() => page.querySelector('.f-row[aria-expanded="true"]')?.focus());
+  ui.only.reached = true;
   return page;
 }
 
@@ -272,7 +295,7 @@ function detail(ctx, ui, f, siblings) {
         expert && problem ? tierChip(f) : null,
         steps.length === 1 ? glossTree(h("p", {}, steps), "steps") : steps.length ? glossTree(h("ol", { class: "prob-steps" }, steps.map((s) => h("li", {}, s))), "steps")
           : h("p", {}, f.level === "na" ? levelWord("na") : t("detail.passing")),
-        h("div", { class: "line wrap gap-3" }, buttons, again),
+        h("div", { class: "line wrap gap-3" }, buttons, f.live ? inProtection(ctx, f) : again),
         command,
         expert && f.references?.length ? h("div", { class: "rs-muted prob-refs" }, h("span", {}, t("detail.references")), f.references.map((r) => mono(r, "mono-ltr"))) : null),
       h("section", {},
@@ -287,23 +310,26 @@ function detail(ctx, ui, f, siblings) {
         h("p", {}, t(`problems.weight.${f.level}`)),
         p?.role_note ? h("p", {}, t(`role.note.${p.role_note}`)) : null,
         reasons.length ? h("ul", { class: "plain prob-why" }, reasons.map((r) => h("li", {}, r))) : null) : null),
-    decision(ctx, f),
+    f.live ? null : decision(ctx, f),
     expert ? frameworkSection(ctx, f) : null,
   ];
 }
 
+/** What a protection monitor saw is dealt with where it happened: its event on Protection. */
+const inProtection = (ctx, f) => (f.check_id.startsWith("av.") ? h("button", { class: "rs-btn", type: "button", onclick: () => ctx.nav("protection", f.evidence?.detection_id ?? f.evidence?.sha256) }, t("open.app:protection")) : null);
+
 /** What to do, step by step, and the buttons that do it. */
 function howTo(ctx, f, p) {
-  const again = t("detail.step_check");
-  if (f.level === "unknown") return { steps: [t(whyKey(f)), again], buttons: [] };
+  const again = f.live ? [] : t("detail.step_check");
+  if (f.level === "unknown") return { steps: [t(whyKey(f)), again].flat(), buttons: [] };
   if (!isProblem(f)) return { steps: [], buttons: f.fix ? [fixNow(ctx, f.fix, ctx.actions.get(f.fix.action_id)?.title || t("action.fix"))] : [] };
   const { items, buttons, command } = remedyParts(ctx, f);
   const steps = items.length ? [...items] : [t("detail.no_remediation")];
-  if (f.remedy) return { steps: [...steps, again], buttons, command };
+  if (f.remedy) return { steps: [...steps, again].flat(), buttons, command };
   // No structured remedy: the check's own action, else the one Fix first names for this check.
   const ranked = p?.fix && ctx.actions.has(p.fix.action_id) ? p.fix : null;
   const label = f.fix ? ctx.actions.get(f.fix.action_id)?.title || t("action.fix") : ranked ? fixLabel(ctx, ranked) : null;
-  return { steps: label ? [...steps, t("detail.step_plan", { action: label }), again] : [...steps, again], buttons: label ? [fixNow(ctx, f.fix || ranked, label)] : [] };
+  return { steps: label ? [...steps, t("detail.step_plan", { action: label }), again].flat() : [...steps, again].flat(), buttons: label ? [fixNow(ctx, f.fix || ranked, label)] : [] };
 }
 
 const fixNow = (ctx, fix, label) => h("button", { class: "rs-btn rs-btn-primary", type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args || {}) }, label);

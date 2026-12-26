@@ -8,7 +8,7 @@ import { when } from "../format.js";
 import { t } from "../i18n.js";
 import { level, said } from "../model.js";
 import { approver } from "./sections.js";
-import { levelWord, logRow } from "./common.js";
+import { levelWord, logRow, reach } from "./common.js";
 import { auditTitle } from "./selfupdate.js";
 import { compareAndExport, trendSection } from "./trend.js";
 
@@ -65,10 +65,13 @@ export function history(ctx) {
     trendSection(ctx),
     group("h-actions", t("history.changes"), audit.length ? h("ol", { class: "rows" }, audit.map((o) => {
       const failed = o.items.filter((i) => !i.succeeded);
-      return logRow(o.finished_at, sev(OUTCOME_GLYPH[o.status] || "info", t(`outcome.${o.status}`)), [
+      const row = logRow(o.finished_at, sev(OUTCOME_GLYPH[o.status] || "info", t(`outcome.${o.status}`)), [
         h("b", {}, title(o.action_id)), h("small", {}, touched(o), o.reboot_required ? [" · ", t("history.restart")] : null, " · ", approver(o)),
         failed.length ? h("ul", { class: "plain hist-failed" }, failed.map((i) => h("li", {}, i.name, i.detail ? ` · ${i.detail}` : ""))) : null,
       ], undoRun(ctx, o));
+      if (!ctx.target?.key || ctx.target.key !== o.finished_at) return row;
+      row.setAttribute("tabindex", "-1");
+      return reach(ctx, row);
     })) : none(ctx.auditError || t("history.changes_none"))),
     group("h-decisions", t("history.decisions"), decisions.length ? h("ul", { class: "rows" }, decisions.map((a) => logRow(a.at, mono(a.check_id, "mono-ltr"),
       [decisionLine(a), a.subject ? h("small", {}, mono(a.subject)) : null],

@@ -11,12 +11,13 @@
 import { attention } from "./frame.js";
 import { h, icon } from "./dom.js";
 import { line } from "./parts.js";
-import { said } from "./model.js";
+import { refOf, said } from "./model.js";
 import { clock } from "./format.js";
 import { lang, t } from "./i18n.js";
 import { play } from "./sound.js";
 import { exit } from "./motion.js";
 import { toast } from "./flows.js";
+import { openSettings } from "./screens/settings.js";
 
 const KEY = "kq.notices";
 const MAX = 50;
@@ -154,8 +155,7 @@ export function observe(ctx, prev, m) {
         ? { key: critical ? "notices.new_problems_crit" : "notices.new_problems", args: { n, crit: critical } }
         : { sum: { key: lead.summary_key?.key || null, args: lead.summary_key?.args || {}, english: lead.summary, domain } }),
       detail: "",
-      check_id: crit || !burst ? lead.check_id : burst.check_id,
-      subject: crit || !burst ? (lead.evidence || {}).subject ?? null : burst.subject,
+      refs: [...(burst ? refsOf(burst) : []), ...fresh.map(refOf)],
       quiet: !!burst && !crit,
     }, true);
     if (crit || !burst) {
@@ -219,13 +219,13 @@ export function licenceReminder(ctx, m) {
 }
 
 /** A finished fix, from flows.js. */
-export function fixOutcome(ctx, summary, status) {
+export function fixOutcome(ctx, summary, status, at) {
   const ok = status === "succeeded";
   add(ctx, {
     kind: "fix",
     level: ok ? "ok" : status === "partial" ? "warn" : status === "cancelled" ? "info" : "bad",
     key: ok ? "notices.fix_done" : "notices.fix_failed", args: { summary },
-    detail: "",
+    detail: "", run: at,
   }, false);
   if (ok) play("fix");
 }
@@ -234,13 +234,14 @@ const detailOf = (e) => (e.detailKey ? t(e.detailKey, e.detailArgs || {}) : e.de
 
 const unread = () => entries.filter((e) => !e.read).length;
 
+/** The problems an entry is about; one kept from an older version named its check only. */
+const refsOf = (e) => e.refs || (e.check_id ? [{ check_id: e.check_id, subject: e.subject }] : []);
+
 function openTarget(ctx, e) {
-  if (e.check_id) {
-    const f = ctx.m.findings.find((x) => x.check_id === e.check_id && (e.subject == null || (x.evidence || {}).subject === e.subject));
-    ctx.nav("findings", f?.key || null);
-  } else {
-    ctx.nav(e.kind === "fix" ? "history" : e.kind === "update" || e.kind === "licence" ? "settings" : "overview");
-  }
+  if (e.kind === "problem") return refsOf(e).length ? ctx.openProblems(refsOf(e)) : ctx.nav("findings");
+  if (e.kind === "update") return openSettings(ctx, "updates");
+  if (e.kind === "licence") return openSettings(ctx, "licence");
+  return e.kind === "fix" ? ctx.nav("history", e.run) : ctx.nav("overview");
 }
 
 /**
@@ -364,7 +365,7 @@ export function bannerStack(ctx) {
   if (probs.length) {
     const n = probs.reduce((a, b) => a + (b.args?.n || 1), 0);
     list.unshift(n > 1
-      ? { ...probs[0], id: "problems", key: "notices.new_problems", args: { n }, sum: null, check_id: null, subject: null, group: probs }
+      ? { ...probs[0], id: "problems", key: "notices.new_problems", args: { n }, sum: null, refs: probs.flatMap(refsOf), group: probs }
       : { ...probs[0], group: probs });
   }
   list = list.slice(0, MAX_BANNERS);

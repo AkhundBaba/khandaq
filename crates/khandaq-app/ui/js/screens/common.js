@@ -60,6 +60,13 @@ export function sayAgain(ctx) {
   }
 }
 
+/** Goes to the one thing `ctx.nav` was asked for, once: the page may need the agent's answer before it can draw it. */
+export function reach(ctx, el) {
+  if (!ctx.target.reached) queueMicrotask(() => { el.scrollIntoView?.({ block: "center" }); el.focus(); });
+  ctx.target.reached = true;
+  return el;
+}
+
 /**
  * The button for a finding: its fix action when the agent offers one (verb +
  * object from ListActions), otherwise a link to the finding's detail.

@@ -16,7 +16,7 @@ import { t, withoutIsolates } from "../i18n.js";
 import { groupDetections } from "../noise.js";
 import { licenceName, localText } from "../model.js";
 import { choice, line, toggle } from "../parts.js";
-import { isManaged, managedNote, offlineState, unknownCard } from "./common.js";
+import { isManaged, managedNote, offlineState, reach, unknownCard } from "./common.js";
 import { isExpert } from "../mode.js";
 import { checkRow, checkRows, group, heading, note, track } from "./sections.js";
 import { contentCard } from "./selfupdate.js";
@@ -125,7 +125,7 @@ function fileEvent(ctx, s, d, kept, waiting) {
   const open = !d.handled_by && !inBox && waiting.has(d.sha256);
   const said = opinions(d);
   return {
-    at: d.found_at, icon: "file", hot: true, open, title: fileName(d.path),
+    id: d.sha256, at: d.found_at, icon: "file", hot: true, open, title: fileName(d.path),
     text: `${t(`av.tier.${d.detection.confidence || "malicious"}`)} · ${d.detection.description || d.detection.rule}`,
     out: d.handled_by ? t(d.handled_by.startsWith("policy:") ? "av.det.auto" : "av.det.handled", { by: d.handled_by })
       : t(inBox ? "av.det.quarantined" : open ? "av.det.waiting" : "av.det.gone"),
@@ -148,7 +148,7 @@ const opinions = (d) => (d.second_opinion_keys?.length ? d.second_opinion_keys.m
 function behaviourEvent(ctx, d) {
   const act = (cls, label, id, args) => h("button", { class: cls, type: "button", onclick: () => runFix(ctx, id, args) }, label);
   return {
-    at: d.at, icon: "stop", hot: d.state !== "released" && d.state !== "allowed", open: BH_ACTIVE.has(d.state), title: d.title,
+    id: d.id, at: d.at, icon: "stop", hot: d.state !== "released" && d.state !== "allowed", open: BH_ACTIVE.has(d.state), title: d.title,
     text: [d.simulated ? `${t("bh.simulated")} · ` : "", t("bh.summary", { process: fileName(d.image) || t("bh.unknown_process"), pid: d.pid, summary: localText(d.summary_key, d.summary) })],
     out: t(`bh.state.${d.state}`),
     more: [
@@ -178,13 +178,20 @@ function today(ctx, s, findings) {
   const midnight = new Date().setHours(0, 0, 0, 0);
   const all = timeline(ctx, s, findings);
   const isNew = (e) => new Date(e.at) >= midnight;
+  // The event a notice or a problem led here for is open and in view, however old.
+  const asked = ctx.target?.key && all.find((e) => e.id === ctx.target.key);
+  if (asked) asked.open = true;
   const shown = all.filter((e) => isNew(e) || e.open);
   const older = all.filter((e) => !shown.includes(e));
   const since = shown.filter(isNew);
   return group("day-h", t("protection.today"), "history",
     since.length ? day(since, midnight) : null,
     since.length ? null : h("p", {}, t("protection.today_none")),
-    shown.length ? h("div", { class: "pr-events" }, shown.map((e) => event(e, since.indexOf(e)))) : null,
+    shown.length ? h("div", { class: "pr-events" }, shown.map((e) => {
+      const el = event(e, since.indexOf(e));
+      if (e === asked) reach(ctx, el.querySelector("summary"));
+      return el;
+    })) : null,
     older.length ? h("details", { class: "fold", dataset: { key: "pr-older" } }, h("summary", {}, t("protection.earlier", { n: older.length })),
       h("div", { class: "pr-events" }, older.map((e) => event(e, -1)))) : null,
     h("details", { class: "fold", dataset: { key: "pr-rules" } }, h("summary", {}, t("protection.rules")), h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t("bh.note"))));

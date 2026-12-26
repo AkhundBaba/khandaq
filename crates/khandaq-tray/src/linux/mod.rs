@@ -4,15 +4,16 @@
 //! StatusNotifierItem with the Windows tray's menu ([`tray`]).
 //!
 //! The icon needs a host (Ubuntu's AppIndicator extension, KDE, Xfce, …);
-//! without one the notifications still work, each offering "Open report"
-//! (rendered HTML, opened with `xdg-open`), and `khandaq-tray --open-report`
+//! without one the notifications still work. A click opens in the app what the
+//! notification names; without the app they offer "Open report" (rendered
+//! HTML, opened with `xdg-open`). `khandaq-tray --open-report`
 //! / `--scan-now` work from a terminal or a launcher.
 
 mod tray;
 
 use std::io;
 use std::os::fd::AsRawFd;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
@@ -67,7 +68,7 @@ pub fn run() -> ExitCode {
         if let Some(ev) = silence.observe(polled.is_ok(), std::time::Instant::now(), notify::silent_after()) {
             tracing::warn!(?ev, "agent silent / back");
             let lang = super::current_lang();
-            show_plain(&notify::silence_toast(ev, lang));
+            show(&notify::silence_toast(ev, lang), None, app.clone(), lang);
         }
         let lang = super::current_lang();
         let (wait, seen_scanning) = match polled {
@@ -79,7 +80,7 @@ pub fn run() -> ExitCode {
                 if let Some(report) = status.report {
                     let before = state.clone();
                     if let Some(msg) = notify::decide(&mut state, &report, &status.events, &super::notify_context(lang)) {
-                        show(&msg, report.clone(), lang);
+                        show(&msg, Some(report.clone()), app.clone(), lang);
                     }
                     if state != before {
                         super::save_notify_state(&state);
@@ -128,6 +129,7 @@ pub fn run() -> ExitCode {
                 }
             }
             Ok(MenuAction::OpenApp) => launch_app(app.as_deref(), &[]),
+            Ok(MenuAction::StartService) => launch_app(app.as_deref(), &["alkhandaq:overview"]),
             Ok(MenuAction::About) => launch_app(app.as_deref(), &["--section", "about"]),
             Ok(MenuAction::Quit) => {
                 tracing::info!("quit from the tray menu");
@@ -141,7 +143,7 @@ pub fn run() -> ExitCode {
 }
 
 /// The desktop app next to this binary (`/usr/bin/khandaq-app`), if installed.
-fn desktop_app() -> Option<std::path::PathBuf> {
+fn desktop_app() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.parent()?.join("khandaq-app");
     exe.is_file().then_some(exe)
 }
@@ -168,43 +170,38 @@ fn socket_hint(e: &io::Error) -> Option<&'static str> {
     }
 }
 
-/// Shows `msg` with no actions (agent silent / back).
-fn show_plain(msg: &ToastMsg) {
-    tracing::info!(title = %msg.title, body = %msg.body, "notification");
-    let urgency = if msg.kind == notify::Kind::Critical { Urgency::Critical } else { Urgency::Normal };
-    if let Err(e) =
-        Notification::new().appname("Al-Khandaq").summary(&msg.title).body(&msg.body).icon("security-low").urgency(urgency).show()
-    {
-        tracing::warn!(error = %e, "could not show the notification");
-    }
-}
-
-/// Shows `msg`; clicking "Open report" renders `report` and opens it.
-fn show(msg: &ToastMsg, report: Report, lang: Lang) {
+/// Shows `msg`. With the app installed a click and its buttons open their
+/// links there, as Windows toasts do; without it, `report` can be opened.
+fn show(msg: &ToastMsg, report: Option<Report>, app: Option<PathBuf>, lang: Lang) {
     tracing::info!(title = %msg.title, body = %msg.body, "notification");
     let (urgency, icon) = match msg.kind {
         notify::Kind::Critical => (Urgency::Critical, "security-low"),
         notify::Kind::Warning | notify::Kind::Info => (Urgency::Normal, "security-medium"),
         notify::Kind::Safe => (Urgency::Low, "security-high"),
     };
-    let shown = Notification::new()
-        .appname(APP_NAME)
-        .summary(&msg.title)
-        .body(&msg.body)
-        .icon(icon)
-        .urgency(urgency)
-        .action(OPEN_ACTION, t(lang, "notify.open_report"))
-        .timeout(Timeout::Default)
-        .show();
-    match shown {
+    let mut shown = Notification::new();
+    shown.appname(APP_NAME).summary(&msg.title).body(&msg.body).icon(icon).urgency(urgency).timeout(Timeout::Default);
+    if app.is_some() {
+        // "default" is the click on the notification itself.
+        shown.action("default", t(lang, "tray.open_app"));
+        for (label, link) in &msg.buttons {
+            shown.action(link, label);
+        }
+    } else if report.is_some() {
+        shown.action(OPEN_ACTION, t(lang, "notify.open_report"));
+    }
+    let launch = msg.launch.clone();
+    match shown.show() {
         // Waiting for the click blocks, so it gets its own thread; the thread
         // ends when the notification is clicked, dismissed or expires.
         Ok(handle) => {
             std::thread::spawn(move || {
-                handle.wait_for_action(|action| {
-                    if action == OPEN_ACTION {
-                        open(&report, lang);
-                    }
+                handle.wait_for_action(|action| match (action, &report) {
+                    ("default", _) => launch_app(app.as_deref(), &[&launch]),
+                    (OPEN_ACTION, Some(report)) => open(report, lang),
+                    (link, _) if link.starts_with("alkhandaq:") => launch_app(app.as_deref(), &[link]),
+                    // "__closed": dismissed or expired.
+                    _ => {}
                 })
             });
         }
