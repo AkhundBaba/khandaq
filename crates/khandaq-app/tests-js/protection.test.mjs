@@ -9,7 +9,11 @@ import { installDom } from "./dom-shim.mjs";
 
 installDom();
 const { protection, timeline } = await import("../ui/js/screens/protection.js");
-const { build } = await import("../ui/js/model.js");
+const { build, questionOf, refOf } = await import("../ui/js/model.js");
+const { setLang } = await import("../ui/js/i18n.js");
+const en = JSON.parse(fs.readFileSync(new URL("../ui/i18n/en.json", import.meta.url), "utf8"));
+globalThis.fetch = async () => ({ ok: true, json: async () => en });
+await setLang("en");
 const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8"));
 
 const state = () => fixture("av_state.json");
@@ -43,6 +47,33 @@ test("a detection waits only while its finding is open and nothing has dealt wit
   assert.equal(at(one, [finding]).acts.length, 2, "quarantine or exclude");
   assert.equal(at(one, []).open, false, "the file is gone");
   assert.equal(at({ ...one, quarantine: [{ sha256: "f00d" }] }, [finding]).open, false, "in quarantine");
+});
+
+test("a program frozen on weak evidence is one question with two answers, and says how it ended", () => {
+  const s = state();
+  const base = s.behaviour.detections[0];
+  const event = (more, evidence = {}) => {
+    const d = { ...base, quarantined: undefined, ...more, evidence: { signed_by: "Example Browser Inc", ...evidence } };
+    const st = { ...s, detections: [], history: [], selftest: null, behaviour: { ...s.behaviour, detections: [d] } };
+    return timeline(ctxFor(st), st, [])[0];
+  };
+  const held = event({ state: "held" });
+  assert.equal(held.open, true, "never folded away");
+  assert.deepEqual(held.acts.map((b) => b.textContent), ["bh.continue", "bh.stop"].map((k) => en[k]));
+  assert.match(held.more[0].textContent, /Example Browser Inc/);
+  const ended = (more, evidence) => { const e = event(more, evidence); return [e.out, e.open, e.acts.filter(Boolean).some((b) => /False alarm/.test(b.textContent))]; };
+  assert.deepEqual(ended({ state: "released" }), [en["bh.state.continued"], false, false]);
+  assert.deepEqual(ended({ state: "contained" }), [en["bh.state.stopped"], false, false]);
+  assert.deepEqual(ended({ state: "contained" }, { contained_by: "agent:stopping" }), [en["bh.state.stopped_closing"], false, false]);
+  assert.deepEqual(ended({ state: "ended" }), [en["bh.state.ended"], false, false]);
+});
+
+test("a notice about a frozen program opens that question", () => {
+  const f = { check_id: "av.behaviour", summary: "browser.exe is frozen", status: "fail", severity: "critical", evidence: { response: "held", detection_id: "17-7" } };
+  const m = { ...ctxFor(state()).m, newProblems: [f] };
+  assert.equal(questionOf(m, [], [refOf(f)]), "17-7");
+  const done = { ...f, evidence: { ...f.evidence, response: "suspended" } };
+  assert.equal(questionOf({ ...m, newProblems: [done] }, [], [refOf(done)]), null, "nothing to decide");
 });
 
 test("the page draws, with one main button", () => {

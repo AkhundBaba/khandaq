@@ -415,4 +415,6 @@ New terms; please confirm:
 
 5 keys: `check.av.folder_access`, `sum.av.folder_access.off`, `.ok`, `.blocked`, `rem.av.folder_access`. "Controlled folder access" as in `check.os.defender.cfa`; `Windows Security` stays in English.
 
-2 more keys the same day, also machine-translated and unreviewed: `bh.state.held` and `sum.av.behaviour.held` (a signed program is frozen until a person decides).
+## Added 2026-12-26 (a signed program is frozen until a person decides): machine-translated, unreviewed ⚠
+
+11 keys: `bh.state.held`, `.ended`, `.continued`, `.stopped`, `.stopped_closing`, `bh.ask_title`, `bh.ask_what`, `bh.ask_answers`, `bh.continue`, `bh.stop`, `sum.av.behaviour.held`. And 3 in `crates/khandaq-tray/src/i18n.rs`: `notify.title_held`, `notify.body_held`, `notify.decide`. Please confirm "frozen" → Dari منجمد, Pashto کنګل (as in `bh.state.suspended`).

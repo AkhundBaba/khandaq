@@ -566,6 +566,8 @@ pub fn run(paths: &Paths, commands: Receiver<Command>, shared: &Arc<Shared>, hos
     background_stop.stop();
     if let Some(m) = monitor_host {
         m.stop(MONITOR_STOP_TIMEOUT);
+        // Nobody could resume a program frozen for a decision once the agent is gone.
+        khandaq_av::behaviour::ask::stop_held();
     }
     if let Some(p) = policy_thread {
         let _ = p.join();

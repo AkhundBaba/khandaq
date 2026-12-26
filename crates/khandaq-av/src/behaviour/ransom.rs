@@ -46,15 +46,27 @@ impl Default for Thresholds {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Verdict {
-    Canary { path: PathBuf, op: String },
-    Encryption { files: usize, encrypted: u32, renames: u32, new_extension: Option<String>, examples: Vec<PathBuf>, simulated: bool },
+    Canary {
+        path: PathBuf,
+        op: String,
+    },
+    Encryption {
+        files: usize,
+        encrypted: u32,
+        renames: u32,
+        new_extension: Option<String>,
+        examples: Vec<PathBuf>,
+        simulated: bool,
+        /// Many files that were there before got new names.
+        mass_renames: bool,
+    },
 }
 
 impl Verdict {
     /// Only the look of the contents speaks for encryption: no canary was
-    /// touched and no files were renamed to one new extension.
+    /// touched and no files were renamed in bulk.
     pub fn is_weak(&self) -> bool {
-        matches!(self, Self::Encryption { new_extension: None, .. })
+        matches!(self, Self::Encryption { new_extension: None, mass_renames: false, .. })
     }
 
     pub fn summary(&self) -> String {
@@ -103,6 +115,8 @@ struct Activity {
     encrypted: VecDeque<(Instant, PathBuf)>,
     /// (time, new extension) of renames that changed the extension.
     ext_renames: VecDeque<(Instant, String)>,
+    /// Renames of files that were there before, whatever the new extension.
+    renames: VecDeque<Instant>,
     samples: VecDeque<Instant>,
     /// Files this process created new (or renamed from a new file): an
     /// encrypted-looking new file only counts when it replaces an original.
@@ -227,6 +241,9 @@ impl Tracker {
         while a.ext_renames.front().is_some_and(|(t, _)| old(t)) {
             a.ext_renames.pop_front();
         }
+        while a.renames.front().is_some_and(old) {
+            a.renames.pop_front();
+        }
         while a.samples.front().is_some_and(old) {
             a.samples.pop_front();
         }
@@ -276,6 +293,7 @@ impl Tracker {
             a.changes.push_back((now, key(path)));
         }
         const MAX_SET: usize = 8192;
+        let was_there = matches!(&op, FileOp::Rename { from } if !a.created.contains(&key(from)));
         match &op {
             FileOp::Create if a.created.len() < MAX_SET => {
                 a.created.insert(key(path));
@@ -294,6 +312,9 @@ impl Tracker {
         }
         if let FileOp::Rename { from } = &op {
             let (old, new) = (ext_of(from), ext_of(path));
+            if was_there && !new.as_deref().is_some_and(|e| ORDINARY_RENAME_EXT.contains(&e)) && a.renames.len() < MAX_CHANGES {
+                a.renames.push_back(now);
+            }
             if let Some(new) = new
                 && old.as_deref() != Some(new.as_str())
                 && !ORDINARY_RENAME_EXT.contains(&new.as_str())
@@ -352,6 +373,7 @@ impl Tracker {
             new_extension: top.filter(|(_, n)| *n >= 3).map(|(e, _)| e),
             examples: a.encrypted.iter().rev().take(5).map(|(_, p)| p.clone()).collect(),
             simulated: a.simulated,
+            mass_renames: a.renames.len() as u32 >= t.same_ext_renames,
         };
         if v.is_weak() {
             if std::mem::replace(&mut a.weak_reported, true) {
@@ -479,13 +501,22 @@ mod tests {
             new_extension: Some("locked".into()),
             examples: vec![],
             simulated: false,
+            mass_renames: true,
         };
         assert_eq!(v.summary(), "rewrote 14 files in a minute, 9 of them now look encrypted, 12 renamed to .locked");
         let m = v.summary_key();
         assert_eq!(m.key, "bh.sum.encryption_renamed");
         let arg = |k: &str| m.args.get(k).map(String::as_str);
         assert_eq!((arg("n"), arg("encrypted"), arg("renamed"), arg("ext")), (Some("14"), Some("9"), Some("12"), Some("locked")));
-        let plain = Verdict::Encryption { files: 8, encrypted: 6, renames: 0, new_extension: None, examples: vec![], simulated: false };
+        let plain = Verdict::Encryption {
+            files: 8,
+            encrypted: 6,
+            renames: 0,
+            new_extension: None,
+            examples: vec![],
+            simulated: false,
+            mass_renames: false,
+        };
         assert_eq!(plain.summary_key().key, "bh.sum.encryption");
     }
 
@@ -708,6 +739,23 @@ mod tests {
             verdict = verdict.or(t.on_sample(13, &f, true, false, t0));
         }
         assert!(matches!(verdict, Some(Verdict::Encryption { .. })), "{verdict:?}");
+    }
+
+    #[test]
+    fn bulk_renames_are_clear_evidence_whatever_the_extension() {
+        for (renamed, weak) in [(0, true), (12, false)] {
+            let mut t = Tracker::new(Thresholds::default());
+            let now = Instant::now();
+            let mut seen = Vec::new();
+            for i in 0..12 {
+                let (doc, new) = (p(i, "docx"), p(i, &format!("docx.q{i}x")));
+                let last = if i < renamed { new } else { doc.clone() };
+                let op = if i < renamed { FileOp::Rename { from: doc } } else { FileOp::Write };
+                seen.extend(t.on_file(9, op, &last, now).0);
+                seen.extend(t.on_sample(9, &last, true, false, now));
+            }
+            assert_eq!(seen.last().map(Verdict::is_weak), Some(weak), "{seen:?}");
+        }
     }
 
     #[test]

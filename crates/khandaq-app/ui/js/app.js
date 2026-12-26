@@ -13,7 +13,7 @@ import { bannerStack, noticeBell, observe } from "./notices.js";
 import { setSoundPref, setSoundVolume } from "./sound.js";
 import { ago, clock, isStale, setCalendar } from "./format.js";
 import { LANGS, pick, productName, setDigits, setLang, t } from "./i18n.js";
-import { build, checkTitle, fullScan, localAction, markOf, toneOf } from "./model.js";
+import { build, checkTitle, fullScan, localAction, markOf, questionOf, toneOf } from "./model.js";
 import { about } from "./screens/about.js";
 import { findings } from "./screens/findings.js";
 import { firstRun } from "./screens/firstrun.js";
@@ -111,8 +111,12 @@ ctx.nav = (section, key = null, domain, only = null) => {
   transition(() => render({ focusMain: true, nav: true }));
 };
 
-/** Opens exactly the problems a notice, a toast or a list names. The agent's news about itself is in Settings. */
-ctx.openProblems = (refs) => (refs.every((r) => r.check_id === "agent.update") ? openSettings(ctx, "updates") : ctx.nav("findings", null, undefined, refs));
+/** Opens exactly the problems a notice, a toast or a list names. The agent's news about itself is in Settings, a frozen program in Protection. */
+ctx.openProblems = (refs) => {
+  if (refs.every((r) => r.check_id === "agent.update")) return openSettings(ctx, "updates");
+  const question = questionOf(ctx.m, ctx.events, refs);
+  return question ? ctx.nav("protection", question) : ctx.nav("findings", null, undefined, refs);
+};
 
 ctx.rerender = (opts) => render(opts);
 // After a change: redraw from the latest snapshot now; the poller pushes the

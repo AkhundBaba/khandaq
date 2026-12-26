@@ -1140,6 +1140,22 @@ pub(crate) mod tests {
         assert_eq!(last_refusal(&shared).unwrap().seq, entry.seq, "once per minute");
     }
 
+    /// "Let it continue" and "Stop it" for a frozen program are actions like
+    /// any other: whatever runs as the person, an AI agent included, may plan
+    /// one but not approve it, also not under the agent's own account.
+    #[test]
+    fn a_program_of_the_same_user_cannot_answer_for_the_person() {
+        let (tx, _rx) = mpsc::channel();
+        let ctx = CheckContext { is_elevated: true, platform: khandaq_core::PlatformInfo::detect() };
+        let shared = Arc::new(Shared::new(tx, ctx, Store::in_memory().unwrap(), Vec::new()));
+        for same_account in [false, true] {
+            let program = Peer { account: Some(r"PC\amr".into()), admin: false, same_account, id: None };
+            let r = ask(&shared, &program, r#"{"cmd":"apply_action","plan_id":"00","approved_by":"PC\\admin"}"#);
+            assert_eq!((&r["ok"], &r["error"]), (&json!(false), &json!(acl::NEEDS_ADMIN)));
+        }
+        assert_eq!(last_refusal(&shared).expect("audited").subject, "apply_action");
+    }
+
     #[test]
     fn fullscreen_reports_need_an_active_desktop_and_count_once_per_five_minutes() {
         let (shared, _rx) = shared();

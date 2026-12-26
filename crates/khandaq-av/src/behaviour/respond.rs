@@ -19,8 +19,8 @@ use khandaq_core::{
 };
 use khandaq_time::UtcTimestamp;
 
-use super::contain;
 use super::store::{self, Detection, Kind, State};
+use super::{ask, contain};
 use crate::quarantine::{self as qstore, Quarantine, Reason};
 
 fn arg<'a>(args: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, CheckError> {
@@ -74,14 +74,14 @@ pub fn quarantinable(image: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The processes to stop for a detection: its tree, plus anything frozen.
-/// A pid whose image no longer matches the detection (reused) is left alone.
-fn stop_targets(d: &Detection) -> Vec<u32> {
-    stop_targets_in(d, &crate::procs::snapshot())
+/// The processes to stop (or resume) for a detection: its tree, plus anything
+/// frozen. A pid that belongs to another program by now is left alone.
+pub(crate) fn stop_targets(d: &Detection) -> Vec<u32> {
+    stop_targets_in(d, &crate::procs::snapshot(), &crate::procs::started)
 }
 
-fn stop_targets_in(d: &Detection, snap: &[crate::procs::ProcInfo]) -> Vec<u32> {
-    let root = d.evidence.get("containment_root").and_then(|r| r.parse().ok()).unwrap_or(d.pid);
+fn stop_targets_in(d: &Detection, snap: &[crate::procs::ProcInfo], started: &dyn Fn(u32) -> Option<u64>) -> Vec<u32> {
+    let root = ask::root_of(d);
     let alive = |pid: u32| snap.iter().find(|p| p.pid == pid);
     let image_ok = |pid: u32| {
         let want = d.tree.iter().find(|n| n.pid == pid).map(|n| norm(&n.image));
@@ -91,16 +91,14 @@ fn stop_targets_in(d: &Detection, snap: &[crate::procs::ProcInfo]) -> Vec<u32> {
             (None, _) => false,
         }
     };
+    // A question may wait for days: there the start time decides.
+    let ours = |pid: u32| !ask::is_question(d) || ask::same_run(d, pid, started);
     let mut out: Vec<u32> = Vec::new();
-    if image_ok(root) {
-        out.extend(crate::procs::tree(snap, &[root], std::process::id()));
-    }
-    // A question can wait for days: with its program gone, the other pids may belong to anyone.
-    if d.state == State::Held && out.is_empty() {
-        return out;
+    if image_ok(root) && ours(root) {
+        out.extend(contain::group(snap, root));
     }
     for pid in &d.suspended {
-        if alive(*pid).is_some() && !out.contains(pid) {
+        if alive(*pid).is_some() && ours(*pid) && !out.contains(pid) {
             out.push(*pid);
         }
     }
@@ -160,6 +158,10 @@ impl Action for Contain {
         let mut warnings = Vec::new();
         let image = PathBuf::from(&d.image);
         match quarantinable(&image) {
+            _ if ask::is_question(&d) => {
+                warnings
+                    .push("Work not saved in this program is lost. Its program file stays where it is, so it can be started again.".into());
+            }
             Ok(()) => {
                 let (sha, size) = qstore::fingerprint(&image).map_err(|e| CheckError::Other(format!("{}: {e}", image.display())))?;
                 args.insert("sha256".into(), sha.clone());
@@ -258,6 +260,9 @@ impl Action for Contain {
             r.quarantined = quarantined.clone().or(r.quarantined.take());
             r.evidence.insert("contained_by".into(), approved_by.into());
         });
+        if ok {
+            ask::close_answered(&d, approved_by);
+        }
         progress(Progress { current: d.image.clone(), done: 2, total: 2 });
         Ok(finish(&self.meta, started, approved_by, items))
     }
@@ -304,21 +309,40 @@ impl Action for Release {
     fn plan(&self, _ctx: &CheckContext, args: &BTreeMap<String, String>) -> Result<ActionPlan, CheckError> {
         let id = arg(args, "id")?;
         let d = store::get(id).ok_or_else(|| CheckError::Other(format!("no behaviour detection {id}")))?;
-        let mut items: Vec<PlanItem> = d
-            .suspended
+        let question = d.state == State::Held;
+        let frozen = if question { stop_targets(&d) } else { d.suspended.clone() };
+        if question && frozen.is_empty() {
+            return Err(CheckError::Other("this program has already closed, so there is nothing to continue".into()));
+        }
+        let mut items: Vec<PlanItem> = frozen
             .iter()
             .map(|pid| PlanItem { name: format!("process {pid}"), from: Some("frozen".into()), to: Some("running".into()) })
             .collect();
+        let mut warnings = Vec::new();
+        if question && args.get("allow").is_some_and(|v| v == "1" || v == "true") {
+            return Err(CheckError::Other("this answer covers only the program as it runs now; leave `allow` out".into()));
+        }
+        if question {
+            warnings.push(
+                "If this is ransomware, it goes on encrypting files. This covers only the program as it runs now: \
+                 Al-Khandaq still stops it on clear signs, and asks again after it is started anew."
+                    .into(),
+            );
+        }
         if args.get("allow").is_some_and(|v| v == "1" || v == "true") && !d.image.is_empty() {
             items.push(PlanItem { name: d.image.clone(), from: None, to: Some("allowed by behaviour protection".into()) });
         }
         Ok(ActionPlan {
             action_id: self.meta.id.into(),
             args: args.clone(),
-            summary: format!("Release {}", super::event::file_name(&d.image).unwrap_or("the program")),
+            summary: format!(
+                "{} {}",
+                if question { "Let it continue:" } else { "Release" },
+                super::event::file_name(&d.image).unwrap_or("the program")
+            ),
             items,
             reboot_may_be_required: false,
-            warnings: Vec::new(),
+            warnings,
             planned_at: UtcTimestamp::now(),
         })
     }
@@ -334,14 +358,23 @@ impl Action for Release {
         let started = UtcTimestamp::now();
         let id = arg(&plan.args, "id")?;
         let d = store::get(id).ok_or_else(|| CheckError::Other(format!("no behaviour detection {id}")))?;
-        let mut items: Vec<ItemOutcome> = contain::resume_pids(&d.suspended)
-            .into_iter()
+        let question = d.state == State::Held;
+        let frozen = if question { stop_targets(&d) } else { d.suspended.clone() };
+        if question {
+            // The answer first: a process that runs without one is frozen again.
+            store::update(id, |r| r.state = State::Released).map_err(|e| CheckError::Other(format!("could not record the answer: {e}")))?;
+        }
+        let resumed = contain::resume_pids(&frozen);
+        let mut items: Vec<ItemOutcome> = resumed
+            .iter()
             .map(|t| ItemOutcome {
                 name: format!("{} (process {})", t.name, t.pid),
                 succeeded: t.ok,
                 detail: Some(if t.ok { "resumed" } else { "could not be resumed" }.into()),
             })
             .collect();
+        // Still frozen, whole or in part: the question stays, to be answered again.
+        let stuck = question && resumed.iter().any(|t| !t.ok && crate::procs::started(t.pid).is_some());
         let want_allow = plan.args.get("allow").is_some_and(|v| v == "1" || v == "true") && !d.image.is_empty();
         let learning = crate::config::AvConfig::load().behaviour.learning(UtcTimestamp::now());
         if want_allow && learning && super::image_matches_rule(&d.image) {
@@ -363,7 +396,7 @@ impl Action for Release {
             });
         }
         let _ = store::update(id, |r| {
-            r.state = State::Released;
+            r.state = if stuck { State::Held } else { State::Released };
             r.evidence.insert("released_by".into(), approved_by.into());
         });
         if items.is_empty() {
@@ -536,11 +569,7 @@ pub fn auto_candidates(records: &[Detection], cfg: &crate::config::Behaviour, tr
         // exited). Its program is still quarantined when that is safe.
         let ransom = matches!(d.kind, Kind::Ransomware | Kind::Canary | Kind::Recovery);
         if d.state == State::Suspended
-            || (d.state == State::Failed
-                && ransom
-                && cfg.stop_ransomware
-                && d.quarantined.is_none()
-                && !d.evidence.contains_key(super::ASK_FIRST))
+            || (d.state == State::Failed && ransom && cfg.stop_ransomware && d.quarantined.is_none() && !ask::is_question(d))
         {
             out.push(FixRef::new("av.behaviour.contain").arg("id", &d.id));
         } else if d.kind == Kind::Network
@@ -590,27 +619,35 @@ mod tests {
         let mut d = store::sample("h1", State::Held);
         assert!(auto_candidates(std::slice::from_ref(&d), &cfg, &HashSet::new()).is_empty());
         d.state = State::Failed;
-        d.evidence.insert(super::super::ASK_FIRST.into(), "Example Browser Inc".into());
+        d.evidence.insert(ask::SIGNED_BY.into(), "Example Browser Inc".into());
         assert!(auto_candidates(&[d], &cfg, &HashSet::new()).is_empty(), "could not be frozen: still not stopped unasked");
     }
 
     #[test]
-    fn a_late_answer_stops_no_program_that_reused_the_pid() {
-        let proc = |pid, exe: &str| crate::procs::ProcInfo {
+    fn a_late_answer_reaches_only_the_run_it_is_about() {
+        let proc = |pid, parent, exe: &str| crate::procs::ProcInfo {
             pid,
-            parent: None,
+            parent,
             name: "x".into(),
             exe: Some(exe.into()),
             cmd: String::new(),
             args: Vec::new(),
         };
         let mut d = store::sample("h2", State::Held);
+        d.evidence.insert(ask::SIGNED_BY.into(), "Example Browser Inc".into());
+        d.evidence.insert(ask::ROOT.into(), "4242".into());
         d.tree[1].image = d.image.clone();
         d.suspended = vec![4242, 4243];
-        let there = [proc(4242, &d.image), proc(4243, "/opt/child")];
-        assert_eq!(stop_targets_in(&d, &there), [4242, 4243]);
-        let restarted = [proc(4242, "/opt/other"), proc(4243, "/opt/another")];
-        assert!(stop_targets_in(&d, &restarted).is_empty());
+        d.started = [(4242, 100), (4243, 101)].into();
+        let mut there = vec![proc(4242, None, &d.image), proc(4243, Some(4242), "/opt/child"), proc(4244, Some(4242), "/opt/later")];
+        let then = |p: u32| Some(u64::from(p) - 4142);
+        let mut got = stop_targets_in(&d, &there, &then);
+        got.sort_unstable();
+        assert_eq!(got, [4242, 4243, 4244], "and what it started since");
+        there.remove(0);
+        assert_eq!(stop_targets_in(&d, &there, &then), [4243], "its top process is gone, a frozen one is left");
+        // The PC restarted: even the same program with the same pid is another run.
+        assert!(stop_targets_in(&d, &[proc(4242, None, &d.image), proc(4243, None, "/opt/other")], &|_| Some(9000)).is_empty());
     }
 
     #[test]
