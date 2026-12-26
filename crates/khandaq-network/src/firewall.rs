@@ -173,6 +173,22 @@ pub(crate) struct Rule {
     pub protocol: i32,
     /// `LocalPorts`, e.g. "3389", "139,445", "5985-5986", "*" or "RPC".
     pub local_ports: String,
+    /// The program, Store app or service the rule is limited to; empty for any.
+    pub owner: String,
+}
+
+/// Whether Windows Firewall keeps other devices from SMB (ports 445 and 139) on every kind of
+/// network: all profiles on and blocking inbound, and no allow rule that reaches it.
+/// Windows itself serves SMB (`System`), so a rule for another program does not open it.
+#[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
+pub(crate) fn smb_blocked(profiles: &[ProfileState], rules: &[Rule]) -> bool {
+    let opens_smb = |r: &Rule| {
+        let ports = r.local_ports.trim();
+        matches!(r.protocol, PROTO_TCP | PROTO_ANY)
+            && (r.owner.is_empty() || r.owner.eq_ignore_ascii_case("System"))
+            && (ports.is_empty() || ports == "*" || names_port(ports, 445) || names_port(ports, 139))
+    };
+    !profiles.is_empty() && profiles.iter().all(|p| p.enabled && p.inbound_blocked) && !rules.iter().any(opens_smb)
 }
 
 pub(crate) fn risky_group(group: &str) -> bool {
@@ -298,7 +314,7 @@ pub(crate) fn assess_rules(meta: &CheckMeta, edition: Edition, rules: &[Rule]) -
 }
 
 #[cfg(windows)]
-pub(crate) use sys::inbound_allow_rules;
+pub(crate) use sys::{inbound_allow_rules, profile_states};
 
 #[cfg(windows)]
 mod sys {
@@ -306,7 +322,7 @@ mod sys {
 
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
     use windows::Win32::NetworkManagement::WindowsFirewall::{
-        INetFwPolicy2, INetFwRule, NET_FW_ACTION_ALLOW, NET_FW_ACTION_BLOCK, NET_FW_PROFILE_TYPE2, NET_FW_PROFILE2_DOMAIN,
+        INetFwPolicy2, INetFwRule, INetFwRule3, NET_FW_ACTION_ALLOW, NET_FW_ACTION_BLOCK, NET_FW_PROFILE_TYPE2, NET_FW_PROFILE2_DOMAIN,
         NET_FW_PROFILE2_PRIVATE, NET_FW_PROFILE2_PUBLIC, NET_FW_RULE_DIR_IN, NetFwPolicy2,
     };
     use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IDispatch};
@@ -327,6 +343,10 @@ mod sys {
     }
 
     pub fn run_profiles(meta: &CheckMeta) -> Result<Vec<Finding>, CheckError> {
+        Ok(profile_states()?.iter().map(|p| assess_profile(meta, p)).collect())
+    }
+
+    pub fn profile_states() -> Result<Vec<ProfileState>, CheckError> {
         let _com = ComGuard::init()?;
         let policy = policy()?;
         let active = unsafe { policy.CurrentProfileTypes() }.map_err(win32("CurrentProfileTypes"))?;
@@ -337,13 +357,12 @@ mod sys {
             .map(|(name, ty)| {
                 let enabled = unsafe { policy.get_FirewallEnabled(ty) }.map_err(win32("FirewallEnabled"))?;
                 let inbound = unsafe { policy.get_DefaultInboundAction(ty) }.map_err(win32("DefaultInboundAction"))?;
-                let state = ProfileState {
+                Ok(ProfileState {
                     name,
                     enabled: enabled.as_bool(),
                     inbound_blocked: inbound == NET_FW_ACTION_BLOCK,
                     active: active & ty.0 != 0,
-                };
-                Ok(assess_profile(meta, &state))
+                })
             })
             .collect()
     }
@@ -407,6 +426,12 @@ mod sys {
             if !wanted {
                 continue;
             }
+            let package = || rule.cast::<INetFwRule3>().and_then(|r| unsafe { r.LocalAppPackageId() });
+            let owner = [unsafe { rule.ApplicationName() }, package(), unsafe { rule.ServiceName() }]
+                .into_iter()
+                .filter_map(|r| r.ok().map(|b| b.display().to_string()))
+                .find(|s| !s.is_empty())
+                .unwrap_or_default();
             let group_ref = unsafe { rule.Grouping() }.map(|g| g.display().to_string()).unwrap_or_default();
             out.push(Rule {
                 name: unsafe { rule.Name() }.map(|n| n.display().to_string()).unwrap_or_default(),
@@ -415,6 +440,7 @@ mod sys {
                 profiles: unsafe { rule.Profiles() }.unwrap_or(0),
                 protocol: unsafe { rule.Protocol() }.unwrap_or(0),
                 local_ports: unsafe { rule.LocalPorts() }.map(|p| p.display().to_string()).unwrap_or_default(),
+                owner,
             });
         }
         Ok(out)
@@ -446,6 +472,21 @@ mod tests {
 
         let off_inactive = assess_profile(&m, &profile(false, true, false));
         assert_eq!((off_inactive.status, off_inactive.severity), (Status::Fail, Severity::Medium));
+    }
+
+    #[test]
+    fn smb_is_blocked_only_without_a_way_in() {
+        let on = [profile(true, true, true), profile(true, true, false)];
+        let rule =
+            |protocol, ports: &str, owner: &str| Rule { protocol, local_ports: ports.into(), owner: owner.into(), ..Rule::default() };
+        assert!(smb_blocked(&on, &[]));
+        assert!(smb_blocked(&on, &[rule(PROTO_ANY, "*", r"C:\Apps\server.exe"), rule(PROTO_TCP, "8080", ""), rule(PROTO_UDP, "*", "")]));
+        assert!(!smb_blocked(&on, &[rule(PROTO_TCP, "445", "System")]));
+        assert!(!smb_blocked(&on, &[rule(PROTO_TCP, "130-140", "")]));
+        assert!(!smb_blocked(&on, &[rule(PROTO_ANY, "", "")]), "any port, any program");
+        assert!(!smb_blocked(&[profile(true, true, true), profile(false, true, false)], &[]), "one profile is off");
+        assert!(!smb_blocked(&[profile(true, false, true)], &[]));
+        assert!(!smb_blocked(&[], &[]));
     }
 
     #[test]
@@ -516,6 +557,7 @@ mod tests {
             profiles,
             protocol: PROTO_TCP,
             local_ports: String::new(),
+            owner: String::new(),
         }
     }
 
