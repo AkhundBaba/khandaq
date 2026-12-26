@@ -1,9 +1,10 @@
 //! Drift tracking after each scan tick: compares every check that ran with
 //! its baseline (`khandaq_core::expert::drift`), keeps the baselines in the
-//! store, and records each drift as an `agent.drift` event, which the status
-//! shows as a new problem so the tray notifies.
+//! store, and records each drift as an `agent.drift` event. A changed item is
+//! also a new problem in the status, so the app says so; a regression is not,
+//! since the scan already names the problem itself.
 
-use khandaq_core::expert::drift;
+use khandaq_core::expert::drift::{self, DriftKind};
 use khandaq_core::{CheckRun, Domain, Finding};
 use khandaq_time::UtcTimestamp;
 
@@ -26,15 +27,18 @@ pub fn track(shared: &Shared, executed: &[CheckRun], now: UtcTimestamp) -> Vec<F
         {
             tracing::warn!(error = %e, check = %run.check_id, "could not store the drift baseline");
         }
-        let Some(d) = found else { continue };
         let domain = run.findings.first().map_or(Domain::Os, |f| f.domain);
-        let event = drift::event(&d, domain);
-        tracing::warn!(check = %d.check_id, kind = ?d.kind, "drift: {}", event.summary);
-        if let Err(e) = shared.with_store(|s| s.insert_event(&event)) {
-            tracing::warn!(error = %e, "could not record the drift event");
+        for d in found {
+            let event = drift::event(&d, domain);
+            tracing::warn!(check = %d.check_id, kind = ?d.kind, "drift: {}", event.summary);
+            if let Err(e) = shared.with_store(|s| s.insert_event(&event)) {
+                tracing::warn!(error = %e, "could not record the drift event");
+            }
+            if d.kind != DriftKind::Regressed && event.counts_as_problem() {
+                shared.add_event_problem(event.clone());
+            }
+            events.push(event);
         }
-        shared.add_event_problem(event.clone());
-        events.push(event);
     }
     events
 }
@@ -70,6 +74,18 @@ mod tests {
         assert_eq!(events[0].evidence["check"], "os.hardening.uac");
         assert!(track(&shared, &[run(Status::Fail, "off")], now).is_empty(), "reported once");
         assert_eq!(shared.with_store(|s| s.recent_events(10)).unwrap().len(), 1);
+        assert_eq!(shared.with_snapshot(|s| s.event_problems.len()), 0, "the scan counts the problem itself");
+
+        // A new item is counted, and the baseline survives the database.
+        let tasks = |names: &[&str]| {
+            let mut r = run(Status::Pass, "listed");
+            r.check_id = "os.persistence.scheduled_tasks".into();
+            r.findings[0].watched = names.iter().map(|n| khandaq_core::finding::Watched::new(*n, *n)).collect();
+            r
+        };
+        assert!(track(&shared, &[tasks(&["a"])], now).is_empty());
+        let events = track(&shared, &[tasks(&["evil", "a"])], now);
+        assert_eq!((events.len(), events[0].evidence["items"].as_str()), (1, "evil"));
         assert_eq!(shared.with_snapshot(|s| s.event_problems.len()), 1);
     }
 }

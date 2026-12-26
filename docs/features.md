@@ -510,19 +510,21 @@ ASR rules, Office macro policy.
 
 ### Drift
 
-The agent keeps a baseline per check: the last run in which every finding of
-that check passed. Against it:
+The agent keeps a baseline per check: whether it passed, and the items it saw
+(tasks, services, start-up entries, certificates, DNS servers, administrators).
+Against it:
 
 - **regressed**: the baseline passed and the check now fails or warns. Raised
   once; the check must pass again before it can raise another.
-- **changed**: a configuration check still passes but its evidence differs.
-  Configuration checks: `os.accounts.admins`, `os.accounts.uid0`,
-  `os.accounts.sudo_nopasswd`, `os.hardening.*`, `os.ssh.*`,
-  `os.defender.exclusions`, `net.firewall.profiles`, `net.dns.servers`,
-  `net.proxy.settings`, `net.hosts.redirects`, `net.certs.roots`.
+- **changed**: an item was added, removed or altered (its command, signer,
+  servers or value), also while the check has another problem. The event names
+  the items. Order, wording, counts, version folders and values that could not be
+  read are not changes; an added item that is itself a problem is left to the
+  scan. DNS servers a network hands out are a note (Info); ones set by hand are not.
 
 No baseline (first run, or never passed) raises nothing; an errored run leaves
-the baseline alone. Drift events are `agent.drift` findings in the events
+the baseline alone. A baseline of an older version is replaced once, silently.
+Drift events are `agent.drift` findings in the events
 table; they are not sent to the webhook.
 
 ### Triage ("I think I've been hacked")

@@ -47,6 +47,8 @@ pub(crate) struct ProfileState {
     pub name: &'static str,
     pub enabled: bool,
     pub inbound_blocked: bool,
+    /// "Block all incoming connections": allow rules do not apply.
+    pub block_all: bool,
     /// The machine is currently on a network of this type.
     pub active: bool,
 }
@@ -175,20 +177,60 @@ pub(crate) struct Rule {
     pub local_ports: String,
     /// The program, Store app or service the rule is limited to; empty for any.
     pub owner: String,
+    /// `LocalAddresses` and `RemoteAddresses`, e.g. "*", "LocalSubnet" or "127.0.0.1/255.255.255.255"; empty when not read.
+    pub local_addresses: String,
+    pub remote_addresses: String,
 }
 
-/// Whether Windows Firewall keeps other devices from SMB (ports 445 and 139) on every kind of
-/// network: all profiles on and blocking inbound, and no allow rule that reaches it.
-/// Windows itself serves SMB (`System`), so a rule for another program does not open it.
+/// Whether an address list of a rule holds only this machine's own loopback addresses.
+fn only_loopback(list: &str) -> bool {
+    !list.trim().is_empty()
+        && list.split(',').all(|a| {
+            // One address, `address/mask`, `address/bits` or `from-to`: each end must be loopback.
+            let (from, to) = a.split_once('-').unwrap_or((a, a));
+            [from, to].iter().all(|end| {
+                let (ip, mask) = end.trim().split_once('/').unwrap_or((end.trim(), ""));
+                let one_host =
+                    matches!(mask, "" | "255.255.255.255" | "32" | "128") || (ip.starts_with("127.") && matches!(mask, "255.0.0.0" | "8"));
+                one_host && ip.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+            })
+        })
+}
+
+/// What lets other devices reach SMB (ports 445 and 139) through Windows Firewall on some kind
+/// of network; `None` when nothing does: every profile is on and blocks inbound, and no allow
+/// rule reaches it. Windows itself serves SMB (`System`), so a rule for another program does
+/// not open it, nor does one for this machine's own loopback address. Any other limit
+/// (interface, subnet, port of the caller) still counts as open.
 #[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
-pub(crate) fn smb_blocked(profiles: &[ProfileState], rules: &[Rule]) -> bool {
+pub(crate) fn smb_opening(profiles: &[ProfileState], rules: &[Rule]) -> Option<String> {
     let opens_smb = |r: &Rule| {
         let ports = r.local_ports.trim();
         matches!(r.protocol, PROTO_TCP | PROTO_ANY)
             && (r.owner.is_empty() || r.owner.eq_ignore_ascii_case("System"))
             && (ports.is_empty() || ports == "*" || names_port(ports, 445) || names_port(ports, 139))
+            && !only_loopback(&r.local_addresses)
+            && !only_loopback(&r.remote_addresses)
     };
-    !profiles.is_empty() && profiles.iter().all(|p| p.enabled && p.inbound_blocked) && !rules.iter().any(opens_smb)
+    if profiles.is_empty() {
+        return Some("the firewall state could not be read".into());
+    }
+    // "Block all incoming connections, including those in the list of allowed apps" beats every rule.
+    let open: Vec<&ProfileState> = profiles.iter().filter(|p| !(p.enabled && (p.block_all || p.inbound_blocked))).collect();
+    if let Some(p) = open.first() {
+        return Some(format!("the firewall is off or open on {} networks", p.name));
+    }
+    if profiles.iter().all(|p| p.block_all) {
+        return None;
+    }
+    let names: Vec<String> = rules.iter().filter(|r| opens_smb(r)).map(|r| format!("'{}'", r.name)).collect();
+    let more = names.len().saturating_sub(3);
+    let shown = names.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
+    match (names.is_empty(), more) {
+        (true, _) => None,
+        (_, 0) => Some(format!("inbound rules that allow it: {shown}")),
+        (_, more) => Some(format!("inbound rules that allow it: {shown} +{more}")),
+    }
 }
 
 pub(crate) fn risky_group(group: &str) -> bool {
@@ -357,10 +399,13 @@ mod sys {
             .map(|(name, ty)| {
                 let enabled = unsafe { policy.get_FirewallEnabled(ty) }.map_err(win32("FirewallEnabled"))?;
                 let inbound = unsafe { policy.get_DefaultInboundAction(ty) }.map_err(win32("DefaultInboundAction"))?;
+                // Unreadable counts as off, so allow rules keep counting.
+                let block_all = unsafe { policy.get_BlockAllInboundTraffic(ty) }.is_ok_and(|b| b.as_bool());
                 Ok(ProfileState {
                     name,
                     enabled: enabled.as_bool(),
                     inbound_blocked: inbound == NET_FW_ACTION_BLOCK,
+                    block_all,
                     active: active & ty.0 != 0,
                 })
             })
@@ -441,6 +486,8 @@ mod sys {
                 protocol: unsafe { rule.Protocol() }.unwrap_or(0),
                 local_ports: unsafe { rule.LocalPorts() }.map(|p| p.display().to_string()).unwrap_or_default(),
                 owner,
+                local_addresses: unsafe { rule.LocalAddresses() }.map(|a| a.display().to_string()).unwrap_or_default(),
+                remote_addresses: unsafe { rule.RemoteAddresses() }.map(|a| a.display().to_string()).unwrap_or_default(),
             });
         }
         Ok(out)
@@ -455,7 +502,7 @@ mod tests {
     use crate::test_meta;
 
     fn profile(enabled: bool, inbound_blocked: bool, active: bool) -> ProfileState {
-        ProfileState { name: "Public", enabled, inbound_blocked, active }
+        ProfileState { name: "Public", enabled, inbound_blocked, block_all: false, active }
     }
 
     #[test]
@@ -479,14 +526,42 @@ mod tests {
         let on = [profile(true, true, true), profile(true, true, false)];
         let rule =
             |protocol, ports: &str, owner: &str| Rule { protocol, local_ports: ports.into(), owner: owner.into(), ..Rule::default() };
-        assert!(smb_blocked(&on, &[]));
-        assert!(smb_blocked(&on, &[rule(PROTO_ANY, "*", r"C:\Apps\server.exe"), rule(PROTO_TCP, "8080", ""), rule(PROTO_UDP, "*", "")]));
-        assert!(!smb_blocked(&on, &[rule(PROTO_TCP, "445", "System")]));
-        assert!(!smb_blocked(&on, &[rule(PROTO_TCP, "130-140", "")]));
-        assert!(!smb_blocked(&on, &[rule(PROTO_ANY, "", "")]), "any port, any program");
-        assert!(!smb_blocked(&[profile(true, true, true), profile(false, true, false)], &[]), "one profile is off");
-        assert!(!smb_blocked(&[profile(true, false, true)], &[]));
-        assert!(!smb_blocked(&[], &[]));
+        let open = |p: &[ProfileState], r: &[Rule]| smb_opening(p, r).is_some();
+        assert!(!open(&on, &[]));
+        assert!(!open(&on, &[rule(PROTO_ANY, "*", r"C:\Apps\server.exe"), rule(PROTO_TCP, "8080", ""), rule(PROTO_UDP, "*", "")]));
+        assert!(open(&on, &[rule(PROTO_TCP, "445", "System")]));
+        assert!(open(&on, &[rule(PROTO_TCP, "130-140", "")]));
+        assert!(open(&on, &[rule(PROTO_ANY, "", "")]), "any port, any program");
+        assert!(open(&[profile(true, true, true), profile(false, true, false)], &[]), "one profile is off");
+        assert!(open(&[profile(true, false, true)], &[]));
+        assert!(open(&[], &[]));
+        assert_eq!(smb_opening(&on, &[custom("Share", PROTO_TCP, "445", 2)]).unwrap(), "inbound rules that allow it: 'Share'");
+    }
+
+    #[test]
+    fn a_rule_for_this_machine_alone_does_not_open_smb() {
+        let on = [profile(true, true, true)];
+        let rule = |local: &str, remote: &str| Rule {
+            local_addresses: local.into(),
+            remote_addresses: remote.into(),
+            ..custom("r", PROTO_TCP, "*", 2)
+        };
+        let open = |local: &str, remote: &str| smb_opening(&on, &[rule(local, remote)]).is_some();
+        for loopback in ["127.0.0.1", "127.0.0.1/255.255.255.255", "127.0.0.0/255.0.0.0", "127.0.0.1-127.0.0.9,::1"] {
+            assert!(!open("*", loopback) && !open(loopback, "*"), "{loopback}");
+        }
+        // Everything else keeps the warning, also what cannot be read.
+        for other in
+            ["", "*", "LocalSubnet", "127.0.0.1,LocalSubnet", "127.0.0.1-192.168.1.9", "127.0.0.1/0.0.0.0", "10.0.0.1", "::1/64", "?"]
+        {
+            assert!(open("*", other) && open(other, "*"), "{other}");
+        }
+        // "Block all incoming connections" on every profile beats any rule; on one of two it does not.
+        let shut = ProfileState { block_all: true, ..profile(true, true, true) };
+        let any = [custom("any", PROTO_TCP, "445", 2)];
+        assert!(smb_opening(std::slice::from_ref(&shut), &any).is_none());
+        assert!(smb_opening(&[shut.clone(), profile(true, true, false)], &any).is_some());
+        assert!(smb_opening(&[ProfileState { enabled: false, ..shut }], &[]).is_some());
     }
 
     #[test]
@@ -550,15 +625,7 @@ mod tests {
 
     /// A built-in rule as Windows stores it: the group is a resource string, displayed in the UI language.
     fn builtin(name: &str, group_ref: &str, shown: &str, profiles: i32) -> Rule {
-        Rule {
-            name: name.into(),
-            group: shown.into(),
-            group_ref: group_ref.into(),
-            profiles,
-            protocol: PROTO_TCP,
-            local_ports: String::new(),
-            owner: String::new(),
-        }
+        Rule { name: name.into(), group: shown.into(), group_ref: group_ref.into(), profiles, protocol: PROTO_TCP, ..Default::default() }
     }
 
     fn custom(name: &str, protocol: i32, ports: &str, profiles: i32) -> Rule {

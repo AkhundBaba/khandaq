@@ -1,5 +1,6 @@
 //! Local accounts (LOCAL ACCOUNTS section of the audit script).
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Edition, Finding, Severity};
 
 use crate::util::{Spec, probe};
@@ -148,6 +149,7 @@ pub fn evaluate_admins(meta: &CheckMeta, members: &[GroupMember]) -> Vec<Finding
                 .evidence("sid", &m.sid)
                 .evidence("kind", &m.kind)
                 .evidence("group_size", members.len())
+                .watch(Watched::new(&m.sid, &m.name))
         })
         .collect()
 }

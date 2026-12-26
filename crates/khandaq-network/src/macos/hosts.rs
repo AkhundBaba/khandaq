@@ -72,6 +72,8 @@ pub(crate) fn assess_hosts(meta: &CheckMeta, text: &str) -> Vec<Finding> {
     // Drop the shared "no custom entries" pass when the update entries already said something.
     if out.is_empty() || shared.iter().any(|f| f.is_problem()) {
         out.extend(shared);
+    } else {
+        khandaq_core::finding::watch_all(&mut out, shared.into_iter().flat_map(|f| f.watched));
     }
     out
 }

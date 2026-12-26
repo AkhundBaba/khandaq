@@ -1,6 +1,7 @@
 //! `net.certs.roots` on Linux: CA certificates added locally under
 //! `/usr/local/share/ca-certificates` on top of the distribution's Mozilla bundle.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{CheckMeta, Finding, Severity, Targets};
 
 use super::{LinuxCheck, check, probe};
@@ -100,7 +101,9 @@ pub(crate) fn assess(meta: &CheckMeta, cas: &[LocalCa]) -> Vec<Finding> {
                         ca.file
                     ))
             };
-            f.evidence("file", &ca.file).evidence("subject_cn", ca.name.as_deref().unwrap_or("unknown"))
+            f.watch(Watched::new(format!("{}|{label}", ca.file), label))
+                .evidence("file", &ca.file)
+                .evidence("subject_cn", ca.name.as_deref().unwrap_or("unknown"))
         })
         .collect();
     if out.is_empty() {

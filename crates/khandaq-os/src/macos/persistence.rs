@@ -2,6 +2,7 @@
 //! programs (and malware) start themselves at boot or login. Apple's own jobs
 //! live under `/System` and are not listed.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 use serde::Deserialize;
 
@@ -105,6 +106,7 @@ pub fn evaluate(meta: &CheckMeta, entries: &[(String, LaunchJob)], unreadable: &
         )
     };
     f = f.evidence("entries", join_capped(&lines, 40));
+    f.watched = active.iter().map(|(path, j)| Watched::new(path, path).state("command", j.command())).collect();
     let idle = entries.len() - active.len();
     if idle > 0 {
         f = f.evidence("disabled_or_empty", idle);

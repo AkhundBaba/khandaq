@@ -19,7 +19,7 @@ fn is_problem(f: &Finding) -> bool {
 
 /// Identity of a finding across reports (as the agent's history uses it).
 pub fn key(f: &Finding) -> (String, String, String) {
-    (f.check_id.clone(), word(&f.status), f.problem_key().1)
+    (f.check_id.clone(), word(&f.status), f.identity())
 }
 
 #[derive(Debug, Serialize)]

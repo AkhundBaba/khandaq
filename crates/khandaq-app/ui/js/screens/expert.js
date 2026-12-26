@@ -174,6 +174,7 @@ function drift(ctx, ins) {
       return logRow(e.observed_at, sev(level(e), t(`drift.kind.${ev.drift === "changed" ? "changed" : "regressed"}`)), [
         said(e),
         ev.before ? h("small", {}, t("drift.before", { text: ev.before })) : null,
+        ev.change && ev.after ? h("small", {}, t("drift.after", { text: ev.after })) : null,
         ev.check ? h("small", {}, mono(ev.check, "mono-ltr")) : null]);
     })) : h("p", {}, t("drift.none")));
 }

@@ -966,8 +966,12 @@ fn print_status(s: &StatusData) {
         if s.service_elevated { "runs as administrator" } else { "does not run as administrator" },
         if s.viewer_admin { "is an administrator" } else { "is a standard user (changes need an administrator)" }
     );
-    if !s.new_problems.is_empty() {
-        println!("New:       {} problems since the previous scan", s.new_problems.len());
+    let new = s.new_problems.iter().filter(|f| f.counts_as_problem() && f.check_id != "agent.update").count();
+    if new > 0 {
+        println!(
+            "New:       {} from the last scan and the past hour",
+            khandaq_core::count(new, "problem or change", "problems or changes")
+        );
     }
     if let Some(l) = &s.licence {
         println!("Licence:   {}", licence_line(l));
