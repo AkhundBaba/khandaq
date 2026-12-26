@@ -125,7 +125,7 @@ fn linux_remediation(name: &str) -> String {
 }
 
 pub(crate) fn assess_listening(meta: &CheckMeta, listeners: &[Listener]) -> Vec<Finding> {
-    assess_with(meta, listeners, linux_risky_service, &|_, _| false, linux_remediation)
+    assess_with(meta, listeners, linux_risky_service, &|_, _| false, &|_, _| false, linux_remediation)
 }
 
 fn is_ssh(l: &Listener) -> bool {

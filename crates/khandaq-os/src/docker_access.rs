@@ -23,7 +23,9 @@ pub fn assess_group(meta: &CheckMeta, members: Option<&[GroupMember]>, admin_sid
             .not_applicable("Docker Desktop's docker-users group does not exist")
             .key("sum.os.identity.docker_access.no_group", &[]);
     };
-    let others: Vec<&GroupMember> = members.iter().filter(|m| !admin_sids.contains(&m.sid)).collect();
+    // Windows itself (SYSTEM) and the Administrators group already have full control.
+    let full_control = |m: &GroupMember| matches!(m.sid.as_str(), "S-1-5-18" | "S-1-5-32-544") || admin_sids.contains(&m.sid);
+    let others: Vec<&GroupMember> = members.iter().filter(|m| !full_control(m)).collect();
     if others.is_empty() {
         return meta.pass("Only administrators are in the docker-users group").key("sum.os.identity.docker_access.admins_only", &[]);
     }
@@ -175,6 +177,10 @@ mod tests {
         let f = assess_group(&m, Some(&[member("PC\\admin", "S-1-5-21-1-2-3-500"), member("PC\\alice", "S-1-5-21-1-2-3-1001")]), &admins);
         assert_eq!((f.status, f.severity), (Status::Warn, Severity::Medium));
         assert_eq!(f.evidence["members"], "PC\\alice");
+        let windows = [member("NT AUTHORITY\\SYSTEM", "S-1-5-18"), member("BUILTIN\\Administrators", "S-1-5-32-544")];
+        assert_eq!(assess_group(&m, Some(&windows), &admins).status, Status::Pass, "Windows itself is not someone who gained control");
+        let everyone = [member("Everyone", "S-1-1-0")];
+        assert_eq!(assess_group(&m, Some(&everyone), &admins).status, Status::Warn);
     }
 
     #[test]

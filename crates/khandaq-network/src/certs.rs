@@ -310,7 +310,7 @@ mod tests {
         let m = test_meta(Severity::Low);
         let now = UtcTimestamp::from_ymd_and_hms(2026, 10, 31, 0, 0, 0).unwrap();
         let user = vec![cert("Evil Root", true, (2016, 1, 1), Some("bob")), cert("mitmproxy", true, (2019, 1, 1), Some("Jürgen"))];
-        let all = Coverage { all_users: true, hives_not_loaded: vec![] };
+        let all = Coverage { all_users: true, hives_not_loaded: vec![], ..Default::default() };
         let f = assess(&m, &[], &user, &all, now);
         assert_eq!(f.len(), 3);
         assert_eq!(f[0].summary, "Root 'Evil Root' is trusted for user bob only");

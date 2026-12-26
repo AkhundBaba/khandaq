@@ -238,7 +238,7 @@ mod tests {
                 UserProxy { user: "bob".into(), ..Default::default() },
                 UserProxy { user: "سارة".into(), sid: None, enabled: true, server: Some("203.0.113.9:8080".into()), pac: None },
             ],
-            coverage: Coverage { all_users: true, hives_not_loaded: vec!["carol".into()] },
+            coverage: Coverage { all_users: true, hives_not_loaded: vec!["carol".into()], ..Default::default() },
             ..Default::default()
         };
         let f = assess(&m, &cfg);

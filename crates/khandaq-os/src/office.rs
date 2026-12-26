@@ -279,7 +279,7 @@ mod tests {
         let f = evaluate(&m, &installed, std::slice::from_ref(&service), &Coverage::current_user_only());
         assert_eq!((f.len(), f[0].status), (1, Status::NotApplicable));
         // A profile that went unread still counts.
-        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()] };
+        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()], ..Default::default() };
         let f = evaluate(&m, &installed, &[service], &gap);
         assert_eq!(f.iter().map(|f| f.status).collect::<Vec<_>>(), [Status::NotApplicable, Status::Warn]);
     }
@@ -332,7 +332,7 @@ mod tests {
         assert!(all_pass(&f));
         assert_eq!(f[0].evidence["scope"], "current user only");
         // Signed-out users are never a silent pass.
-        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()] };
+        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()], ..Default::default() };
         let f = evaluate(&m, &installed, &[ok], &gap);
         assert_eq!(f[0].status, Status::Warn);
     }

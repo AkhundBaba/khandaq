@@ -216,8 +216,19 @@ pub fn executable_of(path_name: &str) -> &str {
     }
     match p.to_ascii_lowercase().find(".exe") {
         Some(i) => &p[..i + 4],
-        None => p.split_whitespace().next().unwrap_or(p),
+        None => batch_file(p).unwrap_or_else(|| p.split_whitespace().next().unwrap_or(p)),
     }
+}
+
+/// An unquoted batch file with spaces in its path (`C:\Program Files\App\run.bat -x`).
+/// Only when the text is one path: `C:\x\cmd /c C:\y.bat` runs `cmd`.
+fn batch_file(p: &str) -> Option<&str> {
+    let lower = p.to_ascii_lowercase();
+    let end = [".bat", ".cmd"].iter().filter_map(|e| lower.find(e)).min()? + 4;
+    let path = &p[..end];
+    let ends_there = p[end..].chars().next().is_none_or(char::is_whitespace);
+    let one_path = (path.as_bytes().get(1) == Some(&b':') || path.starts_with(['%', '\\'])) && path.matches(':').count() <= 1;
+    (ends_there && one_path && !path.contains(" /")).then_some(path)
 }
 
 fn in_user_writable_folder(path_name: &str) -> bool {
@@ -631,7 +642,7 @@ mod tests {
         };
         let entries =
             [run("bob", "OneDrive", r#""C:\Program Files\Microsoft OneDrive\OneDrive.exe""#), run("أحمد", "upd", r"C:\Users\Public\u.exe")];
-        let coverage = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()] };
+        let coverage = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()], ..Default::default() };
         let f = list_entries(&m, "Run entry", &entries, Some(&coverage), |e| red_flag(&e.command));
         assert_eq!(f[0].evidence["subject"], r"bob\OneDrive");
         assert_eq!(f[0].evidence["scope"], "all users");
@@ -664,6 +675,11 @@ mod tests {
         assert_eq!(executable_of(r#""C:\Program Files\A B\a.exe" -x"#), r"C:\Program Files\A B\a.exe");
         assert_eq!(executable_of(r"C:\Windows\system32\svchost.exe -k netsvcs -p"), r"C:\Windows\system32\svchost.exe");
         assert_eq!(executable_of(r"C:\WINDOWS\System32\drivers\x.sys"), r"C:\WINDOWS\System32\drivers\x.sys");
+        assert_eq!(executable_of(r"C:\Program Files\App\Check Status.bat"), r"C:\Program Files\App\Check Status.bat");
+        assert_eq!(executable_of(r"%ProgramFiles%\App\run.CMD -quiet"), r"%ProgramFiles%\App\run.CMD");
+        assert_eq!(executable_of(r"C:\Windows\cmd /c C:\x\run.bat"), r"C:\Windows\cmd");
+        assert_eq!(executable_of(r"cmd /c run.bat"), "cmd");
+        assert_eq!(executable_of(r"C:\tools\x.batch arg"), r"C:\tools\x.batch");
     }
 
     #[test]

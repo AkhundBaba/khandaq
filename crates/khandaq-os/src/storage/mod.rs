@@ -46,6 +46,8 @@ pub const GB: u64 = 1 << 30;
 /// Below this, Windows feature updates and large definition updates fail to stage.
 pub const MIN_FREE: u64 = 10 * GB;
 pub const MIN_FREE_PERCENT: u64 = 10;
+/// From here on updates fit whatever the drive's size, so the percentage no longer matters.
+pub const AMPLE_FREE: u64 = 50 * GB;
 /// Temporary files and caches above this get a Low warning.
 pub const CACHES_WARN: u64 = 5 * GB;
 /// Directory entries counted per place before giving up, so a huge temp folder cannot stall a scan.
@@ -162,7 +164,7 @@ fn percent(part: u64, whole: u64) -> u64 {
     if whole == 0 { 0 } else { (part as u128 * 100 / whole as u128) as u64 }
 }
 
-/// Low under 10 GB (Medium: updates fail) or under 10% of the drive (Low).
+/// Low under 10 GB (Medium: updates fail) or under 10% of the drive (Low), unless [`AMPLE_FREE`].
 pub fn evaluate_free(meta: &CheckMeta, drive: &str, free: u64, total: u64) -> Finding {
     let (f, p) = (gb(free), percent(free, total).to_string());
     let low = || {
@@ -172,13 +174,17 @@ pub fn evaluate_free(meta: &CheckMeta, drive: &str, free: u64, total: u64) -> Fi
     };
     let finding = if free < MIN_FREE {
         low()
-    } else if percent(free, total) < MIN_FREE_PERCENT {
+    } else if free < AMPLE_FREE && percent(free, total) < MIN_FREE_PERCENT {
         with_severity(low(), Severity::Low)
     } else {
         meta.pass(format!("{f} free on {drive} ({p}% of the drive)"))
             .key("sum.os.storage.free_space.ok", &[("drive", drive), ("free", &f), ("percent", &p)])
     };
-    finding.evidence("drive", drive).evidence("free", &f).evidence("total", gb(total)).evidence("threshold", "10 GB or 10%")
+    finding
+        .evidence("drive", drive)
+        .evidence("free", &f)
+        .evidence("total", gb(total))
+        .evidence("threshold", "10 GB, or 10% when under 50 GB")
 }
 
 /// Bytes under `dir`, not following links or junctions; `None` when it does
@@ -382,6 +388,8 @@ mod tests {
         let f = evaluate_free(&m, "/", 30 * GB, 1024 * GB);
         assert_eq!((f.status, f.severity), (Status::Warn, Severity::Low));
         assert_eq!(f.evidence["free"], "30.0 GB");
+        // 8% of a 1 TB drive is still 80 GB: updates do not fail.
+        assert_eq!(evaluate_free(&m, "C:", 80 * GB, 1024 * GB).status, Status::Pass);
         // Exactly 10 GB and 10%: fine.
         let f = evaluate_free(&m, "C:", MIN_FREE, 100 * GB);
         assert_eq!(f.status, Status::Pass);

@@ -153,7 +153,7 @@ pub fn evaluate_admins(meta: &CheckMeta, members: &[GroupMember]) -> Vec<Finding
 }
 
 #[cfg(windows)]
-pub(crate) use live::{administrator_sids, group_members};
+pub(crate) use live::{account_name, administrator_sids, group_members};
 
 #[cfg(windows)]
 mod live {
@@ -221,9 +221,20 @@ mod live {
 
     /// The Administrators group name is localised, so resolve it from its well-known SID.
     fn administrators_group_name() -> Result<Vec<u16>, CheckError> {
+        sid_name(w!("S-1-5-32-544"))
+    }
+
+    /// The account's name without its domain; `None` when Windows cannot resolve the SID.
+    pub(crate) fn account_name(sid: &str) -> Option<String> {
+        let name = sid_name(&windows::core::HSTRING::from(sid)).ok()?;
+        Some(String::from_utf16_lossy(name.strip_suffix(&[0]).unwrap_or(&name)))
+    }
+
+    /// NUL-terminated name of a SID given as text.
+    fn sid_name(sid: impl windows::core::Param<PCWSTR>) -> Result<Vec<u16>, CheckError> {
         unsafe {
             let mut psid = PSID::default();
-            ConvertStringSidToSidW(w!("S-1-5-32-544"), &mut psid).map_err(|e| win32("ConvertStringSidToSidW", e))?;
+            ConvertStringSidToSidW(sid, &mut psid).map_err(|e| win32("ConvertStringSidToSidW", e))?;
             let mut name = vec![0u16; 256];
             let mut domain = vec![0u16; 256];
             let (mut name_len, mut domain_len) = (name.len() as u32, domain.len() as u32);

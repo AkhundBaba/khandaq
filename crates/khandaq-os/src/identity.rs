@@ -528,6 +528,9 @@ pub fn evaluate_online_accounts(meta: &CheckMeta, accounts: &[OnlineAccount], de
 }
 
 #[cfg(windows)]
+pub(crate) use live::managed;
+
+#[cfg(windows)]
 mod live {
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
     use serde::Deserialize;
@@ -657,16 +660,21 @@ mod live {
         }
     }
 
-    /// The PIN credential provider keeps one subkey per user SID that has a PIN.
+    /// The PIN credential provider keeps a subkey per user SID, also for accounts
+    /// without a PIN (services, the disabled Administrator); `LogonCredsAvailable` = 1 marks a PIN.
     fn pin_sids() -> Vec<String> {
         let pin = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{D6886603-9D2F-4EB2-B667-1971041FA96B}";
         win::open(&win::hklm(), pin)
-            .map(|k| k.enum_keys().filter_map(Result::ok).filter(|s| users::is_user_sid(s)).collect())
+            .map(|k| {
+                k.enum_keys()
+                    .filter_map(Result::ok)
+                    .filter(|s| users::is_user_sid(s) && win::dword(&k, s, "LogonCredsAvailable") == Some(1))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
     pub fn online_account(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
-        let hklm = win::hklm();
         let pins = pin_sids();
         let has_pin = |sid: &str| pins.iter().any(|p| p.eq_ignore_ascii_case(sid));
         let (people, coverage) = users::users(ctx.is_elevated);
@@ -685,9 +693,7 @@ mod live {
                 accounts.push(OnlineAccount { user: u.name.clone(), entra, has_pin: has_pin(sid) });
             }
         }
-        let joined =
-            win::open(&hklm, r"SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo").is_some_and(|k| k.enum_keys().next().is_some());
-        Ok(vec![coverage.annotate(evaluate_online_accounts(meta, &accounts, joined))])
+        Ok(vec![coverage.annotate(evaluate_online_accounts(meta, &accounts, entra_joined()))])
     }
 
     pub fn hello(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
@@ -716,6 +722,20 @@ mod live {
     pub(crate) fn domain_joined() -> Result<bool, CheckError> {
         let rows: Vec<ComputerSystem> = win::query(win::CIMV2, "SELECT PartOfDomain FROM Win32_ComputerSystem")?;
         Ok(rows.first().and_then(|r| r.part_of_domain).unwrap_or(false))
+    }
+
+    fn entra_joined() -> bool {
+        win::open(&win::hklm(), r"SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo")
+            .is_some_and(|k| k.enum_keys().next().is_some())
+    }
+
+    /// Whether an organisation manages this PC: joined to a domain or Entra ID, or enrolled in
+    /// device management. Unknown counts as managed, so advice is not dropped on a failed read.
+    pub(crate) fn managed() -> bool {
+        let enrolled = win::open(&win::hklm(), r"SOFTWARE\Microsoft\Enrollments").is_some_and(|k| {
+            k.enum_keys().filter_map(Result::ok).any(|id| win::string(&k, &id, "ProviderID").is_some_and(|p| p == "MS DM Server"))
+        });
+        enrolled || entra_joined() || domain_joined().unwrap_or(true)
     }
 
     pub fn cached_logons(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
