@@ -10,8 +10,9 @@
 //!   every try is a "blocked" notice on the person's screen.
 //! - `av.folder_access` says so in plain words, and offers
 //!   `av.folder_access.allow`: this one program added to Windows' allowed
-//!   list, only after approval, undone by `av.folder_access.undo`. Nothing
-//!   here or in the installer changes that list on its own.
+//!   list, only after approval. What it added is recorded, and
+//!   `av.folder_access.undo` removes that and never an entry a person made.
+//!   Nothing here or in the installer changes that list on its own.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -176,6 +177,15 @@ impl AllowAgent {
     }
 }
 
+/// What approving permits, shown with the plan.
+fn what_it_means(add: bool) -> &'static str {
+    if add {
+        "This program, and no other, may then change and delete files in every folder Controlled folder access protects. Al-Khandaq uses that to place its hidden canary files and to quarantine infected files. Controlled folder access stays on for all other programs."
+    } else {
+        "Al-Khandaq can then no longer place missing canary files in, or quarantine infected files from, the folders Controlled folder access protects."
+    }
+}
+
 /// The PowerShell command for `exe`.
 fn command(exe: &Path, add: bool) -> String {
     let verb = if add { "Add" } else { "Remove" };
@@ -195,6 +205,49 @@ fn listed(exe: &Path, allowed: &[String]) -> bool {
     allowed.iter().any(|a| a.eq_ignore_ascii_case(&exe.display().to_string()))
 }
 
+/// The entry this action added, as a path in a file of its own.
+fn record_path() -> PathBuf {
+    crate::config::data_dir().join("folder-access-allowed.txt")
+}
+
+fn recorded() -> Option<String> {
+    // path-ok: the agent's own state file.
+    std::fs::read_to_string(record_path()).ok()
+}
+
+fn forget() {
+    // path-ok: the agent's own state file.
+    let _ = std::fs::remove_file(record_path());
+}
+
+/// Whether undo may remove `exe`: only what `allow` recorded.
+/// shortcut: an entry removed and added again by hand still counts as ours, if that ever matters compare the list at each check.
+fn may_undo(record: Option<&str>, exe: &Path) -> Result<(), String> {
+    match record {
+        Some(r) if r.trim().eq_ignore_ascii_case(&exe.display().to_string()) => Ok(()),
+        _ => Err(format!("Al-Khandaq did not add itself to this list, so it will not remove the entry. {}", by_hand(exe, false))),
+    }
+}
+
+/// The same change in Windows Security.
+fn by_hand(exe: &Path, add: bool) -> String {
+    let last = if add { "add" } else { "remove" };
+    format!(
+        "To do it by hand: open Windows Security, Virus & threat protection, Manage ransomware protection, Allow an app through Controlled folder access, and {last} {}. If your organisation manages this computer, ask its administrator.",
+        exe.display()
+    )
+}
+
+/// What to report once the command ran: `is_listed` is the list read back,
+/// as Windows reports success even when it ignored the change.
+fn result_of(exe: &Path, add: bool, ran: Result<(), String>, is_listed: bool) -> (bool, String) {
+    match ran {
+        Ok(()) if is_listed == add => (true, if add { "allowed" } else { "not allowed" }.into()),
+        Ok(()) => (false, format!("Windows refused the change: Tamper Protection or a policy controls this list. {}", by_hand(exe, add))),
+        Err(e) => (false, format!("Windows refused the change ({e}). {}", by_hand(exe, add))),
+    }
+}
+
 impl Action for AllowAgent {
     fn meta(&self) -> &ActionMeta {
         &self.meta
@@ -202,19 +255,22 @@ impl Action for AllowAgent {
 
     fn plan(&self, _ctx: &CheckContext, args: &BTreeMap<String, String>) -> Result<ActionPlan, CheckError> {
         let exe = agent()?;
+        if !self.add {
+            may_undo(recorded().as_deref(), &exe).map_err(CheckError::Other)?;
+        }
         let (from, to) = if self.add { ("not allowed", "allowed") } else { ("allowed", "not allowed") };
         let already = listed(&exe, &live().1) == self.add;
         Ok(ActionPlan {
             action_id: self.meta.id.into(),
             args: args.clone(),
-            summary: self.meta.title.into(),
+            summary: format!("{}: {}", self.meta.title, exe.display()),
             items: vec![PlanItem {
                 name: exe.display().to_string(),
                 from: Some(if already { to } else { from }.into()),
                 to: Some(to.into()),
             }],
             reboot_may_be_required: false,
-            warnings: Vec::new(),
+            warnings: vec![what_it_means(self.add).into()],
             planned_at: UtcTimestamp::now(),
         })
     }
@@ -230,12 +286,23 @@ impl Action for AllowAgent {
         let started = UtcTimestamp::now();
         // The running agent again, never a path from the plan.
         let exe = agent()?;
-        let ran = crate::defender::live::powershell(&["-NoProfile", "-NonInteractive", "-Command", &command(&exe, self.add)]);
-        // Windows reports success even when Tamper Protection or a policy ignores the change.
-        let (succeeded, detail) = match ran {
-            Err(e) => (false, e),
-            Ok(()) if listed(&exe, &live().1) == self.add => (true, if self.add { "allowed" } else { "not allowed" }.into()),
-            Ok(()) => (false, "Windows did not keep the change; this list may be managed by your organisation".into()),
+        let (succeeded, detail) = if self.add && listed(&exe, &live().1) {
+            // Someone else's entry: not recorded, so undo leaves it alone.
+            (true, "already allowed".into())
+        } else {
+            if self.add {
+                // Before the change: an entry nobody recorded could not be undone.
+                // path-ok: the agent's own state file.
+                std::fs::write(record_path(), exe.display().to_string()).map_err(|e| CheckError::Other(e.to_string()))?;
+            } else {
+                may_undo(recorded().as_deref(), &exe).map_err(CheckError::Other)?;
+            }
+            let ran = crate::defender::live::powershell(&["-NoProfile", "-NonInteractive", "-Command", &command(&exe, self.add)]);
+            let is_listed = listed(&exe, &live().1);
+            if !is_listed {
+                forget();
+            }
+            result_of(&exe, self.add, ran, is_listed)
         };
         let item = ItemOutcome { name: exe.display().to_string(), succeeded, detail: Some(detail) };
         Ok(crate::behaviour::respond::finish(&self.meta, started, approved_by, vec![item]))
@@ -272,6 +339,28 @@ mod tests {
         assert!(f.evidence["folders"].ends_with("Documents") && !f.evidence["folders"].contains(','), "{:?}", f.evidence);
         assert_eq!(f.remedy.as_ref().and_then(|r| r.first_fix()).map(|x| x.action_id.as_str()), Some(ALLOW));
         assert!(!evaluate(&meta, &st, false).is_problem(), "turned off since");
+    }
+
+    #[test]
+    fn undo_removes_only_what_allow_recorded() {
+        let exe = Path::new("/opt/khandaq-agent");
+        assert!(may_undo(Some("/opt/Khandaq-Agent\n"), exe).is_ok());
+        for other in [None, Some(""), Some("/opt/other")] {
+            let e = may_undo(other, exe).unwrap_err();
+            assert!(e.contains("did not add itself") && e.contains("remove /opt/khandaq-agent"), "{e}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_said_plainly_with_the_steps_by_hand() {
+        let exe = Path::new("/opt/khandaq-agent");
+        assert_eq!(result_of(exe, true, Ok(()), true), (true, "allowed".into()));
+        assert_eq!(result_of(exe, false, Ok(()), false), (true, "not allowed".into()));
+        // Success reported, nothing changed; and an error from Windows.
+        for (ran, why) in [(Ok(()), "Tamper Protection or a policy"), (Err("0x800106ba".to_string()), "0x800106ba")] {
+            let (ok, text) = result_of(exe, true, ran, false);
+            assert!(!ok && text.contains(why) && text.contains("Allow an app through") && text.contains("/opt/khandaq-agent"), "{text}");
+        }
     }
 
     #[test]

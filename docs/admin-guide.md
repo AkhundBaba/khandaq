@@ -1245,7 +1245,7 @@ moved to quarantine. Al-Khandaq tries once, then stays quiet until the
 allowed list, the mode or its own version changes, and `av.folder_access`
 names the folders. **Allow** (`av.folder_access.allow`) adds
 `khandaq-agent.exe` to Windows' allowed list after an administrator approves;
-`av.folder_access.undo` removes it. The missing canaries are placed within a
+`av.folder_access.undo` removes it, but never an entry someone else added. The missing canaries are placed within a
 minute. Where the list is managed by policy, add the program there instead.
 
 **Overhead.** The ETW callback filters system folders, the agent's own

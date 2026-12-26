@@ -594,8 +594,11 @@ mod tests {
         let list = |i: usize, end: &str| PathBuf::from(format!("{dir}/List{i}.store{end}"));
         let mut t = Tracker::new(Thresholds::default());
         let t0 = Instant::now();
-        for i in 0..20 {
-            let (new, old) = (list(i, &format!(".4_1344258234457{i:04}")), list(i, &format!(".32_1344250000000{i:04}")));
+        // The same running browser updates again and again, both stamp styles.
+        for n in 0..100 {
+            let (i, round) = (n % 20, n / 20);
+            let stamp = |r: usize| list(i, &format!("{}1344258234{r:03}{i:04}", [".4_", "."][i % 2]));
+            let (new, old) = (stamp(round + 1), stamp(round));
             let ops = [
                 (FileOp::Create, list(i, "_new")),
                 (FileOp::Create, new.clone()),
