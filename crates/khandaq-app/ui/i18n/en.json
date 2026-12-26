@@ -1172,6 +1172,7 @@
   "fix.sw.driver.remove_package": "Remove the driver package (permanent)",
   "fix.os.bitlocker.resume": "Resume BitLocker",
   "fix.os.bitlocker.suspend_once": "Pause BitLocker for one restart",
+  "fix.av.folder_access.allow": "Allow Al-Khandaq",
   "fix.av.defender.scan": "Run a Defender scan",
   "fix.os.update.install": "Install updates",
   "open.windows_security": "Open Windows Security",

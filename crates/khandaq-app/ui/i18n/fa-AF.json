@@ -1172,6 +1172,7 @@
   "fix.sw.driver.remove_package": "حذف بستهٔ درایور (دایمی)",
   "fix.os.bitlocker.resume": "ادامهٔ BitLocker",
   "fix.os.bitlocker.suspend_once": "توقف BitLocker برای یک ری‌استارت",
+  "fix.av.folder_access.allow": "اجازه دادن به الخندق",
   "fix.av.defender.scan": "اجرای اسکن Defender",
   "fix.os.update.install": "نصب به‌روزرسانی‌ها",
   "open.windows_security": "باز کردن Windows Security",

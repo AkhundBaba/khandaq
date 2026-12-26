@@ -1172,6 +1172,7 @@
   "fix.sw.driver.remove_package": "د ډرایور کڅوړه لرې کړئ (تلپاتې)",
   "fix.os.bitlocker.resume": "BitLocker بیا پیل کړئ",
   "fix.os.bitlocker.suspend_once": "BitLocker د یو بیا پیل لپاره وځنډوئ",
+  "fix.av.folder_access.allow": "الخندق ته اجازه ورکول",
   "fix.av.defender.scan": "د Defender سکن وچلوئ",
   "fix.os.update.install": "اپډېټونه نصب کړئ",
   "open.windows_security": "Windows Security پرانیزئ",

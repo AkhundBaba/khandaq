@@ -3687,7 +3687,7 @@
             "remedy": {
               "steps": [
                 {
-                  "key": "rem.net.ports.listening",
+                  "key": "rem.net.ports.listening.smb",
                   "kind": "text"
                 },
                 {
@@ -3730,7 +3730,7 @@
             "remedy": {
               "steps": [
                 {
-                  "key": "rem.net.ports.listening",
+                  "key": "rem.net.ports.listening.smb",
                   "kind": "text"
                 },
                 {
