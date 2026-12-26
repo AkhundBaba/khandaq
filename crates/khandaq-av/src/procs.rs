@@ -218,14 +218,15 @@ pub fn runs_others_code(name: &str) -> bool {
     s.starts_with("python") || MORE_HOSTS.contains(&s.as_str()) || HOSTS.iter().any(|h| stem(h) == s)
 }
 
-/// When the process started (Unix seconds); `None` when it is gone. With the
+/// When the process started (Unix seconds); `None` when it is gone, also when
+/// only its entry is left until its parent collects it (a zombie). With the
 /// pid, this names one run of a program: pids are used again.
 pub fn started(pid: u32) -> Option<u64> {
-    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System};
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
     let mut sys = System::new().ok()?;
     let pid = Pid::from_u32(pid);
     sys.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, ProcessRefreshKind::nothing());
-    sys.process(pid).map(|p| p.start_time())
+    sys.process(pid).filter(|p| !matches!(p.status(), ProcessStatus::Zombie | ProcessStatus::Dead)).map(|p| p.start_time())
 }
 
 fn norm(s: &str) -> String {
@@ -449,6 +450,24 @@ fn kill(procs: &[ProcInfo], pids: &[u32]) -> Vec<Stopped> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// On Unix a killed process keeps its entry until its parent collects it.
+    #[test]
+    fn a_killed_process_is_gone_before_its_parent_collects_it() {
+        let mut child = if cfg!(windows) {
+            std::process::Command::new("ping").args(["-n", "60", "127.0.0.1"]).stdout(std::process::Stdio::null()).spawn().unwrap()
+        } else {
+            std::process::Command::new("sleep").arg("60").spawn().unwrap()
+        };
+        assert!(started(child.id()).is_some());
+        child.kill().unwrap();
+        let gone = (0..100).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            started(child.id()).is_none()
+        });
+        child.wait().unwrap();
+        assert!(gone);
+    }
 
     fn p(pid: u32, parent: u32, name: &str, exe: &str, cmd: &str) -> ProcInfo {
         ProcInfo {

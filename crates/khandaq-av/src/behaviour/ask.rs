@@ -85,6 +85,18 @@ pub fn close_answered(by: &Detection, approver: &str) {
     });
 }
 
+/// Which of `pids` still run. A stopped process needs a moment to be gone, so this waits up to two seconds.
+fn still_running(d: &Detection, mut pids: Vec<u32>) -> Vec<u32> {
+    for _ in 0..40 {
+        pids.retain(|pid| same_run(d, *pid, &crate::procs::started));
+        if pids.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    pids
+}
+
 /// The agent is stopping: stops what still waits for an answer.
 pub fn stop_held() {
     for d in store::load().into_iter().filter(|d| d.state == State::Held) {
@@ -92,7 +104,7 @@ pub fn stop_held() {
         for pid in &targets {
             contain::kill_tree(*pid);
         }
-        let left: Vec<u32> = targets.into_iter().filter(|pid| same_run(&d, *pid, &crate::procs::started)).collect();
+        let left = still_running(&d, targets);
         if !left.is_empty() {
             // Cannot be stopped: running is better than frozen for good.
             contain::resume_pids(&left);
