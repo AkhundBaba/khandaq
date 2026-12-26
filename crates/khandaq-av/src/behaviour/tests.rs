@@ -17,6 +17,7 @@ struct Fake {
     replanted: Vec<PathBuf>,
     /// Programs a user exclusion covers.
     excluded: Vec<String>,
+    folders: Vec<PathBuf>,
 }
 
 impl Effects for Fake {
@@ -36,6 +37,9 @@ impl Effects for Fake {
     }
     fn excluded(&mut self, image: &str) -> bool {
         self.excluded.iter().any(|x| x == image)
+    }
+    fn is_folder(&mut self, path: &Path) -> bool {
+        self.folders.iter().any(|f| f == path)
     }
 }
 
@@ -460,4 +464,22 @@ fn a_decoy_read_is_graded_by_who_reads_it() {
     start_at(&mut e, &mut fx, 200, 100, CLAUDE, "claude", 4);
     start_at(&mut e, &mut fx, 603, 200, node, "node.exe", 5);
     assert_eq!(level(&mut e, &mut fx, 603).as_deref(), Some("high"));
+}
+
+/// A search by name over the home folder opens `.aws\sso` itself; that is no
+/// credential read, and it must not use up the alert for a real one after it.
+#[test]
+fn an_agent_walking_past_a_credential_folder_is_not_a_read() {
+    let mut e = engine(false);
+    let mut fx = Fake { folders: vec![r"C:\Users\a\.aws\sso".into()], ..Default::default() };
+    e.agents = Some(std::sync::Arc::new(|image: &str, _: &str| image.ends_with("claude.exe").then(|| "claude".to_string())));
+    start(&mut e, &mut fx, 1100, 100, r"C:\Users\a\.local\bin\claude.exe", "claude");
+    start(&mut e, &mut fx, 1101, 1100, r"C:\Program Files\Git\usr\bin\find.exe", "find . -name x");
+    let mut open = |path: &str| {
+        let mut out = Output::default();
+        e.handle(Event::new(Category::FileAccess, Source::Test, 1101).with("TargetFilename", path), &mut fx, &mut out);
+        out.detections.into_iter().map(|d| d.title).collect::<Vec<_>>()
+    };
+    assert!(open(r"C:\Users\a\.aws\sso").is_empty());
+    assert_eq!(open(r"C:\Users\a\.aws\credentials"), ["AI Agent Reads SSH Keys Or Cloud Credentials"]);
 }

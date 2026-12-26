@@ -156,6 +156,10 @@ pub trait Effects {
     fn excluded(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether `path` is a folder now.
+    fn is_folder(&mut self, _path: &Path) -> bool {
+        false
+    }
     /// Whether the program is one of Al-Khandaq's own installed programs (its hash list).
     fn own_program(&mut self, _image: &str) -> bool {
         false
@@ -190,6 +194,10 @@ impl Effects for System {
 
     fn excluded(&mut self, image: &str) -> bool {
         excluded_by_settings(image)
+    }
+
+    fn is_folder(&mut self, path: &Path) -> bool {
+        khandaq_core::safe::userfile::kind(path) == Some(khandaq_core::safe::userfile::Kind::Dir)
     }
 
     fn own_program(&mut self, image: &str) -> bool {
@@ -404,6 +412,8 @@ impl Engine {
             Category::NetworkConnection | Category::DnsQuery => self.on_network(&e, out),
             // A decoy read is its own alert; the credential rules would only repeat it.
             Category::FileAccess if self.on_access(&e, fx, out) => return,
+            // Walking past a folder (`find`, `dir`) reads no key in it; opening a file there still counts.
+            Category::FileAccess if e.target().is_some_and(|p| fx.is_folder(&p)) => return,
             _ => {}
         }
         self.on_rules(&e, fx, out);
