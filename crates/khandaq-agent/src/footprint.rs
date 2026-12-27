@@ -233,7 +233,9 @@ impl Footprint {
         let cache = self.paths.cache();
         vec![
             Usage { store: Store::Logs, bytes: dir_bytes(&logs, CAP), path: logs, limit: log_limit },
-            Usage { store: Store::Database, path: db, bytes: db_bytes, limit: r.db_max_bytes() },
+            // The agent trims the file to its ceiling after every scan; what is written until the
+            // next one, and SQLite's -wal and -shm files, come on top.
+            Usage { store: Store::Database, path: db, bytes: db_bytes, limit: r.db_max_bytes() + 64 * MB },
             Usage {
                 store: Store::ScanLogs,
                 bytes: dir_bytes(&khandaq_av::config::scans_dir(), CAP),
@@ -333,6 +335,16 @@ mod tests {
         assert!(f[..4].iter().all(|x| x.status == Status::Warn && x.severity == Severity::Low && x.fix.is_none()));
         assert_eq!(f[3].evidence["subject"], "quarantine");
         assert_eq!((f[4].status, f[4].severity), (Status::Pass, Severity::Info));
+    }
+
+    #[test]
+    fn a_database_trimmed_to_its_ceiling_is_within_its_limit() {
+        let retention = RetentionConfig::default();
+        let stores = Footprint::new(&Paths::new("unused"), &retention).stores();
+        let db = stores.into_iter().find(|u| u.store == Store::Database).unwrap();
+        let over = |bytes| keys(&assess(&meta(), &[], &[Usage { bytes, ..db.clone() }], 365, rules()))[0].ends_with("database_over");
+        assert!(!over(retention.db_max_bytes() + 5 * MB));
+        assert!(over(retention.db_max_bytes() + 65 * MB), "trimming does not keep up");
     }
 
     #[test]

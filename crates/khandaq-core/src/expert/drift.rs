@@ -28,7 +28,7 @@ use crate::runner::CheckRun;
 
 /// Raise this when what the checks watch, or how items are named, changes: a
 /// baseline from another version is replaced once without a word.
-const SCHEMA: u32 = 1;
+const SCHEMA: u32 = 2;
 
 /// What about an item is news.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
