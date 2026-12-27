@@ -51,6 +51,7 @@ Versions follow [semantic versioning](https://semver.org/).
   signs (a canary file touched, backups deleted, files renamed in bulk),
   unsigned programs and script hosts are still stopped at once. If Al-Khandaq
   itself is stopped or updated meanwhile, it closes the frozen program first.
+  Windows and macOS only: programs on Linux carry no publisher's signature.
 - When Windows' Controlled folder access keeps Al-Khandaq out of Documents or
   Pictures, the app now says so and offers to allow it, with your approval and
   an undo. Windows shows one notice instead of one at every start.

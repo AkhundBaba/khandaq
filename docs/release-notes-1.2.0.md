@@ -19,7 +19,10 @@ tell the truth. "Changed" and "New problems" count only what really changed.
 **Ransomware protection asks first.** A signed program that only looks like
 ransomware is frozen until you decide, instead of being closed. A browser
 updating its Safe Browsing lists is no longer mistaken for ransomware. Clear
-signs, unsigned programs and script hosts are still stopped at once.
+signs, unsigned programs and script hosts are still stopped at once, and so is
+every such program on Linux, where programs carry no publisher's signature. If
+Al-Khandaq is stopped or updated before you answer, it closes the frozen
+program, and unsaved work in it is lost.
 
 **Machine health.** New checks measure boot time and slow start-up items,
 memory pressure, leftover developer processes, drive wear and errors, TRIM,
@@ -39,5 +42,6 @@ uses, fixes RUSTSEC-2026-0691, -0692 and -0693. The full list is in
 browser was closed by ransomware protection.
 
 **Known issues:** some new Dari and Pashto texts are machine translations that
-a native speaker has not reviewed yet. The limits in
+a native speaker has not reviewed yet, and the approval texts of the newest
+actions are English only. The limits in
 [macos-parity.md](macos-parity.md) are unchanged.
