@@ -621,6 +621,7 @@ pub static MAPPINGS: &[Mapping] = &[
     // Antivirus
     m("av.scan.detections", NO_E8, NONE, NONE),
     m("av.quarantine.items", NO_E8, NONE, NONE),
+    m("av.folder_access", NO_E8, NONE, &["T1486"]),
     m("av.rules.status", NO_E8, NONE, NONE),
     m("av.content.age", NO_E8, NONE, NONE),
     m("av.defender.detections", NO_E8, NONE, NONE),

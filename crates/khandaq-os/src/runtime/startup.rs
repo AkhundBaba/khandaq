@@ -52,6 +52,13 @@ impl Maker {
     }
 }
 
+/// A batch file, which cannot be signed.
+#[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
+pub fn is_batch(file: &str) -> bool {
+    let f = file.to_ascii_lowercase();
+    f.ends_with(".bat") || f.ends_with(".cmd")
+}
+
 /// One thing that starts by itself.
 #[derive(Debug, Clone)]
 pub struct Item {
@@ -270,6 +277,12 @@ mod tests {
 
     fn key(f: &Finding) -> &str {
         f.summary_key.as_ref().unwrap().key.as_str()
+    }
+
+    #[test]
+    fn batch_files() {
+        assert!(is_batch(r"C:\Program Files\App\Check.BAT") && is_batch("run.cmd"));
+        assert!(!is_batch(r"C:\x.bat\app.exe"));
     }
 
     #[test]

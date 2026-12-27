@@ -109,7 +109,7 @@ if [ "$SKIP_BUILD" = 0 ]; then
     # Akhund Baba's licence allows shipping Bahij TheSansArabic in the packages.
     # The files stay out of git; build.rs embeds them from this folder.
     if [ ! -d "${KHANDAQ_LICENSED_FONTS_DIR:-}" ]; then
-        echo "warning: KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari fall back to Noto Naskh Arabic." >&2
+        echo "warning: KHANDAQ_LICENSED_FONTS_DIR is not set: Pashto and Dari fall back to Noto Sans Arabic." >&2
         echo "         Point it at the Bahij web fonts folder for a release build." >&2
     fi
     step "cargo build --release ($VERSION)"

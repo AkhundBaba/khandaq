@@ -2,6 +2,7 @@
 //! and keeps that user's password, barely obfuscated, in `/etc/kcpassword`),
 //! the Guest account, and members of the admin group.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use super::{Spec, probe};
@@ -98,6 +99,7 @@ pub fn evaluate_admins(meta: &CheckMeta, members: &[String]) -> Vec<Finding> {
                 .key("sum.os.accounts.admins.mac_member", &[("name", m.as_str())])
                 .evidence("member", m)
                 .evidence("group_size", people.len())
+                .watch(Watched::new(m.as_str(), m.as_str()))
         })
         .collect()
 }

@@ -79,6 +79,8 @@ pub struct AppControlState {
     pub applocker_script: RuleSet,
     /// Application Identity (AppIDSvc), which AppLocker needs to enforce anything.
     pub appid_running: Option<bool>,
+    /// An organisation manages this PC, so someone can write and deploy a policy.
+    pub managed: bool,
 }
 
 impl AppControlState {
@@ -98,8 +100,11 @@ impl AppControlState {
 }
 
 pub fn evaluate_enforced(meta: &CheckMeta, s: &AppControlState) -> Finding {
-    let fix = "Deploy App Control for Business (WDAC) or AppLocker rules that allow only approved programs, starting in audit mode. \
-               On an unmanaged PC, Smart App Control (Windows Security > App & browser control) does this, but it can only be turned on after a reset.";
+    let fix = "Deploy App Control for Business (WDAC) or AppLocker rules that allow only approved programs, starting in audit mode.";
+    // Off on almost every personal PC, and a choice rather than a fault: it also blocks unsigned programs the owner wants.
+    let home_fix = "Optional: turn on Smart App Control (Windows Security > App & browser control > Smart App Control settings). \
+                    It blocks programs that are not signed or well known, including ones you build yourself, and cannot make exceptions; \
+                    leave it off if you need such programs.";
     let exe = s.applocker_exe;
     let f = if s.umci == Some(2) {
         if s.smart_app_control_on() {
@@ -138,6 +143,14 @@ pub fn evaluate_enforced(meta: &CheckMeta, s: &AppControlState) -> Finding {
     } else if s.umci.is_none() {
         meta.error("Could not read the code integrity state from Win32_DeviceGuard, and no AppLocker rules were found")
             .key("sum.os.appcontrol.enforced.unreadable", &[])
+    } else if !s.managed {
+        with_severity(
+            meta.warn("Smart App Control is off, so Windows does not block unknown programs before they run")
+                .key("sum.os.appcontrol.enforced.home", &[]),
+            Severity::Low,
+        )
+        .remediation(home_fix)
+        .evidence("managed", "false")
     } else {
         meta.fail("No application control is enforced: any program a user downloads can run")
             .key("sum.os.appcontrol.enforced.none", &[])
@@ -169,6 +182,10 @@ pub fn evaluate_clm(meta: &CheckMeta, s: &AppControlState, lockdown_env: Option<
     } else if s.umci.is_none() && s.appid_running.is_none() {
         meta.error("Could not read the application control state that decides PowerShell's language mode")
             .key("sum.os.hardening.ps_clm.unreadable", &[])
+    } else if !s.managed {
+        // It comes only with an application control policy, which os.appcontrol.enforced already judges.
+        meta.not_applicable("Constrained Language Mode comes with an organisation's application control policy; this PC has none")
+            .key("sum.os.hardening.ps_clm.unmanaged", &[])
     } else {
         meta.warn("PowerShell runs in Full Language Mode for everyone").key("sum.os.hardening.ps_clm.full", &[]).remediation(fix)
     };
@@ -212,6 +229,8 @@ mod live {
             applocker_exe: rule_set("Exe"),
             applocker_script: rule_set("Script"),
             appid_running: win::service_running("AppIDSvc"),
+            // Servers always have an administrator who decides what runs.
+            managed: khandaq_core::PlatformInfo::detect().edition.is_server() || crate::identity::managed(),
         }
     }
 
@@ -248,9 +267,13 @@ mod tests {
             applocker_exe: exe,
             applocker_script: RuleSet::default(),
             appid_running: appid,
+            managed: true,
         };
         let st = |state: AppControlState| evaluate_enforced(&m, &state).status;
-        // A fresh Windows 11 laptop: kernel CI only, AppLocker unused.
+        let home = evaluate_enforced(&m, &AppControlState { managed: false, ..s(Some(0), Some(0), RuleSet::default(), Some(false)) });
+        assert_eq!((home.status, home.severity), (Status::Warn, Severity::Low), "still reported on a personal PC, as a choice");
+        assert!(!home.remediation.unwrap().contains("AppLocker"), "no organisation-only advice");
+        // A fresh Windows 11 laptop at work: kernel CI only, AppLocker unused.
         assert_eq!(st(s(Some(0), Some(0), RuleSet::default(), Some(false))), Status::Fail);
         assert_eq!(st(s(Some(2), Some(0), RuleSet::default(), Some(false))), Status::Pass);
         let sac = evaluate_enforced(&m, &s(Some(2), Some(1), RuleSet::default(), Some(false)));
@@ -280,8 +303,11 @@ mod tests {
     #[test]
     fn clm() {
         let m = meta("os.hardening.ps_clm");
-        let base = AppControlState { umci: Some(0), smart_app_control: Some(0), appid_running: Some(false), ..Default::default() };
+        let base =
+            AppControlState { umci: Some(0), smart_app_control: Some(0), appid_running: Some(false), managed: true, ..Default::default() };
         assert_eq!(evaluate_clm(&m, &base, None).status, Status::Warn);
+        let home = AppControlState { managed: false, ..base.clone() };
+        assert_eq!(evaluate_clm(&m, &home, None).status, Status::NotApplicable);
         let f = evaluate_clm(&m, &base, Some("4"));
         assert!(f.summary.contains("__PSLockdownPolicy"));
         assert_eq!(f.status, Status::Warn, "the variable alone is not a control");

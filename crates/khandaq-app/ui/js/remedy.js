@@ -46,8 +46,10 @@ export function tierChip(f) {
 
 /**
  * The step list and buttons for a finding's detail. Returns
- * { steps: [nodes for <li>], buttons: [nodes] }; the caller adds its own
- * "Check again". Without a remedy, the English remediation text is used.
+ * { items: [nodes for <li>], buttons: [nodes], command }; the caller adds its
+ * own "Check again". The first button is the main one, and `command` is the
+ * same by hand, folded unless it is the only way. Without a remedy, the
+ * English remediation text is used.
  */
 export function remedyParts(ctx, f) {
   const r = f.remedy;
@@ -68,19 +70,15 @@ export function remedyParts(ctx, f) {
   if (fixes.length) {
     items.push(h("span", {}, t(r.tier === "auto" ? "remedy.step_fix" : "remedy.step_fix_guided", { action: fixLabel(ctx, fixes[0]) })));
   }
-  if (opens.length) {
-    items.push(h("div", { class: "line wrap gap-2" }, opens.map((s) => openButton(ctx, s.target_id))));
-  }
-  if (commands.length) {
-    items.push(h("div", { class: "stack gap-2" },
-      h("span", { class: "rs-muted" }, t(fixes.length || opens.length ? "remedy.or_command" : "remedy.command")),
-      commands.map((c) => commandBlock(c))));
-  }
-  fixes.forEach((fix, i) => {
+  fixes.forEach((fix) => {
     if (!ctx.actions.has(fix.action_id)) return;
-    buttons.push(h("button", { class: `rs-btn${i === 0 ? " rs-btn-primary" : ""}`, type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args) }, fixLabel(ctx, fix)));
+    buttons.push(h("button", { class: "rs-btn", type: "button", onclick: () => runFix(ctx, fix.action_id, fix.args) }, fixLabel(ctx, fix)));
   });
-  return { items, buttons, fixes };
+  buttons.push(...opens.map((s) => openButton(ctx, s.target_id)));
+  buttons[0]?.classList.add("rs-btn-primary");
+  const command = commands.length ? h("details", { class: "fold by-hand", open: !buttons.length, dataset: { key: `cmd:${f.key}` } },
+    h("summary", {}, t(buttons.length ? "remedy.or_command" : "remedy.command")), h("div", { class: "stack gap-2" }, commands.map((c) => commandBlock(c)))) : null;
+  return { items, buttons, fixes, command };
 }
 
 function canOpen(ctx, id) {

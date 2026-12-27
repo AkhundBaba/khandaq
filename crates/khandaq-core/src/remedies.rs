@@ -720,6 +720,7 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .ps("[System.Text.Encoding]::ASCII.GetString((Get-SecureBootUEFI dbx).bytes) -match 'Microsoft Windows Production PCA 2011'", true)
             .done(),
         "os.privacy.recall" => r(Auto).settings_of(f, id).ps("Get-WindowsOptionalFeature -Online -FeatureName Recall", true).done(),
+        "av.folder_access" => r(Auto).fix(FixRef::new("av.folder_access.allow")).open("defender_virus").done(),
         "av.defender.detections" => r(Manual).open("defender_virus").ps("Get-MpThreatDetection | Select-Object -First 20", true).done(),
 
         // --------------------------------------------------------- BitLocker
@@ -769,6 +770,8 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .open("group_policy")
             .cmd(r#"reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows\PowerShell\Transcription" /v EnableTranscripting /t REG_DWORD /d 1 /f"#, true)
             .done(),
+        // A personal PC: Smart App Control is the only choice there.
+        "os.appcontrol.enforced" if ev(f, "managed") == Some("false") => r(Manual).variant("home").open("defender_app_browser").done(),
         "os.hardening.ps_clm" | "os.appcontrol.enforced" => r(Manual)
             .open("defender_app_browser")
             .open("group_policy")
@@ -1049,7 +1052,8 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             }
         }
         "net.ports.listening" => {
-            let x = r(Manual).open("firewall_advanced");
+            let smb = matches!(ev(f, "port"), Some("tcp/445" | "tcp/139"));
+            let x = if smb { r(Manual).variant("smb") } else { r(Manual) }.open("firewall_advanced");
             match ev(f, "port").and_then(|p| p.split('/').nth(1)).filter(|p| p.bytes().all(|b| b.is_ascii_digit())) {
                 Some(port) => x.ps(format!("Get-NetTCPConnection -State Listen -LocalPort {port} | Select-Object LocalAddress, OwningProcess"), false).done(),
                 None => x.ps("Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort, OwningProcess", false).done(),
@@ -1694,6 +1698,18 @@ mod tests {
         assert!(cmd("Netscape", OsFamily::Windows).is_empty(), "no guessing another browser");
         let r = wl(&finding("sw.browser.extensions", &[])).unwrap();
         assert!(r.steps.iter().any(|s| matches!(s, Step::Open { target_id } if target_id == "apps")));
+    }
+
+    #[test]
+    fn a_personal_pc_gets_no_organisation_only_steps() {
+        let text =
+            |r: &Remediation| r.steps.iter().find_map(|s| if let Step::Text { key, .. } = s { Some(key.clone()) } else { None }).unwrap();
+        let has_gpo = |r: &Remediation| r.steps.iter().any(|s| matches!(s, Step::Open { target_id } if target_id == "group_policy"));
+        let home = wl(&finding("os.appcontrol.enforced", &[("managed", "false")])).unwrap();
+        assert_eq!((text(&home).as_str(), has_gpo(&home)), ("rem.os.appcontrol.enforced.home", false));
+        assert!(has_gpo(&wl(&finding("os.appcontrol.enforced", &[])).unwrap()));
+        assert_eq!(text(&wl(&finding("net.ports.listening", &[("port", "tcp/445")])).unwrap()), "rem.net.ports.listening.smb");
+        assert_eq!(text(&wl(&finding("net.ports.listening", &[("port", "tcp/6379")])).unwrap()), "rem.net.ports.listening");
     }
 
     #[test]

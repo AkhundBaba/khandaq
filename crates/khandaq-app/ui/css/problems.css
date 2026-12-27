@@ -35,7 +35,7 @@
 /* ---- a row and its body ---- */
 .prob { border-block-start: 1px solid var(--hair); }
 .prob h3 { margin: 0; font: inherit; }
-.prob .f-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 172px 60px; gap: 6px 18px; align-items: center; width: 100%; min-height: 48px; padding: 11px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.prob .f-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 172px 84px; gap: 6px 18px; align-items: center; width: 100%; min-height: 48px; padding: 11px 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .prob .f-row b { font-weight: 500; font-size: 16px; line-height: 1.4; }
 .prob .f-row[aria-expanded="true"] .t { display: block; }
 .prob .f-row:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
@@ -59,6 +59,9 @@
 .prob-body .fold > summary { min-height: 36px; padding-block: 6px; font-size: 14px; }
 .prob-steps { margin: 4px 0 14px; padding-inline-start: 1.3em; }
 .prob-steps li { padding-block-end: 8px; }
+.prob-all { margin-block-start: 14px; }
+.by-hand { margin-block-start: 16px; }
+.by-hand > summary { font-size: 14px; }
 .prob-refs { margin-block-start: 12px; font-size: 13px; }
 .prob-refs > * { display: block; overflow-wrap: anywhere; }
 .prob-decision { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; margin-block-start: 20px; padding-block-start: 14px; border-block-start: 1px solid var(--hair); }
@@ -67,7 +70,7 @@
 .prob-standards dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 44px; margin: 0 0 10px; }
 .prob-standards dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
-  .prob .f-row { grid-template-columns: 32px minmax(0, 1fr) 150px 44px; }
+  .prob .f-row { grid-template-columns: 32px minmax(0, 1fr) 150px 78px; }
   .prob-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 32px; }
   .prob-cols > :last-child { grid-column: 1 / -1; }
   .prob-body { padding-inline-start: 0; }

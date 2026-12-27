@@ -84,6 +84,7 @@ fn engine_detection(engine: &Engine, pid: u32, hit: &Hit, why: &str) -> Detectio
             .collect(),
         state: State::Alerted,
         suspended: Vec::new(),
+        started: Default::default(),
         quarantined: None,
         simulated: false,
         attack: vec!["T1055".into()],

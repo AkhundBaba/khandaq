@@ -26,12 +26,21 @@ export const note = (level, ...text) => h("p", { class: "pg-note" }, line(level)
 
 /** A finding as a row: its line, title, level and summary, and what can be done. */
 export function checkRow(ctx, f, ...actions) {
-  const quiet = f.level === "ok" && f.fix?.action_id !== "os.persistence.disable";
+  const quiet = f.level === "na" || f.level === "ok" && f.fix?.action_id !== "os.persistence.disable";
   return h("li", { class: "row" }, line(f.level),
     h("span", { class: "grow" },
       h("b", {}, f.title, f.accepted ? [" ", h("span", { class: "gold", role: "img", "aria-label": t("decide.marked") }, "◆")] : null),
       h("small", {}, levelWord(f.level), " · ", f.summary)),
     actions.length ? actions : quiet ? null : fixButton(ctx, f));
+}
+
+/** Findings as rows: the ones to look at, then the passing ones folded under their number. */
+export function checkRows(ctx, list, key) {
+  const done = list.filter((f) => f.level === "ok" || f.level === "na");
+  const open = list.filter((f) => !done.includes(f));
+  return [
+    open.length ? h("ul", { class: "rows" }, open.map((f) => checkRow(ctx, f))) : null,
+    done.length ? h("details", { class: "fold", dataset: { key: `quiet:${key}` } }, h("summary", {}, t("detail.quiet", { n: done.length })), h("ul", { class: "rows" }, done.map((f) => checkRow(ctx, f)))) : null];
 }
 
 /** Real progress as a line that turns from dots to solid. `label` null: the words beside it say it. */
@@ -67,7 +76,7 @@ export function devices(ctx) {
     heading(all.length ? first?.summary || t("devices.title_ok") : t("devices.title_none"), all.length ? null : t("devices.lede_none")),
     h("div", { class: "two" },
       group("acc-h", t("devices.access"), "devices",
-        all.length ? h("ul", { class: "rows" }, all.map((f) => checkRow(ctx, f))) : note("unknown", t("na.privacy.body"))),
+        all.length ? checkRows(ctx, all, "devices") : note("unknown", t("na.privacy.body"))),
       group("usb-h", t("devices.usb_bt"), "usb",
         events.length ? h("ul", { class: "rows" }, collapseUsb(events).slice(0, 8).map((r) => h("li", { class: "row" },
           line(r.event.status === "pass" ? "ok" : "warn"),
@@ -97,7 +106,7 @@ export function remote(ctx) {
         h("button", { class: "link", type: "button", onclick: () => decide(ctx, f, "expected") }, t("decide.expected.button"), " ", diamond()))))) : null,
     h("div", { class: "two" },
       group("ra-checks", t("remote.windows_tools"), "os",
-        h("ul", { class: "rows" }, all.filter((f) => !isApp(f) && !open.includes(f)).map((f) => checkRow(ctx, f))),
+        checkRows(ctx, all.filter((f) => !isApp(f) && !open.includes(f)), "remote"),
         all.some(isApp) ? null : note("ok", t("na.rmm.body"))),
       h("div", {},
         group("exp-h", t("remote.expected"), "tick",

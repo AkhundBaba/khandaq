@@ -245,6 +245,7 @@ fn demo_behaviour(now: UtcTimestamp) -> BehaviourView {
             .collect(),
         state: State::Contained,
         suspended: vec![6120],
+        started: Default::default(),
         quarantined: Some("20261105-064747-976".into()),
         simulated: false,
         attack: vec!["T1486".into()],
@@ -275,6 +276,7 @@ fn demo_behaviour(now: UtcTimestamp) -> BehaviourView {
         evidence: Default::default(),
         state: State::Alerted,
         suspended: Vec::new(),
+        started: Default::default(),
         quarantined: None,
         simulated: false,
         attack: vec!["T1204.002".into()],
@@ -295,6 +297,7 @@ fn demo_behaviour(now: UtcTimestamp) -> BehaviourView {
             checked_at: Some(ago(1)),
             sysmon: Some("not_installed".into()),
             cpu_percent: 0.23,
+            refused_under: None,
         },
         detections: vec![ransom, office],
     }

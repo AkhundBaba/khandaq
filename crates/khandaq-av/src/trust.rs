@@ -34,6 +34,61 @@ impl Signer {
     }
 }
 
+/// The signer of the file as it is now, never a remembered answer: that one
+/// is keyed by size and time, which whoever replaced the file can restore.
+pub fn signer_now(path: &Path) -> Option<Signer> {
+    #[cfg(windows)]
+    {
+        khandaq_core::safe::authenticode::signer(path).map(|s| Signer {
+            microsoft: s.is_microsoft(),
+            subject: s.subject,
+            catalog: s.catalog,
+            team: None,
+        })
+    }
+    #[cfg(not(windows))]
+    signer(path)
+}
+
+/// The name its publisher gave the program (`OriginalFilename` of the version
+/// resource, covered by the signature): a renamed `powershell.exe` still says so.
+pub fn original_name(path: &Path) -> Option<String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
+        use windows::core::{PCWSTR, w};
+        let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
+        let file = wide(path.as_os_str());
+        // SAFETY: the buffer has the size Windows asked for and outlives every pointer into it.
+        unsafe {
+            let size = GetFileVersionInfoSizeW(PCWSTR(file.as_ptr()), None);
+            if size == 0 {
+                return None;
+            }
+            let mut data = vec![0u8; size as usize];
+            GetFileVersionInfoW(PCWSTR(file.as_ptr()), None, size, data.as_mut_ptr().cast()).ok()?;
+            let (mut at, mut len) = (std::ptr::null_mut(), 0u32);
+            let block = data.as_ptr().cast();
+            if !VerQueryValueW(block, w!("\\VarFileInfo\\Translation"), &mut at, &mut len).as_bool() || len < 4 {
+                return None;
+            }
+            let [lang, page] = at.cast::<[u16; 2]>().read_unaligned();
+            let key = wide(format!("\\StringFileInfo\\{lang:04x}{page:04x}\\OriginalFilename").as_ref());
+            if !VerQueryValueW(block, PCWSTR(key.as_ptr()), &mut at, &mut len).as_bool() || len == 0 {
+                return None;
+            }
+            let name = String::from_utf16_lossy(std::slice::from_raw_parts(at.cast::<u16>(), len as usize));
+            Some(name.trim_end_matches('\0').to_string()).filter(|n| !n.is_empty())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 #[cfg(windows)]
 pub fn signer(path: &Path) -> Option<Signer> {
     khandaq_core::safe::authenticode::signer_cached(path).map(|s| Signer {
@@ -169,6 +224,18 @@ pub fn circl_known(sha256: &str) -> Option<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[cfg(windows)]
+    fn the_version_resource_names_a_program_whatever_its_file_is_called() {
+        let dir = tempfile::tempdir().unwrap();
+        let renamed = dir.path().join("browser.exe");
+        let root = std::env::var_os("SystemRoot").unwrap();
+        std::fs::copy(Path::new(&root).join(r"System32\cmd.exe"), &renamed).unwrap();
+        let name = original_name(&renamed).expect("Windows' own programs have one");
+        assert!(crate::procs::runs_others_code(&name), "{name}");
+        assert_eq!(original_name(&dir.path().join("none.exe")), None);
+    }
 
     #[test]
     fn own_binary_list() {

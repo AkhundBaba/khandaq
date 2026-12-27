@@ -1,6 +1,7 @@
 //! Local accounts: extra UID-0 accounts, empty passwords, sudo members and
 //! passwordless sudo rules.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use super::{Spec, join_capped, probe, strip_comment};
@@ -148,9 +149,11 @@ pub fn admin_members(groups: &[Group], users: &[PasswdEntry]) -> Vec<String> {
 }
 
 pub fn evaluate_admins(meta: &CheckMeta, members: &[String]) -> Finding {
-    meta.pass(format!("{} can use sudo through group membership", khandaq_core::count(members.len(), "account", "accounts")))
+    let f = meta
+        .pass(format!("{} can use sudo through group membership", khandaq_core::count(members.len(), "account", "accounts")))
         .key("sum.os.accounts.admins.count", &[("n", &members.len().to_string())])
-        .evidence("members", join_capped(members, 50))
+        .evidence("members", join_capped(members, 50));
+    members.iter().fold(f, |f, m| f.watch(Watched::new(m, m)))
 }
 
 /// Joins `\`-continued lines.

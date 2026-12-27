@@ -15,11 +15,13 @@ pub struct Coverage {
     pub all_users: bool,
     /// Users with a profile on disk whose registry hive was not loaded (not signed in).
     pub hives_not_loaded: Vec<String>,
+    /// Signed-out profiles nobody signs in with, `name (why)`: no gap, but never left out silently.
+    pub skipped: Vec<String>,
 }
 
 impl Coverage {
     pub fn current_user_only() -> Self {
-        Self { all_users: false, hives_not_loaded: Vec::new() }
+        Self::default()
     }
 
     /// Short scope label for evidence and summaries.
@@ -30,6 +32,7 @@ impl Coverage {
     /// Adds `scope` (and, when relevant, the users whose registry was not read) to a finding.
     pub fn annotate(&self, finding: Finding) -> Finding {
         let f = finding.evidence("scope", self.label());
+        let f = if self.skipped.is_empty() { f } else { f.evidence("profiles_skipped", self.skipped.join("; ")) };
         if self.hives_not_loaded.is_empty() { f } else { f.evidence("registry_not_read_for", self.hives_not_loaded.join("; ")) }
     }
 
@@ -86,11 +89,22 @@ pub fn is_user_sid(sid: &str) -> bool {
 #[derive(Debug, Clone, Copy)]
 pub struct SignedOut<'a> {
     pub sid: &'a str,
+    /// The account's name, not its folder's: `Users\app.PC` can belong to `app`.
     pub name: &'a str,
     /// `LocalProfileLoadTimeLow/High` present: the profile was loaded at least once.
     pub ever_loaded: bool,
     /// Listed with 0 under `Winlogon\SpecialAccounts\UserList`: not on the sign-in screen.
     pub hidden_from_sign_in: bool,
+    /// A Windows service is set to log on with this local account.
+    pub runs_a_service: bool,
+}
+
+/// Whether a service's `ObjectName` (`.\app`, `PC\app`) is the local account `account`.
+/// Domain accounts (`CORP\app`) never match: they stay a coverage gap.
+pub fn is_local_logon(object_name: &str, account: &str, computer: &str) -> bool {
+    object_name
+        .split_once('\\')
+        .is_some_and(|(d, n)| n.eq_ignore_ascii_case(account) && (d == "." || (!computer.is_empty() && d.eq_ignore_ascii_case(computer))))
 }
 
 /// Accounts Windows creates and manages itself; nobody signs in with them.
@@ -109,6 +123,8 @@ pub fn not_a_person(p: &SignedOut) -> Option<&'static str> {
         Some("never signed in")
     } else if p.hidden_from_sign_in {
         Some("hidden from the sign-in screen")
+    } else if p.runs_a_service {
+        Some("account a service runs as")
     } else if SYSTEM_MANAGED.contains(&name.as_str())
         || name.strip_prefix("defaultuser").is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
     {
@@ -143,10 +159,11 @@ mod live {
     use winreg::RegKey;
     use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS, KEY_READ};
 
-    use super::{Coverage, SignedOut, is_user_sid, not_a_person, user_hive_sids, user_name};
+    use super::{Coverage, SignedOut, is_local_logon, is_user_sid, not_a_person, user_hive_sids, user_name};
 
     const PROFILE_LIST: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
     const SHELL_FOLDERS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders";
+    const SERVICES: &str = r"SYSTEM\CurrentControlSet\Services";
     const HIDDEN_USERS: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList";
 
     /// One user whose per-user settings a probe should read.
@@ -206,17 +223,25 @@ mod live {
         }
 
         let mut out = Vec::new();
-        let mut coverage = Coverage { all_users: true, hives_not_loaded: Vec::new() };
+        let mut coverage = Coverage { all_users: true, ..Default::default() };
+        // Read once, and only when a signed-out profile needs it.
+        let mut logons: Option<Vec<String>> = None;
         for (sid, profile_path, ever_loaded) in sids {
             let name = user_name(profile_path.as_deref(), &sid);
             let hive =
                 loaded.iter().any(|l| l.eq_ignore_ascii_case(&sid)).then(|| hku.open_subkey_with_flags(&sid, KEY_READ).ok()).flatten();
             if hive.is_none() {
-                let profile = SignedOut { sid: &sid, name: &name, ever_loaded, hidden_from_sign_in: hidden_from_sign_in(&name) };
-                if not_a_person(&profile).is_some() {
-                    continue; // A service or sandbox account: not a coverage gap.
+                let account = crate::accounts::account_name(&sid).unwrap_or_else(|| name.clone());
+                let computer = std::env::var("COMPUTERNAME").unwrap_or_default();
+                let runs_a_service =
+                    logons.get_or_insert_with(service_logons).iter().any(|logon| is_local_logon(logon, &account, &computer));
+                let hidden_from_sign_in = hidden_from_sign_in(&account);
+                let profile = SignedOut { sid: &sid, name: &account, ever_loaded, hidden_from_sign_in, runs_a_service };
+                // Either way the profile folder on disk is still read (Startup folder, app data).
+                match not_a_person(&profile) {
+                    Some(why) => coverage.skipped.push(format!("{account} ({why})")),
+                    None => coverage.hives_not_loaded.push(name.clone()),
                 }
-                coverage.hives_not_loaded.push(name.clone());
             }
             // Shell Folders holds the expanded (possibly redirected) path while the user is signed in.
             let redirected = hive
@@ -229,6 +254,15 @@ mod live {
             out.push(UserContext { name, sid: Some(sid), hive, app_data });
         }
         Some((out, coverage))
+    }
+
+    /// The accounts Windows services log on with (`ObjectName`).
+    fn service_logons() -> Vec<String> {
+        let Ok(root) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey_with_flags(SERVICES, KEY_READ) else { return Vec::new() };
+        root.enum_keys()
+            .filter_map(Result::ok)
+            .filter_map(|s| root.open_subkey_with_flags(&s, KEY_READ).ok()?.get_value::<String, _>("ObjectName").ok())
+            .collect()
     }
 
     /// `ProfileImagePath` is REG_EXPAND_SZ, usually `%SystemDrive%\Users\x`.
@@ -265,8 +299,11 @@ mod tests {
     /// agent scan. People who sign in still count.
     #[test]
     fn service_and_sandbox_profiles_are_not_a_coverage_gap() {
-        let p = |sid, name, ever_loaded, hidden_from_sign_in| SignedOut { sid, name, ever_loaded, hidden_from_sign_in };
-        let local = "S-1-5-21-94911714-2638876236-3170095664-1011";
+        let p =
+            |sid, name, ever_loaded, hidden_from_sign_in| SignedOut { sid, name, ever_loaded, hidden_from_sign_in, runs_a_service: false };
+        let service = SignedOut { runs_a_service: true, ..p("S-1-5-21-1-2-3-1002", "dbservice", true, false) };
+        assert_eq!(not_a_person(&service), Some("account a service runs as"));
+        let local = "S-1-5-21-1111111111-2222222222-3333333333-1011";
         assert_eq!(not_a_person(&p(local, "postgres", true, true)), Some("hidden from the sign-in screen"));
         assert_eq!(not_a_person(&p(local, "CodexSandboxOffline", true, true)), Some("hidden from the sign-in screen"));
         assert_eq!(not_a_person(&p(local, "WsiAccount", true, false)), Some("account managed by Windows"));
@@ -276,6 +313,15 @@ mod tests {
         assert_eq!(not_a_person(&p(local, "carol", true, false)), None);
         assert_eq!(not_a_person(&p("S-1-12-1-123-456-789-012", "dave", true, false)), None, "Entra ID users sign in");
         assert_eq!(not_a_person(&p(local, "defaultuserx", true, false)), None);
+    }
+
+    #[test]
+    fn service_logon_names() {
+        assert!(is_local_logon(r".\dbservice", "DBService", "PC"));
+        assert!(is_local_logon(r"pc\dbservice", "dbservice", "PC"));
+        assert!(!is_local_logon(r"CORP\dbservice", "dbservice", "PC"), "a domain account of the same name");
+        assert!(!is_local_logon("LocalSystem", "LocalSystem", "PC"));
+        assert!(!is_local_logon(r"\dbservice", "dbservice", ""));
     }
 
     #[test]
@@ -314,9 +360,12 @@ mod tests {
         let f = Coverage::current_user_only().annotate(meta.pass("x"));
         assert_eq!(f.evidence["scope"], "current user only");
         assert!(!f.evidence.contains_key("registry_not_read_for"));
-        let all = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()] };
+        let all = Coverage { all_users: true, hives_not_loaded: vec!["carol".into()], ..Default::default() };
         let f = all.annotate(meta.pass("x"));
         assert_eq!((f.evidence["scope"].as_str(), f.evidence["registry_not_read_for"].as_str()), ("all users", "carol"));
+        let skipped = Coverage { all_users: true, skipped: vec!["app (service account)".into()], ..Default::default() };
+        let f = skipped.report_gap(&meta, vec![skipped.annotate(meta.pass("x"))]);
+        assert_eq!((f[0].status, f[0].evidence["profiles_skipped"].as_str()), (Status::Pass, "app (service account)"));
     }
 
     /// Re-review: signed-out users' Run keys were never read and the check still passed.
@@ -324,7 +373,7 @@ mod tests {
     fn unread_profiles_are_never_a_pass() {
         let mut meta = test_meta();
         meta.severity = Severity::High;
-        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into(), "dave".into()] };
+        let gap = Coverage { all_users: true, hives_not_loaded: vec!["carol".into(), "dave".into()], ..Default::default() };
         let f = gap.report_gap(&meta, vec![meta.pass("No Run entry found")]);
         assert_eq!(f.len(), 1);
         assert_eq!((f[0].status, f[0].summary.as_str()), (Status::Warn, "2 user profiles not checked (signed out)"));
@@ -335,7 +384,7 @@ mod tests {
         let f = gap.report_gap(&meta, vec![meta.pass("a"), meta.pass("b")]);
         assert_eq!(f.iter().map(|f| f.status).collect::<Vec<_>>(), [Status::Pass, Status::Pass, Status::Warn]);
 
-        let full = Coverage { all_users: true, hives_not_loaded: vec![] };
+        let full = Coverage { all_users: true, hives_not_loaded: vec![], ..Default::default() };
         assert_eq!(full.report_gap(&meta, vec![meta.pass("a")])[0].status, Status::Pass);
     }
 }

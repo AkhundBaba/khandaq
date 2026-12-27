@@ -566,6 +566,8 @@ pub fn run(paths: &Paths, commands: Receiver<Command>, shared: &Arc<Shared>, hos
     background_stop.stop();
     if let Some(m) = monitor_host {
         m.stop(MONITOR_STOP_TIMEOUT);
+        // Nobody could resume a program frozen for a decision once the agent is gone.
+        khandaq_av::behaviour::ask::stop_held();
     }
     if let Some(p) = policy_thread {
         let _ = p.join();
@@ -661,6 +663,13 @@ fn publish(
         }
     }
 
+    // Only what the score counts: no notes, nothing accepted, each item once.
+    let findings: Vec<&Finding> = report.findings().collect();
+    let counted: Vec<&Finding> = report.score.counted.iter().filter_map(|&i| findings.get(i).copied()).collect();
+    let is = |p: &NewProblem, f: &Finding| f.check_id == p.check_id && f.status == p.status && f.summary == p.summary;
+    let new_findings: Vec<Finding> = counted.iter().filter(|f| new_problems.iter().any(|p| is(p, f))).map(|f| (*f).clone()).collect();
+    new_problems.retain(|p| new_findings.iter().any(|f| is(p, f)));
+
     let s = &report.score;
     tracing::info!(
         kind = ?kind,
@@ -678,10 +687,6 @@ fn publish(
     }
 
     crate::drift::track(shared, executed, UtcTimestamp::now());
-    let new_findings = new_problems
-        .iter()
-        .filter_map(|p| report.findings().find(|f| f.check_id == p.check_id && f.status == p.status && f.summary == p.summary).cloned())
-        .collect();
     let mut snap = lock(&shared.snapshot);
     snap.set_report(report);
     snap.new_problems = new_problems.clone();

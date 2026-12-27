@@ -5,6 +5,7 @@
 //! drift engine baselines them and reports a new one; only concrete red
 //! flags are warnings.
 
+use khandaq_core::finding::{Watched, watch_all};
 use khandaq_core::{Check, CheckMeta, Finding, Severity};
 
 use super::{Spec, join_capped, probe, strip_comment};
@@ -131,6 +132,7 @@ pub fn evaluate_keys(meta: &CheckMeta, user: &str, path: &str, keys: &[Authorize
                 .evidence("options", if k.options.is_empty() { "(none)" } else { &k.options })
                 .evidence("mode", format!("{mode:o}"))
                 .evidence("subject", crate::users::subject(user, &format!("{}…{}", k.kind, k.tail)))
+                .watch(Watched::new(format!("{user}|{path}|{}|{}", k.kind, k.tail), &name).user(Some(user)).state("options", &k.options))
         })
         .collect()
 }
@@ -217,6 +219,7 @@ pub fn evaluate_shell_files(meta: &CheckMeta, files: &[(String, String, bool)]) 
                 .evidence("files", join_capped(&names, 40)),
         );
     }
+    watch_all(&mut out, files.iter().map(|(p, _, _)| Watched::new(p, p)));
     out
 }
 
@@ -257,7 +260,8 @@ pub fn evaluate_udev(meta: &CheckMeta, rules: &[(String, Vec<String>)]) -> Vec<F
                     Severity::Info,
                 ),
             };
-            out.push(f.evidence("file", file).evidence("command", cmd).evidence("subject", format!("{file}:{cmd}")));
+            let item = Watched::new(format!("{file}|{cmd}"), cmd);
+            out.push(f.evidence("file", file).evidence("command", cmd).evidence("subject", format!("{file}:{cmd}")).watch(item));
         }
     }
     if out.is_empty() {
@@ -354,6 +358,8 @@ pub fn evaluate_pam(meta: &CheckMeta, lines: &[PamLine], owned: impl Fn(&str) ->
                 .evidence("modules", join_capped(&modules, 60)),
         );
     }
+    let modules: std::collections::BTreeSet<&String> = lines.iter().map(|l| &l.module).collect();
+    watch_all(&mut out, modules.into_iter().map(|m| Watched::new(m, m)));
     out
 }
 

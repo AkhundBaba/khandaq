@@ -6,6 +6,7 @@
 
 use std::time::Duration;
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{CheckMeta, Domain, Finding, Severity};
 use khandaq_time::UtcTimestamp;
 
@@ -70,8 +71,17 @@ fn date(d: Option<UtcTimestamp>) -> String {
     d.map(|d| d.strftime("%Y-%m-%d").to_string()).unwrap_or_else(|| "unknown".into())
 }
 
+/// By fingerprint: another certificate under a known name is a new one.
+fn watched(c: &RootCert) -> Watched {
+    let user = c.user.as_deref();
+    Watched::new(format!("{}|{}", user.unwrap_or_default(), c.thumbprint), if c.subject.is_empty() { &c.thumbprint } else { &c.subject })
+        .user(user)
+        .state("thumbprint", &c.thumbprint)
+}
+
 fn describe(f: Finding, c: &RootCert) -> Finding {
-    f.evidence("subject", &c.subject)
+    f.watch(watched(c))
+        .evidence("subject", &c.subject)
         .evidence("thumbprint", &c.thumbprint)
         .evidence("not_before", date(c.not_before))
         .evidence("installed", date(c.installed))
@@ -88,6 +98,7 @@ pub(crate) fn assess(
     now: UtcTimestamp,
 ) -> Vec<Finding> {
     let mut out = Vec::new();
+    let mut ordinary = Vec::new();
     for c in machine.iter().chain(user_only) {
         let recent = c.self_signed && c.not_before.is_some_and(|nb| now - nb < RECENT);
         let f = if interception_tool(&c.subject) {
@@ -108,6 +119,7 @@ pub(crate) fn assess(
                     "User-only roots are uncommon; confirm the user installed it (certmgr.msc > Trusted Root Certification Authorities).",
                 )
         } else {
+            ordinary.push(watched(c));
             continue;
         };
         let f = describe(f, c);
@@ -118,14 +130,15 @@ pub(crate) fn assess(
     }
     let self_signed = machine.iter().filter(|c| c.self_signed).count();
     let summary = format!("{} trusted root certificates in LocalMachine\\Root, {} user-only", machine.len(), user_only.len());
-    out.push(
-        meta.pass(summary)
-            .key("sum.net.certs.roots.summary", &[("machine", &machine.len().to_string()), ("user_only", &user_only.len().to_string())])
-            .with_severity(Severity::Info)
-            .evidence("machine_roots", machine.len())
-            .evidence("machine_self_signed", self_signed)
-            .evidence("user_only_roots", user_only.len()),
-    );
+    let mut total = meta
+        .pass(summary)
+        .key("sum.net.certs.roots.summary", &[("machine", &machine.len().to_string()), ("user_only", &user_only.len().to_string())])
+        .with_severity(Severity::Info)
+        .evidence("machine_roots", machine.len())
+        .evidence("machine_self_signed", self_signed)
+        .evidence("user_only_roots", user_only.len());
+    total.watched = ordinary;
+    out.push(total);
     out.into_iter().map(|f| coverage.annotate(f)).collect()
 }
 
@@ -310,7 +323,7 @@ mod tests {
         let m = test_meta(Severity::Low);
         let now = UtcTimestamp::from_ymd_and_hms(2026, 10, 31, 0, 0, 0).unwrap();
         let user = vec![cert("Evil Root", true, (2016, 1, 1), Some("bob")), cert("mitmproxy", true, (2019, 1, 1), Some("Jürgen"))];
-        let all = Coverage { all_users: true, hives_not_loaded: vec![] };
+        let all = Coverage { all_users: true, hives_not_loaded: vec![], ..Default::default() };
         let f = assess(&m, &[], &user, &all, now);
         assert_eq!(f.len(), 3);
         assert_eq!(f[0].summary, "Root 'Evil Root' is trusted for user bob only");

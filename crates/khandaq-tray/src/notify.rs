@@ -128,15 +128,16 @@ pub fn silence_toast(ev: SilenceEvent, lang: Lang) -> ToastMsg {
             title: t(lang, "tray.silent_title").to_string(),
             body: crate::i18n::tf(lang, "tray.silent_body", &[("minutes", &(d.as_secs() / 60).max(1))]),
             kind: Kind::Critical,
-            launch: "alkhandaq:".into(),
+            // Home has "Start protection" then.
+            launch: "alkhandaq:overview".into(),
             // A Reminder toast (critical) is only shown with an action.
-            buttons: vec![(t(lang, "tray.open_app").to_string(), "alkhandaq:".into())],
+            buttons: vec![(t(lang, "tray.open_app").to_string(), "alkhandaq:overview".into())],
         },
         SilenceEvent::Back => ToastMsg {
             title: t(lang, "tray.silent_back").to_string(),
             body: t(lang, "tray.silent_back_body").to_string(),
             kind: Kind::Info,
-            launch: "alkhandaq:".into(),
+            launch: "alkhandaq:overview".into(),
             buttons: Vec::new(),
         },
     }
@@ -154,10 +155,25 @@ pub struct Context {
     pub holding: bool,
 }
 
-/// Identity of a problem for de-duplication: check and summary. Summaries
-/// stand in for a stable per-item key until findings carry one.
+/// Identity of a problem for de-duplication: check and item ([`Finding::identity`]).
+/// A warning has its own, so one that becomes a failure is told.
 pub fn fingerprint(f: &Finding) -> String {
-    format!("{}|{}", f.check_id, f.summary)
+    let warn = if f.status == Status::Warn { "warn " } else { "" };
+    format!("{warn}{}|{}", f.check_id, f.identity())
+}
+
+/// Whether `f` was toasted or present lately. States of older versions hold the summary.
+fn seen(state: &NotifyState, f: &Finding) -> bool {
+    let (now, text) = (fingerprint(f), format!("{}|{}", f.check_id, f.summary));
+    state.seen_fails.keys().any(|before| *before == text || khandaq_core::finding::same_problem(before, &now))
+}
+
+/// The problems the app lists and counts (`score.counted`): no notes, nothing
+/// accepted, each item once. An older agent does not say, so then every one.
+fn counted(report: &Report) -> Vec<&Finding> {
+    let s = &report.score;
+    let old_agent = s.counted.is_empty() && s.failed > 0;
+    report.findings().enumerate().filter(|(i, _)| old_agent || s.counted.contains(i)).map(|(_, f)| f).collect()
 }
 
 fn glyph(sev: Severity) -> &'static str {
@@ -196,23 +212,32 @@ fn wanted(level: Level, sev: Severity) -> bool {
     }
 }
 
-/// `alkhandaq:finding/<check id>[?subject=<subject>]`, percent-encoded.
-pub fn finding_link(verb: &str, f: &Finding) -> String {
-    let mut link = format!("alkhandaq:{verb}/{}", encode(&f.check_id));
-    if let Some(subject) = f.evidence.get("subject") {
-        link.push_str("?subject=");
-        link.push_str(&encode(subject));
-    }
-    link
+/// Which of a check's problems this is, as 8 hex digits: FNV-1a of its id and
+/// its subject (or, without one, its English summary). The page computes the
+/// same (`markOf`, ui/js/model.js); it picks a row and proves nothing.
+pub fn mark(f: &Finding) -> String {
+    let what = f.evidence.get("subject").unwrap_or(&f.summary);
+    let hash = format!("{}|{what}", f.check_id).bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    format!("{hash:08x}")
 }
 
-fn encode(s: &str) -> String {
-    s.bytes()
-        .map(|b| match b {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'_' | b'-' => (b as char).to_string(),
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
+/// Longest link: Windows hands a protocol no more than 2,083 characters.
+pub const MAX_LINK: usize = 1900;
+
+/// `alkhandaq:problems/<check id>~<mark>~<mark>,<check id>~<mark>`: exactly these problems.
+pub fn problems_link(problems: &[&Finding]) -> String {
+    let mut checks: Vec<(&str, String)> = Vec::new();
+    for f in problems {
+        match checks.iter_mut().find(|(id, _)| *id == f.check_id) {
+            Some((_, marks)) => marks.push_str(&format!("~{}", mark(f))),
+            None => checks.push((&f.check_id, format!("~{}", mark(f)))),
+        }
+    }
+    let list: Vec<String> = checks.into_iter().map(|(id, marks)| format!("{id}{marks}")).collect();
+    let link = format!("alkhandaq:problems/{}", list.join(","));
+    // shortcut: more than about 50 problems at once open the whole list, which then is
+    // nearly the same; name them another way if a toast ever has to carry more.
+    if link.len() > MAX_LINK { "alkhandaq:findings".into() } else { link }
 }
 
 /// Updates `state` for `report` (and the monitor `events` since the last
@@ -242,17 +267,14 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
     let verdict = score.verdict;
 
     state.seen_fails.retain(|_, seen| i64::from((today - *seen).get_days()) <= FORGET_AFTER_DAYS);
-    let mut fails: Vec<&Finding> = report.findings().filter(|f| f.status == Status::Fail).collect();
+    let mut fails: Vec<&Finding> = counted(report).into_iter().filter(|f| f.status == Status::Fail).collect();
     let live: Vec<&Finding> = events.iter().filter(|e| matches!(e.status, Status::Fail | Status::Warn)).collect();
     fails.sort_by_key(|f| std::cmp::Reverse(f.severity));
-    let mut new: Vec<&Finding> = fails
-        .iter()
-        .chain(&live)
-        .copied()
-        .filter(|f| wanted(cx.level, f.severity) && !state.seen_fails.contains_key(&fingerprint(f)))
-        .collect();
+    let mut new: Vec<&Finding> = fails.iter().chain(&live).copied().filter(|f| wanted(cx.level, f.severity) && !seen(state, f)).collect();
     new.sort_by_key(|f| std::cmp::Reverse(f.severity));
-    new.dedup_by_key(|f| fingerprint(f));
+    // The agent's new problems are in the report too: each counts once.
+    let mut once = std::collections::BTreeSet::new();
+    new.retain(|f| once.insert(fingerprint(f)));
     let worsened = match state.last_verdict {
         Some(prev) => verdict.rank() > prev.rank(),
         None => verdict != Verdict::Safe,
@@ -267,9 +289,9 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
 
     let open_critical: Vec<&Finding> = fails.iter().copied().filter(|f| f.severity == Severity::Critical).collect();
     let toast = if let Some(lead) = new.first() {
-        Some(problem_toast(lead, new.len() - 1, live.iter().any(|e| std::ptr::eq(*e, *lead)), cx))
+        Some(problem_toast(&new, live.iter().any(|e| std::ptr::eq(*e, *lead)), cx))
     } else if worsened {
-        Some(verdict_toast(report, previous_score, cx))
+        Some(verdict_toast(report, previous_score, &live, cx))
     } else if let Some(lead) = open_critical.first()
         && state.last_critical_toast.is_none_or(|d| i64::from((today - d).get_days()) >= REMIND_AFTER_DAYS)
     {
@@ -281,8 +303,8 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
             ),
             body: tf(lang, "notify.body_reminder", &[("summary", &lead.summary)]),
             kind: Kind::Critical,
-            launch: "alkhandaq:findings/crit".into(),
-            buttons: vec![(t(lang, "notify.see_all").into(), "alkhandaq:findings/crit".into())],
+            launch: problems_link(&open_critical),
+            buttons: vec![(t(lang, "notify.see_all").into(), problems_link(&open_critical))],
         })
     } else if verdict == Verdict::Safe && score.failed == 0 && cx.level != Level::Critical && state.last_safe_toast != Some(today) {
         state.last_safe_toast = Some(today);
@@ -302,9 +324,35 @@ fn decide_inner(state: &mut NotifyState, report: &Report, events: &[Finding], cx
     toast
 }
 
-/// "⬤ Critical: WinRAR has a flaw attackers are using" with Fix it / Details.
-fn problem_toast(lead: &Finding, more: usize, live: bool, cx: &Context) -> ToastMsg {
+/// A program frozen until a person decides (`khandaq_av::behaviour::ask`).
+fn is_question(f: &Finding) -> bool {
+    f.check_id == "av.behaviour" && f.evidence.get("response").is_some_and(|r| r == "held")
+}
+
+/// "⬤ Critical: WinRAR has a flaw attackers are using". The toast and its button
+/// open the problems it counts; one with a fix is opened at its fix.
+fn problem_toast(new: &[&Finding], live: bool, cx: &Context) -> ToastMsg {
     let lang = cx.lang;
+    let (lead, more) = (new[0], new.len() - 1);
+    if is_question(lead) {
+        // It opens the question and nothing else: the answer is given in the app.
+        let link = problems_link(&[lead]);
+        let mut body = tf(lang, "notify.body_held", &[("time", &cx.clock)]);
+        if more > 0 {
+            body = format!("{body} {}", tf(lang, "notify.body_and_more", &[("n", &more)]));
+        }
+        return ToastMsg {
+            title: tf(
+                lang,
+                "notify.title_held",
+                &[("glyph", &glyph(lead.severity)), ("process", &lead.evidence.get("process").map_or("?", String::as_str))],
+            ),
+            body,
+            kind: Kind::Critical,
+            launch: link.clone(),
+            buttons: vec![(t(lang, "notify.decide").into(), link)],
+        };
+    }
     let title = tf(
         lang,
         "notify.title_problem",
@@ -316,31 +364,29 @@ fn problem_toast(lead: &Finding, more: usize, live: bool, cx: &Context) -> Toast
     }
     body.push(lead.remediation.clone().unwrap_or_else(|| t(lang, "notify.body_fix_hint").into()));
     body.push(tf(lang, if live { "notify.body_event" } else { "notify.body_found" }, &[("time", &cx.clock)]));
-    let details = finding_link("finding", lead);
-    let mut buttons = Vec::new();
-    if more > 0 {
-        buttons.push((t(lang, "notify.see_all").into(), "alkhandaq:findings".to_owned()));
-    } else {
-        if lead.fix.is_some() {
-            buttons.push((t(lang, "notify.fix").into(), finding_link("fix", lead)));
-        }
-        buttons.push((t(lang, "notify.details").into(), details.clone()));
-    }
+    let link = problems_link(new);
+    let label = match (more, &lead.fix) {
+        (0, Some(_)) => "notify.fix",
+        (0, None) => "notify.details",
+        _ => "notify.see_all",
+    };
     ToastMsg {
         title,
         body: body.join(" "),
         kind: if lead.severity == Severity::Critical { Kind::Critical } else { Kind::Warning },
-        launch: if more > 0 { "alkhandaq:findings".into() } else { details },
-        buttons,
+        launch: link.clone(),
+        buttons: vec![(t(lang, label).into(), link)],
     }
 }
 
-/// "▲ At risk: your score dropped from 86 to 71", or the first verdict.
-fn verdict_toast(report: &Report, previous: Option<u8>, cx: &Context) -> ToastMsg {
+/// "▲ At risk: your score dropped from 86 to 71", or the first verdict. Opens
+/// what is `new` since the last scan; History when nothing is.
+fn verdict_toast(report: &Report, previous: Option<u8>, new: &[&Finding], cx: &Context) -> ToastMsg {
     let lang = cx.lang;
     let s = &report.score;
     let word = t(lang, crate::report_html::verdict_key(s.verdict));
     let glyph = verdict_glyph(s.verdict);
+    let link = if new.is_empty() { "alkhandaq:history".to_owned() } else { problems_link(new) };
     let title = match previous {
         Some(from) if from > s.value => {
             tf(lang, "notify.title_dropped", &[("glyph", &glyph), ("verdict", &word), ("from", &from), ("to", &s.value)])
@@ -360,8 +406,8 @@ fn verdict_toast(report: &Report, previous: Option<u8>, cx: &Context) -> ToastMs
             Verdict::Incomplete => Kind::Info,
             _ => Kind::Warning,
         },
-        launch: "alkhandaq:history".into(),
-        buttons: vec![(t(lang, "notify.see_changed").into(), "alkhandaq:history".into())],
+        launch: link.clone(),
+        buttons: vec![(t(lang, "notify.see_changed").into(), link)],
     }
 }
 
@@ -464,6 +510,21 @@ mod tests {
     }
 
     #[test]
+    fn a_frozen_program_asks_once_and_the_toast_only_opens_the_question() {
+        let mut st = NotifyState::default();
+        let r = report(&[(Severity::Low, Status::Pass, "ok")]);
+        let held = Finding::new("av.behaviour", Domain::Software, Severity::Critical, Status::Fail, "browser.exe (process 7) is frozen")
+            .evidence("process", "browser.exe")
+            .evidence("response", "held");
+        let t = super::decide(&mut st, &r, std::slice::from_ref(&held), &Context { holding: true, ..cx(0) }).expect("not held back");
+        assert_eq!(t.title, "⬤ browser.exe is frozen. Let it continue?");
+        assert_eq!(t.kind, Kind::Critical);
+        assert_eq!((t.launch.as_str(), t.buttons.len()), (problems_link(&[&held]).as_str(), 1));
+        assert_eq!(t.buttons[0].1, t.launch, "a link that opens a page, no answer");
+        assert!(super::decide(&mut st, &r, &[held], &cx(0)).is_none_or(|t| !t.title.contains("browser.exe")), "once");
+    }
+
+    #[test]
     fn new_problem_is_toasted_once_with_glyph_word_and_buttons() {
         let mut st = NotifyState::default();
         let r = report(&[(Severity::High, Status::Fail, "RDP open"), (Severity::Low, Status::Pass, "ok")]);
@@ -471,8 +532,8 @@ mod tests {
         assert_eq!(t.title, "■ High: RDP open");
         assert_eq!(t.body, "Open Al-Khandaq to see how to fix it. Found 10:42.");
         assert_eq!(t.kind, Kind::Warning);
-        assert_eq!(t.launch, "alkhandaq:finding/t.RDP%20open");
-        assert_eq!(t.buttons, vec![("Details".to_owned(), "alkhandaq:finding/t.RDP%20open".to_owned())]);
+        assert_eq!(t.launch, problems_link(&[&r.runs[0].findings[0]]));
+        assert_eq!(t.buttons, vec![("Details".to_owned(), t.launch.clone())]);
         assert_eq!(decide(&mut st, &r, 0), None);
         assert_eq!(decide(&mut st, &r, 5), None, "a persisting high problem is not repeated");
     }
@@ -489,8 +550,7 @@ mod tests {
         assert_eq!(t.title, "⬤ Critical: Defender off");
         assert_eq!(t.kind, Kind::Critical);
         assert_eq!(t.body, "Turn real-time protection on. Found 10:42.");
-        assert_eq!(t.buttons[0], ("Fix it".to_owned(), "alkhandaq:fix/t.Defender%20off?subject=C%3A%5Cx%20y".to_owned()));
-        assert_eq!(t.buttons[1].0, "Details");
+        assert_eq!(t.buttons, vec![("Fix it".to_owned(), problems_link(&[&r.runs[0].findings[0]]))]);
     }
 
     #[test]
@@ -501,7 +561,74 @@ mod tests {
         let t = decide(&mut st, &r, 0).unwrap();
         assert_eq!(t.title, "⬤ Critical: b");
         assert!(t.body.starts_with("And 2 more new problems."), "{}", t.body);
-        assert_eq!(t.buttons, vec![("See problems".to_owned(), "alkhandaq:findings".to_owned())]);
+        let f = &r.runs[0].findings;
+        assert_eq!(t.launch, problems_link(&[&f[1], &f[0], &f[2]]), "opens the three it counts, worst first");
+        assert_eq!(t.buttons, vec![("See problems".to_owned(), t.launch.clone())]);
+    }
+
+    #[test]
+    fn a_toast_counts_each_problem_once_and_opens_as_many() {
+        let mut st = NotifyState::default();
+        let mut r = report(&[
+            (Severity::High, Status::Fail, "a"),
+            (Severity::High, Status::Fail, "b"),
+            (Severity::High, Status::Fail, "accepted"),
+            (Severity::Info, Status::Fail, "a note"),
+        ]);
+        r.score.counted = vec![0, 1];
+        // The agent also names them as new since the last scan.
+        let new = r.runs[0].findings[..2].to_vec();
+        let t = super::decide(&mut st, &r, &new, &Context { level: Level::All, ..cx(0) }).unwrap();
+        assert!(t.body.starts_with("And 1 more"), "{}", t.body);
+        assert_eq!(t.launch, problems_link(&[&new[0], &new[1]]));
+    }
+
+    #[test]
+    fn another_number_or_an_update_does_not_toast_again() {
+        let low = |free: &str| {
+            let mut r = report(&[(Severity::High, Status::Fail, "")]);
+            let f = &mut r.runs[0].findings[0];
+            f.summary = format!("Only {free} free");
+            *f = f.clone().key("sum.free", &[("drive", "C:"), ("free", free)]);
+            r
+        };
+        // Kept by an older version, which knew problems by their text.
+        let mut st = NotifyState { last_verdict: Some(Verdict::Critical), ..Default::default() };
+        let id = low("9 GB").runs[0].findings[0].check_id.clone();
+        st.seen_fails.insert(format!("{id}|Only 9 GB free"), day(0));
+        for free in ["9 GB", "8 GB", "7 GB"] {
+            assert!(decide(&mut st, &low(free), 0).is_none_or(|t| !t.title.contains("free")), "{free}");
+        }
+
+        // A warning that became a failure is told.
+        let mut st = NotifyState { last_verdict: Some(Verdict::Critical), ..Default::default() };
+        let mut warned = low("9 GB").runs[0].findings[0].clone();
+        warned.status = Status::Warn;
+        st.seen_fails.insert(super::fingerprint(&warned), day(0));
+        assert!(decide(&mut st, &low("7 GB"), 0).is_some_and(|t| t.title.contains("free")));
+    }
+
+    /// The page finds a problem by the same mark (tests-js/links.test.mjs has these values too).
+    #[test]
+    fn marks_tell_the_problems_of_one_check_apart() {
+        let mut a = finding(Severity::High, Status::Fail, "x");
+        a.check_id = "sw.eol".into();
+        a.summary = "Office is out of support".into();
+        let mut b = a.clone();
+        b.summary = "Visio is out of support".into();
+        let mut c = a.clone();
+        c.evidence.insert("subject".into(), "پښتو".into());
+        assert_eq!(problems_link(&[&a, &b]), format!("alkhandaq:problems/sw.eol~{}~{}", mark(&a), mark(&b)));
+        assert_eq!([mark(&a), mark(&b), mark(&c)], ["47e6d395", "acdd7689", "ec4fae27"]);
+        c.summary = "worded another way".into();
+        assert_eq!(mark(&c), "ec4fae27", "the subject holds when the words change");
+    }
+
+    #[test]
+    fn a_link_too_long_for_windows_opens_the_whole_list() {
+        let many: Vec<Finding> = (0..200).map(|i| finding(Severity::High, Status::Fail, &i.to_string())).collect();
+        assert_eq!(problems_link(&many.iter().collect::<Vec<_>>()), "alkhandaq:findings");
+        assert!(problems_link(&many.iter().take(60).collect::<Vec<_>>()).len() <= MAX_LINK);
     }
 
     #[test]
@@ -511,6 +638,7 @@ mod tests {
         assert!(decide(&mut st, &r, 0).is_some());
         assert_eq!(decide(&mut st, &r, 1), None);
         let t = decide(&mut st, &r, REMIND_AFTER_DAYS as u64).unwrap();
+        assert_eq!(t.launch, problems_link(&[&r.runs[0].findings[0]]));
         assert_eq!(t.title, "⬤ Critical: 1 problems still open");
         assert_eq!(t.kind, Kind::Critical);
         assert_eq!(decide(&mut st, &r, REMIND_AFTER_DAYS as u64 + 1), None);
@@ -556,6 +684,12 @@ mod tests {
         assert_eq!(t.title, format!("▲ At risk: your score dropped from 100 to {}", warns.score.value));
         assert_eq!(t.buttons[0], ("See what changed".to_owned(), "alkhandaq:history".to_owned()));
         assert_eq!(decide(&mut st, &warns, 0), None);
+
+        // The agent names what is new since the last scan: that is what changed.
+        let mut st = NotifyState { last_verdict: Some(Verdict::Safe), last_score: Some(100), ..Default::default() };
+        let new = finding(Severity::Low, Status::Warn, "w1");
+        let t = super::decide(&mut st, &warns, std::slice::from_ref(&new), &cx(0)).unwrap();
+        assert_eq!(t.launch, problems_link(&[&new]));
     }
 
     #[test]

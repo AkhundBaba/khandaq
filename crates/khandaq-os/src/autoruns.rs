@@ -9,6 +9,7 @@
 //! (`Pass`) so the drift engine baselines them and reports a new one; the
 //! red flags are warnings. Nothing is changed.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{Check, CheckMeta, Finding, Severity, Status};
 
 use crate::util::{Spec, probe, with_severity};
@@ -156,6 +157,12 @@ pub fn judge(meta: &CheckMeta, kind: Kind, item: &Item) -> Finding {
     if let Some(u) = &item.user {
         f = f.evidence("user", u);
     }
+    f = f.watch(
+        Watched::new(format!("{}|{}|{}", item.user.as_deref().unwrap_or_default(), item.location, item.name), &item.name)
+            .user(item.user.as_deref())
+            .state("command", &item.command)
+            .state("signer", &signer),
+    );
     if status == Status::Pass {
         f.severity = Severity::Info;
     }
@@ -276,6 +283,10 @@ pub fn add_signers(findings: Vec<Finding>, system_root: &str, sign: impl Fn(&str
             let flagged = signer == Signer::Unsigned && writable;
             f.evidence.insert("file".into(), file);
             f.evidence.insert("signer".into(), signer.label());
+            // A finding about one entry; the services check carries all of them in one.
+            if let [item] = f.watched.as_mut_slice() {
+                item.state.insert("signer".into(), signer.label());
+            }
             f.evidence.insert("unsigned_in_user_writable_path".into(), flagged.to_string());
             if flagged && f.status == Status::Pass {
                 f.status = Status::Warn;

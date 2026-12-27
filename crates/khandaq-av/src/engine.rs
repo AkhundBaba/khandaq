@@ -903,6 +903,19 @@ pub(crate) mod tests {
         let lnk = b"L\0\0\0\x01\x14\x02\0";
         let recent = Path::new(r"C:\Users\a\AppData\Roaming\Microsoft\Windows\Recent\Screenshot 2026-11-05.png.lnk");
         assert!(s.scan_bytes(recent, lnk).detections.is_empty());
+        // Nor is Word's shortcut to a document it is recovering, or a module of an npm package.
+        let word = Path::new(r"C:\Users\a\AppData\Roaming\Microsoft\Word\Profile_20263129\Profile_2026.docx.lnk");
+        assert!(s.scan_bytes(word, lnk).detections.is_empty());
+        assert!(
+            s.scan_bytes(Path::new(r"C:\p\node_modules\firebase-functions\lib\v2\index.doc.js"), b"exports.a = 1;").detections.is_empty()
+        );
+        for (path, data) in [
+            (r"C:\Users\a\Downloads\Microsoft Word\Profile_2026.docx.lnk", &lnk[..]),
+            (r"C:\Users\a\Downloads\invoice.doc.js", b"exports.a = 1;"),
+            (r"C:\p\node_modules\x\invoice.doc.exe", &pe),
+        ] {
+            assert_eq!(s.scan_bytes(Path::new(path), data).detections[0].info.rule, "KQ_Double_Extension_Executable", "{path}");
+        }
         assert_eq!(
             s.scan_bytes(Path::new(r"C:\Users\a\Downloads\photo.png.lnk"), lnk).detections[0].info.rule,
             "KQ_Double_Extension_Executable"

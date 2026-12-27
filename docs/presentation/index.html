@@ -189,7 +189,7 @@ svg.wires path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:
     <div class="r" style="display:flex;justify-content:center;align-items:center">
       <div class="card pulse" style="padding:48px 56px;text-align:center">
         <img src="shots/akhundbaba-logo-knockout.svg" alt="Akhund Baba logo" style="width:300px;height:auto;display:block;margin:0 auto 18px">
-        <div class="mono" style="color:var(--ink3);font-size:13px">Proprietary software · © 2026 Akhund Baba</div>
+        <div class="mono" style="color:var(--ink3);font-size:13px">Open source: GPL-3.0 (fleet server AGPL-3.0) · © 2026 Akhund Baba</div>
       </div>
     </div>
   </div>
@@ -458,7 +458,7 @@ svg.wires path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:
     <div class="card r"><h3>Locked-down IPC</h3><p>Requests capped at 64 KiB, 10-second deadlines, 8 connections per account. Clients check they talk to the real service.</p></div>
     <div class="card r"><h3>Tested</h3><p><span class="stat" style="font-size:34px" data-count="1193">1193</span> unit tests in the code. Release candidate: 796 passed on Windows, 735 on Ubuntu.</p></div>
     <div class="card r"><h3>Fuzzed</h3><p>11 <span class="t" data-g="fuzz">fuzz</span> targets attack the parsers: archives, IPC, feeds, sudoers, sshd_config, quarantine files…</p></div>
-    <div class="card r"><h3>Clean supply chain</h3><p>Only permissive licences allowed (checked by <span class="mono">cargo deny</span>); no GPL code. <span class="t" data-g="sbom">SBOM</span> per package; <span class="t" data-g="repro">reproducible-build</span> settings.</p></div>
+    <div class="card r"><h3>Clean supply chain</h3><p>Dependency licences are checked by <span class="mono">cargo deny</span>. <span class="t" data-g="sbom">SBOM</span> per package; <span class="t" data-g="repro">reproducible-build</span> settings.</p></div>
   </div>
 </section>
 
@@ -529,7 +529,7 @@ svg.wires path{fill:none;stroke:var(--accent);stroke-width:1.6;stroke-dasharray:
     <tr><td><b>Fixes settings, with undo</b></td><td class="y">Yes — approved &amp; journalled</td><td class="n">No — read-only</td><td>Response scripts</td><td class="n">No — advice only</td><td>Removes threats</td></tr>
     <tr><td><b>Needs a server</b></td><td class="y">No</td><td class="y">No</td><td class="n">Yes</td><td class="y">No</td><td class="y">No</td></tr>
     <tr><td><b>Pashto &amp; Dari UI</b></td><td class="y">Yes</td><td class="n">No</td><td class="n">No</td><td class="n">No</td><td>—</td></tr>
-    <tr><td><b>Licence</b></td><td>Proprietary</td><td>Apache-2.0 / GPL-2.0</td><td>GPL-2.0</td><td>GPL-3.0</td><td>Proprietary, part of Windows</td></tr>
+    <tr><td><b>Licence</b></td><td>GPL-3.0</td><td>Apache-2.0 / GPL-2.0</td><td>GPL-2.0</td><td>GPL-3.0</td><td>Proprietary, part of Windows</td></tr>
     <tr><td><b>Platforms</b></td><td>Windows, Ubuntu · macOS experimental</td><td>Windows, macOS, Linux</td><td>Windows, macOS, Linux</td><td>Linux, macOS, Unix</td><td>Windows (business plans: more)</td></tr>
   </table>
   <p class="note r">Al-Khandaq <b>works with</b> Defender rather than replacing it. Comparison from public product information and our 2026 research report; other products change over time — check their own sites.</p>

@@ -123,8 +123,9 @@ pub struct Shared {
     pub lang: Mutex<Lang>,
     pub user: String,
     pub host: String,
-    /// A link the app was started with, until the page asks for it.
-    pending: Mutex<Option<links::Target>>,
+    /// The link to open once the page asks for it, and whether it has asked:
+    /// from then on it hears `kq:navigate`.
+    pending: Mutex<(Option<links::Target>, bool)>,
     /// Notification settings in demo mode, which never writes the real file.
     demo_prefs: Mutex<NotifyPrefs>,
 }
@@ -528,7 +529,9 @@ async fn breach_account(email: String, api_key: String) -> Result<khandaq_softwa
 
 #[tauri::command]
 fn take_pending_link(shared: SharedState<'_>) -> Option<links::Target> {
-    shared.pending.lock().expect("pending lock").take()
+    let mut pending = shared.pending.lock().expect("pending lock");
+    pending.1 = true;
+    pending.0.take()
 }
 
 #[tauri::command]
@@ -559,10 +562,13 @@ fn set_notify_prefs(shared: SharedState<'_>, prefs: NotifyPrefs) -> Result<(), E
     std::fs::write(&path, json).map_err(|e| internal(e.to_string()))
 }
 
-/// Shows the main window, optionally on a section (`findings`, `updates`, ...).
+/// Shows the main window, optionally where a link (`links.rs`, without its scheme) asks.
 #[tauri::command]
 fn show_main(app: AppHandle, section: Option<String>) {
-    open_main(&app, section.as_deref());
+    match section.and_then(|s| links::parse(&format!("alkhandaq:{s}"))) {
+        Some(target) => navigate(&app, target),
+        None => open_main(&app, None),
+    }
 }
 
 #[tauri::command]
@@ -590,7 +596,12 @@ pub fn open_main(app: &AppHandle, section: Option<&str>) {
 /// Shows the main window on the screen a link names.
 pub fn navigate(app: &AppHandle, target: links::Target) {
     open_main(app, None);
-    if let Some(w) = app.get_webview_window("main") {
+    let shared = app.state::<Arc<Shared>>();
+    let mut pending = shared.pending.lock().expect("pending lock");
+    if !pending.1 {
+        // Clicked while the app is still starting: the page is not listening yet.
+        pending.0 = Some(target);
+    } else if let Some(w) = app.get_webview_window("main") {
         let _ = w.emit(NAVIGATE_EVENT, target);
     }
 }
@@ -606,7 +617,9 @@ fn handle_args(app: &AppHandle, args: &[String]) {
         tray::show_flyout_at(app, rect);
         return;
     }
-    match args.iter().find_map(|a| links::parse(a)) {
+    // `--section about` (the tray's menu) also when the app is already open.
+    let section = args.iter().position(|a| a == "--section").and_then(|i| args.get(i + 1));
+    match args.iter().find_map(|a| links::parse(a)).or_else(|| links::parse(&format!("alkhandaq:{}", section?))) {
         Some(target) => navigate(app, target),
         None => open_main(app, None),
     }
@@ -697,7 +710,7 @@ fn main() {
         user: user_name(),
         // Demo data is another machine's scan; don't pair it with this host's name.
         host: if demo { "[MACHINE-NAME]".to_owned() } else { host_name() },
-        pending: Mutex::new(pending),
+        pending: Mutex::new((pending, false)),
         demo_prefs: Mutex::default(),
     });
 
@@ -794,6 +807,8 @@ fn main() {
                     }
                 }
             });
+            #[cfg(target_os = "macos")]
+            alerts::listen(&handle);
             let poll_shared = Arc::clone(&shared);
             thread::Builder::new().name("status-poll".into()).spawn(move || poll_loop(handle, poll_shared, wake_rx))?;
             // Per-user apps the service cannot update: listed in this session.

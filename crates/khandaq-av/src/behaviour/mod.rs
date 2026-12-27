@@ -26,7 +26,9 @@
 //! ([`allowed`]), canaries are hidden and kept out of cloud sync, Explorer
 //! deleting a canary only recreates it, and a learning period (default three
 //! days) makes heuristic verdicts alert-only while it runs. Canary hits and
-//! recovery tampering (shadow copy deletion) act from day one.
+//! recovery tampering (shadow copy deletion) act from day one. A signed
+//! program flagged only for how its files look is frozen and a person decides
+//! ([`ask`]).
 //!
 //! **AI agents.** Every event is tagged with the nearest AI agent in its
 //! process ancestry (`AgentName`, `AgentProcessId`; the agent list is
@@ -44,6 +46,7 @@
 //! above the reader or it is unsigned, Medium for another signed program,
 //! and not at all for Al-Khandaq's own programs.
 
+pub mod ask;
 pub mod canary;
 pub mod contain;
 pub mod event;
@@ -156,9 +159,29 @@ pub trait Effects {
     fn excluded(&mut self, _image: &str) -> bool {
         false
     }
+    /// Whether `path` is a folder now.
+    fn is_folder(&mut self, _path: &Path) -> bool {
+        false
+    }
     /// Whether the program is one of Al-Khandaq's own installed programs (its hash list).
     fn own_program(&mut self, _image: &str) -> bool {
         false
+    }
+    /// [`Effects::signer`], read from the file now.
+    fn signer_now(&mut self, image: &str) -> Option<String> {
+        self.signer(image)
+    }
+    /// The name the publisher gave the program, if its file says one.
+    fn original_name(&mut self, _image: &str) -> Option<String> {
+        None
+    }
+    /// When a process started; `None` when it is gone.
+    fn started(&mut self, _pid: u32) -> Option<u64> {
+        Some(1)
+    }
+    /// What a person was asked (`Held`) or allowed (`Released`) about this run of `root`.
+    fn answer(&mut self, _root: u32) -> Option<State> {
+        None
     }
 }
 
@@ -179,7 +202,10 @@ impl Effects for System {
     }
 
     fn replant(&mut self, path: &Path) {
-        if let Some(folder) = path.parent() {
+        // Under Controlled folder access the minute check puts it back, minding what was refused.
+        if let Some(folder) = path.parent()
+            && crate::folder_access::settings().is_none()
+        {
             canary::plant(&[folder.to_path_buf()]);
         }
     }
@@ -192,26 +218,51 @@ impl Effects for System {
         excluded_by_settings(image)
     }
 
-    fn own_program(&mut self, image: &str) -> bool {
-        // The answer per program, kept while its size and time are the same: the scan worker is not hashed at every read.
-        type Own = HashMap<String, (u64, Option<std::time::SystemTime>, bool)>;
-        static SEEN: std::sync::Mutex<Option<Own>> = std::sync::Mutex::new(None);
-        let Ok(m) = std::fs::metadata(image) else { return false };
-        let stamp = (m.len(), m.modified().ok());
-        let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let seen = seen.get_or_insert_with(HashMap::new);
-        if let Some(&(len, at, own)) = seen.get(image)
-            && (len, at) == stamp
-        {
-            return own;
-        }
-        let own = crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha));
-        if seen.len() > 1_000 {
-            seen.clear();
-        }
-        seen.insert(image.to_string(), (stamp.0, stamp.1, own));
-        own
+    fn is_folder(&mut self, path: &Path) -> bool {
+        khandaq_core::safe::userfile::kind(path) == Some(khandaq_core::safe::userfile::Kind::Dir)
     }
+
+    fn own_program(&mut self, image: &str) -> bool {
+        own_program(image)
+    }
+
+    fn signer_now(&mut self, image: &str) -> Option<String> {
+        crate::trust::signer_now(Path::new(image)).map(|s| s.subject)
+    }
+
+    fn original_name(&mut self, image: &str) -> Option<String> {
+        crate::trust::original_name(Path::new(image))
+    }
+
+    fn started(&mut self, pid: u32) -> Option<u64> {
+        crate::procs::started(pid)
+    }
+
+    fn answer(&mut self, root: u32) -> Option<State> {
+        ask::answer(root)
+    }
+}
+
+/// Whether `image` is one of Al-Khandaq's own installed programs, by its hash.
+pub(crate) fn own_program(image: &str) -> bool {
+    // The answer per program, kept while its size and time are the same: the scan worker is not hashed at every read.
+    type Own = HashMap<String, (u64, Option<std::time::SystemTime>, bool)>;
+    static SEEN: std::sync::Mutex<Option<Own>> = std::sync::Mutex::new(None);
+    let Ok(m) = std::fs::metadata(image) else { return false };
+    let stamp = (m.len(), m.modified().ok());
+    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let seen = seen.get_or_insert_with(HashMap::new);
+    if let Some(&(len, at, own)) = seen.get(image)
+        && (len, at) == stamp
+    {
+        return own;
+    }
+    let own = crate::quarantine::fingerprint(Path::new(image)).is_ok_and(|(sha, _)| crate::trust::is_own_binary(&sha));
+    if seen.len() > 1_000 {
+        seen.clear();
+    }
+    seen.insert(image.to_string(), (stamp.0, stamp.1, own));
+    own
 }
 
 /// Whether the scanner's path or hash exclusions cover `image`.
@@ -311,9 +362,13 @@ pub struct Engine {
     agent_cache: HashMap<u32, Option<(u32, String)>>,
     /// Decoy credential files, lowercase.
     pub decoys: Vec<String>,
+    /// Processes frozen for a person to decide: pid -> (top process, since).
+    frozen: HashMap<u32, (u32, Instant)>,
 }
 
 const SAMPLE_DELAY: Duration = Duration::from_millis(300);
+/// Events of a frozen process that come this long after the freeze were not made before it.
+const LATE_EVENTS: Duration = Duration::from_secs(5);
 const SAMPLES_PER_TICK: usize = 32;
 const MAX_PENDING_SAMPLES: usize = 2048;
 
@@ -335,6 +390,7 @@ impl Engine {
             agents: AGENTS.get().cloned(),
             agent_cache: HashMap::new(),
             decoys: Vec::new(),
+            frozen: HashMap::new(),
         }
     }
 
@@ -384,6 +440,13 @@ impl Engine {
                     // Our own scan workers.
                     return;
                 }
+                // A new process: what an earlier one with this pid did is not its doing.
+                // Two sources may report the same start.
+                let again = self.procs.get(e.pid).is_some_and(|p| p.started.is_some_and(|t| (e.at - t).num_seconds().abs() < 10));
+                if !again {
+                    self.tracker.forget(e.pid);
+                    self.frozen.remove(&e.pid);
+                }
                 self.procs.started(info);
                 self.agent_cache.remove(&e.pid);
                 self.procs.enrich(&mut e);
@@ -404,6 +467,8 @@ impl Engine {
             Category::NetworkConnection | Category::DnsQuery => self.on_network(&e, out),
             // A decoy read is its own alert; the credential rules would only repeat it.
             Category::FileAccess if self.on_access(&e, fx, out) => return,
+            // Walking past a folder (`find`, `dir`) reads no key in it; opening a file there still counts.
+            Category::FileAccess if e.target().is_some_and(|p| fx.is_folder(&p)) => return,
             _ => {}
         }
         self.on_rules(&e, fx, out);
@@ -493,6 +558,7 @@ impl Engine {
 
     fn on_file(&mut self, e: &Event, fx: &mut dyn Effects, out: &mut Output) {
         let Some(target) = e.target() else { return };
+        self.refreeze(e.pid, fx);
         let now = Instant::now();
         let op = match e.category {
             Category::FileRename => match e.get("SourceFilename") {
@@ -586,6 +652,23 @@ impl Engine {
 
     fn on_verdict(&mut self, pid: u32, v: Verdict, fx: &mut dyn Effects, out: &mut Output) {
         let image = self.procs.get(pid).map(|p| p.image.clone()).unwrap_or_default();
+        // One question per program: what its processes did before they froze is no news.
+        let root = self.program_root(pid, fx);
+        let answer = if out.detections.iter().any(|d| d.state == State::Held && ask::root_of(d) == root) {
+            Some(State::Held)
+        } else {
+            fx.answer(root)
+        };
+        let open = answer == Some(State::Held);
+        if v.is_weak() && answer.is_some() {
+            if open {
+                for p in fx.suspend(root) {
+                    self.frozen.insert(p, (root, Instant::now()));
+                }
+            }
+            tracing::info!(pid, root, ?answer, "weak ransomware evidence again; a person was asked about this run already");
+            return;
+        }
         let (kind, title) = match &v {
             Verdict::Canary { .. } => (Kind::Canary, "Ransomware canary file changed"),
             Verdict::Encryption { .. } => (Kind::Ransomware, "Ransomware behaviour: files encrypted"),
@@ -601,7 +684,7 @@ impl Engine {
                 d.evidence.insert("canary".into(), path.display().to_string());
                 d.evidence.insert("operation".into(), op.clone());
             }
-            Verdict::Encryption { files, encrypted, renames, new_extension, examples, simulated } => {
+            Verdict::Encryption { files, encrypted, renames, new_extension, examples, simulated, .. } => {
                 d.simulated = *simulated;
                 d.evidence.insert("files_changed".into(), files.to_string());
                 d.evidence.insert("files_encrypted".into(), encrypted.to_string());
@@ -619,8 +702,8 @@ impl Engine {
         } else if heuristic && self.learning() && !self.rule_flagged.contains(&image.to_ascii_lowercase()) && !fx.matches_rule(&image) {
             d.state = State::Learning;
         } else if self.cfg.stop_ransomware {
-            d.suspended = fx.suspend(pid);
-            d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+            let signer = if v.is_weak() { self.ask_first(pid, &image, fx) } else { None };
+            self.stop_or_ask(&mut d, root, open, signer, fx);
         } else {
             d.state = State::Alerted;
         }
@@ -679,6 +762,92 @@ impl Engine {
         }
     }
 
+    /// The top process of the running program `pid` belongs to: a browser is
+    /// many processes of one file, and half of it frozen helps nobody.
+    fn program_root(&self, pid: u32, fx: &mut dyn Effects) -> u32 {
+        let chain = self.procs.ancestry(pid);
+        let Some(me) = chain.first().filter(|p| !p.image.is_empty()) else { return pid };
+        let same = chain.iter().take_while(|p| p.image.eq_ignore_ascii_case(&me.image) && p.pid != self.own_pid);
+        same.filter(|p| p.pid == pid || fx.started(p.pid).is_some()).last().map_or(pid, |p| p.pid)
+    }
+
+    /// The signer of a program that weak evidence may only freeze, not stop.
+    /// Not for programs that run other people's code: their publisher signed
+    /// none of it. Not for the shell, service hosts and Al-Khandaq's own
+    /// window either: frozen for long they would lock the computer, or the
+    /// very place to answer.
+    fn ask_first(&self, pid: u32, image: &str, fx: &mut dyn Effects) -> Option<String> {
+        if image.is_empty()
+            || is_host(image)
+            || self.rule_flagged.contains(&image.to_ascii_lowercase())
+            || crate::procs::runs_others_code(image)
+            || fx.original_name(image).is_some_and(|n| crate::procs::runs_others_code(&n))
+        {
+            return None;
+        }
+        let signer = fx.signer_now(image).filter(|s| !s.trim().is_empty())?;
+        let named_ours = |p: &ProcessInfo| event::file_name(&p.image).is_some_and(|n| n.to_ascii_lowercase().starts_with("khandaq"));
+        let ours = self.procs.ancestry(pid).iter().any(|p| named_ours(p) && fx.own_program(&p.image));
+        (!ours && !fx.matches_rule(image)).then_some(signer)
+    }
+
+    /// Freezes: a `signer` means a person decides, else the automatic response
+    /// stops it. `open`: a person was already asked about this program.
+    fn stop_or_ask(&mut self, d: &mut Detection, root: u32, open: bool, signer: Option<String>, fx: &mut dyn Effects) {
+        let Some(signer) = signer else {
+            let target = if open { root } else { d.pid };
+            d.suspended = fx.suspend(target);
+            d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+            if open {
+                d.evidence.insert(ask::ROOT.into(), root.to_string());
+            }
+            return;
+        };
+        let here = fx.started(d.pid).is_some();
+        d.suspended = if here { fx.suspend(root) } else { Vec::new() };
+        if here && !d.suspended.contains(&d.pid) {
+            // It runs on and cannot be frozen, so there is no time to ask.
+            d.state = if d.suspended.is_empty() { State::Failed } else { State::Suspended };
+            return;
+        }
+        d.evidence.insert(ask::SIGNED_BY.into(), signer);
+        d.evidence.insert(ask::ROOT.into(), root.to_string());
+        d.started = d.suspended.iter().chain([&root]).filter_map(|p| Some((*p, fx.started(*p)?))).collect();
+        if here {
+            d.state = State::Held;
+            self.watch_frozen(d);
+        } else {
+            d.state = State::Ended;
+            d.level = "medium".into();
+        }
+    }
+
+    /// Notices when something other than an answer resumes `d`'s processes.
+    fn watch_frozen(&mut self, d: &Detection) {
+        if d.state == State::Held {
+            let root = ask::root_of(d);
+            self.frozen.extend(d.suspended.iter().map(|p| (*p, (root, Instant::now()))));
+        }
+    }
+
+    /// A frozen process changes files: whoever runs as the same user can
+    /// resume it, but not answer for the person. Freezes it again.
+    fn refreeze(&mut self, pid: u32, fx: &mut dyn Effects) {
+        let Some(&(root, since)) = self.frozen.get(&pid) else { return };
+        // Events from before the freeze arrive late.
+        if since.elapsed() < LATE_EVENTS {
+            return;
+        }
+        if fx.answer(root) == Some(State::Held) {
+            tracing::warn!(pid, root, "a program frozen for a decision was resumed by something else; frozen again");
+            for p in fx.suspend(root) {
+                self.frozen.insert(p, (root, Instant::now()));
+            }
+        } else {
+            self.frozen.retain(|_, (r, _)| *r != root);
+        }
+    }
+
     fn detection(&self, pid: u32, kind: Kind, title: &str, level: &str, summary: &str) -> Detection {
         let chain = self.procs.ancestry(pid);
         let me = chain.first();
@@ -705,6 +874,7 @@ impl Engine {
             evidence: Default::default(),
             state: State::Alerted,
             suspended: Vec::new(),
+            started: Default::default(),
             quarantined: None,
             simulated: me.is_some_and(|p| p.cmdline.contains("khandaq-simulation")),
             attack: Vec::new(),
@@ -737,34 +907,40 @@ pub fn finding(d: &Detection) -> Finding {
     let name = event::file_name(&d.image).unwrap_or("a program");
     let response = match d.state {
         State::Suspended => " It was frozen and will be stopped.",
+        State::Ended => " It closed before it could be frozen.",
         State::Contained => " It was stopped.",
         State::Learning => " Learning mode: it was not stopped.",
         State::Failed => " It could not be stopped.",
         _ => "",
     };
-    let mut f =
-        Finding::new(MONITOR_ID, Domain::Software, severity, status, format!("{name} (process {}) {}.{response}", d.pid, d.summary))
-            .key(
-                "sum.av.behaviour.detected",
-                &[
-                    ("process", name),
-                    ("pid", &d.pid.to_string()),
-                    ("title", &d.title),
-                    ("author", &d.rule_author),
-                    ("state", state_name(d.state)),
-                ],
-            )
-            .evidence("detection_id", &d.id)
-            .evidence("kind", kind_name(d.kind))
-            .evidence("title", &d.title)
-            .evidence("rule", if d.rule_id.is_empty() { &d.title } else { &d.rule_id })
-            .evidence("rule_author", &d.rule_author)
-            .evidence("rule_license", &d.rule_license)
-            .evidence("process", name)
-            .evidence("pid", d.pid)
-            .evidence("path", &d.image)
-            .evidence("tree", d.tree_label())
-            .evidence("response", state_name(d.state));
+    let pid = d.pid.to_string();
+    let summary = if d.state == State::Held {
+        format!("{name} (process {pid}) is frozen until you decide: it changed many files the way ransomware does")
+    } else {
+        format!("{name} (process {pid}) {}.{response}", d.summary)
+    };
+    let f = Finding::new(MONITOR_ID, Domain::Software, severity, status, summary);
+    let f = if d.state == State::Held {
+        f.key("sum.av.behaviour.held", &[("process", name), ("pid", &pid)])
+            .remediation("Open it in Al-Khandaq and choose \"Let it continue\" or \"Stop it\". It stays frozen until then.")
+    } else {
+        f.key(
+            "sum.av.behaviour.detected",
+            &[("process", name), ("pid", &pid), ("title", &d.title), ("author", &d.rule_author), ("state", state_name(d.state))],
+        )
+    };
+    let mut f = f
+        .evidence("detection_id", &d.id)
+        .evidence("kind", kind_name(d.kind))
+        .evidence("title", &d.title)
+        .evidence("rule", if d.rule_id.is_empty() { &d.title } else { &d.rule_id })
+        .evidence("rule_author", &d.rule_author)
+        .evidence("rule_license", &d.rule_license)
+        .evidence("process", name)
+        .evidence("pid", d.pid)
+        .evidence("path", &d.image)
+        .evidence("tree", d.tree_label())
+        .evidence("response", state_name(d.state));
     if !d.attack.is_empty() {
         f = f.evidence("attack", d.attack.join(","));
     }
@@ -782,6 +958,8 @@ pub fn state_name(s: State) -> &'static str {
         State::Alerted => "alerted",
         State::Learning => "learning",
         State::Suspended => "suspended",
+        State::Held => "held",
+        State::Ended => "ended",
         State::Contained => "contained",
         State::Released => "released",
         State::Failed => "failed",
@@ -857,12 +1035,27 @@ impl Monitor for BehaviourMonitor {
     }
 
     fn run(&self, _ctx: &CheckContext, sink: &dyn EventSink, stop: &StopToken) -> Result<(), CheckError> {
+        ask::settle();
         // Turned off: idle, re-reading the settings every minute.
+        let mut removed_under = None;
         while !AvConfig::load().behaviour.enabled {
-            store::save_status(&store::Status { running: false, checked_at: Some(UtcTimestamp::now()), ..Default::default() });
-            if AvConfig::load().behaviour.canaries {
+            // What Windows refused is kept, so turning protection back on does not try it all again.
+            let last = store::load_status();
+            let canaries = last.canaries.into_iter().filter(|c| c.state == canary::State::Blocked).collect();
+            store::save_status(&store::Status {
+                running: false,
+                canaries,
+                refused_under: last.refused_under,
+                checked_at: Some(UtcTimestamp::now()),
+                ..Default::default()
+            });
+            // Under Controlled folder access one try per change of its settings, not one a minute.
+            let guard = crate::folder_access::settings();
+            if AvConfig::load().behaviour.canaries && (guard.is_none() || guard != removed_under) {
                 canary::remove(&canary::folders());
+                removed_under = guard;
             }
+            ask::settle();
             // Nothing watches them while protection is off.
             canary::remove_decoys();
             if stop.wait(Duration::from_secs(60)) {
@@ -873,6 +1066,10 @@ impl Monitor for BehaviourMonitor {
         run_engine(cfg, RunOptions::default(), sink, stop, |d| {
             if let Err(e) = store::record(d.clone()) {
                 tracing::warn!(error = %e, "could not record a behaviour detection");
+                if d.state == State::Held {
+                    // A question nobody can see is never answered: do not leave it frozen.
+                    contain::kill_tree(ask::root_of(d));
+                }
             }
         })
     }
@@ -883,6 +1080,19 @@ impl Monitor for BehaviourMonitor {
 pub struct RunOptions {
     /// Plant canaries here instead of the people's folders (and no decoys).
     pub canary_folders: Option<Vec<PathBuf>>,
+}
+
+/// Places the canaries in `folders`, leaving alone what Windows refused in
+/// `last` while its Controlled folder access settings are still the same.
+fn plant_canaries(status: &mut store::Status, folders: &[PathBuf], simulated: bool, last: store::Status) {
+    let guard = if simulated { None } else { crate::folder_access::settings() };
+    let before = if guard.is_some() && guard == last.refused_under { last.canaries } else { Vec::new() };
+    status.canaries = canary::plant_guarded(folders, guard.is_some(), &before);
+    status.refused_under = guard.filter(|_| status.canaries.iter().any(|c| c.state == canary::State::Blocked));
+}
+
+fn placed(status: &store::Status) -> impl Iterator<Item = PathBuf> + '_ {
+    status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone())
 }
 
 /// The monitor body, shared with `khandaq-agent simulate` (which runs it
@@ -914,7 +1124,7 @@ pub fn run_engine(
         None if cfg.canaries => canary::folders(),
         None => Vec::new(),
     };
-    status.canaries = canary::plant(&folders);
+    plant_canaries(&mut status, &folders, simulated, store::load_status());
     // macOS reports no file reads (see `sources`), so a decoy there would catch nothing.
     let decoys = match (cfg.decoys && !cfg!(target_os = "macos"), simulated) {
         (true, false) => canary::plant_decoys(),
@@ -929,7 +1139,7 @@ pub fn run_engine(
     engine.decoys = decoys.iter().map(|d| d.path.display().to_string().to_lowercase()).collect();
     let files = decoys.iter().map(|d| d.path.display().to_string()).collect();
     let watch = sources::ReadWatch::new(engine.rules.read_needles(), files);
-    engine.tracker.set_canaries(status.canaries.iter().filter(|c| c.state == canary::State::Ok).map(|c| c.path.clone()));
+    engine.tracker.set_canaries(placed(&status));
     // The lists only, not the whole YARA engine (compiling rules is costly).
     let iocs = crate::ioc::IocSet::load_with(crate::content::active_iocs(&crate::content::content_dir()).as_deref(), &config::iocs_dir());
     engine.set_c2(&iocs.c2_ips);
@@ -940,6 +1150,9 @@ pub fn run_engine(
         cmdline: p.cmd,
         ..Default::default()
     }));
+
+    // Still frozen from before a restart of the agent.
+    store::load().iter().for_each(|d| engine.watch_frozen(d));
 
     let (tx, rx) = mpsc::sync_channel::<Event>(QUEUE);
     let started = sources::start(tx, stop, &engine.cfg, &watch);
@@ -1001,9 +1214,18 @@ pub fn run_engine(
         }
         if last_housekeeping.elapsed() >= Duration::from_secs(60) {
             last_housekeeping = Instant::now();
+            ask::settle();
             canary::verify(&mut status.canaries);
-            if status.canaries.iter().any(|c| c.state != canary::State::Ok && c.state != canary::State::Failed) {
-                status.canaries = canary::plant(&folders);
+            let guard = if simulated { None } else { crate::folder_access::settings() };
+            if status.canaries.iter().any(|c| match c.state {
+                canary::State::Ok | canary::State::Failed => false,
+                // Allowed since, or Controlled folder access turned off.
+                canary::State::Blocked => guard != status.refused_under,
+                canary::State::Missing | canary::State::Changed => true,
+            }) {
+                let last = status.clone();
+                plant_canaries(&mut status, &folders, simulated, last);
+                engine.tracker.set_canaries(placed(&status));
             }
             let fresh = AvConfig::load().behaviour;
             if !fresh.enabled {

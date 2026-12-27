@@ -11,6 +11,8 @@ import { call, elevate, errorOf, userUpdates } from "./api.js";
 import { append, clear, diamond, glyph, h, icon, mono, sev } from "./dom.js";
 import { clock, date, isoDay, when } from "./format.js";
 import { lang, t } from "./i18n.js";
+import { isExpert } from "./mode.js";
+import { headline } from "./model.js";
 import { commandBlock, restartChoices } from "./remedy.js";
 import { fixOutcome } from "./notices.js";
 import { afterAnimation, closeDialog, duration, exit, indeterminate, wireDialog } from "./motion.js";
@@ -305,7 +307,7 @@ function showPlan(ctx, planned, args = {}) {
     plan.reboot_may_be_required ? h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, h("b", {}, t("plan.reboot")), " ", t("plan.reboot_detail"))) : null,
     (plan.warnings || []).map((w) => h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, w))),
     empty ? null : (plan.args?.run ? h("p", { class: "rs-muted" }, t("plan.undo_note")) : null),
-    planned.planned_by ? h("p", { class: "rs-muted" }, t("plan.planned_by", { who: planned.planned_by.account })) : null,
+    planned.planned_by && isExpert(ctx) ? h("p", { class: "rs-muted" }, t("plan.planned_by", { who: planned.planned_by.account })) : null,
     empty ? null : h("p", { class: "rs-muted" }, t("plan.expires", { time: clock(planned.expires_at) })),
     empty ? null : h("p", { class: "rs-muted line admin-note" }, icon("shield"), h("span", {}, t(ctx.info.os === "linux" ? "plan.needs_admin_linux" : "plan.needs_admin"))),
   ];
@@ -529,7 +531,7 @@ const OUTCOME_GLYPH = { succeeded: "ok", partial: "warn", failed: "bad", cancell
 function showOutcome(ctx, plan, outcome) {
   const done = sev(OUTCOME_GLYPH[outcome.status] || "info", t(`outcome.${outcome.status}`));
   if (outcome.status === "succeeded") done.classList.add("success");
-  fixOutcome(ctx, planTitle(ctx, plan), outcome.status);
+  fixOutcome(ctx, planTitle(ctx, plan), outcome.status, outcome.finished_at);
   const body = [
     h("div", { class: "line" }, done,
       mono(`${clock(outcome.started_at)}–${clock(outcome.finished_at)}`, "rs-muted")),
@@ -567,7 +569,7 @@ export function decide(ctx, finding, kind = "risk") {
     h("form", { method: "dialog" },
       h("h2", { class: "title", id: "dec-h" }, t(`decide.${kind}.title`)),
       h("p", {}, t(`decide.${kind}.body`)),
-      h("div", { class: "rs-state" }, h("span", { class: "line" }, glyph(finding.level), finding.summary), h("small", { class: "rs-mono rs-muted" }, finding.check_id, subject ? ` · ${subject}` : "")),
+      h("div", { class: "rs-state" }, h("span", { class: "line" }, glyph(finding.level), headline(finding)), isExpert(ctx) ? h("small", { class: "rs-mono rs-muted" }, finding.check_id, subject ? ` · ${subject}` : "") : null),
       siblings ? h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, t("decide.covers_all", { n: siblings }))) : null,
       h("label", { class: "field", for: "dec-by" }, h("span", {}, t("decide.by")), name),
       h("label", { class: "field", for: "dec-note" }, h("span", {}, t("decide.note")), note),

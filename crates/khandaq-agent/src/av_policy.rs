@@ -129,6 +129,7 @@ mod tests {
         let r = AvResponsePolicy::default();
         assert!(r.decide(&plan("av.quarantine", &[]), UtcTimestamp::now()).is_some());
         assert!(r.decide(&plan("av.delete", &[]), UtcTimestamp::now()).is_none());
+        assert!(r.decide(&plan("av.folder_access.allow", &[]), UtcTimestamp::now()).is_none(), "only a person allows it");
         assert!(r.decide(&plan("av.behaviour.contain", &[("id", "1-2")]), UtcTimestamp::now()).is_some());
         assert!(
             r.decide(&plan("av.behaviour.release", &[("id", "1-2")]), UtcTimestamp::now()).is_none(),

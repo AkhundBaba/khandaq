@@ -208,6 +208,18 @@ pub(crate) fn assess_profiles(meta: &CheckMeta, profiles: &[SavedProfile]) -> Ve
     }
 }
 
+/// No connection could be read. `refused`: an adapter is connected, but Windows would not say
+/// to what (it asks for location access), which must never read as "not connected".
+#[cfg_attr(not(windows), allow(dead_code))] // reached from the Windows probe and tests only
+fn assess_no_connection(meta: &CheckMeta, refused: bool) -> Finding {
+    if refused {
+        meta.error("Wi-Fi is connected, but Windows did not allow reading how it is encrypted (location access is off)")
+            .key("sum.net.wifi.encryption.refused", &[])
+    } else {
+        meta.not_applicable("Not connected to a Wi-Fi network").key("sum.common.no_wifi_connection", &[])
+    }
+}
+
 #[cfg(windows)]
 mod sys {
     use std::collections::BTreeMap;
@@ -279,7 +291,9 @@ mod sys {
             Open::Ready(c, i) => (c, i),
             Open::NoWlan(why, key) => return Ok(vec![meta.not_applicable(why).key(key, &[])]),
         };
+        const ERROR_ACCESS_DENIED: u32 = 5;
         let mut out = Vec::new();
+        let mut refused = false;
         for (guid, desc, connected) in &ifaces {
             if !connected {
                 continue;
@@ -288,7 +302,8 @@ mod sys {
             let mut data: *mut core::ffi::c_void = std::ptr::null_mut();
             let code = unsafe { WlanQueryInterface(client.0, guid, wlan_intf_opcode_current_connection, None, &mut size, &mut data, None) };
             if code != 0 {
-                // The interface can drop its connection between enumeration and query.
+                // Otherwise the interface dropped its connection between enumeration and query.
+                refused |= code == ERROR_ACCESS_DENIED;
                 continue;
             }
             let conn = unsafe {
@@ -307,7 +322,7 @@ mod sys {
             out.push(assess_connection(meta, &conn));
         }
         if out.is_empty() {
-            out.push(meta.not_applicable("Not connected to a Wi-Fi network").key("sum.common.no_wifi_connection", &[]));
+            out.push(super::assess_no_connection(meta, refused));
         }
         Ok(out)
     }
@@ -357,6 +372,13 @@ mod sys {
 mod tests {
     use super::*;
     use crate::test_meta;
+
+    #[test]
+    fn a_refused_query_is_not_a_missing_connection() {
+        let m = test_meta(Severity::High);
+        assert_eq!(assess_no_connection(&m, true).status, khandaq_core::Status::Error);
+        assert_eq!(assess_no_connection(&m, false).status, khandaq_core::Status::NotApplicable);
+    }
 
     #[test]
     fn workstations_only() {

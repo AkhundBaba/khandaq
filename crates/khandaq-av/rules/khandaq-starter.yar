@@ -47,10 +47,13 @@ rule KQ_Double_Extension_Executable
         filename matches /\.(pdf|docx?|xlsx?|pptx?|rtf|txt|csv|jpe?g|png|gif|bmp|mp[34]|avi|mov|wav|zip|rar|7z|html?)[ _.\-]*\.(exe|scr|com|pif|cpl|msi|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|lnk)$/is
         and (
             uint16(0) == 0x5A4D                                   // PE
-            or extension matches /^(bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1)$/
+            or extension matches /^(bat|cmd|vbs|vbe|jse|wsf|hta|ps1)$/
+            // npm packages carry modules called "index.doc.js"; nobody opens those by hand.
+            or (extension == "js" and not filepath matches /[\\\/]node_modules[\\\/]/i)
             // Windows names its "Recent items" shortcuts after the file
-            // opened ("report.pdf.lnk"): only shortcuts elsewhere count.
-            or (extension == "lnk" and not filepath matches /Microsoft.(Windows|Office).Recent./i)
+            // opened ("report.pdf.lnk"), and Word does the same in its own
+            // recovery folders: only shortcuts elsewhere count.
+            or (extension == "lnk" and not filepath matches /Microsoft.(Windows|Office).Recent.|\\AppData\\Roaming\\Microsoft\\Word\\/i)
         )
 }
 

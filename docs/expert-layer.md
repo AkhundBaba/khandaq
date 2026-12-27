@@ -107,15 +107,14 @@ the rescan are the existing path.
 
 ## 5. Drift
 
-After each tick the agent compares each check that ran with its baseline: the
-last state in which every finding of that check passed. A check whose
-baseline passed and which now fails or warns raises a **regressed** event; a
-configuration check (admins, hardening, firewall, DNS, proxy, hosts, SSH,
-Defender exclusions, root certificates) that still passes but whose evidence
-changed raises a **changed** event. A check with no baseline (first run, or
+After each tick the agent compares each check that ran with its baseline:
+whether it passed, and the items it saw (`Finding::watched`). A check whose
+baseline passed and which now fails or warns raises a **regressed** event; an
+item added, removed or altered raises a **changed** event that names it. A check with no baseline (first run, or
 never passed) raises nothing, so drift is distinct from first-run findings.
-Events are `agent.drift` findings in the existing events table and status
-`new_problems`, so the tray notifies as it does for monitor events.
+Events are `agent.drift` findings in the existing events table. A changed item
+is also in the status' `new_problems`; a regression is not, since the scan names
+that problem itself.
 
 ## 6. "I think I've been hacked"
 
@@ -156,9 +155,9 @@ IT) are static text in all three UI languages.
 - No administrator override of the detected role; Windows reads the battery
   only (no SMBIOS chassis type), so a desktop on a UPS that reports a system
   battery is taken for a laptop.
-- Drift "changed" fingerprints the evidence of configuration checks; a check
-  that puts a volatile value in passing evidence would be noisy and should be
-  taken off `CONFIG_CHECKS`. Drift is not sent to the webhook.
+- Drift sees only the items a check gives it with `Finding::watch`, and the
+  evidence of passing `os.hardening.*` and `os.ssh.*` checks; a volatile evidence
+  value there belongs in `NOT_SETTINGS`. Drift is not sent to the webhook.
 - The real registry and sysctl stores are not exercised by tests (that would
   change the test machine); rollback is tested with an in-memory store, both
   directly and end to end over IPC.

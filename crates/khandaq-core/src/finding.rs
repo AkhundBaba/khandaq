@@ -4,6 +4,7 @@ use khandaq_time::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::action::FixRef;
+pub use crate::expert::drift::{Watch, Watched, watch_all};
 
 /// The checks that report pending updates; both list winget's.
 pub const UPDATE_CHECKS: [&str; 2] = ["os.update.pending", "sw.winget.upgrades"];
@@ -184,6 +185,47 @@ pub struct Finding {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub references: Vec<String>,
     pub observed_at: UtcTimestamp,
+    /// The items behind this finding whose change is news (tasks, services,
+    /// certificates), for [`crate::expert::drift`]. In memory only: never in a
+    /// report, the history or anything that leaves the agent.
+    #[serde(skip)]
+    pub watched: Vec<Watched>,
+}
+
+/// Summary arguments that measure a problem: "Only 33 GB free" and "Only 31 GB
+/// free" are one problem.
+const MEASURES: &[&str] = &[
+    "age",
+    "cache",
+    "days",
+    "ext_size",
+    "free",
+    "hours",
+    "line",
+    "memory",
+    "percent",
+    "pct",
+    "reclaimable",
+    "secs",
+    "size",
+    "spare",
+    "temp",
+    "total",
+    "used",
+];
+
+/// Arguments that say how many things a problem covers, the most telling first.
+const COUNTS: &[&str] = &["flagged", "count", "n"];
+
+/// Whether the problem named `now` was already there as `before` (both from
+/// [`Finding::identity`]): the same item, covering no more things than it did.
+pub fn same_problem(before: &str, now: &str) -> bool {
+    let split = |s: &str| match s.split_once('\u{1f}') {
+        Some((item, n)) => (item.to_owned(), n.parse::<u64>().ok()),
+        None => (s.to_owned(), None),
+    };
+    let ((a, was), (b, is)) = (split(before), split(now));
+    a == b && was.zip(is).is_none_or(|(was, is)| is <= was)
 }
 
 impl Finding {
@@ -201,7 +243,14 @@ impl Finding {
             fix: None,
             references: Vec::new(),
             observed_at: UtcTimestamp::now(),
+            watched: Vec::new(),
         }
+    }
+
+    /// Adds an item whose change is news.
+    pub fn watch(mut self, item: Watched) -> Self {
+        self.watched.push(item);
+        self
     }
 
     pub fn evidence(mut self, key: impl Into<String>, value: impl ToString) -> Self {
@@ -248,6 +297,29 @@ impl Finding {
     /// item (the `subject` evidence), or its text when it names no item.
     pub fn problem_key(&self) -> (String, String) {
         (self.check_id.clone(), self.evidence.get("subject").cloned().unwrap_or_else(|| self.summary.clone()))
+    }
+
+    /// Which of its check's problems this is, for telling a new one from one
+    /// that only reads differently: its `subject`, else its summary key with
+    /// the arguments that name something. Measurements are left out (`~`) and
+    /// a count follows after `\u{1f}`; compare with [`same_problem`].
+    pub fn identity(&self) -> String {
+        if let Some(subject) = self.evidence.get("subject") {
+            return subject.clone();
+        }
+        let Some(m) = &self.summary_key else { return self.summary.clone() };
+        let mut item = m.key.clone();
+        for (k, v) in &m.args {
+            match k.as_str() {
+                k if COUNTS.contains(&k) => {}
+                k if MEASURES.contains(&k) => item.push_str("|~"),
+                k => item.push_str(&format!("|{k}={v}")),
+            }
+        }
+        match COUNTS.iter().find_map(|c| m.args.get(*c)) {
+            Some(n) => format!("{item}\u{1f}{n}"),
+            None => item,
+        }
     }
 
     /// The item this finding counts as: [`Self::problem_key`], except that
@@ -301,6 +373,22 @@ mod tests {
         assert_eq!(f.remedy, None);
         assert_eq!(f.remediation.as_deref(), Some("Turn it on"));
         assert!(!serde_json::to_string(&f).unwrap().contains("remedy"));
+    }
+
+    #[test]
+    fn a_problem_is_known_by_what_it_is_about_not_by_its_numbers() {
+        let f =
+            |key: &str, args: &[(&str, &str)]| Finding::new("c", Domain::Os, Severity::Low, Status::Warn, "text").key(key, args).identity();
+        let low = |free| f("sum.free", &[("drive", "C:"), ("free", free), ("percent", "9")]);
+        assert!(same_problem(&low("33 GB"), &low("31 GB")));
+        assert!(!same_problem(&low("33 GB"), &f("sum.free", &[("drive", "D:"), ("free", "33 GB"), ("percent", "9")])));
+        let port = |p| f("sum.port", &[("port", p), ("proto", "tcp")]);
+        assert!(!same_problem(&port("3389"), &port("445")));
+        let jobs = |n, flagged| f("sum.cron", &[("n", n), ("flagged", flagged)]);
+        assert!(same_problem(&jobs("9", "2"), &jobs("12", "1")), "fewer than before is not new");
+        assert!(!same_problem(&jobs("9", "2"), &jobs("9", "3")), "one more is");
+        let named = Finding::new("c", Domain::Os, Severity::Low, Status::Warn, "72 flaws").evidence("subject", "App");
+        assert_eq!(named.identity(), "App");
     }
 
     #[test]
