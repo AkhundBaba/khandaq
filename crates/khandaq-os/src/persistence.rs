@@ -117,6 +117,12 @@ pub struct Entry {
 /// Info finding per entry; Low warning when `flag` finds something. Per-user
 /// entries name their user and carry `subject` = `user\name`; `coverage`
 /// says whose per-user locations were read.
+fn has_guid(name: &str) -> bool {
+    name.split('{')
+        .skip(1)
+        .any(|rest| rest.split_once('}').is_some_and(|(id, _)| id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')))
+}
+
 pub fn list_entries(
     meta: &CheckMeta,
     kind: &str,
@@ -160,8 +166,10 @@ pub fn list_entries(
                 ),
                 None => meta.pass(label).key(format!("sum.os.persistence.{id}.{entry}"), &args),
             };
-            // A RunOnce entry goes away by itself once it has run.
-            let watch = if e.location.ends_with("RunOnce") { Watch::Once } else { Watch::Item };
+            // A RunOnce entry goes away by itself once it has run, and so does a task its program
+            // names with a new GUID each time (Windows' own `\SoftLanding\...DeferralTask-{...}`).
+            let comes_and_goes = e.location.ends_with("RunOnce") || (e.location.starts_with('\\') && has_guid(&e.name));
+            let watch = if comes_and_goes { Watch::Once } else { Watch::Item };
             let item = Watched::new(format!("{}|{}|{}", e.user.as_deref().unwrap_or_default(), e.location, e.name), &e.name)
                 .user(e.user.as_deref())
                 .state("command", &e.command)
@@ -400,7 +408,8 @@ pub(crate) mod live {
     pub(crate) mod tasks {
         use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
         use windows::Win32::System::TaskScheduler::{
-            IExecAction, ITaskFolder, ITaskService, TASK_ACTION_EXEC, TASK_ACTION_TYPE, TASK_ENUM_HIDDEN, TaskScheduler,
+            IComHandlerAction, IExecAction, ITaskFolder, ITaskService, TASK_ACTION_COM_HANDLER, TASK_ACTION_EXEC, TASK_ACTION_TYPE,
+            TASK_ENUM_HIDDEN, TaskScheduler,
         };
         use windows::Win32::System::Variant::{VARIANT, VT_I4};
         use windows::core::{BSTR, Interface};
@@ -504,8 +513,14 @@ pub(crate) mod live {
                     let action = actions.get_Item(i)?;
                     let mut kind = TASK_ACTION_TYPE::default();
                     action.Type(&mut kind)?;
+                    if kind == TASK_ACTION_COM_HANDLER {
+                        let mut class = BSTR::new();
+                        action.cast::<IComHandlerAction>()?.ClassId(&mut class)?;
+                        parts.push(format!("(COM handler {})", class.display()));
+                        continue;
+                    }
                     if kind != TASK_ACTION_EXEC {
-                        parts.push("(COM handler or other non-exec action)".to_string());
+                        parts.push("(not a program: another kind of action)".to_string());
                         continue;
                     }
                     let exec: IExecAction = action.cast()?;
@@ -672,6 +687,35 @@ mod tests {
         let f = list_entries(&m, "Run entry", &[], Some(&Coverage::current_user_only()), |_| None);
         assert_eq!((f[0].status, f[0].evidence["scope"].as_str()), (Status::Pass, "current user only"));
         assert!(f[0].summary.contains("current user only"));
+    }
+
+    #[test]
+    fn a_task_with_a_random_name_comes_and_goes_but_not_with_another_action() {
+        use khandaq_core::expert::drift;
+        let m = meta("os.persistence.scheduled_tasks");
+        let task = |name: &str, command: &str| entry(r"\S", &format!(r"\S\{name}"), command, None);
+        let run = |e: &[Entry]| khandaq_core::CheckRun {
+            check_id: m.id.into(),
+            title: m.title.into(),
+            duration_ms: 0,
+            findings: list_entries(&m, "Scheduled task", e, None, |_| None),
+        };
+        let now = khandaq_time::UtcTimestamp::now();
+        let (stays, com) = (task("Stays", "s.exe"), "(COM handler {AF28889E-B0FD-494C-9FB0-D3B058A96B34})");
+        let first = task("Deferral-{83c5dc30-78a5-44ab-a2ad-8e2ff200e81e}", com);
+        let (_, base) = drift::compare(None, &run(&[stays.clone(), first]), now);
+        // Gone in one scan, back under another name in the next.
+        let (d, base) = drift::compare(base.as_ref(), &run(std::slice::from_ref(&stays)), now);
+        assert_eq!(d, []);
+        let back = |command: &str| run(&[stays.clone(), task("Deferral-{3ecf3c60-80fb-49d7-b3dd-da91d2b7b312}", command)]);
+        assert_eq!(drift::compare(base.as_ref(), &back(com), now).0, []);
+        // Another program under that name, a new random name and an ordinary task going away are news.
+        for command in ["evil.exe", "(COM handler {00000000-B0FD-494C-9FB0-D3B058A96B34})"] {
+            assert_eq!(drift::compare(base.as_ref(), &back(command), now).0[0].kind, drift::DriftKind::Altered, "{command}");
+        }
+        let d = drift::compare(base.as_ref(), &run(&[task("New-{3ecf3c60-80fb-49d7-b3dd-da91d2b7b312}", com)]), now).0;
+        assert_eq!(d.iter().map(|d| d.kind).collect::<Vec<_>>(), [drift::DriftKind::Added, drift::DriftKind::Removed]);
+        assert!(!has_guid("{x}") && !has_guid("a{83c5dc30") && has_guid("a_{B2FE1952-0186-46C3-BAEC-A80AA35AC5B8}"));
     }
 
     #[test]
