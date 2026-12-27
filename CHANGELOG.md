@@ -3,7 +3,7 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## Unreleased
+## 1.2.0
 
 - Findings checked against a real personal PC, and corrected. Signed-out service
   and sandbox accounts no longer raise "profiles not checked" (they are named in
@@ -98,6 +98,9 @@ Versions follow [semantic versioning](https://semver.org/).
   drive) are reported as "not checked (reached through a link)" by the per-user
   checks instead of passing. Canary files and the Startup-item rename are now
   written through handles as well.
+
+- Security fix in a library: Wasmtime 48.0.12, which the YARA-X scanner uses,
+  fixes RUSTSEC-2026-0691, -0692 and -0693.
 
 ## 1.1.0
 

@@ -880,7 +880,7 @@ fn demo_self_update() -> khandaq_core::selfupdate::SelfUpdateStatus {
         disabled: None,
         phase: UpdatePhase::Available,
         available: Some(AvailableRelease {
-            version: "1.1.0".into(),
+            version: "1.3.0".into(),
             notes: Some("Faster scans, Windows 11 25H2 checks, and fixes.".into()),
             notes_url: None,
             size_bytes: 19_400_000,
