@@ -26,6 +26,11 @@ Versions follow [semantic versioning](https://semver.org/).
   network hands out are a note, not a possible intrusion; ones typed in by hand
   still count. A new start-up item is now reported even while its check already
   has another problem.
+- Scheduled tasks that Windows deletes and makes again under a new random name are
+  no longer reported as removed and new. A task that runs a Windows component now
+  names it, so another one in its place is reported.
+- Al-Khandaq no longer warns about its own database while it is kept at its size
+  limit, only when it grows well past it.
 - "New problems" counts only problems that were not there before: another
   number or wording of a known one is not new, and a check that starts failing is
   no longer counted twice. A notification's number equals the list it opens.
