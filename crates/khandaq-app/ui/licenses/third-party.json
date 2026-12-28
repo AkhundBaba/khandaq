@@ -2553,7 +2553,7 @@
 },
 {
 "name": "lzma-rust2",
-"version": "0.26.0",
+"version": "0.27.0",
 "license": "Apache-2.0",
 "repository": "https://github.com/hasenbanck/lzma-rust2/",
 "texts": [
@@ -3649,7 +3649,7 @@
 },
 {
 "name": "rpassword",
-"version": "7.5.5",
+"version": "8.0.0",
 "license": "Apache-2.0",
 "repository": "https://github.com/conradkleinespel/rpassword",
 "texts": [
@@ -4046,7 +4046,7 @@
 },
 {
 "name": "sevenz-rust2",
-"version": "0.28.0",
+"version": "0.30.0",
 "license": "Apache-2.0",
 "repository": "https://github.com/hasenbanck/sevenz-rust",
 "texts": [
