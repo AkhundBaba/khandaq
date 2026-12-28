@@ -21,13 +21,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 10
     groups:
-      # At most two PRs a week (each one a full CI run): patch and minor bumps
-      # together, majors together. If one major breaks the build, fix it in that
-      # PR or comment `@dependabot ignore <dependency> major version` on it.
-      cargo-minor:
-        update-types: [minor, patch]
-      cargo-major:
-        update-types: [major]
+      # One PR a week (one full CI run, one notices regeneration): separate
+      # groups all touch Cargo.lock and the notices, so they always conflicted.
+      # Security updates still come at once, outside this schedule. If a major
+      # bump breaks the build, fix it in that PR or comment
+      # `@dependabot ignore <dependency> major version` on it.
+      cargo:
+        patterns: ["*"]
 
   - package-ecosystem: cargo
     directory: /fuzz
