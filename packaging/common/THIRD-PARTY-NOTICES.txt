@@ -184,7 +184,7 @@ Rust crates (658):
   futures-core 0.3.34  (MIT OR Apache-2.0)
   futures-executor 0.3.34  (MIT OR Apache-2.0)
   futures-io 0.3.34  (MIT OR Apache-2.0)
-  futures-lite 2.6.1  (Apache-2.0 OR MIT)
+  futures-lite 2.7.0  (Apache-2.0 OR MIT)
   futures-macro 0.3.34  (MIT OR Apache-2.0)
   futures-sink 0.3.34  (MIT OR Apache-2.0)
   futures-task 0.3.34  (MIT OR Apache-2.0)
@@ -275,7 +275,7 @@ Rust crates (658):
   leb128fmt 0.1.0  (MIT OR Apache-2.0)
   libappindicator 0.9.0  (Apache-2.0 OR MIT)
   libappindicator-sys 0.9.0  (Apache-2.0 OR MIT)
-  libc 0.2.191  (MIT OR Apache-2.0)
+  libc 0.2.192  (MIT OR Apache-2.0)
   libdbus-sys 0.2.7  (Apache-2.0 OR MIT)
   libloading 0.7.4  (ISC)
   libm 0.2.16  (MIT)
@@ -290,7 +290,7 @@ Rust crates (658):
   logos-derive 0.16.1  (MIT OR Apache-2.0)
   lzma-rust2 0.26.0  (Apache-2.0)
   lzxd 0.2.7  (MIT OR Apache-2.0)
-  mac-notification-sys 0.6.15  (MIT OR Apache-2.0)
+  mac-notification-sys 0.6.16  (MIT OR Apache-2.0)
   mach2 0.6.0  (BSD-2-Clause OR MIT OR Apache-2.0)
   markup5ever 0.39.0  (MIT OR Apache-2.0)
   matchers 0.2.0  (MIT)
@@ -307,7 +307,7 @@ Rust crates (658):
   minimal-lexical 0.2.1  (MIT OR Apache-2.0)
   miniz_oxide 0.8.9  (MIT OR Zlib OR Apache-2.0)
   miniz_oxide 0.9.1  (MIT OR Zlib OR Apache-2.0)
-  mio 1.2.4  (MIT)
+  mio 1.2.6  (MIT)
   moxcms 0.8.1  (BSD-3-Clause OR Apache-2.0)
   muda 0.20.0  (Apache-2.0 OR MIT)
   muda 0.21.2  (Apache-2.0 OR MIT)
@@ -315,8 +315,8 @@ Rust crates (658):
   nix 0.31.3  (MIT)
   nom 7.1.3  (MIT)
   nom 8.0.0  (MIT)
-  notify 9.0.0  (CC0-1.0)
-  notify-rust 4.19.0  (MIT OR Apache-2.0)
+  notify 9.0.1  (CC0-1.0)
+  notify-rust 4.19.1  (MIT OR Apache-2.0)
   notify-types 2.3.1  (MIT OR Apache-2.0)
   ntapi 0.4.3  (Apache-2.0 OR MIT)
   nu-ansi-term 0.50.3  (MIT)
@@ -368,7 +368,7 @@ Rust crates (658):
   pkcs1 0.8.0  (Apache-2.0 OR MIT)
   pkcs8 0.11.0  (Apache-2.0 OR MIT)
   pkg-config 0.3.34  (MIT OR Apache-2.0)
-  plist 1.10.5  (MIT)
+  plist 1.11.0  (MIT)
   png 0.18.1  (MIT OR Apache-2.0)
   polling 3.11.0  (Apache-2.0 OR MIT)
   postcard 1.2.0  (MIT OR Apache-2.0)
@@ -505,16 +505,16 @@ Rust crates (658):
   termcolor 1.4.1  (Unlicense OR MIT)
   text-size 1.1.1  (MIT OR Apache-2.0)
   thiserror 1.0.69  (MIT OR Apache-2.0)
-  thiserror 2.0.21  (MIT OR Apache-2.0)
+  thiserror 2.0.24  (MIT OR Apache-2.0)
   thiserror-impl 1.0.69  (MIT OR Apache-2.0)
-  thiserror-impl 2.0.21  (MIT OR Apache-2.0)
+  thiserror-impl 2.0.24  (MIT OR Apache-2.0)
   thread_local 1.1.10  (MIT OR Apache-2.0)
   time 0.3.55  (MIT OR Apache-2.0)
   time-core 0.1.9  (MIT OR Apache-2.0)
   time-macros 0.2.32  (MIT OR Apache-2.0)
   tinystr 0.8.5  (Unicode-3.0)
   tinyzip 0.4.0  (MIT)
-  tokio 1.54.2  (MIT)
+  tokio 1.55.0  (MIT)
   tokio-macros 2.7.2  (MIT)
   tokio-rustls 0.26.6  (MIT OR Apache-2.0)
   tokio-util 0.7.20  (MIT)
@@ -656,7 +656,7 @@ Rust crates (658):
   zerotrie 0.2.5  (Unicode-3.0)
   zerovec 0.11.9  (Unicode-3.0)
   zerovec-derive 0.11.7  (Unicode-3.0)
-  zip 9.9.0  (MIT)
+  zip 9.10.1  (MIT)
   zlib-rs 0.6.8  (Zlib)
   zmij 1.0.23  (MIT)
   zopfli 0.8.4  (Apache-2.0)
@@ -2441,7 +2441,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 Creative Commons Zero v1.0 Universal (CC0-1.0)
 
-Used by: notify 9.0.0
+Used by: notify 9.0.1
 ==============================================================================
 
 Creative Commons CC0 1.0 Universal
@@ -3458,7 +3458,7 @@ fn main() {
 ==============================================================================
 MIT License (MIT)
 
-Used by: atomic-waker 1.1.2, futures-lite 2.6.1
+Used by: atomic-waker 1.1.2, futures-lite 2.7.0
 ==============================================================================
 
 ===============================================================================
@@ -3725,7 +3725,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: mio 1.2.4
+Used by: mio 1.2.6
 ==============================================================================
 
 Copyright (c) 2014 Carl Lerche and other MIO contributors
@@ -4173,7 +4173,7 @@ DEALINGS IN THE SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: plist 1.10.5
+Used by: plist 1.11.0
 ==============================================================================
 
 Copyright (c) 2015 Edward Barnard
@@ -7389,7 +7389,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: libc 0.2.191
+Used by: libc 0.2.192
 ==============================================================================
 
 Copyright (c) The Rust Project Developers
@@ -7756,7 +7756,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: notify-rust 4.19.0
+Used by: notify-rust 4.19.1
 ==============================================================================
 
 MIT License
@@ -8720,7 +8720,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: ascii_tree 0.1.1, asn1-rs-impl 0.2.0, block2 0.6.2, brotli-decompressor 6.2.0, cargo_toml 1.0.1, chrono 0.4.45, dispatch2 0.3.1, dlopen2 0.8.2, dlopen2_derive 0.4.3, dpi 0.1.2, libappindicator-sys 0.9.0, libm 0.2.16, mac-notification-sys 0.6.15, maud 0.28.0, maud_macros 0.28.0, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-location 0.3.2, objc2-core-services 0.3.2, objc2-encode 4.1.0, objc2-exception-helper 0.1.1, objc2-foundation 0.3.2, objc2-io-kit 0.3.2, objc2-quartz-core 0.3.2, objc2-user-notifications 0.3.2, objc2-web-kit 0.3.2, protobuf-parse 3.7.2, rcgen 0.14.12, tauri-winrt-notification 0.8.1, tinyzip 0.4.0, wasm-encoder 0.245.1, wasmparser 0.245.1, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, windows 0.101.0, windows 0.62.2, windows-collections 0.101.0, windows-collections 0.3.2, windows-core 0.101.0, windows-core 0.62.2, windows-future 0.101.0, windows-future 0.3.2, windows-implement 0.101.0, windows-implement 0.60.2, windows-interface 0.101.0, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.101.0, windows-numerics 0.3.1, windows-reference 0.101.0, windows-result 0.101.0, windows-result 0.4.1, windows-strings 0.101.0, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.101.0, windows-threading 0.2.1, windows-time 0.101.0, windows-version 0.1.7, windows_x86_64_gnu 0.52.6, windows_x86_64_msvc 0.52.6
+Used by: ascii_tree 0.1.1, asn1-rs-impl 0.2.0, block2 0.6.2, brotli-decompressor 6.2.0, cargo_toml 1.0.1, chrono 0.4.45, dispatch2 0.3.1, dlopen2 0.8.2, dlopen2_derive 0.4.3, dpi 0.1.2, libappindicator-sys 0.9.0, libm 0.2.16, mac-notification-sys 0.6.16, maud 0.28.0, maud_macros 0.28.0, objc2 0.6.5, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-location 0.3.2, objc2-core-services 0.3.2, objc2-encode 4.1.0, objc2-exception-helper 0.1.1, objc2-foundation 0.3.2, objc2-io-kit 0.3.2, objc2-quartz-core 0.3.2, objc2-user-notifications 0.3.2, objc2-web-kit 0.3.2, protobuf-parse 3.7.2, rcgen 0.14.12, tauri-winrt-notification 0.8.1, tinyzip 0.4.0, wasm-encoder 0.245.1, wasmparser 0.245.1, webview2-com 0.39.1, webview2-com-macros 0.8.1, webview2-com-sys 0.39.1, windows 0.101.0, windows 0.62.2, windows-collections 0.101.0, windows-collections 0.3.2, windows-core 0.101.0, windows-core 0.62.2, windows-future 0.101.0, windows-future 0.3.2, windows-implement 0.101.0, windows-implement 0.60.2, windows-interface 0.101.0, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.101.0, windows-numerics 0.3.1, windows-reference 0.101.0, windows-result 0.101.0, windows-result 0.4.1, windows-strings 0.101.0, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.52.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.101.0, windows-threading 0.2.1, windows-time 0.101.0, windows-version 0.1.7, windows_x86_64_gnu 0.52.6, windows_x86_64_msvc 0.52.6
 ==============================================================================
 
 MIT License
@@ -8745,7 +8745,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: tokio 1.54.2, tokio-util 0.7.20
+Used by: tokio 1.55.0, tokio-util 0.7.20
 ==============================================================================
 
 MIT License
@@ -8922,7 +8922,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.105, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.4.2, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, countme 3.0.1, daachorse 5.1.0, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, fs-err 3.3.2, futures-lite 2.6.1, group 0.14.0, home 0.5.12, inventory 0.3.25, itoa 1.0.18, lazy_static 1.5.1, leb128fmt 0.1.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, minimal-lexical 0.2.1, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, pin-project-lite 0.2.19, piper 0.2.5, polling 3.11.0, proc-macro-crate 1.3.1, proc-macro-crate 2.0.2, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rowan 0.17.0, rsa 0.10.0, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde-untagged 0.1.9, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, servo_arc 0.4.3, simd_cesu8 1.2.0, syn 1.0.109, syn 2.0.119, syn 3.0.10, system-deps 6.2.2, text-size 1.1.1, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, wasm-encoder 0.254.2, wasmparser 0.254.2, wasmprinter 0.254.2, wmi 0.18.4, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
+Used by: adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.105, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.4.2, async-process 2.5.0, async-recursion 1.2.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, camino 1.2.6, cargo-platform 0.1.9, cargo_metadata 0.19.2, concurrent-queue 2.5.0, countme 3.0.1, daachorse 5.1.0, displaydoc 0.2.7, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.11, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, fs-err 3.3.2, futures-lite 2.7.0, group 0.14.0, home 0.5.12, inventory 0.3.25, itoa 1.0.18, lazy_static 1.5.1, leb128fmt 0.1.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, minimal-lexical 0.2.1, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, pin-project-lite 0.2.19, piper 0.2.5, polling 3.11.0, proc-macro-crate 1.3.1, proc-macro-crate 2.0.2, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rowan 0.17.0, rsa 0.10.0, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde-untagged 0.1.9, serde_core 1.0.230, serde_derive 1.0.230, serde_derive_internals 0.29.1, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_repr 0.1.21, servo_arc 0.4.3, simd_cesu8 1.2.0, syn 1.0.109, syn 2.0.119, syn 3.0.10, system-deps 6.2.2, text-size 1.1.1, thiserror 1.0.69, thiserror 2.0.24, thiserror-impl 1.0.69, thiserror-impl 2.0.24, typed-path 0.13.0, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, wasm-encoder 0.254.2, wasmparser 0.254.2, wasmprinter 0.254.2, wmi 0.18.4, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
 ==============================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -9094,7 +9094,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 
-Used by: tracing-core 0.1.36, zip 9.9.0
+Used by: tracing-core 0.1.36, zip 9.10.1
 ==============================================================================
 
 The MIT License (MIT)

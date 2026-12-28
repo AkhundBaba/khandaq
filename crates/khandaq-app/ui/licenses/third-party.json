@@ -1614,7 +1614,7 @@
 },
 {
 "name": "futures-lite",
-"version": "2.6.1",
+"version": "2.7.0",
 "license": "Apache-2.0 OR MIT",
 "repository": "https://github.com/smol-rs/futures-lite",
 "texts": [
@@ -2435,7 +2435,7 @@
 },
 {
 "name": "libc",
-"version": "0.2.191",
+"version": "0.2.192",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/rust-lang/libc",
 "texts": [
@@ -2571,7 +2571,7 @@
 },
 {
 "name": "mac-notification-sys",
-"version": "0.6.15",
+"version": "0.6.16",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/h4llow3En/mac-notification-sys",
 "texts": [
@@ -2727,7 +2727,7 @@
 },
 {
 "name": "mio",
-"version": "1.2.4",
+"version": "1.2.6",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/mio",
 "texts": [
@@ -2799,7 +2799,7 @@
 },
 {
 "name": "notify",
-"version": "9.0.0",
+"version": "9.0.1",
 "license": "CC0-1.0",
 "repository": "https://github.com/notify-rs/notify.git",
 "texts": [
@@ -2808,7 +2808,7 @@
 },
 {
 "name": "notify-rust",
-"version": "4.19.0",
+"version": "4.19.1",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/hoodie/notify-rust",
 "texts": [
@@ -3276,7 +3276,7 @@
 },
 {
 "name": "plist",
-"version": "1.10.5",
+"version": "1.11.0",
 "license": "MIT",
 "repository": "https://github.com/ebarnard/rust-plist/",
 "texts": [
@@ -4532,7 +4532,7 @@
 },
 {
 "name": "thiserror",
-"version": "2.0.21",
+"version": "2.0.24",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
@@ -4550,7 +4550,7 @@
 },
 {
 "name": "thiserror-impl",
-"version": "2.0.21",
+"version": "2.0.24",
 "license": "MIT OR Apache-2.0",
 "repository": "https://github.com/dtolnay/thiserror",
 "texts": [
@@ -4613,7 +4613,7 @@
 },
 {
 "name": "tokio",
-"version": "1.54.2",
+"version": "1.55.0",
 "license": "MIT",
 "repository": "https://github.com/tokio-rs/tokio",
 "texts": [
@@ -5893,7 +5893,7 @@
 },
 {
 "name": "zip",
-"version": "9.9.0",
+"version": "9.10.1",
 "license": "MIT",
 "repository": "https://github.com/zip-rs/zip2",
 "texts": [
