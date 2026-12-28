@@ -37,6 +37,8 @@ fn maker(kind: Kind, command: &str) -> Maker {
     match file_signature_cached(Path::new(&file)) {
         Signature::Signed { microsoft: true, .. } => Maker::Os,
         Signature::Signed { signer, .. } => Maker::Vendor(signer),
+        // A batch file cannot carry a signature, so "not signed" would say nothing about it.
+        Signature::Unsigned if startup::is_batch(&file) => Maker::Unknown,
         Signature::Unsigned | Signature::Invalid(_) => Maker::Unsigned,
         Signature::Missing => Maker::Missing,
     }

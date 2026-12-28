@@ -17,8 +17,8 @@ fleet console is a preview and is covered only where noted.
 **Keyboard**
 
 - Every screen can be reached and used with the keyboard. **Alt+1** to **Alt+9** jump to the
-  main sections (Overview, Findings, Expert, Protection, Updates, Devices & privacy, Remote access,
-  History, Settings).
+  main sections in the order the side rail shows them: five in Simple mode (Home, Problems,
+  Protection, Updates, Settings), nine in Expert mode.
 - A "skip to content" link is the first thing on every page, in the app and the fleet console.
 - Dialogs close with **Esc**, and the notification panel keeps focus inside it while open.
 - The screen redraws in place without losing your focus or what you were typing.
@@ -28,7 +28,8 @@ fleet console is a preview and is covered only where noted.
 - Each page has one main landmark and headings in order, so screen readers can jump through it.
 - The moment a computer becomes safe is announced to screen readers, not only shown as
   animation.
-- Status is never shown by colour alone: every verdict has a word and a symbol.
+- Status is never shown by colour alone: every verdict has a word and a symbol. The four lines on
+  Home are also a list of layers and problems, read out and reached with the keyboard.
 
 **Seeing the screen**
 

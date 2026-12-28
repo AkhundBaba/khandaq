@@ -39,7 +39,7 @@ fn mac_remediation(name: &str) -> String {
 }
 
 pub(crate) fn assess(meta: &CheckMeta, listeners: &[Listener]) -> Vec<Finding> {
-    assess_with(meta, listeners, mac_risky_service, &|_, _| false, mac_remediation)
+    assess_with(meta, listeners, mac_risky_service, &|_, _| false, &|_, _| false, mac_remediation)
 }
 
 /// `127.0.0.1.5000` -> 127.0.0.1:5000, `*.5000` -> unspecified, `fe80::1%lo0.53` -> fe80::1:53.

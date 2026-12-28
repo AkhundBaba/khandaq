@@ -120,6 +120,8 @@ pub struct LeftoverRules {
     pub adopters: Vec<String>,
     /// Command-line words of an MCP server.
     pub mcp_words: Vec<String>,
+    /// Main classes of build daemons that detach on purpose and stop themselves when idle.
+    pub daemons: Vec<String>,
     pub rss_warn_mb: u64,
     pub commit_warn_mb: u64,
     pub swap_warn_mb: u64,

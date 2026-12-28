@@ -3,6 +3,7 @@
 //! and the user domain (the account running the scan). Apple's own roots live
 //! in the system domain and are not listed.
 
+use khandaq_core::finding::Watched;
 use khandaq_core::{CheckMeta, Finding, Severity};
 
 use super::{MacCheck, check, probe};
@@ -56,7 +57,8 @@ pub(crate) fn assess(meta: &CheckMeta, domains: &[(&str, Vec<String>)]) -> Vec<F
                         .remediation("Confirm you or your employer installed this CA; otherwise delete it in Keychain Access.")
                 }
                 .evidence("domain", domain)
-                .evidence("subject", name),
+                .evidence("subject", name)
+                .watch(Watched::new(format!("{domain}|{name}"), name)),
             );
         }
     }

@@ -4,11 +4,12 @@
 //! - **Orphaned dev servers**: a `node`/`python`/`ruby`/`java`... process
 //!   listening on a port whose terminal or AI agent is gone (no parent, a
 //!   reused parent id, or adopted by init / `systemd --user` / launchd and,
-//!   on Linux, not started as a service).
+//!   on Linux, not started as a service). Build daemons that detach on purpose
+//!   and stop when idle (Gradle, Kotlin) are not leftovers.
 //! - **Orphaned and duplicate MCP servers**: a command line naming MCP that
-//!   outlived its agent, or the same server command running more than once
-//!   (each agent session starts its own copy; only the first process of a
-//!   copy counts, not the runtime it starts).
+//!   outlived its agent, or the same server command running more than once in
+//!   one agent session (each session starts its own copy, which is normal; only
+//!   the first process of a copy counts, not the runtime it starts).
 //! - **Runaway processes**: memory (resident, commit on Windows, swap on
 //!   Linux) or average CPU since start above the data thresholds.
 //!
@@ -117,6 +118,11 @@ fn mcp_like(p: &Proc, rules: &LeftoverRules) -> bool {
     rules.mcp_words.iter().any(|w| p.cmd.contains(w.as_str()))
 }
 
+/// A JVM whose main class is a build daemon; the class is a word of its own on the command line.
+fn build_daemon(p: &Proc, rules: &LeftoverRules) -> bool {
+    p.cmd.split(' ').any(|w| rules.daemons.iter().any(|d| w.eq_ignore_ascii_case(d)))
+}
+
 #[allow(clippy::too_many_arguments)] // Every input is a separate measurement; a struct would only rename them.
 pub fn assess(
     meta: &CheckMeta,
@@ -147,7 +153,7 @@ pub fn assess(
         let pid_s = pid.to_string();
         let mem = size(usage.get(&pid).map_or(0, |u| u.rss));
         let f = match ports.get(&pid) {
-            Some(listen) if rules.dev_runtimes.contains(&stem(&p.name)) => {
+            Some(listen) if rules.dev_runtimes.contains(&stem(&p.name)) && !build_daemon(p, rules) => {
                 let list = listen.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
                 meta.warn(format!(
                     "{name} (process {pid}) is still listening on port {list}, but the terminal or agent that started it is gone"
@@ -163,7 +169,7 @@ pub fn assess(
         out.push(with_low(f).evidence("subject", &name).evidence("pid", pid).evidence("memory", mem));
     }
 
-    // The same MCP server command more than once: count the first process of each copy only.
+    // The same MCP server command more than once in a session: count the first process of each copy only.
     let roots: Vec<u32> = pids
         .iter()
         .copied()
@@ -172,9 +178,13 @@ pub fn assess(
             mcp(p) && !quiet(p) && !p.parent.and_then(|pp| procs.get(&pp)).is_some_and(mcp)
         })
         .collect();
-    let mut groups: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    let session = |pid: u32| {
+        let agent = agent_ancestor(procs, pid, net)?;
+        procs.iter().find(|(_, p)| std::ptr::eq(*p, agent)).map(|(id, _)| *id)
+    };
+    let mut groups: BTreeMap<(&str, Option<u32>), Vec<u32>> = BTreeMap::new();
     for pid in &roots {
-        groups.entry(procs[pid].cmd.as_str()).or_default().push(*pid);
+        groups.entry((procs[pid].cmd.as_str(), session(*pid))).or_default().push(*pid);
     }
     for (_, copies) in groups.into_iter().filter(|(_, v)| v.len() > 1) {
         let name = label(&procs[&copies[0]]);
@@ -426,7 +436,7 @@ mod tests {
             &[
                 (10, p("claude", "claude --mcp-config /home/dev/.mcp.json", Some(5), 100)),
                 (5, p("bash", "bash", None, 50)),
-                // Two sessions' copies: npx and the node it starts; only npx counts.
+                // Two copies in one session: npx and the node it starts; only npx counts.
                 (11, p("npx", "npx @modelcontextprotocol/server-filesystem /home/dev", Some(10), 200)),
                 (12, p("node", "node /cache/server-filesystem/dist/index.js /home/dev mcp", Some(11), 201)),
                 (13, p("npx", "npx @modelcontextprotocol/server-filesystem /home/dev", Some(10), 300)),
@@ -451,6 +461,30 @@ mod tests {
             ("11, 13", "110 MB"),
             "each copy with the runtime it started"
         );
+    }
+
+    #[test]
+    fn one_mcp_server_per_session_is_normal() {
+        let f = run(
+            &[
+                (10, p("claude", "claude", None, 100)),
+                (11, p("claude", "claude", None, 100)),
+                (20, p("notes", "notes mcp serve", Some(10), 200)),
+                (21, p("notes", "notes mcp serve", Some(11), 200)),
+            ],
+            &[],
+            &[],
+        );
+        assert_eq!(keys(&f), ["sum.os.health.leftovers.ok"]);
+    }
+
+    #[test]
+    fn build_daemons_detach_on_purpose() {
+        let java = |main: &str| p("java", &format!("java -xmx2g {main} 9.1"), Some(4242), 200);
+        let gradle = run(&[(70, java("org.gradle.launcher.daemon.bootstrap.gradledaemon"))], &[], &[(70, vec![40000])]);
+        assert_eq!(keys(&gradle), ["sum.os.health.leftovers.ok"]);
+        let other = run(&[(70, java("com.example.gradledaemon"))], &[], &[(70, vec![40000])]);
+        assert_eq!(keys(&other), ["sum.os.health.leftovers.orphan_server"], "a similar name is not enough");
     }
 
     #[test]

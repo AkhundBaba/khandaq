@@ -47,6 +47,8 @@ pub fn is_reference(value: &str) -> bool {
         || v.starts_with("{env:")
         || v.starts_with("env:")
         || v.starts_with("{{")
+        // `<your key>`: a placeholder nobody filled in.
+        || (v.starts_with('<') && v.ends_with('>'))
 }
 
 /// Whether the value of a secret-named setting holds a secret: not a

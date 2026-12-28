@@ -21,8 +21,25 @@ pub fn tree_of(root: u32) -> (Vec<ProcInfo>, Vec<u32>) {
     if root == std::process::id() {
         return (snap, Vec::new());
     }
-    let pids = procs::tree(&snap, &[root], std::process::id());
+    let pids = group(&snap, root);
     (snap, pids)
+}
+
+/// `root` and what it started, without Al-Khandaq's own programs and what
+/// those started: a browser may have opened the app, where the person answers.
+pub fn group(snap: &[ProcInfo], root: u32) -> Vec<u32> {
+    let mut pids = procs::tree(snap, &[root], std::process::id());
+    let own: Vec<u32> = snap
+        .iter()
+        .filter(|p| pids.contains(&p.pid) && procs::is_own_binary(p))
+        .filter(|p| p.exe.as_ref().is_some_and(|e| super::own_program(&e.to_string_lossy())))
+        .map(|p| p.pid)
+        .collect();
+    if !own.is_empty() {
+        let spared = procs::tree(snap, &own, std::process::id());
+        pids.retain(|p| !spared.contains(p) && !own.contains(p));
+    }
+    pids
 }
 
 fn name_of(snap: &[ProcInfo], pid: u32) -> String {
@@ -31,9 +48,22 @@ fn name_of(snap: &[ProcInfo], pid: u32) -> String {
 
 /// Freezes `root` and everything it started.
 pub fn suspend_tree(root: u32) -> Vec<Touched> {
-    let (snap, pids) = tree_of(root);
-    // Parents first, so a parent cannot start a new child while we work down.
-    pids.iter().rev().map(|pid| Touched { pid: *pid, name: name_of(&snap, *pid), ok: imp::suspend(*pid) }).collect()
+    let mut out: Vec<Touched> = Vec::new();
+    // Again until nothing is new: a process may have started another before it froze.
+    for _ in 0..4 {
+        let (snap, pids) = tree_of(root);
+        let before = out.len();
+        // Parents first, so a parent cannot start a new child while we work down.
+        for pid in pids.iter().rev() {
+            if !out.iter().any(|t| t.pid == *pid) {
+                out.push(Touched { pid: *pid, name: name_of(&snap, *pid), ok: imp::suspend(*pid) });
+            }
+        }
+        if out.len() == before {
+            break;
+        }
+    }
+    out
 }
 
 pub fn resume_pids(pids: &[u32]) -> Vec<Touched> {
@@ -87,7 +117,10 @@ mod imp {
     }
 
     fn each_thread(pid: u32, f: impl Fn(HANDLE) -> bool) -> bool {
-        let threads = threads_of(pid);
+        each_of(threads_of(pid), f)
+    }
+
+    fn each_of(threads: Vec<u32>, f: impl Fn(HANDLE) -> bool) -> bool {
         if threads.is_empty() {
             return false;
         }
@@ -108,8 +141,31 @@ mod imp {
     }
 
     pub fn suspend(pid: u32) -> bool {
-        // SAFETY: valid thread handle from `each_thread`.
-        each_thread(pid, |h| unsafe { SuspendThread(h) } != u32::MAX)
+        let freeze = |h: HANDLE| {
+            // SAFETY: valid thread handle from `each_of`.
+            match unsafe { SuspendThread(h) } {
+                u32::MAX => false,
+                0 => true,
+                // Frozen before: keep the count at what it was, so one resume always is enough.
+                _ => {
+                    // SAFETY: as above.
+                    unsafe { ResumeThread(h) };
+                    true
+                }
+            }
+        };
+        let mut done = threads_of(pid);
+        let mut ok = each_of(done.clone(), freeze);
+        // A thread not yet frozen may have started another one meanwhile.
+        for _ in 0..4 {
+            let new: Vec<u32> = threads_of(pid).into_iter().filter(|t| !done.contains(t)).collect();
+            if new.is_empty() {
+                break;
+            }
+            done.extend(&new);
+            ok &= each_of(new, freeze);
+        }
+        ok
     }
 
     pub fn resume(pid: u32) -> bool {

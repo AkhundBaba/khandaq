@@ -60,7 +60,8 @@ function priorities(ctx, ins, ui) {
 
 function priorityRow(ctx, p, n) {
   const lvl = level({ status: p.status, severity: p.severity });
-  const row = rowFor(ctx, p.check_id);
+  // The problem named here, not just any of its check.
+  const row = ctx.m.findings.find((f) => f.check_id === p.check_id && f.english === p.summary) || rowFor(ctx, p.check_id);
   const hosted = p.fix && ctx.actions.has(p.fix.action_id);
   // Severity shows as the line and its word, and effort at the end.
   const reasons = p.reasons.filter((r) => !["severity", "one_click_fix", "high_effort"].includes(r.code)).map((r) => t(`prio.reason.${r.code}`));
@@ -173,6 +174,7 @@ function drift(ctx, ins) {
       return logRow(e.observed_at, sev(level(e), t(`drift.kind.${ev.drift === "changed" ? "changed" : "regressed"}`)), [
         said(e),
         ev.before ? h("small", {}, t("drift.before", { text: ev.before })) : null,
+        ev.change && ev.after ? h("small", {}, t("drift.after", { text: ev.after })) : null,
         ev.check ? h("small", {}, mono(ev.check, "mono-ltr")) : null]);
     })) : h("p", {}, t("drift.none")));
 }

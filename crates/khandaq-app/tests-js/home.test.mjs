@@ -177,7 +177,8 @@ test("Home says the verdict, the score and every trench in words", () => {
   const m = model();
   const { el, text } = home(m);
   assert.equal(el.querySelectorAll("h1").length, 1);
-  assert.match(text, /16 problems need you/);
+  assert.match(text, /3 serious problems need you/);
+  assert.match(text, /13 smaller/, "the smaller ones are counted, not hidden");
   assert.match(text, /71/);
   assert.match(text, /At risk/);
   const tags = el.querySelectorAll(".tag");
@@ -213,7 +214,10 @@ test("never scanned: the neutral ground and a way to start; offline: the way bac
   assert.equal(el.querySelector(".kq-score"), null);
 
   assert.equal(toneOf(model(undefined, false)), "");
-  assert.match(home(model(undefined, false)).text, /From the last scan/);
+  const off = home(model(undefined, false)).text;
+  assert.match(off, /not running/);
+  assert.match(off, /See the last results/);
+  assert.doesNotMatch(off, /nothing to show/);
   assert.match(home(build({ online: false, error: { code: "offline", message: "" } })).text, /Protection/);
 });
 

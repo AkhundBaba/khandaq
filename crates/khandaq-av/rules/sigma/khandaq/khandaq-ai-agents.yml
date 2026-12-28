@@ -431,12 +431,12 @@ logsource:
 detection:
     selection_agent:
         AgentName|exists: true
-    selection_folder:
-        TargetFilename|contains:
-            - '\Al-Khandaq\'
-            - '/khandaq/'
+    # The file itself, directly in the settings folder: not `lib-notify.json`
+    # somewhere below a source folder called Al-Khandaq.
     selection_file:
-        TargetFilename|endswith: 'notify.json'
+        TargetFilename|endswith:
+            - '\Al-Khandaq\notify.json'
+            - '/khandaq/notify.json'
     condition: all of selection_*
 falsepositives:
     - Changing notification settings in the Al-Khandaq app while an agent runs it

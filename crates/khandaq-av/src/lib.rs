@@ -8,6 +8,7 @@
 //! | Check   | `av.rules.status`        | Which rules are active and how old |
 //! | Check   | `av.defender.detections` | Defender threats, last 30 days (Windows) |
 //! | Check   | `av.persistence.targets` | Programs that start automatically: scanned, signer recorded |
+//! | Check   | `av.folder_access`       | Controlled folder access keeps canaries out of protected folders (Windows) |
 //! | Action  | `av.scan.quick` / `.full` / `.path` | On-demand scans |
 //! | Action  | `av.quarantine` / `av.restore` / `av.delete` | Respond to a detection |
 //! | Action  | `av.rules.update`        | Install the pinned YARA Forge core pack |
@@ -20,6 +21,7 @@
 //! | Monitor | `av.behaviour`           | Behaviour layer: Sigma rules, ransomware heuristics and canaries, C2 lists, memory scans |
 //! | Action  | `av.behaviour.contain` / `.release` | Stop a detected process tree (and quarantine its program) / false alarm |
 //! | Action  | `av.net.block` / `.undo` | Firewall rule against a C2 address, and its rollback |
+//! | Action  | `av.folder_access.allow` / `.undo` | This agent on or off Controlled folder access' allowed list (Windows) |
 //! | Action  | `av.sysmon.enable`       | Install Sysmon with the recommended configuration (Windows, guided) |
 //!
 //! Rule attribution: every detection carries `rule`, `rule_source`,
@@ -36,6 +38,7 @@ pub mod content;
 pub mod defender;
 pub mod engine;
 pub mod fanotify;
+pub mod folder_access;
 pub mod freshness;
 pub mod hidden;
 pub mod ioc;
@@ -88,6 +91,7 @@ pub fn checks() -> Vec<Box<dyn Check>> {
         Box::new(freshness::ContentAge::new()),
         Box::new(defender::DefenderDetections::new()),
         Box::new(persist::PersistenceTargets::new()),
+        Box::new(folder_access::FolderAccess::new()),
     ]
 }
 
@@ -111,6 +115,8 @@ pub fn actions() -> Vec<Box<dyn Action>> {
         Box::new(behaviour::respond::Release::new()),
         Box::new(behaviour::respond::NetBlock::block()),
         Box::new(behaviour::respond::NetBlock::undo()),
+        Box::new(folder_access::AllowAgent::allow()),
+        Box::new(folder_access::AllowAgent::undo()),
         #[cfg(windows)]
         Box::new(behaviour::sources::sysmon::EnableSysmon::new()),
     ]

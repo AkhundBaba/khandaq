@@ -4,6 +4,7 @@
 // fails when anything is wider than its container or the page scrolls sideways.
 //
 //   node tools/ui-overflow-check.mjs [--shots <dir>] [--quick]
+//   KQ_FIXTURE=crowded (45 problems) and KQ_MODE=expert choose the data and the mode.
 //
 // Needs Node 22+ and Edge or Chrome (set CHROME=<path> to choose). No packages.
 // Screens x sizes (1920x1080, 800x600) x English / Dari / Pashto x light / dark.
@@ -81,7 +82,7 @@ const THEMES = quick ? ["dark"] : ["light", "dark"];
 let bad = 0, count = 0;
 for (const [w, h] of SIZES) for (const lang of LANGS) for (const theme of THEMES) for (const section of SECTIONS) {
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: `${base}/ui/index.html?fixture=long#${section}/${lang}` });
+  await send("Page.navigate", { url: `${base}/ui/index.html?fixture=${process.env.KQ_FIXTURE || "long"}#${section}/${lang}` });
   await sleep(300);
   await ev(`localStorage.setItem("kq.prefs", JSON.stringify({theme:"${theme}", lang:"${lang}", firstRunDone:true${process.env.KQ_MODE ? `, mode:"${process.env.KQ_MODE}"` : ""}})); localStorage.removeItem("kq.notices");`);
   await send("Page.reload");

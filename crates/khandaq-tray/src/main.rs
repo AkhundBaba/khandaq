@@ -370,7 +370,7 @@ mod app {
                     } else if ev.id == *self.counts_item.id() {
                         // Only enabled while the service is down: the app's
                         // overview has the "Start protection" button.
-                        self.launch_app(&[]);
+                        self.launch_app(&["alkhandaq:overview"]);
                     } else if ev.id == *self.quit_item.id() {
                         unsafe { PostQuitMessage(0) };
                     }

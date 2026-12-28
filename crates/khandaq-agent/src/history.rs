@@ -44,13 +44,37 @@ pub struct NewProblem {
     pub summary: String,
 }
 
-/// Identity of a finding across runs: its check, status and item (the
-/// `subject` evidence). A finding that names no item is told apart by its
-/// text. Findings whose text carries a count ("35 app updates waiting",
-/// "closes 72 CVEs") set a `subject`, so a changing count is the same
+/// Identity of a finding across runs: its check, status and item
+/// ([`Finding::identity`]), so another age, size or wording is the same
 /// problem and not a NEW one each scan.
 pub fn fingerprint(f: &Finding) -> String {
-    format!("{}|{}|{}", f.check_id, enum_str(&f.status), f.problem_key().1)
+    format!("{}|{}|{}", f.check_id, enum_str(&f.status), f.identity())
+}
+
+/// The item part of a stored fingerprint.
+fn item_of(fingerprint: &str) -> &str {
+    fingerprint.splitn(3, '|').nth(2).unwrap_or(fingerprint)
+}
+
+/// One stored problem, as [`History::new_problems`] compares it.
+struct Row {
+    check_id: String,
+    severity: Severity,
+    status: Status,
+    summary: String,
+    fingerprint: String,
+}
+
+impl Row {
+    /// Whether this problem of the check's previous run is `now`, no worse than it was.
+    fn covers(&self, now: &Row) -> bool {
+        let (was, is) = (item_of(&self.fingerprint), item_of(&now.fingerprint));
+        let digits_aside = |s: &str| s.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
+        // Rows of older versions hold the text: there only a measurement (`|~`) may differ.
+        let old_row = || was == self.summary && is.contains("|~") && digits_aside(was) == digits_aside(&now.summary);
+        let same = khandaq_core::finding::same_problem(was, is) || self.summary == now.summary || old_row();
+        same && !(self.status == Status::Warn && now.status == Status::Fail)
+    }
 }
 
 pub struct History {
@@ -118,28 +142,41 @@ impl History {
         Ok(run_id)
     }
 
-    /// Problems in run `run_id` that the same check did not report in its
-    /// previous run. On the very first run every problem is new.
+    /// Problems in run `run_id` that the same check did not report the last
+    /// time it could look, or that got worse. On the very first run every problem is new.
     pub fn new_problems(&self, run_id: i64) -> rusqlite::Result<Vec<NewProblem>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT f.check_id, f.severity, f.status, f.summary FROM findings f
-             WHERE f.run_id = ?1 AND f.status IN ('fail', 'warn')
-               AND NOT EXISTS (
-                   SELECT 1 FROM findings p
-                   WHERE p.check_id = f.check_id AND p.fingerprint = f.fingerprint
-                     AND p.run_id = (SELECT MAX(q.run_id) FROM findings q
-                                     WHERE q.check_id = f.check_id AND q.run_id < ?1))
-             ORDER BY f.id",
-        )?;
-        let rows = stmt.query_map([run_id], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, String>(2)?, row.get::<_, String>(3)?))
-        })?;
-        let mut out = Vec::new();
-        for row in rows {
-            let (check_id, severity, status, summary) = row?;
-            out.push(NewProblem { check_id, severity: parse_enum(&severity)?, status: parse_enum(&status)?, summary });
+        let mut before: std::collections::HashMap<String, Vec<Row>> = std::collections::HashMap::new();
+        let previous = "(SELECT c.check_id, (SELECT MAX(q.run_id) FROM findings q
+                                             WHERE q.check_id = c.check_id AND q.run_id < ?1 AND q.status <> 'error') AS run_id
+                         FROM (SELECT DISTINCT check_id FROM findings WHERE run_id = ?1) c)";
+        for row in self.problems(previous, run_id)? {
+            before.entry(row.check_id.clone()).or_default().push(row);
         }
-        Ok(out)
+        Ok(self
+            .problems("(SELECT DISTINCT check_id, run_id FROM findings WHERE run_id = ?1)", run_id)?
+            .into_iter()
+            .filter(|now| !before.get(&now.check_id).is_some_and(|rows| rows.iter().any(|was| was.covers(now))))
+            .map(|r| NewProblem { check_id: r.check_id, severity: r.severity, status: r.status, summary: r.summary })
+            .collect())
+    }
+
+    /// Failed and warned findings of the (check, run) pairs `which` selects; `?1` is `run_id`.
+    fn problems(&self, which: &str, run_id: i64) -> rusqlite::Result<Vec<Row>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT f.check_id, f.severity, f.status, f.summary, f.fingerprint
+             FROM {which} w CROSS JOIN findings f ON f.check_id = w.check_id AND f.run_id = w.run_id
+             WHERE f.status IN ('fail', 'warn') ORDER BY f.id"
+        ))?;
+        let rows = stmt.query_map([run_id], |r| {
+            Ok(Row {
+                check_id: r.get(0)?,
+                severity: parse_enum(&r.get::<_, String>(1)?)?,
+                status: parse_enum(&r.get::<_, String>(2)?)?,
+                summary: r.get(3)?,
+                fingerprint: r.get(4)?,
+            })
+        })?;
+        rows.collect()
     }
 
     /// A read-only connection for queries from the IPC thread (no migration:
@@ -236,15 +273,20 @@ impl History {
         Ok(points)
     }
 
-    /// The latest findings of every check as they stood after run `run_id`.
-    pub fn state_at(&self, run_id: i64) -> rusqlite::Result<Vec<Finding>> {
+    /// The latest findings of every check as they stood after run `run_id`, each with its item.
+    fn state_at(&self, run_id: i64) -> rusqlite::Result<Vec<(String, Finding)>> {
         let mut stmt = self.conn.prepare(
-            "SELECT f.run_id, f.check_id, f.domain, f.severity, f.status, f.summary, f.evidence FROM findings f
+            "SELECT f.run_id, f.check_id, f.domain, f.severity, f.status, f.summary, f.evidence, f.fingerprint FROM findings f
              JOIN (SELECT check_id, MAX(run_id) AS r FROM findings WHERE run_id <= ?1 GROUP BY check_id) l
                ON f.check_id = l.check_id AND f.run_id = l.r
              ORDER BY f.check_id, f.id",
         )?;
-        stmt.query_map([run_id], stored_finding)?.collect()
+        let rows = stmt.query_map([run_id], |r| {
+            let fingerprint: String = r.get(7)?;
+            let item = item_of(&fingerprint).split('\u{1f}').next().unwrap_or_default().to_owned();
+            Ok((item, stored_finding(r)?))
+        })?;
+        rows.collect()
     }
 
     /// What changed between two runs (in either order of ids).
@@ -314,16 +356,13 @@ fn domain_scores<'a>(findings: impl Iterator<Item = &'a Finding>, acceptances: &
     by.into_iter().map(|(d, fs)| (d, khandaq_core::score::compute_accepting(fs, acceptances).value)).collect()
 }
 
-/// How a problem is recognised across scans: its check and item (the
-/// `subject` evidence), or its text when it names no item.
-fn problem_key(f: &Finding) -> (String, String) {
-    f.problem_key()
-}
-
-fn diff_states(from: ScorePoint, to: ScorePoint, before: &[Finding], after: &[Finding]) -> ScanDiff {
+/// `before` and `after` as [`History::state_at`] gives them; a problem is
+/// recognised by its check and item.
+fn diff_states(from: ScorePoint, to: ScorePoint, before: &[(String, Finding)], after: &[(String, Finding)]) -> ScanDiff {
     use std::collections::BTreeMap;
-    let problems = |fs: &[Finding]| -> BTreeMap<(String, String), Finding> {
-        fs.iter().filter(|f| matches!(f.status, Status::Fail | Status::Warn)).map(|f| (problem_key(f), f.clone())).collect()
+    let problems = |fs: &[(String, Finding)]| -> BTreeMap<(String, String), Finding> {
+        let bad = fs.iter().filter(|(_, f)| matches!(f.status, Status::Fail | Status::Warn));
+        bad.map(|(item, f)| ((f.check_id.clone(), item.clone()), f.clone())).collect()
     };
     let item = |f: &Finding, before: Option<Status>, after: Option<Status>| DiffItem {
         check_id: f.check_id.clone(),
@@ -345,7 +384,7 @@ fn diff_states(from: ScorePoint, to: ScorePoint, before: &[Finding], after: &[Fi
     }
     for (k, f) in &b {
         if !a.contains_key(k) {
-            let now = after.iter().find(|x| problem_key(x) == *k || x.check_id == f.check_id).map(|x| x.status);
+            let now = after.iter().find(|(_, x)| x.check_id == f.check_id).map(|(_, x)| x.status);
             out.resolved.push(item(f, Some(f.status), now.filter(|s| !matches!(s, Status::Fail | Status::Warn))));
         }
     }
@@ -427,6 +466,42 @@ mod tests {
         let r5 = h.record(RunKind::Scheduled, &report(&fifth), &fifth).unwrap();
         let p = h.new_problems(r5).unwrap();
         assert_eq!((p[0].status, p[0].severity), (Status::Fail, Severity::High));
+
+        // Back to a warning is better, not new; and a run that could not look is no gap.
+        for (status, text) in [(Status::Warn, "meh"), (Status::Error, "timed out"), (Status::Warn, "meh")] {
+            let runs = vec![run("b", &[(status, text)])];
+            let r = h.record(RunKind::Scheduled, &report(&runs), &runs).unwrap();
+            assert!(h.new_problems(r).unwrap().is_empty(), "{text}");
+        }
+    }
+
+    #[test]
+    fn another_number_or_wording_is_not_a_new_problem() {
+        let mut h = History::in_memory().unwrap();
+        let disk = |text: &str, drive: &str, free: &str| {
+            let mut r = run("os.storage.free_space", &[(Status::Warn, text)]);
+            r.findings[0] = r.findings[0].clone().key("sum.os.storage.free_space.low", &[("drive", drive), ("free", free)]);
+            r
+        };
+        let mut new = |r: CheckRun| {
+            let runs = vec![r];
+            let id = h.record(RunKind::Scheduled, &report(&runs), &runs).unwrap();
+            summaries(&h.new_problems(id).unwrap()).len()
+        };
+        // An older version stored the text only.
+        assert_eq!(new(run("os.storage.free_space", &[(Status::Warn, "Only 98.4 GB free on C:")])), 1);
+        assert_eq!(new(disk("Only 101.2 GB free on C:", "C:", "101.2 GB")), 0, "the first scan after the update");
+        assert_eq!(new(disk("Only 33 GB free on C:", "C:", "33 GB")), 0);
+        assert_eq!(new(disk("Little room on C: (31 GB)", "C:", "31 GB")), 0, "worded another way");
+        assert_eq!(new(disk("Only 31 GB free on D:", "D:", "31 GB")), 1, "another drive");
+        let port = |p: &str| {
+            let mut r = run("net.ports", &[(Status::Warn, &format!("port {p} is open"))]);
+            r.findings[0] = r.findings[0].clone().key("sum.net.ports", &[("port", p)]);
+            r
+        };
+        assert_eq!(new(run("net.ports", &[(Status::Warn, "port 3389 is open")])), 1);
+        assert_eq!(new(port("3389")), 0);
+        assert_eq!(new(port("5900")), 1, "another port is another problem");
     }
 
     #[test]

@@ -139,6 +139,7 @@ pub(crate) fn assess(meta: &CheckMeta, scopes: &[DnsScope], source: &str) -> Vec
                 .evidence("servers", s.servers.iter().map(|ip| describe(*ip)).collect::<Vec<_>>().join(", "))
                 .evidence("dns_over_tls", dot)
                 .evidence("source", source)
+                .watch(crate::dns::watched(&s.name, &s.servers, false))
         })
         .collect();
     if out.is_empty() {

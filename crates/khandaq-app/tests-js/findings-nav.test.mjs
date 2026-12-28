@@ -100,8 +100,9 @@ test("rows close and stay closed, and every problem is behind exactly one of the
   const ctx = ctxFor("simple");
   const el = open(ctx);
   rowsOf(el).find((r) => r.getAttribute("aria-expanded") === "true").click();
+  assert.equal(openKey(open(ctx)), undefined);
+  for (const b of open(ctx).querySelectorAll(".prob-all")) b.click();
   const closed = open(ctx);
-  assert.equal(openKey(closed), undefined);
   const behind = [];
   for (const row of rowsOf(closed)) {
     if (row.dataset.key === "unknown") continue;
@@ -112,6 +113,21 @@ test("rows close and stay closed, and every problem is behind exactly one of the
     ctx.ui.findings.key = null;
   }
   assert.deepEqual(behind.sort(), ctx.m.problems.map((f) => f.key).sort());
+});
+
+test("45 problems: five rows a group, the rest behind one button, and one asked for by key is always drawn", () => {
+  const crowded = JSON.parse(readFileSync(new URL("../fixtures/status_crowded.json", import.meta.url), "utf8"));
+  const ctx = { ...ctxFor("simple"), m: build({ ...snapshot, status: crowded }) };
+  const el = open(ctx);
+  const [short, buttons] = [rowsOf(el).length, el.querySelectorAll(".prob-all")];
+  assert.ok(short <= 16, `${short} rows`);
+  assert.ok(buttons.length);
+  buttons[0].click();
+  assert.ok(rowsOf(open(ctx)).length > short);
+  for (const f of ctx.m.problems) {
+    const fresh = { ...ctx, ui: {} };
+    assert.ok(openKey(open(fresh, f.key)), `${f.key} opens its row`);
+  }
 });
 
 test("a fixed problem stays open and says it passed", () => {

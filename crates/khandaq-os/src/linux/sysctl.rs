@@ -2,6 +2,7 @@
 //! the DISA Ubuntu STIG and Canonical's Ubuntu Security Guide; most are
 //! already Ubuntu defaults, so a failure usually means someone loosened them.
 
+use khandaq_core::finding::{Watch, Watched};
 use khandaq_core::{Check, CheckMeta, Finding, Severity, Status};
 
 use super::{Spec, probe};
@@ -100,6 +101,7 @@ pub fn evaluate(meta: &CheckMeta, rule: &Rule, value: Option<&str>, is_server: b
             .evidence("key", rule.key)
             .evidence("value", raw)
             .evidence("expected", rule.expect.describe())
+            .watch(Watched::new(rule.key, rule.key).state("value", raw).as_a(Watch::Setting))
     };
     let Ok(v) = raw.parse::<i64>() else {
         return base(

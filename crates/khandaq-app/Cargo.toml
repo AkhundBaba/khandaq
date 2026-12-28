@@ -64,6 +64,8 @@ windows = { workspace = true, features = [
 
 [dev-dependencies]
 khandaq-licence = { workspace = true, features = ["dev-key"] }
+# The links its toasts carry, read back by src/links.rs.
+khandaq-tray = { path = "../khandaq-tray" }
 
 # Tests only: a fake agent behind a real named pipe.
 [target.'cfg(windows)'.dev-dependencies]

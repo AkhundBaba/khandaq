@@ -436,6 +436,14 @@ mod tests {
             (Start, r"C:\Windows\System32\sc.exe", "CommandLine", "sc.exe query Khandaq"),
             (Start, "/usr/bin/cargo", "CommandLine", "cargo test -p khandaq-av"),
             (Write, node, "TargetFilename", r"C:\Users\a\project\notify.json"),
+            // A build of a crate called `notify` below a folder named like the app.
+            (
+                Write,
+                r"C:\Users\a\.rustup\toolchains\stable\bin\cargo.exe",
+                "TargetFilename",
+                r"C:\src\Al-Khandaq\khandaq\target\release\.fingerprint\notify-0a1b\lib-notify.json",
+            ),
+            (Write, "/usr/bin/cargo", "TargetFilename", "/home/a/src/khandaq/target/release/.fingerprint/notify-0a1b/lib-notify.json"),
             // An Electron agent's own cookie store, and its WebView2 helper.
             (
                 Open,

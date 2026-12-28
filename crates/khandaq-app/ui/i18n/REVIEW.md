@@ -410,3 +410,17 @@ New terms; please confirm:
 - reached through a link → Dari از راه لینک به آن می‌رسد ⚠, Pashto د لینک له لارې ورته رسېږي ⚠ (link as in `setting.linux.protected_symlinks`)
 - real folder → Dari فولدر اصلی ⚠, Pashto اصلي فولډر ⚠
 - `AppData` and "junction" stay in English (Windows names).
+
+## Added 2026-12-26 (Controlled folder access and Al-Khandaq: `av.folder_access`): machine-translated, unreviewed ⚠
+
+6 keys: `fix.av.folder_access.allow`, `check.av.folder_access`, `sum.av.folder_access.off`, `.ok`, `.blocked`, `rem.av.folder_access`. "Controlled folder access" as in `check.os.defender.cfa`; `Windows Security` stays in English.
+
+2 action titles: `actiontitle.av.folder_access.allow` and `.undo`.
+
+## Added 2026-12-26 (a signed program is frozen until a person decides): machine-translated, unreviewed ⚠
+
+11 keys: `bh.state.held`, `.ended`, `.continued`, `.stopped`, `.stopped_closing`, `bh.ask_title`, `bh.ask_what`, `bh.ask_answers`, `bh.continue`, `bh.stop`, `sum.av.behaviour.held`. And 3 in `crates/khandaq-tray/src/i18n.rs`: `notify.title_held`, `notify.body_held`, `notify.decide`. Please confirm "frozen" → Dari منجمد, Pashto کنګل (as in `bh.state.suspended`).
+
+## Added 2026-12-26 (changes that name the item): machine-translated, unreviewed ⚠
+
+9 keys: `drift.after`, `sum.drift.added`, `.removed`, `.altered`, `rem.drift.network`, `.roots`, `.other`, `ev.items`, `ev.reachable_because`. Reworded: `drift.how`. Please confirm "trusted root" → Dari گواهی ریشهٔ مورد اعتماد, Pashto باوري ریښه.

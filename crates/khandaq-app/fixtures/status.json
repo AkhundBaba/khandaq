@@ -979,7 +979,7 @@
               "group_size": "2",
               "kind": "user",
               "member": "[MACHINE-NAME]\\Administrator",
-              "sid": "S-1-5-21-94911714-2638876236-3170095664-500"
+              "sid": "S-1-5-21-1111111111-2222222222-3333333333-500"
             },
             "observed_at": "2026-10-31T06:48:02.730326600Z"
           },
@@ -999,7 +999,7 @@
               "group_size": "2",
               "kind": "user",
               "member": "[MACHINE-NAME]\\user",
-              "sid": "S-1-5-21-94911714-2638876236-3170095664-1001"
+              "sid": "S-1-5-21-1111111111-2222222222-3333333333-1001"
             },
             "observed_at": "2026-10-31T06:48:02.730328300Z"
           }
@@ -1384,11 +1384,11 @@
             "domain": "os",
             "severity": "info",
             "status": "pass",
-            "summary": "Scheduled task '\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary": "Scheduled task '\\OneDrive Reporting Task-S-1-5-21-1111111111-2222222222-3333333333-1001'",
             "summary_key": {
               "key": "sum.os.persistence.scheduled_tasks.entry",
               "args": {
-                "name": "\\OneDrive Reporting Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+                "name": "\\OneDrive Reporting Task-S-1-5-21-1111111111-2222222222-3333333333-1001"
               }
             },
             "evidence": {
@@ -1403,11 +1403,11 @@
             "domain": "os",
             "severity": "info",
             "status": "pass",
-            "summary": "Scheduled task '\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001'",
+            "summary": "Scheduled task '\\OneDrive Startup Task-S-1-5-21-1111111111-2222222222-3333333333-1001'",
             "summary_key": {
               "key": "sum.os.persistence.scheduled_tasks.entry",
               "args": {
-                "name": "\\OneDrive Startup Task-S-1-5-21-94911714-2638876236-3170095664-1001"
+                "name": "\\OneDrive Startup Task-S-1-5-21-1111111111-2222222222-3333333333-1001"
               }
             },
             "evidence": {
@@ -1574,16 +1574,16 @@
             "domain": "os",
             "severity": "info",
             "status": "pass",
-            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask'",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001\\SoftLandingCreativeManagementTask'",
             "summary_key": {
               "key": "sum.os.persistence.scheduled_tasks.entry",
               "args": {
-                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingCreativeManagementTask"
+                "name": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001\\SoftLandingCreativeManagementTask"
               }
             },
             "evidence": {
               "command": "(COM handler or other non-exec action)",
-              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "location": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001",
               "visibility": "partial (not elevated)"
             },
             "observed_at": "2026-10-31T06:48:02.776209700Z"
@@ -1593,16 +1593,16 @@
             "domain": "os",
             "severity": "info",
             "status": "pass",
-            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}'",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}'",
             "summary_key": {
               "key": "sum.os.persistence.scheduled_tasks.entry",
               "args": {
-                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}"
+                "name": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001\\SoftLandingDeferralTask-{00cd8c53-09e4-41c3-ae17-ed568bbd8941}"
               }
             },
             "evidence": {
               "command": "(COM handler or other non-exec action)",
-              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1001",
+              "location": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1001",
               "visibility": "partial (not elevated)"
             },
             "observed_at": "2026-10-31T06:48:02.776210500Z"
@@ -1612,16 +1612,16 @@
             "domain": "os",
             "severity": "info",
             "status": "pass",
-            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask'",
+            "summary": "Scheduled task '\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1012\\SoftLandingCreativeManagementTask'",
             "summary_key": {
               "key": "sum.os.persistence.scheduled_tasks.entry",
               "args": {
-                "name": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012\\SoftLandingCreativeManagementTask"
+                "name": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1012\\SoftLandingCreativeManagementTask"
               }
             },
             "evidence": {
               "command": "(COM handler or other non-exec action)",
-              "location": "\\SoftLanding\\S-1-5-21-94911714-2638876236-3170095664-1012",
+              "location": "\\SoftLanding\\S-1-5-21-1111111111-2222222222-3333333333-1012",
               "visibility": "partial (not elevated)"
             },
             "observed_at": "2026-10-31T06:48:02.776211Z"
@@ -2371,7 +2371,7 @@
               }
             },
             "evidence": {
-              "addresses": "172.19.48.1, 172.30.80.1, 192.168.2.234",
+              "addresses": "172.20.0.1, 172.21.0.1, 192.168.0.20",
               "pids": "4, 4, 4",
               "port": "tcp/139",
               "process": "System",
@@ -2418,7 +2418,7 @@
             },
             "evidence": {
               "loopback_only_count": "39",
-              "tcp_exposed": "135 pid 1940 (0.0.0.0, ::); 139 System (172.19.48.1, 172.30.80.1, 192.168.2.234); 445 System (0.0.0.0, ::); 2179 pid 3708 (0.0.0.0, ::); 2383 pid 26012 (0.0.0.0, ::); 5040 pid 14548 (0.0.0.0); 7680 pid 12836 (0.0.0.0, ::); 8391 System (0.0.0.0, ::); 16450 pid 23280 (0.0.0.0, ::); 16451 pid 66668 (0.0.0.0, ::); 16452 pid 66668 (0.0.0.0, ::); 16453 pid 23280 (0.0.0.0, ::); 17001 pid 23280 (0.0.0.0, ::); 31104 pid 8504 (0.0.0.0); 31105 pid 8512 (0.0.0.0); 49664 pid 1632 (0.0.0.0, ::); 49665 pid 1464 (0.0.0.0, ::); 49666 pid 3384 (0.0.0.0, ::); 49667 pid 3832 (0.0.0.0, ::); 49668 pid 5080 (0.0.0.0, ::); 49690 pid 1580 (0.0.0.0, ::)",
+              "tcp_exposed": "135 pid 1940 (0.0.0.0, ::); 139 System (172.20.0.1, 172.21.0.1, 192.168.0.20); 445 System (0.0.0.0, ::); 2179 pid 3708 (0.0.0.0, ::); 2383 pid 26012 (0.0.0.0, ::); 5040 pid 14548 (0.0.0.0); 7680 pid 12836 (0.0.0.0, ::); 8391 System (0.0.0.0, ::); 16450 pid 23280 (0.0.0.0, ::); 16451 pid 66668 (0.0.0.0, ::); 16452 pid 66668 (0.0.0.0, ::); 16453 pid 23280 (0.0.0.0, ::); 17001 pid 23280 (0.0.0.0, ::); 31104 pid 8504 (0.0.0.0); 31105 pid 8512 (0.0.0.0); 49664 pid 1632 (0.0.0.0, ::); 49665 pid 1464 (0.0.0.0, ::); 49666 pid 3384 (0.0.0.0, ::); 49667 pid 3832 (0.0.0.0, ::); 49668 pid 5080 (0.0.0.0, ::); 49690 pid 1580 (0.0.0.0, ::)",
               "udp_exposed_count": "92"
             },
             "observed_at": "2026-10-31T06:48:04.894438100Z"
@@ -2638,7 +2638,7 @@
               }
             },
             "evidence": {
-              "entries": "host.docker.internal -> 192.168.1.21; gateway.docker.internal -> 192.168.1.21; kubernetes.docker.internal -> 127.0.0.1"
+              "entries": "host.docker.internal -> 192.168.0.10; gateway.docker.internal -> 192.168.0.10; kubernetes.docker.internal -> 127.0.0.1"
             },
             "remediation": "Review the entries; they override DNS for these names.",
             "observed_at": "2026-10-31T06:48:04.945342100Z"

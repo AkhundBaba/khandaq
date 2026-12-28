@@ -231,7 +231,9 @@ function demoDiff(status, history, from, to) {
 const previewBackend = () => (preview ||= makePreview());
 
 async function makePreview() {
-  const status = await fetch(`../fixtures/status${new URLSearchParams(location.search).get("fixture") === "long" ? "_long" : ""}.json`).then((r) => r.json());
+  // `?fixture=long` or `?fixture=crowded`: another status; its `preview` answers other requests in place of the demo's.
+  const fixture = new URLSearchParams(location.search).get("fixture");
+  const { preview: answers = {}, ...status } = await fetch(`../fixtures/status${fixture ? `_${fixture}` : ""}.json`).then((r) => r.json());
   // As the --demo backend reports it (src/demo.rs).
   const expires = new Date(Date.now() + 23 * 86400000);
   const org = ["org.fleet", "org.reports", "org.policy", "org.mirror"];
@@ -281,6 +283,7 @@ async function makePreview() {
     state: async () => snapshot(),
     subscribe: (fn) => subs.push(fn),
     async call(req) {
+      if (answers[req.cmd]) return answers[req.cmd];
       switch (req.cmd) {
         case "status": return status;
         case "list_acceptances": return [...acceptances];

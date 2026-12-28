@@ -3,7 +3,60 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
-## 1.1.0
+## 1.2.0
+
+- Findings checked against a real personal PC, and corrected. Signed-out service
+  and sandbox accounts no longer raise "profiles not checked" (they are named in
+  the details). A PC no organisation manages no longer gets LAPS, AppLocker or
+  Constrained Language Mode advice; Smart App Control is suggested there
+  instead, as an optional step. File sharing ports that Windows Firewall blocks,
+  Hyper-V's internal switches, SYSTEM in `docker-users`, Gradle and Kotlin build
+  daemons, one MCP server per AI session, `<your key>` placeholders and 50 GB or
+  more of free space are not problems. An extension that only talks to its own
+  installed program is no longer called "very broad". Batch files in a path with
+  spaces are found. The BlackLotus revocation is Low and says it cannot be
+  undone. Two passes were wrong: Windows Hello counted accounts without a PIN,
+  and a Wi-Fi connection Windows would not describe was shown as "not
+  connected".
+
+- "Changed" now means something changed, and says what: the task, service,
+  start-up entry, certificate, DNS server, hosts name or administrator that was
+  added, removed or altered. An app update, another order, a count, a VPN coming
+  and going, or a program updating itself raises nothing. DNS servers another
+  network hands out are a note, not a possible intrusion; ones typed in by hand
+  still count. A new start-up item is now reported even while its check already
+  has another problem.
+- Scheduled tasks that Windows deletes and makes again under a new random name are
+  no longer reported as removed and new. A task that runs a Windows component now
+  names it, so another one in its place is reported.
+- Al-Khandaq no longer warns about its own database while it is kept at its size
+  limit, only when it grows well past it.
+- "New problems" counts only problems that were not there before: another
+  number or wording of a known one is not new, and a check that starts failing is
+  no longer counted twice. A notification's number equals the list it opens.
+- A file sharing port that stays a problem now names the firewall rule that
+  opens it. Rules for this PC's own loopback address, "Block all incoming
+  connections", Store apps' rules on newer Windows versions, and Windows' own
+  Wi-Fi Direct and Network Discovery rules are understood.
+
+- Ransomware protection no longer mistakes a browser updating its Safe
+  Browsing lists, or an app its web cache, for ransomware (it could freeze and
+  close Chrome), and no longer blames a program for a file another one had open before it.
+- Word's own recovery shortcuts ("report.docx.lnk") and npm modules called
+  "index.doc.js" are no longer quarantined as disguised programs.
+- A signed program that only looks like ransomware is now frozen until you
+  decide, instead of being closed. One notification opens the question in
+  Protection: "Let it continue", for as long as it runs now, or "Stop it". An
+  administrator approves the answer, so no other program can give it. Clear
+  signs (a canary file touched, backups deleted, files renamed in bulk),
+  unsigned programs and script hosts are still stopped at once. If Al-Khandaq
+  itself is stopped or updated meanwhile, it closes the frozen program first.
+  Windows and macOS only: programs on Linux carry no publisher's signature.
+- When Windows' Controlled folder access keeps Al-Khandaq out of Documents or
+  Pictures, the app now says so and offers to allow it, with your approval and
+  an undo. Windows shows one notice instead of one at every start.
+- AI agent alerts: a search by name that only passes a credential folder, and
+  a build of a program called "notify", no longer raise one.
 
 - New look for the whole app. A side rail holds Scan now, the
   sections, the score with the last scan's time, and a light and dark switch.
@@ -40,6 +93,23 @@ Versions follow [semantic versioning](https://semver.org/).
   Windows' own Balanced plan, and keep one developer folder out of the Search
   index. Defender gets advice only: no exclusions, ever.
 
+- Every other reader of users' folders now lists and probes through handles as
+  well, never through a junction or symbolic link: AI tools, skills, rules and
+  models, browser profiles and extensions, Safe Browsing (whose `Preferences`
+  file is now read only as its owner's own file), developer tools, SSH keys,
+  Startup folders, File History, remote-access logs, and the antivirus's scan,
+  browser download and canary folders. A linked folder there is skipped rather
+  than followed, and a browser download folder on a network share is no longer
+  scanned. Profiles whose folder or `AppData` is a junction (moved to another
+  drive) are reported as "not checked (reached through a link)" by the per-user
+  checks instead of passing. Canary files and the Startup-item rename are now
+  written through handles as well.
+
+- Security fix in a library: Wasmtime 48.0.12, which the YARA-X scanner uses,
+  fixes RUSTSEC-2026-0691, -0692 and -0693.
+
+## 1.1.0
+
 - Self-protection against a normal user (and so an AI agent running as one):
   muted alerts and a stopped tray are recorded in the service's signed audit
   trail and shown as `agent.self.alerts` (with the program that muted them when
@@ -49,17 +119,7 @@ Versions follow [semantic versioning](https://semver.org/).
   never let a same-account client change an unelevated agent. On Windows,
   users' files read through `safe::userfile` and the storage walkers are opened
   name by name through handles, so a junction or symbolic link partway along
-  those paths is never followed. Every other reader of users' folders now
-  lists and probes the same way: AI tools, skills, rules and models, browser
-  profiles and extensions, Safe Browsing (whose `Preferences` file is now read
-  only as its owner's own file), developer tools, SSH keys, Startup folders,
-  File History, remote-access logs, and the antivirus's scan, browser download
-  and canary folders. A linked folder there is skipped rather than followed,
-  and a browser download folder on a network share is no longer scanned.
-  Profiles whose folder or `AppData` is a junction (moved to another drive)
-  are reported as "not checked (reached through a link)" by the per-user
-  checks instead of passing. Canary files and the Startup-item rename are
-  now written through handles as well.
+  those paths is never followed.
 
 - Safe, undoable fixes for AI agent findings, always shown first and approved:
   turn an agent's approval or sandbox bypass back off in the tool's own
