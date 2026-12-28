@@ -31,7 +31,7 @@ maud = "0.28"
 argon2 = "0.6"
 sha2 = "0.11"
 getrandom = "0.4"
-rpassword = "7"
+rpassword = "8"
 # Outbound webhooks; same TLS stack as the agent.
 ureq = { version = "3.5", default-features = false, features = ["rustls-no-provider", "platform-verifier", "json"] }
 
