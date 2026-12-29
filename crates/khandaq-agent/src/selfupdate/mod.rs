@@ -943,6 +943,12 @@ impl Service {
         let Some(w) = read_json::<Written>(&path) else { return };
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(s.paths.state_dir().join(install::PLAN));
+        // Setup closed the tray on every desktop, whichever way it ended, and
+        // cannot start it there itself: it ran in the service's session.
+        #[cfg(windows)]
+        if let Some(tray) = std::env::current_exe().ok().map(|e| e.with_file_name("khandaq-tray.exe")).filter(|p| p.is_file()) {
+            crate::ipc::session::start_on_desktops(&tray);
+        }
         let r = w.result;
         tracing::info!(run_id = %w.run_id, ok = r.ok, rolled_back = r.rolled_back, detail = %r.detail, "upgrade result");
         audit(shared, "agent.update.result", &format!("Upgrade Al-Khandaq {} to {}", r.from, r.to), &r.to, r.ok, &r.detail, "agent");

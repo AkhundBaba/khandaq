@@ -2,6 +2,8 @@
 //! bundle, as the app, tray and CLI see them (`self_update_status`).
 //! The design is in `packaging/UPDATES.md`.
 
+use std::path::{Path, PathBuf};
+
 use khandaq_time::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
@@ -140,4 +142,61 @@ pub struct SelfUpdateStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stale_since: Option<UtcTimestamp>,
     pub content: ContentStatus,
+}
+
+/// This program's path. On Linux a package upgrade replaces the file under a
+/// running program, and the kernel then reports `<path> (deleted)`, which
+/// nothing can start: this is the path of the new file.
+pub fn installed_exe() -> std::io::Result<PathBuf> {
+    let running = std::env::current_exe()?;
+    Ok(replaced_by(&running).unwrap_or(running))
+}
+
+/// The new file, when an upgrade replaced this running program.
+pub fn replaced_exe() -> Option<PathBuf> {
+    replaced_by(&std::env::current_exe().ok()?)
+}
+
+fn replaced_by(running: &Path) -> Option<PathBuf> {
+    let new = Path::new(running.to_str()?.strip_suffix(" (deleted)")?);
+    (new.is_file() && !running.exists()).then(|| new.to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_replaced_program_finds_its_new_file() {
+        let dir = std::env::temp_dir().join(format!("kq-replaced-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (exe, gone) = (dir.join("app"), dir.join("app (deleted)"));
+        assert_eq!(replaced_by(&gone), None, "removed, not replaced");
+        std::fs::write(&exe, b"new").unwrap();
+        assert_eq!(replaced_by(&gone), Some(exe.clone()));
+        assert_eq!(replaced_by(&exe), None, "still the installed file");
+        std::fs::write(&gone, b"really named so").unwrap();
+        assert_eq!(replaced_by(&gone), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// What the kernel really says after dpkg or rpm renames a new file over a running one.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_program_that_is_replaced_is_noticed() {
+        let dir = std::env::temp_dir().join(format!("kq-replaced-live-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (exe, new) = (dir.join("sleep"), dir.join("sleep.new"));
+        std::fs::copy("/bin/sleep", &exe).unwrap();
+        std::fs::copy("/bin/sleep", &new).unwrap();
+        let mut child = std::process::Command::new(&exe).arg("60").spawn().unwrap();
+        let running = || std::fs::read_link(format!("/proc/{}/exe", child.id())).unwrap();
+        let before = replaced_by(&running());
+        std::fs::rename(&new, &exe).unwrap();
+        let after = replaced_by(&running());
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert_eq!((before, after), (None, Some(exe.canonicalize().unwrap())));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

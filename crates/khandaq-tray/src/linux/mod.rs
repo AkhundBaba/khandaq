@@ -64,6 +64,7 @@ pub fn run() -> ExitCode {
     let mut last_report: Option<Report> = None;
     let mut scan_requested = false;
     loop {
+        restart_if_replaced();
         let polled = client::status();
         if let Some(ev) = silence.observe(polled.is_ok(), std::time::Instant::now(), notify::silent_after()) {
             tracing::warn!(?ev, "agent silent / back");
@@ -139,6 +140,17 @@ pub fn run() -> ExitCode {
             // No tray: nothing sends clicks.
             Err(RecvTimeoutError::Disconnected) => std::thread::sleep(wait),
         }
+    }
+}
+
+/// After a package upgrade: the new version in this process's place. `exec`
+/// closes the instance lock and the bus connection with it.
+fn restart_if_replaced() {
+    use std::os::unix::process::CommandExt;
+    if let Some(exe) = khandaq_core::selfupdate::replaced_exe() {
+        tracing::info!(exe = %exe.display(), "upgraded: starting the new version");
+        let e = std::process::Command::new(exe).exec();
+        tracing::warn!(error = %e, "could not start the new version");
     }
 }
 

@@ -463,10 +463,19 @@ pub fn spawn(change: &Elevated) -> Outcome {
     }
 }
 
+/// Read-held while an approval is open, so the restart after an upgrade
+/// (`main.rs`, `restart_if_replaced`) does not cut it off.
+#[cfg(target_os = "linux")]
+pub static ASKING: std::sync::RwLock<()> = std::sync::RwLock::new(());
+
 /// Starts the helper through polkit and waits for it.
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn spawn(change: &Elevated) -> Outcome {
-    let exe = match std::env::current_exe() {
+    #[cfg(target_os = "linux")]
+    let _asking = ASKING.read();
+    // Not `current_exe`: after an upgrade that names a deleted file, and
+    // pkexec's answer to it looks like a declined password prompt.
+    let exe = match khandaq_core::selfupdate::installed_exe() {
         Ok(p) => p,
         Err(e) => return Outcome::Failed(e.to_string()),
     };
