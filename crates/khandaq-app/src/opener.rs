@@ -121,7 +121,11 @@ pub static MAC_TABLE: &[Entry] = &[
 pub static TABLE: &[Entry] = MAC_TABLE;
 
 #[cfg(all(not(windows), not(target_os = "macos")))]
-pub static TABLE: &[Entry] = &[
+pub static TABLE: &[Entry] = LINUX_TABLE;
+
+/// Linux: GNOME's own programs. Compiled everywhere so its tests run anywhere.
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
+pub static LINUX_TABLE: &[Entry] = &[
     exe("updates", "/usr/bin/gnome-software", &["--mode=updates"]),
     exe("wifi", "/usr/bin/gnome-control-center", &["wifi"]),
     exe("bluetooth", "/usr/bin/gnome-control-center", &["bluetooth"]),
@@ -342,6 +346,9 @@ mod tests {
         for s in khandaq_core::expert::profiles::SETTINGS.iter().filter(|s| s.family != khandaq_core::OsFamily::Linux) {
             need(format!("setting.{}", s.id));
         }
+        for k in khandaq_core::remedies::LINUX_SENTENCES {
+            need(format!("{k}.linux"));
+        }
         // Each check once plain, plus the evidence that picks each variant.
         let variants: &[(&str, &[(&str, &str)])] = &[
             ("os.bitlocker.os_volume", &[("protection_status", "0"), ("conversion_status", "fully encrypted")]),
@@ -357,6 +364,8 @@ mod tests {
             ("os.identity.screen_lock", &[("lock_enabled", "true")]),
             ("os.backup.recent", &[("variant", "sync_only")]),
             ("os.storage.auto_cleanup", &[("policy", "0")]),
+            ("net.firewall.profiles", &[("active", "true"), ("backend", "ufw")]),
+            ("net.ports.listening", &[("port", "tcp/445")]),
         ];
         let plain = khandaq_core::frameworks::MAPPINGS.iter().map(|m| (m.check_id, &[][..]));
         let mut server = Finding::new(
@@ -378,7 +387,7 @@ mod tests {
             })
             .collect();
         findings.push(server);
-        let families = [khandaq_core::OsFamily::Windows, khandaq_core::OsFamily::MacOS];
+        let families = [khandaq_core::OsFamily::Windows, khandaq_core::OsFamily::MacOS, khandaq_core::OsFamily::Linux];
         for (f, family) in findings.iter().flat_map(|f| families.map(|fam| (f, fam))) {
             let Some(r) = khandaq_core::remedies::for_finding_on(f, family) else { continue };
             for s in r.steps {
@@ -426,6 +435,39 @@ mod tests {
             for s in r.steps {
                 if let khandaq_core::Step::Open { target_id } = s {
                     assert!(target_id.starts_with("app:") || ids.contains(target_id.as_str()), "{}: {target_id}", m.check_id);
+                }
+            }
+        }
+    }
+
+    /// Every place a Linux remedy opens is in the Linux table, and no sentence
+    /// a Linux check can show is about a Windows tool.
+    #[test]
+    fn linux_remedies_are_about_linux() {
+        use khandaq_core::{Domain, Finding, OsFamily, Severity, Status, Step};
+        let en: std::collections::HashMap<String, String> = serde_json::from_str(include_str!("../ui/i18n/en.json")).unwrap();
+        for m in khandaq_core::frameworks::MAPPINGS {
+            // Alone, and as the file sharing port that has its own sentence.
+            for port in ["tcp/8080", "tcp/445"] {
+                let f = Finding::new(m.check_id, Domain::Os, Severity::Medium, Status::Fail, "x").evidence("port", port);
+                let Some(r) = khandaq_core::remedies::for_finding_on(&f, OsFamily::Linux) else { continue };
+                for s in r.steps {
+                    match s {
+                        Step::Open { target_id } => assert!(
+                            target_id.starts_with("app:") || LINUX_TABLE.iter().any(|e| e.id == target_id),
+                            "{}: {target_id}",
+                            m.check_id
+                        ),
+                        Step::Text { key, .. } => {
+                            let said = &en[&key];
+                            for bad in
+                                ["Windows", "BitLocker", "Defender", "Task Scheduler", "Task Manager", "Device Manager", "File History"]
+                            {
+                                assert!(!said.contains(bad), "{key}: {said}");
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
         }

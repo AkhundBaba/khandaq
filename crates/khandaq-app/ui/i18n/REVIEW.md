@@ -424,3 +424,8 @@ New terms; please confirm:
 ## Added 2026-12-26 (changes that name the item): machine-translated, unreviewed ⚠
 
 9 keys: `drift.after`, `sum.drift.added`, `.removed`, `.altered`, `rem.drift.network`, `.roots`, `.other`, `ev.items`, `ev.reachable_because`. Reworded: `drift.how`. Please confirm "trusted root" → Dari گواهی ریشهٔ مورد اعتماد, Pashto باوري ریښه.
+
+Linux fix sentences added on 2026-12-29 for 1.2.0 (`rem.*.linux`,
+`rem.net.firewall.profiles.ipv6`, `rem.sw.vuln.osv.unfixed`,
+`restart.firmware_body_linux`, `protection.cant_other`, `bh.note_other`) are
+machine translations too, and not reviewed yet.
