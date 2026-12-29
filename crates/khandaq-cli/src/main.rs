@@ -1718,8 +1718,8 @@ mod tests {
     #[test]
     fn a_finding_from_the_table_gets_its_fix_without_the_agent() {
         // `khandaq scan` runs the checks itself: nothing attached a remedy.
-        // macOS has a table of its own, without LLMNR.
-        let id = if cfg!(target_os = "macos") { "os.update.auto_updates" } else { "os.hardening.llmnr" };
+        // Each platform has a table of its own; only the Windows one has LLMNR.
+        let id = if cfg!(windows) { "os.hardening.llmnr" } else { "os.update.auto_updates" };
         let f = Finding::new(id, Domain::Os, Severity::Medium, Status::Warn, "LLMNR is enabled");
         assert!(khandaq_core::remedies::for_finding(&f).is_some(), "the table covers this check");
         assert!(fix_lines(&f).iter().any(|l| l.starts_with("fix: ") || l.starts_with("action: ")), "{:?}", fix_lines(&f));

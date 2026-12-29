@@ -523,10 +523,12 @@ jobs:
     env:
       # cargo-fuzz starts cargo itself; without this the repo's pinned stable
       # toolchain (rust-toolchain.toml) builds the targets and lacks -Z support.
-      RUSTUP_TOOLCHAIN: nightly
+      # Pinned: nightly-2026-12-29 cannot build asn1-rs 0.7.2 (via yara-x).
+      # Move it forward when a newer nightly builds the targets again.
+      RUSTUP_TOOLCHAIN: nightly-2026-12-28
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: rustup toolchain install nightly --profile minimal
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-fuzz
@@ -538,14 +540,14 @@ jobs:
         working-directory: fuzz
         run: |
           set -e
-          for t in $(cargo +nightly fuzz list); do
+          for t in $(cargo fuzz list); do
             mkdir -p "corpus/$t"
             echo "::group::$t"
             # No sanitizer: recent nightlies refuse ASan without a rebuilt std,
             # and the targets are safe Rust, where a panic is the finding.
             # --target: the prebuilt cargo-fuzz is a musl binary and would
             # otherwise build for musl, which the nightly toolchain lacks.
-            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu --sanitizer none "$t" "corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048 -timeout=30
+            cargo fuzz run --target x86_64-unknown-linux-gnu --sanitizer none "$t" "corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048 -timeout=30
             echo "::endgroup::"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -28,6 +28,10 @@ use crate::platform::OsFamily;
 mod macos;
 pub use macos::MAC_OPEN_TARGETS;
 
+#[path = "remedies_linux.rs"]
+mod linux;
+pub use linux::LINUX_SENTENCES;
+
 /// The agent action that applies one catalogue setting.
 pub const FIX_SETTING: &str = "fix.setting";
 /// The agent action that applies every safe fix at once.
@@ -272,7 +276,12 @@ fn ai(f: &Finding, family: OsFamily) -> Remediation {
     };
     if f.check_id == "sw.ai.tools" {
         // macOS has no installed-apps settings pane: Finder's Applications folder is where an app is removed.
-        return if family == OsFamily::MacOS { r.command("sh", "open /Applications", false) } else { r.open("apps") };
+        // Linux has no one place: the sentence says it.
+        return match family {
+            OsFamily::MacOS => r.command("sh", "open /Applications", false),
+            OsFamily::Linux => r,
+            _ => r.open("apps"),
+        };
     }
     let (place, is_file) = match (ev(f, "file"), ev(f, "folder")) {
         (Some(p), _) => (p, true),
@@ -410,7 +419,8 @@ fn per_case(f: &Finding, family: OsFamily) -> R {
             Some(c) => r.sh(c, false),
             // No browser named: macOS's own notification settings (a browser can be turned off there).
             None if mac => r.sh("open x-apple.systempreferences:com.apple.Notifications-Settings.extension", false),
-            None => r.open("apps"),
+            None if win => r.open("apps"),
+            None => r,
         },
     }
 }
@@ -594,29 +604,33 @@ pub fn for_finding(f: &Finding) -> Option<Remediation> {
     for_finding_on(f, OsFamily::CURRENT)
 }
 
-/// The structured fix for a finding from `family`. macOS checks share ids
-/// with Windows and Linux ones, so macOS has a table of its own; Windows and
-/// Linux share one and tell their findings apart by evidence.
+/// The structured fix for a finding from `family`. Checks share ids across
+/// platforms, so each platform has a table of its own.
 pub fn for_finding_on(f: &Finding, family: OsFamily) -> Option<Remediation> {
+    let r = table(f, family);
+    if family == OsFamily::Linux { r.map(linux::wording) } else { r }
+}
+
+fn table(f: &Finding, family: OsFamily) -> Option<Remediation> {
     if f.check_id.starts_with(AI_PREFIX) || f.check_id.starts_with(AI_NET_PREFIX) {
         return Some(ai(f, family));
     }
-    if PER_CASE_CHECKS.contains(&f.check_id.as_str()) {
+    // Windows Search and Defender: nothing to say about them elsewhere.
+    let windows_only = matches!(f.check_id.as_str(), "os.search.dev_folders" | "os.defender.dev_load");
+    if PER_CASE_CHECKS.contains(&f.check_id.as_str()) && (family == OsFamily::Windows || !windows_only) {
         return per_case(f, family).done();
     }
     match family {
         OsFamily::MacOS => macos::for_finding(f),
-        _ => windows_linux(f, family),
+        OsFamily::Linux => linux::for_finding(f),
+        _ => windows(f),
     }
 }
 
-fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
+fn windows(f: &Finding) -> Option<Remediation> {
     use Tier::{Auto, Guided, Manual};
     let id = f.check_id.as_str();
     let r = |tier| R::new(tier, id);
-    if LINUX_ADVICE.contains(&id) {
-        return R::from_summary(Manual, f)?.done();
-    }
     if FIRMWARE_CHECKS.contains(&id) {
         let base = r(Guided).fix(FixRef::new(BITLOCKER_SUSPEND_ONCE)).open("firmware");
         return match id {
@@ -823,24 +837,7 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .done(),
         // ----------------------------------------------------------- storage
         // Only the operating system's own cleanup, run or switched on by a person; Al-Khandaq deletes nothing.
-        "os.storage.free_space" if family == OsFamily::Linux => {
-            r(Manual).sh("df -h / && sudo du -xh --max-depth=1 / 2>/dev/null | sort -h | tail -n 15", true).done()
-        }
-        "os.storage.free_space" | "os.storage.caches" if family != OsFamily::Linux => r(Manual).cmd("cleanmgr", false).done(),
-        "os.storage.caches" => {
-            let x = r(Manual).sh("sudo du -sh /tmp /var/tmp /var/cache /var/log/journal 2>/dev/null", true);
-            let x = if ev(f, "apt_cache").is_some() { x.sh("sudo apt-get clean", true) } else { x };
-            let x = if ev(f, "dnf_cache").is_some() { x.sh("sudo dnf clean packages", true) } else { x };
-            if ev(f, "journal").is_some() { x.sh("sudo journalctl --vacuum-size=500M", true) } else { x }.done()
-        }
-        "os.storage.auto_cleanup" if family == OsFamily::Linux => {
-            let x = R::from_summary(Manual, f)?;
-            match f.summary_key.as_ref().map(|m| m.key.as_str()) {
-                Some("sum.os.storage.auto_cleanup.journal_large") => x.sh("grep -rh SystemMaxUse /etc/systemd/journald.conf /etc/systemd/journald.conf.d/ 2>/dev/null", false),
-                _ => x.sh("sudo systemctl enable --now systemd-tmpfiles-clean.timer", true),
-            }
-            .done()
-        }
+        "os.storage.free_space" | "os.storage.caches" => r(Manual).cmd("cleanmgr", false).done(),
         "os.storage.auto_cleanup" if ev(f, "policy") == Some("0") => r(Manual).variant("policy").open("group_policy").done(),
         "os.storage.auto_cleanup" => {
             let sids: Vec<&str> = ev(f, "user_sids").unwrap_or("").split(',').filter(|s| is_user_sid(s)).collect();
@@ -883,11 +880,6 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
         "os.accounts.laps" => r(Manual).open("group_policy").ps("Get-LapsDiagnostics", true).done(),
 
         // ---------------------------------------------------------- identity
-        // The Linux check (GNOME) shares the id; its evidence tells them apart.
-        "os.identity.screen_lock" if f.evidence.contains_key("lock_enabled") => r(Manual)
-            .variant("gnome")
-            .sh("gsettings set org.gnome.desktop.screensaver lock-enabled true && gsettings set org.gnome.desktop.session idle-delay 300", false)
-            .done(),
         "os.identity.screen_lock" => r(Auto).settings_of(f, id).open("signin_options").done(),
         "os.identity.sleep_lock" => r(Auto)
             .settings_of(f, id)
@@ -923,8 +915,7 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
             .cmd("manage-bde -status %SystemDrive%", true)
             .done(),
         "os.ssh.user_keys" => {
-            let x = R::from_summary(Manual, f).unwrap_or_else(|| r(Manual));
-            if family == OsFamily::Linux { x.sh("ls -l ~/.ssh", false) } else { x.ps(r"Get-ChildItem $env:USERPROFILE\.ssh", false) }.done()
+            R::from_summary(Manual, f).unwrap_or_else(|| r(Manual)).ps(r"Get-ChildItem $env:USERPROFILE\.ssh", false).done()
         }
         // Both halves can be set; offer only the ones this finding shows, so no button is already done.
         "os.identity.always_install_elevated" => {
@@ -996,30 +987,6 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
         "os.persistence.wmi_consumers" => {
             r(Manual).open("event_viewer").ps(r"Get-CimInstance -Namespace root\subscription -ClassName __EventConsumer", true).done()
         }
-
-        // ------------------------------------------------------------- Linux
-        "os.identity.faillock" => r(Manual).sh("sudo pam-auth-update --enable faillock", true).done(),
-        "os.identity.password_ageing" => r(Manual).sh("sudoedit /etc/login.defs", true).done(),
-        "os.identity.docker_group" => r(Manual).sh("getent group docker lxd", false).done(),
-        "os.persistence.authorized_keys" => r(Manual).sh("chmod 600 ~/.ssh/authorized_keys && ssh-keygen -lf ~/.ssh/authorized_keys", false).done(),
-        "os.persistence.ld_preload" => r(Manual).sh("cat /etc/ld.so.preload && dpkg -S $(cat /etc/ld.so.preload)", true).done(),
-        "os.persistence.shell_profiles" => r(Manual).sh("dpkg -S /etc/profile.d/*", false).done(),
-        "os.persistence.udev_rules" => r(Manual).sh("ls -l /etc/udev/rules.d/ && dpkg -S /etc/udev/rules.d/*", false).done(),
-        "os.persistence.pam_modules" => r(Manual).sh("grep -rn 'pam_' /etc/pam.d/ && sudo debsums -s libpam-modules", true).done(),
-        "os.hardening.core_dumps" => r(Auto).settings_of(f, id).sh("echo 'fs.suid_dumpable = 0' | sudo tee /etc/sysctl.d/60-khandaq-coredump.conf && sudo sysctl --system", true).done(),
-        "os.hardening.suid_files" => r(Manual).sh("find / -xdev -perm /6000 -type f -exec ls -l {} + 2>/dev/null", true).done(),
-        "os.hardening.world_writable" => r(Manual).sh("find / -xdev -type d -perm -0002 ! -perm -1000 -exec ls -ld {} + 2>/dev/null", true).done(),
-        "os.hardening.tmp_mount" => r(Manual).sh("sudo systemctl enable tmp.mount && findmnt /tmp", true).done(),
-        "os.hardening.yama" => r(Guided).settings_of(f, id).sh("echo 'kernel.yama.ptrace_scope = 1' | sudo tee /etc/sysctl.d/10-ptrace.conf && sudo sysctl --system", true).done(),
-        // The sentence names the setting and its value (`{key}`, `{target}`).
-        "os.hardening.sysctl" => {
-            let x = r(Manual);
-            match f.summary_key.as_ref() {
-                Some(m) => m.args.iter().fold(x, |x, (k, v)| x.arg(k, v)).done(),
-                None => x.done(),
-            }
-        }
-        "os.update.apt_keys" => r(Manual).sh("apt-key list 2>/dev/null; grep -rn 'trusted=yes' /etc/apt/sources.list /etc/apt/sources.list.d/", false).done(),
 
         // --------------------------------------------- domain controllers (GPO)
         "os.dc.ldap_signing" => r(Guided)
@@ -1138,13 +1105,12 @@ fn windows_linux(f: &Finding, family: OsFamily) -> Option<Remediation> {
         // A listed driver. The steps depend on what the check found on this
         // machine: only what is still to do is offered.
         "sw.drivers.vulnerable" => vulnerable_driver(f),
-        "sw.browser.extensions" => match (extensions_page(ev(f, "browser"), family), family) {
-            (Some(c), OsFamily::Linux) => r(Manual).sh(c, false).done(),
-            (Some(c), _) => r(Manual).ps(c, false).done(),
+        "sw.browser.extensions" => match extensions_page(ev(f, "browser"), OsFamily::Windows) {
+            Some(c) => r(Manual).ps(c, false).done(),
             // No browser named: no page to open, so point at the installed programs.
-            (None, _) => r(Manual).open("apps").done(),
+            None => r(Manual).open("apps").done(),
         },
-        "sw.remote.installed" => remote_tool(f),
+        "sw.remote.installed" => remote_tool(f, Some("apps")),
         // A log left behind by an uninstalled app: nothing to close, only a file to review and delete.
         "sw.remote.sessions" if ev(f, "app_installed") == Some("false") => r(Manual).variant("leftover").done(),
         "sw.remote.sessions" => r(Manual).open("apps").done(),
@@ -1241,10 +1207,14 @@ pub fn is_oem_inf(s: &str) -> bool {
 
 /// `sw.drivers.vulnerable`: steps for the driver's real state.
 /// A remote-access program: the actions the check found possible here, as
-/// buttons; otherwise the Apps settings page.
-fn remote_tool(f: &Finding) -> Option<Remediation> {
+/// buttons, and the place where programs are uninstalled, if there is one.
+fn remote_tool(f: &Finding, apps: Option<&str>) -> Option<Remediation> {
+    let place = |r: R| match apps {
+        Some(a) => r.open(a).done(),
+        None => r.done(),
+    };
     let Some(fix) = f.fix.as_ref() else {
-        return R::new(Tier::Manual, "sw.remote.installed").open("apps").done();
+        return place(R::new(Tier::Manual, "sw.remote.installed"));
     };
     let mut actions = vec![fix.action_id.clone()];
     actions.extend(ev(f, "actions").unwrap_or_default().split(", ").filter(|a| !a.is_empty() && *a != fix.action_id).map(str::to_owned));
@@ -1254,7 +1224,7 @@ fn remote_tool(f: &Finding) -> Option<Remediation> {
         step.args = fix.args.clone();
         r = r.fix(step);
     }
-    r.open("apps").done()
+    place(r)
 }
 
 fn vulnerable_driver(f: &Finding) -> Option<Remediation> {
@@ -1360,7 +1330,7 @@ mod tests {
         f
     }
 
-    /// The Windows/Linux table, whatever platform runs the tests.
+    /// The Windows table, whatever platform runs the tests.
     fn wl(f: &Finding) -> Option<Remediation> {
         for_finding_on(f, OsFamily::Windows)
     }

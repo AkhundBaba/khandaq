@@ -5,6 +5,13 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## 1.2.0
 
+- Linux shows Linux fixes. Problems that Windows and Linux share (firewall,
+  updates, Secure Boot, TPM, Wi-Fi, listening programs, certificates and about
+  40 more) showed PowerShell commands, Windows settings and even Fix buttons
+  that only work on Windows. Linux now has its own list of fixes, with commands
+  such as `ufw`, `apt` and `nmcli`, and nothing from the Windows one can appear
+  there.
+
 - Findings checked against a real personal PC, and corrected. Signed-out service
   and sandbox accounts no longer raise "profiles not checked" (they are named in
   the details). A PC no organisation manages no longer gets LAPS, AppLocker or

@@ -94,7 +94,7 @@ export function protection(ctx) {
           h("p", { class: "rs-muted" }, t(ctx.info.os === "linux" ? "protection.note_linux" : "protection.note_windows"))),
         other.length ? group("av-o-h", t("av.checks"), "scan", checkRows(ctx, other.filter((f) => !f.counted), "av")) : null),
       h("div", {}, selfTest(ctx, s), s ? exclusions(ctx, s) : null, contentCard(ctx), s ? engine(s) : null))),
-    unknownCard(ctx, all.filter((f) => f.level === "unknown"), t("protection.cant")));
+    unknownCard(ctx, all.filter((f) => f.level === "unknown"), t(ctx.info.os === "windows" ? "protection.cant" : "protection.cant_other")));
 }
 
 /** What few people need every day: folded in simple mode, open on the page for experts. */
@@ -209,7 +209,7 @@ function today(ctx, s, findings) {
     })) : null,
     older.length ? h("details", { class: "fold", dataset: { key: "pr-older" } }, h("summary", {}, t("protection.earlier", { n: older.length })),
       h("div", { class: "pr-events" }, older.map((e) => event(e, -1)))) : null,
-    h("details", { class: "fold", dataset: { key: "pr-rules" } }, h("summary", {}, t("protection.rules")), h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t("bh.note"))));
+    h("details", { class: "fold", dataset: { key: "pr-rules" } }, h("summary", {}, t("protection.rules")), h("p", { class: "rs-muted" }, t("av.tiers_note"), " ", t(ctx.info.os === "windows" ? "bh.note" : "bh.note_other"))));
 }
 
 /** Midnight to now. A bead for each event; what was found or stopped stands above the line. */

@@ -94,7 +94,7 @@ export function openButton(ctx, id) {
   const b = h("button", { class: "rs-btn", type: "button" }, icon(RESTARTS.has(id) ? "power" : "external"), label);
   b.addEventListener("click", async () => {
     if (id.startsWith("app:")) return ctx.nav(id.slice(4));
-    if (RESTARTS.has(id) && !(await confirmRestart(id))) return;
+    if (RESTARTS.has(id) && !(await confirmRestart(id, ctx.info.os))) return;
     b.disabled = true;
     try {
       await openTarget(id, RESTARTS.has(id));
@@ -131,13 +131,13 @@ export function commandBlock(c) {
 }
 
 /** Asks before any restart. Resolves true on yes. */
-export function confirmRestart(id) {
+export function confirmRestart(id, os) {
   return new Promise((resolve) => {
     const yes = h("button", { class: "rs-btn rs-btn-primary", type: "button" }, t(id === "firmware" ? "restart.firmware_yes" : "restart.yes"));
     const no = h("button", { class: "rs-btn", type: "button" }, t("action.cancel"));
     const dialog = h("dialog", { class: "sheet", "aria-labelledby": "rs-h" },
       h("h2", { class: "title", id: "rs-h" }, t(id === "firmware" ? "restart.firmware_title" : "restart.title")),
-      h("p", {}, t(id === "firmware" ? "restart.firmware_body" : id === "restart_10min" ? "restart.later_body" : "restart.body")),
+      h("p", {}, t(id === "firmware" ? (os === "linux" ? "restart.firmware_body_linux" : "restart.firmware_body") : id === "restart_10min" ? "restart.later_body" : "restart.body")),
       h("div", { class: "warn-line" }, glyph("warn"), h("span", {}, t("restart.save"))),
       h("div", { class: "line wrap gap-3" }, yes, no));
     let answer = false;
