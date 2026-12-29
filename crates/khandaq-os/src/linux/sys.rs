@@ -100,9 +100,45 @@ pub fn unit_active(unit: &str) -> Option<bool> {
     Some(out.stdout.trim() == "active")
 }
 
+/// The other name of a program or library on a system with a merged `/usr`,
+/// where `/bin`, `/sbin` and `/lib*` are links into `/usr`.
+pub fn merged_usr_alias(path: &str) -> Option<String> {
+    let merged = |p: &str| ["/bin/", "/sbin/", "/lib/", "/lib32/", "/lib64/", "/libx32/"].iter().any(|d| p.starts_with(d));
+    match path.strip_prefix("/usr") {
+        Some(rest) => merged(rest).then(|| rest.to_string()),
+        None => merged(path).then(|| format!("/usr{path}")),
+    }
+}
+
+/// Whether an installed Debian package provides the file. dpkg knows a file only
+/// by the name its package used, and on a merged `/usr` that can be the other one:
+/// fuse3 ships `/bin/fusermount3`, which is found on disk as `/usr/bin/fusermount3`.
+/// The other name counts only when it is the same file.
+pub fn packaged_file(path: &str) -> bool {
+    let owned = |p: &str| run("dpkg-query", &["-S", p], Duration::from_secs(10)).is_ok_and(|o| o.ok());
+    let same = |a: &str| std::fs::canonicalize(a).is_ok_and(|x| std::fs::canonicalize(path).is_ok_and(|y| x == y));
+    owned(path) || merged_usr_alias(path).is_some_and(|alias| same(&alias) && owned(&alias))
+}
+
 /// Whether a Debian package is installed, via `dpkg-query`.
 pub fn package_installed(package: &str) -> Option<bool> {
     let out = run("dpkg-query", &["-W", "-f=${Status}", package], Duration::from_secs(15)).ok()?;
     // "install ok installed" or "hold ok installed"; removed packages keep "config-files".
     Some(out.stdout.trim().ends_with(" ok installed"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_merged_usr_file_has_two_names() {
+        let alias = merged_usr_alias;
+        assert_eq!(alias("/usr/bin/fusermount3").as_deref(), Some("/bin/fusermount3"));
+        assert_eq!(alias("/sbin/mount.nfs").as_deref(), Some("/usr/sbin/mount.nfs"));
+        assert_eq!(alias("/usr/lib/openssh/ssh-keysign").as_deref(), Some("/lib/openssh/ssh-keysign"));
+        for own in ["/usr/local/bin/helper", "/opt/x/bin/helper", "/usr/libexec/helper", "/tmp/bin/x"] {
+            assert_eq!(alias(own), None, "{own}");
+        }
+    }
 }

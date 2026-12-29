@@ -29,7 +29,7 @@ impl SetSettings {
                 title: "Change antivirus settings",
                 domain: Domain::Software,
                 targets: Targets::ALL.with(Targets::MACOS),
-                description: "Changes the antivirus settings (schedule, automatic response, exclusions) given in the `settings` argument.",
+                description: "Changes the antivirus settings: schedule, automatic response and exclusions.",
                 requires_admin: true,
                 reversible: true,
             },

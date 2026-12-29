@@ -68,7 +68,9 @@ export function remedyParts(ctx, f) {
     items.push(h("span", {}, text(s.key, s.args, f.remediation || t("detail.no_remediation"))));
   }
   if (fixes.length) {
-    items.push(h("span", {}, t(r.tier === "auto" ? "remedy.step_fix" : "remedy.step_fix_guided", { action: fixLabel(ctx, fixes[0]) })));
+    // Undo is promised only for actions that have one: installing updates does not.
+    const auto = ctx.actions.get(fixes[0].action_id)?.reversible === false ? "remedy.step_fix_final" : "remedy.step_fix";
+    items.push(h("span", {}, t(r.tier === "auto" ? auto : "remedy.step_fix_guided", { action: fixLabel(ctx, fixes[0]) })));
   }
   fixes.forEach((fix) => {
     if (!ctx.actions.has(fix.action_id)) return;

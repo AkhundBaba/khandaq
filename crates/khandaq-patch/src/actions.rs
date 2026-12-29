@@ -158,8 +158,7 @@ impl OsUpdateInstall {
                 title: "Install system updates",
                 domain: Domain::Os,
                 targets: Targets::EVERYWHERE,
-                description: "Windows Update on Windows, apt on Ubuntu, softwareupdate on macOS. Args: `only` (KB numbers, update ids or apt \
-                              package names, comma-separated), `security_only` (\"true\"). Never restarts the machine.",
+                description: "Installs updates for the operating system. Never restarts the computer.",
                 requires_admin: true,
                 reversible: false,
             },
@@ -340,8 +339,7 @@ impl PackageUpgrade {
                 title: "Update apps",
                 domain: Domain::Software,
                 targets: Targets::EVERYWHERE,
-                description: "winget on Windows, snap on Ubuntu, Homebrew and mas (as the person at the Mac) on macOS, one package at a time. Arg: `package` (winget ids \
-                              or snap names, comma-separated), empty for all; winget also takes `version` (one package) and `allow_major`                               (\"true\" to move to a new major version; otherwise upgrades stay on the installed release line).                               snap refresh needs root.",
+                description: "Updates installed apps, one at a time. An app moves to a new major version only when you choose it.",
                 requires_admin: false,
                 reversible: false,
             },

@@ -282,7 +282,6 @@ pub fn evaluate_apt_keys(meta: &CheckMeta, legacy_keyring_bytes: u64, insecure: 
 #[cfg(target_os = "linux")]
 mod live {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
-    use std::time::Duration;
 
     use khandaq_core::{CheckContext, CheckError, CheckMeta, Finding};
 
@@ -344,7 +343,7 @@ mod live {
         let files: Vec<SetId> = found
             .into_iter()
             .map(|(path, mode)| {
-                let packaged = dpkg.then(|| sys::run("dpkg-query", &["-S", &path], Duration::from_secs(10)).is_ok_and(|o| o.ok()));
+                let packaged = dpkg.then(|| sys::packaged_file(&path));
                 // snap files are packaged by snapd, not dpkg.
                 let packaged = if path.starts_with("/snap/") || path.starts_with("/var/lib/snapd/") { Some(true) } else { packaged };
                 SetId { path, mode, packaged }

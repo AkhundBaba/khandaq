@@ -17,6 +17,16 @@ Versions follow [semantic versioning](https://semver.org/).
   that only work on Windows. Linux now has its own list of fixes, with commands
   such as `ufw`, `apt` and `nmcli`, and nothing from the Windows one can appear
   there.
+- Found while testing 1.2.0: Linux no longer says that no package provides
+  `fusermount3` and other set-ID programs dpkg lists under `/bin`; the Yama fix
+  is offered only where the kernel has Yama; "Install updates" no longer promises
+  an undo; and the plan for one change describes it in plain words. Windows setup
+  said that a restart would be required, which was never true. Upgrading by hand
+  from 1.1.0 or older still says it once, because the old version's own uninstaller
+  does; it is safe to continue. Upgrades from 1.2.0 on list the open Al-Khandaq
+  programs instead; "Ignore" continues, and setup closes them itself. The bundled
+  abuse.ch lists are from 29 December, so a new install no longer starts with
+  "Detection content is over 30 days old".
 
 - Findings checked against a real personal PC, and corrected. Signed-out service
   and sandbox accounts no longer raise "profiles not checked" (they are named in

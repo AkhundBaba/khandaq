@@ -70,6 +70,13 @@
          and a failed upgrade left no Al-Khandaq at all. Every uninstall-only
          action is conditioned on NOT UPGRADINGPRODUCTCODE, so none runs here. -->
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of Al-Khandaq is already installed. Uninstall it first to install this older version." />
+    <!-- Restart Manager cannot look into the protected service and its scan workers,
+         calls them critical and tells the person that a restart will be required.
+         It never is: ServiceControl stops the service (and its workers) before any
+         file is replaced, and CloseApplication ends the tray and the app.
+         During an upgrade the old package is removed under its own properties, so
+         one from before 1.2.0 still shows the message once. -->
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="Disable" />
     <!-- Rollback test hook (WiX Util): msiexec ... WIXFAILWHENDEFERRED=1 fails the
          installation at the end of its deferred phase, so the upgrade's rollback
          can be tested (packaging\windows\README.md, manual test). Inert otherwise. -->
