@@ -64,7 +64,7 @@ pub mod limits;
 #[cfg(windows)]
 mod pipe;
 pub mod scope;
-mod session;
+pub(crate) mod session;
 
 #[cfg(windows)]
 use pipe as transport;

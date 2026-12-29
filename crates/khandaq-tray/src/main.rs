@@ -187,6 +187,7 @@ mod app {
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
     use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -228,6 +229,12 @@ mod app {
     }
 
     pub fn run() -> ExitCode {
+        // Setup run by the service starts a tray in the service's own session,
+        // where nobody can see it; the agent starts one on each desktop.
+        let mut session = u32::MAX;
+        if unsafe { ProcessIdToSessionId(std::process::id(), &mut session) }.is_ok() && session == 0 {
+            return ExitCode::SUCCESS;
+        }
         // One tray per user session.
         let _mutex = match unsafe { CreateMutexW(None, true, w!("Local\\KhandaqTray")) } {
             Ok(_) if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS => return ExitCode::SUCCESS,

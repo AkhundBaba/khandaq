@@ -5,6 +5,12 @@ Versions follow [semantic versioning](https://semver.org/).
 
 ## 1.2.0
 
+- After Al-Khandaq updates itself, the new version is what you see. On Linux
+  the app and tray kept running the old version until the next sign-in, and
+  approving a fix failed as if the password prompt had been declined; both now
+  restart themselves. On Windows the tray icon and its notifications were gone
+  until the next sign-in; the service now starts the tray again for everyone
+  signed in.
 - Linux shows Linux fixes. Problems that Windows and Linux share (firewall,
   updates, Secure Boot, TPM, Wi-Fi, listening programs, certificates and about
   40 more) showed PowerShell commands, Windows settings and even Fix buttons

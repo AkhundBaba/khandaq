@@ -1,0 +1,11 @@
+#!/bin/sh
+# postinst for khandaq-desktop: the app restarts itself after an upgrade from
+# 1.2.0 on. An older one keeps running the replaced version, hidden when its
+# window is closed, and cannot approve fixes: end it, so the next start is new.
+set -e
+
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 1.2.0~ && command -v pkill >/dev/null 2>&1; then
+    pkill -x khandaq-app >/dev/null 2>&1 || true
+fi
+
+exit 0

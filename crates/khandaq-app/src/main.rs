@@ -181,6 +181,23 @@ fn poll_once(shared: &Shared) -> Snapshot {
     }
 }
 
+/// After a package upgrade this process still runs the old version, and
+/// closing the window only hides it. Starts the new one in its place, hidden
+/// if this one is. `exec` keeps the process and drops the single-instance
+/// lock with every other open file, so the new version does not find itself
+/// already running.
+#[cfg(target_os = "linux")]
+fn restart_if_replaced(app: &AppHandle) {
+    use std::os::unix::process::CommandExt;
+    let Some(exe) = khandaq_core::selfupdate::replaced_exe() else { return };
+    // An approval is waiting for its password; the next poll tries again.
+    let Ok(_idle) = elevate::ASKING.try_write() else { return };
+    let hidden = app.get_webview_window("main").is_some_and(|w| !w.is_visible().unwrap_or(true));
+    tracing::info!(exe = %exe.display(), hidden, "upgraded: starting the new version");
+    let e = std::process::Command::new(exe).args(hidden.then_some("--hidden")).exec();
+    tracing::warn!("could not start the new version: {e}");
+}
+
 fn poll_loop(app: AppHandle, shared: Arc<Shared>, wake: Receiver<()>) {
     loop {
         let next = poll_once(&shared);
@@ -198,6 +215,10 @@ fn poll_loop(app: AppHandle, shared: Arc<Shared>, wake: Receiver<()>) {
         #[cfg(target_os = "macos")]
         if let Backend::Agent(_) = &shared.backend {
             alerts::on_poll(if next.online { next.status.as_ref() } else { None });
+        }
+        #[cfg(target_os = "linux")]
+        if matches!(shared.backend, Backend::Agent(_)) && !next.busy() {
+            restart_if_replaced(&app);
         }
         let wait = if next.busy() { POLL_BUSY } else { POLL };
         match wake.recv_timeout(wait) {

@@ -304,7 +304,7 @@ if [ "$WITH_APP" = 1 ]; then
     fi
     write_docs "$R" khandaq-desktop
     install -d "$R/DEBIAN"
-    install -m755 "$PKG/linux/deb/khandaq-desktop/prerm" "$R/DEBIAN/prerm"
+    install -m755 "$PKG/linux/deb/khandaq-desktop/postinst" "$PKG/linux/deb/khandaq-desktop/prerm" "$R/DEBIAN/"
     GLIBC_APP=$(glibc_min "$BIN/khandaq-app")
     cat >"$R/DEBIAN/control" <<EOF
 Package: khandaq-desktop
@@ -388,6 +388,7 @@ elif command -v cargo-generate-rpm >/dev/null; then
             echo 'summary = "Al-Khandaq desktop app"'
             echo "url = \"$HOMEPAGE\""
             echo 'vendor = "Akhund Baba"'
+            echo "post_install_script = \"$PKG/linux/rpm/desktop-post.sh\""
             echo "pre_uninstall_script = \"$PKG/linux/rpm/desktop-preun.sh\""
             echo "requires = { khandaq = \"= $VERSION\", \"webkit2gtk4.1\" = \"*\", gtk3 = \"*\", libayatana-appindicator-gtk3 = \"*\" }"
             echo 'assets = ['
