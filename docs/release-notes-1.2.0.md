@@ -10,6 +10,18 @@ follows the verdict. Problems shows which fixes lead to a safe score,
 Protection shows today as one line of events, and Settings is one page with a
 search box.
 
+**Updates that show the new version.** After an automatic update on Linux, the
+app and tray kept running the old version until the next sign-in, and approving
+a fix failed as if the password prompt had been declined. From 1.2.0 on, both
+restart themselves. On Windows the tray icon and its notifications were gone
+until the next sign-in; the service now starts the tray again for everyone
+signed in.
+
+**Linux fixes on Linux.** Problems that Windows and Linux share showed
+PowerShell commands, Windows settings and Fix buttons that only work on
+Windows. Linux now has its own list of fixes, with commands such as `ufw`,
+`apt` and `nmcli`.
+
 **Fewer false alarms.** Findings were checked against a real personal PC and
 corrected: advice meant for managed computers no longer appears on a personal
 one, and blocked file sharing ports, sandbox accounts and build daemons are no
@@ -39,7 +51,16 @@ uses, fixes RUSTSEC-2026-0691, -0692 and -0693. The full list is in
 [CHANGELOG.md](../CHANGELOG.md).
 
 **Who should update:** everyone on 1.1.0 or earlier, and soonest anyone whose
-browser was closed by ransomware protection.
+browser was closed by ransomware protection, and everyone on Linux.
+
+**When you update from 1.1.0 or earlier:**
+
+- On Linux, an open Al-Khandaq app is closed: open it again to see 1.2.0. The
+  old tray keeps running until you next sign in.
+- On Windows, the app stays closed after the update until you open it.
+- On Windows, installing 1.2.0 by hand over an older version may say that a
+  restart will be required. It is not: the message comes from the old version's
+  own uninstaller, and it is safe to continue.
 
 **Known issues:** some new Dari and Pashto texts are machine translations that
 a native speaker has not reviewed yet, and the approval texts of the newest
