@@ -224,7 +224,7 @@ impl Backend for System {
 }
 
 #[cfg(target_os = "macos")]
-mod mac {
+pub(crate) mod mac {
     use std::os::unix::fs::MetadataExt;
 
     use super::*;
@@ -233,6 +233,16 @@ mod mac {
     pub(crate) fn plist(path: &str) -> Option<serde_json::Value> {
         let json = read("/usr/bin/plutil", &["-convert", "json", "-o", "-", "--", path])?;
         serde_json::from_str(&json).ok()
+    }
+
+    fn arguments(job: &serde_json::Value) -> Vec<&str> {
+        job["ProgramArguments"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default()
+    }
+
+    /// The program file a job runs, whole: its path can hold spaces
+    /// (`/Library/Application Support/...`). Empty for the `{}` stubs updaters leave behind.
+    pub(crate) fn program(job: &serde_json::Value) -> &str {
+        job["Program"].as_str().or_else(|| arguments(job).first().copied()).unwrap_or("")
     }
 
     /// The `launchctl` domain a job in `path` belongs to: `system` for daemons, the owner's `gui/<uid>` for agents.
@@ -273,8 +283,8 @@ mod mac {
             return Ok(None);
         }
         let job = plist(path).ok_or("the property list could not be read")?;
-        let args: Vec<&str> = job["ProgramArguments"].as_array().map(|a| a.iter().filter_map(|v| v.as_str()).collect()).unwrap_or_default();
-        let program = job["Program"].as_str().or_else(|| args.first().copied()).unwrap_or("");
+        let args = arguments(&job);
+        let program = program(&job);
         let (vendor, apple) = signer(program);
         Ok(Some(Inspected {
             command: if args.is_empty() { program.to_string() } else { args.join(" ") },
