@@ -11,7 +11,7 @@
 //!   that allows a commercial product to ship it was found, so none is bundled.
 //!
 //! Both abuse.ch lists are bundled (`crates/khandaq-av/iocs/`, fetched
-//! 2026-11-04; abuse.ch terms of use section 3.4 put them under CC0) and
+//! 2026-12-29; abuse.ch terms of use section 3.4 put them under CC0) and
 //! `av.iocs.update` downloads fresh copies into `iocs\`. A downloaded copy
 //! replaces the bundled one. The signed content channel planned for the
 //! self-update replaces that download later; the file formats stay.
@@ -54,7 +54,7 @@ pub struct IocSummary {
     pub cert_sha1: usize,
     pub c2_ips: usize,
     pub file_sha256: usize,
-    /// "bundled 2026-11-04" or "downloaded <time>" per list.
+    /// "bundled 2026-12-29" or "downloaded <time>" per list.
     pub sources: Vec<String>,
 }
 
@@ -177,7 +177,7 @@ impl IocSet {
 
         let (ssl, ssl_src) = match read("sslbl.csv") {
             Some((t, from)) => (t, format!("SSL Blacklist: {from}")),
-            None => (BUNDLED_SSLBL.to_string(), "SSL Blacklist: bundled 2026-11-04".to_string()),
+            None => (BUNDLED_SSLBL.to_string(), "SSL Blacklist: bundled 2026-12-29".to_string()),
         };
         set.cert_sha1 = parse_sslbl(&ssl);
         stamp.push(ssl.into_bytes());
@@ -185,7 +185,7 @@ impl IocSet {
 
         let (feodo, feodo_src) = match read("feodo.csv") {
             Some((t, from)) => (t, format!("Feodo Tracker: {from}")),
-            None => (BUNDLED_FEODO.to_string(), "Feodo Tracker: bundled 2026-11-04".to_string()),
+            None => (BUNDLED_FEODO.to_string(), "Feodo Tracker: bundled 2026-12-29".to_string()),
         };
         set.c2_ips = parse_feodo(&feodo);
         stamp.push(feodo.into_bytes());

@@ -756,7 +756,7 @@ impl ScanAction {
                 title: "Scan a folder or file",
                 domain: Domain::Software,
                 targets: Targets::EVERYWHERE,
-                description: "Scans the file or folder given in the `path` argument.",
+                description: "Scans one file or folder.",
                 requires_admin: false,
                 reversible: true,
             },

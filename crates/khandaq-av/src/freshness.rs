@@ -21,7 +21,7 @@ pub const WARN_DAYS: i64 = 30;
 /// When the content compiled into this build (own rules, behaviour rules) was
 /// last reviewed. Update it with the rules. Forgetting makes the date too
 /// old, so the error is a needless warning and never false reassurance.
-pub const BUILTIN_CONTENT_DATE: &str = "2026-11-08";
+pub const BUILTIN_CONTENT_DATE: &str = "2026-12-26";
 
 /// One kind of content and when it was published, if known.
 #[derive(Debug, Clone, PartialEq, Eq)]

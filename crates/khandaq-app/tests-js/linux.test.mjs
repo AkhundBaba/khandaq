@@ -23,6 +23,7 @@ globalThis.location = { search: "", hash: "" };
 const { byHand } = await import("../ui/js/flows.js");
 const { setLang } = await import("../ui/js/i18n.js");
 const { about } = await import("../ui/js/screens/about.js");
+const { remedyParts } = await import("../ui/js/remedy.js");
 await setLang("en");
 
 function aboutText(os) {
@@ -49,4 +50,14 @@ test("app updates by hand: snaps and Flatpak refs go to their own tool", () => {
   assert.equal(byHand("linux", "sw.package.upgrade", { only: "runtime/org.gnome.Platform/x86_64/46" }).text, "sudo flatpak update --system runtime/org.gnome.Platform/x86_64/46");
   // Anything that is not a plain ref never reaches the command line.
   assert.equal(byHand("linux", "sw.package.upgrade", { only: "app/x;rm -rf ~/y,a b" }), null);
+});
+
+test("a fix step promises undo only for an action that has one", () => {
+  const actions = new Map([["os.update.install", { title: "Install system updates", reversible: false }], ["fix.setting", { title: "Fix", reversible: true }]]);
+  const step = (action_id) => {
+    const f = { key: "k", remedy: { tier: "auto", steps: [{ kind: "fix", action_id, args: {} }] } };
+    return remedyParts({ actions, info: { os: "linux", open_targets: [] } }, f).items[0].textContent;
+  };
+  assert.match(step("os.update.install"), /cannot be undone/);
+  assert.match(step("fix.setting"), /you can undo it/);
 });

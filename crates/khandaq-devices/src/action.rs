@@ -71,8 +71,7 @@ pub(crate) fn all() -> Vec<Box<dyn Action>> {
                 title: "Remove Bluetooth pairing",
                 domain: Domain::Hardware,
                 targets: Targets::ALL,
-                description: "Unpairs a Bluetooth device (BluetoothRemoveDevice on Windows, bluetoothctl on Ubuntu). \
-                              Pairing again needs the device in hand.",
+                description: "Unpairs a Bluetooth device. Pairing again needs the device in hand.",
                 requires_admin: false,
                 reversible: false,
             },

@@ -139,6 +139,8 @@ pub(super) fn for_finding(f: &Finding) -> Option<Remediation> {
         "os.hardening.suid_files" => r(Manual).sh("find / -xdev -perm /6000 -type f -exec ls -l {} + 2>/dev/null", true),
         "os.hardening.world_writable" => r(Manual).sh("find / -xdev -type d -perm -0002 ! -perm -1000 -exec ls -ld {} + 2>/dev/null", true),
         "os.hardening.tmp_mount" => r(Manual).sh("sudo systemctl enable tmp.mount && findmnt /tmp", true),
+        // Without the module in the kernel there is no setting to change.
+        "os.hardening.yama" if ev(f, "ptrace_scope") == Some("absent") => r(Manual).variant("absent"),
         "os.hardening.yama" => settings_of(r(Guided), id)
             .sh("echo 'kernel.yama.ptrace_scope = 1' | sudo tee /etc/sysctl.d/10-ptrace.conf && sudo sysctl --system", true),
         // The sentence names the setting and its value (`{key}`, `{target}`).
@@ -319,6 +321,15 @@ mod tests {
         for bad in ["a; reboot", "--allow-downgrades", "$(id)"] {
             assert!(osv(bad).ends_with("apt upgrade"), "{bad}");
         }
+    }
+
+    #[test]
+    fn yama_is_only_offered_where_the_kernel_has_it() {
+        let absent = on("os.hardening.yama", &[("ptrace_scope", "absent")]);
+        assert_eq!(absent.steps.len(), 1, "no button and no command that cannot work");
+        assert!(matches!(&absent.steps[0], Step::Text { key, .. } if key == "rem.os.hardening.yama.absent"));
+        let off = on("os.hardening.yama", &[("ptrace_scope", "0")]);
+        assert_eq!(off.first_fix().unwrap().args["setting"], "linux.ptrace");
     }
 
     #[test]
