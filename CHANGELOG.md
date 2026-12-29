@@ -17,6 +17,9 @@ Versions follow [semantic versioning](https://semver.org/).
   that only work on Windows. Linux now has its own list of fixes, with commands
   such as `ufw`, `apt` and `nmcli`, and nothing from the Windows one can appear
   there.
+- macOS: start-up items whose program sits in a folder with a space in its name,
+  such as the Google, Microsoft and Dropbox updaters, are no longer reported as
+  missing, and entries that start nothing are left out.
 - Found while testing 1.2.0: Linux no longer says that no package provides
   `fusermount3` and other set-ID programs dpkg lists under `/bin`; the Yama fix
   is offered only where the kernel has Yama; "Install updates" no longer promises

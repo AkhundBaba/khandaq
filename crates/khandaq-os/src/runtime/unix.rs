@@ -23,12 +23,9 @@ fn run(name: &str, args: &[&str]) -> Option<String> {
 }
 
 /// What the item backend says about one item, as a start-up [`Item`].
-fn inspected(kind: Kind, id: &str, slow_ms: Option<u64>) -> Option<Item> {
+fn inspected(kind: Kind, id: &str, missing: bool, slow_ms: Option<u64>) -> Option<Item> {
     let r = ItemRef { kind, id: id.to_string() };
     let found = system_backend().inspect(&r).ok()??;
-    // shortcut: the program is the command's first word, so a path with spaces is not checked; quote-aware parsing if that matters.
-    let program = found.command.split_whitespace().next().unwrap_or_default();
-    let missing = kind == Kind::LaunchAgent && program.starts_with('/') && !std::path::Path::new(program).exists();
     let maker = match (&found.vendor, found.os_owned) {
         _ if missing => Maker::Missing,
         (_, true) => Maker::Os,
@@ -63,16 +60,25 @@ pub fn startup(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, Ch
     let items: Vec<Item> = units
         .iter()
         .filter(|(unit, ms)| *ms >= r.startup.unit_slow_ms && crate::startup_items::unit_name_ok(unit))
-        .filter_map(|(unit, ms)| inspected(Kind::SystemdUnit, unit, Some(*ms)))
+        .filter_map(|(unit, ms)| inspected(Kind::SystemdUnit, unit, false, Some(*ms)))
         .collect();
     // blame also lists mounts, devices and sockets; only services count as things that start.
     let services = units.iter().filter(|(u, _)| u.ends_with(".service")).count();
     Ok(startup::evaluate(meta, &items, services, &boot, &r.startup, &r.protected))
 }
 
+/// Whether the program a launchd job runs is gone; `None` for a job that
+/// names no program and so starts nothing.
+#[cfg(target_os = "macos")]
+fn program_missing(job: &serde_json::Value) -> Option<bool> {
+    let program = crate::startup_items::mac::program(job);
+    (!program.is_empty()).then(|| program.starts_with('/') && !std::path::Path::new(program).exists())
+}
+
 #[cfg(target_os = "macos")]
 pub fn startup(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, CheckError> {
     use crate::macos::persistence::{LAUNCH_DIRS, user_agent_dirs};
+    use crate::startup_items::mac::plist;
     let r = rules();
     let users = sys::list_dir("/Users");
     let home = std::env::var("HOME").ok();
@@ -81,7 +87,9 @@ pub fn startup(meta: &CheckMeta, ctx: &CheckContext) -> Result<Vec<Finding>, Che
     let mut items = Vec::new();
     for dir in &dirs {
         for name in sys::list_dir(dir).into_iter().filter(|n| n.ends_with(".plist")) {
-            items.extend(inspected(Kind::LaunchAgent, &format!("{dir}/{name}"), None));
+            let id = format!("{dir}/{name}");
+            let Some(missing) = plist(&id).and_then(|job| program_missing(&job)) else { continue };
+            items.extend(inspected(Kind::LaunchAgent, &id, missing, None).filter(|i| i.enabled));
         }
     }
     let boot = Boot::Unmeasured("macOS does not record how long each start-up took");
@@ -120,4 +128,33 @@ pub fn memory(meta: &CheckMeta, _ctx: &CheckContext) -> Result<Vec<Finding>, Che
         ..State::default()
     };
     Ok(memory::evaluate(meta, &state, &rules().memory))
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use serde_json::json;
+
+    use super::program_missing;
+
+    #[test]
+    fn a_program_path_with_spaces_is_checked_whole() {
+        let dir = std::env::temp_dir().join(format!("khandaq-startup-{}", std::process::id()));
+        let there = dir.join("Application Support/Updater.app/Contents/MacOS/Some Updater");
+        std::fs::create_dir_all(there.parent().unwrap()).unwrap();
+        std::fs::write(&there, b"").unwrap();
+        let gone = dir.join("Application Support/Gone");
+        assert_eq!(program_missing(&json!({ "ProgramArguments": [there, "--wake-all"] })), Some(false));
+        assert_eq!(program_missing(&json!({ "Program": there })), Some(false));
+        assert_eq!(program_missing(&json!({ "ProgramArguments": [gone, "--wake-all"] })), Some(true));
+        std::fs::remove_dir_all(&dir).unwrap();
+        // Found through PATH: nothing to look for.
+        assert_eq!(program_missing(&json!({ "ProgramArguments": ["sh", "-c", "true"] })), Some(false));
+    }
+
+    #[test]
+    fn a_job_without_a_program_starts_nothing() {
+        for job in [json!({}), json!({ "Label": "com.example.stub" }), json!({ "ProgramArguments": [] })] {
+            assert_eq!(program_missing(&job), None, "{job}");
+        }
+    }
 }

@@ -39,6 +39,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(unix)]
 mod unix;
+#[cfg(target_os = "macos")]
+pub(crate) use unix::mac;
 #[cfg(windows)]
 mod windows;
 
