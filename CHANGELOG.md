@@ -3,6 +3,13 @@
 What changed in Al-Khandaq, written for the people who use it. Newest first.
 Versions follow [semantic versioning](https://semver.org/).
 
+## Unreleased
+
+- Windows: a suspicious file that disappears before Microsoft Defender gives its
+  second opinion is no longer raised to malicious. Defender's scan ends with the
+  same code for a threat and for a scan that failed, so only a threat it names
+  counts now.
+
 ## 1.2.0
 
 - After Al-Khandaq updates itself, the new version is what you see. On Linux

@@ -476,10 +476,12 @@ impl Action for DefenderScan {
             let hours = if self.kind == ScanKind::Full { 12 } else { 3 };
             match run_mpcmdrun(&exe, &self.mp_args(&plan.args)?, Duration::from_secs(hours * 3600), cancelled)? {
                 None => (OutcomeStatus::Cancelled, "stopped".to_string()),
-                // 0: no threats; 2: threats found (Defender handles them).
-                Some(0) => (OutcomeStatus::Succeeded, "finished, no threats found".to_string()),
-                Some(2) => (OutcomeStatus::Succeeded, "finished, threats found; see Defender detections".to_string()),
-                Some(code) => (OutcomeStatus::Failed, format!("MpCmdRun exited with {code}")),
+                // 0: no threats; 2: threats found (Defender handles them), or scan errors.
+                Some((0, _)) => (OutcomeStatus::Succeeded, "finished, no threats found".to_string()),
+                Some((2, _)) => {
+                    (OutcomeStatus::Succeeded, "finished, threats found or some items not scanned; see Defender detections".to_string())
+                }
+                Some((code, _)) => (OutcomeStatus::Failed, format!("MpCmdRun exited with {code}")),
             }
         };
         progress(Progress { current: name.clone(), done: 1, total: 1 });
@@ -495,18 +497,40 @@ impl Action for DefenderScan {
     }
 }
 
-/// Runs MpCmdRun with `args`; `None` when stopped or past `limit`.
-fn run_mpcmdrun(exe: &std::path::Path, args: &[String], limit: Duration, cancelled: &dyn Fn() -> bool) -> Result<Option<i32>, CheckError> {
+/// Most of MpCmdRun's output kept; the rest is read and dropped.
+const MAX_OUTPUT: u64 = 1024 * 1024;
+
+/// Runs MpCmdRun with `args`: its exit code and output; `None` when stopped or past `limit`.
+fn run_mpcmdrun(
+    exe: &std::path::Path,
+    args: &[String],
+    limit: Duration,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<(i32, String)>, CheckError> {
     let mut child = std::process::Command::new(exe)
         .args(args)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()?;
+    // Read while it runs, so a full pipe cannot block it.
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Some(mut out) = child.stdout.take() {
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut buf = Vec::new();
+            let _ = out.by_ref().take(MAX_OUTPUT).read_to_end(&mut buf);
+            let _ = std::io::copy(&mut out, &mut std::io::sink());
+            let _ = tx.send(buf);
+        });
+    }
     let deadline = std::time::Instant::now() + limit;
     loop {
         if let Some(code) = child.try_wait()? {
-            return Ok(Some(code.code().unwrap_or(-1)));
+            // A timeout, in case something it started still holds the pipe.
+            let mut out = rx.recv_timeout(Duration::from_secs(5)).unwrap_or_default();
+            out.retain(|b| *b != 0); // UTF-16 output reads as ASCII
+            return Ok(Some((code.code().unwrap_or(-1), String::from_utf8_lossy(&out).into_owned())));
         }
         if cancelled() || std::time::Instant::now() > deadline {
             let _ = child.kill();
@@ -522,6 +546,29 @@ pub fn mpcmdrun_present() -> bool {
     live::mpcmdrun().is_some()
 }
 
+/// Whether MpCmdRun's output names a threat (`Virus:DOS/EICAR_Test_File`).
+/// Threat names are the same in every language, and no Windows file name can
+/// hold a `:` and a `/`.
+fn names_threat(output: &str) -> bool {
+    output.split_whitespace().any(|w| {
+        let Some((kind, rest)) = w.split_once(':') else { return false };
+        let Some((platform, name)) = rest.split_once('/') else { return false };
+        let word = |s: &str| s.starts_with(|c: char| c.is_ascii_alphabetic()) && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        word(kind) && word(platform) && name.starts_with(|c: char| c.is_ascii_alphanumeric())
+    })
+}
+
+/// The verdict in one custom scan's exit code and output. Code 2 is a threat
+/// or a scan error (a file that is gone, for one), so it counts only when the
+/// output names the threat.
+fn verdict(code: i32, output: &str) -> Option<bool> {
+    match code {
+        0 => Some(false),
+        2 if names_threat(output) => Some(true),
+        _ => None,
+    }
+}
+
 /// Defender's verdict on one file, without letting it act:
 /// `MpCmdRun -Scan -ScanType 3 -File <path> -DisableRemediation`.
 /// `Some(true)` threat found, `Some(false)` clean, `None` not available.
@@ -529,10 +576,15 @@ pub fn second_opinion(path: &std::path::Path) -> Option<bool> {
     let exe = live::mpcmdrun()?;
     let args = ["-Scan", "-ScanType", "3", "-File", &path.display().to_string(), "-DisableRemediation"].map(String::from);
     match run_mpcmdrun(&exe, &args, Duration::from_secs(120), &|| false) {
-        Ok(Some(0)) => Some(false),
-        Ok(Some(2)) => Some(true),
-        Ok(other) => {
-            tracing::debug!("Defender second opinion on {}: {other:?}", path.display());
+        Ok(Some((code, output))) => {
+            let v = verdict(code, &output);
+            if v.is_none() {
+                tracing::debug!("Defender second opinion on {}: no verdict, exit code {code}", path.display());
+            }
+            v
+        }
+        Ok(None) => {
+            tracing::debug!("Defender second opinion on {}: timed out", path.display());
             None
         }
         Err(e) => {
@@ -954,5 +1006,31 @@ mod tests {
         assert!(v[0].to_string_lossy().ends_with("MpCmdRun.exe"));
         assert!(v[0].to_string_lossy().starts_with(r"C:\ProgramData\Microsoft\Windows Defender\Platform"));
         assert_eq!(mpcmdrun_in(Some("  "), None).len(), 0);
+    }
+
+    /// Exit code 2 is also a scan error: only a named threat may raise a detection.
+    #[test]
+    fn exit_code_2_needs_a_named_threat() {
+        let found = "Scanning C:\\t\\e.com found 1 threats.\r\nThreat                  : Virus:DOS/EICAR_Test_File\r\n    file                : C:\\t\\e.com\r\n";
+        assert_eq!(verdict(2, found), Some(true));
+        assert_eq!(verdict(2, "Bedrohung : Trojan:Win32/Wacatac.B!ml"), Some(true));
+        let gone = "Scan starting...\r\nCmdTool: Failed with hr = 0x80508023. Check C:\\Temp\\MpCmdRun.log for more information\r\n";
+        for out in [gone, "", "Scanning C:/t/e.com", "see https://example.com/a", "at 10:30/12"] {
+            assert_eq!(verdict(2, out), None, "{out}");
+        }
+        assert_eq!(verdict(0, "found no threats"), Some(false));
+        assert_eq!(verdict(1, found), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn runner_returns_code_and_output_and_never_blocks_on_a_full_pipe() {
+        let sh = |script: &str| {
+            let args = ["-c".to_string(), script.to_string()];
+            run_mpcmdrun(std::path::Path::new("/bin/sh"), &args, Duration::from_secs(20), &|| false).unwrap()
+        };
+        assert_eq!(sh("printf 'V\\000i\\000'; exit 2"), Some((2, "Vi".into())));
+        let (code, out) = sh("head -c 3000000 /dev/zero | tr '\\0' x").unwrap();
+        assert_eq!((code, out.len() as u64), (0, MAX_OUTPUT));
     }
 }
